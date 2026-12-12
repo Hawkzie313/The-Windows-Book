@@ -15,6 +15,11 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.6.0', date: '2026-12-12', title: 'First public release', items: [
+      'The Windows Book is now on GitHub: github.com/Hawkzie313/The-Windows-Book',
+      'New versions arrive by themselves: About shows “New” and Update now installs them',
+      'Checked from cover to cover: security, every chapter and tab, and every screen size'
+    ] },
     { v: '0.5.21', date: '2026-12-12', title: 'Check for updates works', items: [
       'About → Check for updates now looks for new versions on GitHub',
       'When a new version is out, About shows “New” and Update now installs it'
@@ -403,7 +408,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV'];
   const api = () => (window.hawkzy && window.hawkzy.about) || {
-    info: async () => ({ version: '0.5.21', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
+    info: async () => ({ version: '0.6.0', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
     installUpdate: async () => ({ error: 'dev' }),
     security: async () => null,
     checkUpdate: async () => ({ state: 'preview' }), open: async () => {}
