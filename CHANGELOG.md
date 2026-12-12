@@ -2,6 +2,18 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 0.6.6 — Hardware in realistic 3D, AI upgrades and small buys
+
+*2026-12-12*
+
+- Hardware 3D view: reflections, soft shadows, spinning fans with real blades, heatsink fins and heat pipes, memory heat spreaders, the graphics card’s name on its shroud, cables and a power supply label
+- Water coolers (AIO): pump with a light ring, hoses and the radiator with its fans — on top of the case when it fits, else at the front
+- My PC: choose your CPU cooler and power supply from a searchable list (Windows does not report them) — the 3D view, upgrade advice and AI questions use them
+- Recommended upgrade: new use “AI (run models on your PC)” — puts video memory first
+- Recommended upgrade: checks that your power supply is big enough for a new graphics card, and adds one when it is not
+- Recommended upgrade: small buys for every use and budget from $5 — cables, cleaning, comfort and network gear, with a shop search
+- Recommended upgrade: picks the set of upgrades that gives the most for your budget
+
 ## 0.6.5 — New chapter VIII: Hardware
 
 *2026-12-12*

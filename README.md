@@ -20,7 +20,7 @@ Windows 10 / 11 (64-bit) · Free · No account · No tracking
 
 ## What is it?
 
-The Windows Book is a free desktop app made by Hawkzy that puts the things you normally need ten different programs for into one place. It opens like a real book, and each chapter is a tool: a clock and planner, a full hardware monitor, Windows settings and optimisation, gaming tools, remote play, AI chat and more.
+The Windows Book is a free desktop app made by Hawkzy that puts the things you normally need ten different programs for into one place. It opens like a real book, and each chapter is a tool: a clock and planner, a full hardware monitor, your PC in 3D with upgrade advice, Windows settings and optimisation, gaming tools, remote play, AI chat and more.
 
 Everything you type stays on your own PC. There are no accounts, no ads and no tracking.
 
@@ -35,7 +35,7 @@ Everything you type stays on your own PC. There are no accounts, no ads and no t
 | V | **Gaming Tools** | Profit split, dice, armoury, timers, name generator and DPS calculator |
 | VI | **Gaming** | Your games and the exact hours you play, counted in the background, with stats, streaks and patch notes |
 | VII | **Software** | Quick links to the official sites of useful software |
-| VIII | **Hardware** | Your PC in 3D (your real case and parts), the best upgrade for your use and budget, and a dream-build planner from an online parts database that updates itself |
+| VIII | **Hardware** | Your PC in realistic 3D (your real case, parts, cooler and power supply), the best upgrade for your use and budget (gaming, office, coding, design, multitasking, server or AI, from $5 to $9000), and a dream-build planner that checks every part fits, from an online parts database that updates itself |
 | IX | **Advanced** | Debloat, optimise and clean Windows, with a restore-point button first and every switch reversible |
 | X | **Remote** | Control another PC on your network or play your games from the couch, with pairing codes and encryption |
 | XI | **AI** | ChatGPT, Copilot, Claude, Gemini and Grok inside the book for chat, pictures, music and video |
@@ -46,6 +46,7 @@ Everything you type stays on your own PC. There are no accounts, no ads and no t
 ## Highlights
 
 - **Real actions, not just information.** Settings, Advanced and the tools change your PC for real, and only when you press the button.
+- **Your PC in 3D.** Turn, zoom and open your case, point at any part for its specs, and get upgrade advice that gives the most for your money.
 - **Fast and light.** Built in Rust with Tauri and WebView2, so there's no heavy Electron runtime.
 - **Fits any screen** from 720p to 8K, with a 10–200 % size slider in Settings › Look.
 - **Themes and profiles.** Change the look of the book and keep separate profiles, and switch them from the tray icon.
@@ -67,14 +68,19 @@ Get-FileHash "The Windows Book_x.x.x_x64-setup.exe" -Algorithm SHA256
 ## Privacy and security
 
 - Everything is saved only on your PC, with no accounts and no telemetry.
-- The book only goes online for exchange rates, weather, Steam and GitHub patch notes, website logos and update checks.
+- The book only goes online for exchange rates, weather, Steam and GitHub patch notes, website logos, the monthly PC parts database and update checks.
 - No network ports are opened unless you turn on **Remote** yourself. Even then, only PCs you've paired with a one-time code can connect.
 - The **Advanced** chapter changes real Windows settings, so create a restore point first (there's a button for it).
 - The optional **Autoclicker** and **OCR translator** only run when you start them. Using automation in online games can break their rules, so you choose where you use it.
 
 ## Status
 
-**0.6.0** is the first public version. The book is still young, so things may change, and feedback and bug reports are very welcome in [Issues](https://github.com/Hawkzie313/The-Windows-Book/issues).
+The latest version is **0.6.6** (see [CHANGELOG.md](CHANGELOG.md) for everything that changed). **0.6.0** was the first public version. The book is still young, so things may change, and feedback and bug reports are very welcome in [Issues](https://github.com/Hawkzie313/The-Windows-Book/issues).
+
+## Credits
+
+- PC parts data: [BuildCores OpenDB](https://github.com/buildcores/buildcores-open-db), licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+- 3D view: [three.js](https://threejs.org/) (MIT).
 
 ---
 

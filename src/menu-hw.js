@@ -36,7 +36,8 @@
     tab: load('twb-hw-tab', 'pc'), mine: null, parts: {}, loading: {}, err: {}, meta: null,
     myCase: load('twb-hw-case', null), caseQ: '', use: load('twb-hw-use', 'gaming'), budget: load('twb-hw-budget', 300),
     dream: load('twb-hw-dream', {}), slot: '', slotQ: '', recentOnly: load('twb-hw-recent', true), fitOnly: load('twb-hw-fit', true),
-    msg: '', updating: false
+    msg: '', updating: false,
+    pick: load('twb-hw-mypick', {}), my: '', myQ: ''     // parts Windows can't see (cooler, power supply), chosen by you
   };
   if (!TABS.some(([k]) => k === S.tab)) S.tab = 'pc';
   let L = null, R = null, viewer = null, viewerFor = '', hw3d = null;
@@ -106,6 +107,8 @@
   const caseModel = (c) => c ? { name: c.n, type: c.ff, panel: c.glass === false ? (c.panel || 'Solid') : (c.panel || 'Tempered Glass'), volume: c.vol, color: c.col, dim: c.dim,
     note: [c.gpuMax ? `Graphics cards up to ${c.gpuMax} mm` : '', c.coolMax ? `CPU coolers up to ${c.coolMax} mm` : ''].filter(Boolean).join(' · ') }
     : { name: 'Your case — search for it on the left', type: 'ATX Mid Tower', panel: 'Tempered Glass', note: 'A standard mid tower until you pick yours' };
+  const coolerModel = (c, temp) => ({ name: c.n, aio: !!c.water, size: c.rad, h: c.h, lines: [c.water ? `${c.rad || ''} mm water cooler (AIO)` : `Air cooler · ${c.h || '?'} mm tall`, c.noise ? `From ${c.noise} dB` : '', temp ? `Processor at ${Math.round(temp)} °C now` : ''] });
+  const psuModel = (p) => ({ name: p.n, w: p.w, lines: [p.w ? `${p.w} W` : '', p.eff, p.mod, p.ff] });
   function myModel() {
     const m = S.mine || {}, cpu = myCpu(), g = myGpu(), ram = myRam(), b = m.board || {};
     const ps = m.psu && m.psu.sensor;
@@ -114,12 +117,12 @@
       board: { name: [b.maker && b.maker.replace(/COMPUTER INC\.?|Co\.,? ?Ltd\.?|Corporation/gi, '').trim(), b.model].filter(Boolean).join(' ') || 'Motherboard', ff: guessBoard(b.model), socket: cpu.sock,
         info: m.bios && m.bios.version ? `BIOS ${m.bios.version}${m.bios.date ? ' · ' + m.bios.date : ''}` : '' },
       cpu: { name: cpu.name || 'Processor', lines: [cpu.cores ? `${cpu.cores} cores${cpu.threads ? ` · ${cpu.threads} threads` : ''}` : '', cpu.boost ? `Up to ${(+cpu.boost).toFixed(1)} GHz` : '', cpu.arch, cpu.sock ? `Socket ${cpu.sock}` : '', m.cpuTemp ? `${Math.round(m.cpuTemp)} °C now` : ''] },
-      cooler: { name: 'CPU cooler', lines: ['Windows does not report the cooler’s model', m.cpuTemp ? `Processor at ${Math.round(m.cpuTemp)} °C now` : ''] },
+      cooler: S.pick.cooler ? coolerModel(S.pick.cooler, m.cpuTemp) : { name: 'CPU cooler', lines: ['Choose yours in the list on the left — Windows does not report it', m.cpuTemp ? `Processor at ${Math.round(m.cpuTemp)} °C now` : ''] },
       ram: { name: `${ram.gb} GB ${ram.type}`.trim(), count: ram.sticks, slots: ram.sticks > 2 ? 4 : (/itx/i.test(b.model || '') ? 2 : 4),
         lines: [ram.mhz ? `${ram.mhz} MT/s` : '', `${ram.sticks} stick${ram.sticks === 1 ? '' : 's'}`, ...ram.list.slice(0, 4).map((x) => [gb(x.size), x.maker, (x.part || '').trim()].filter(Boolean).join(' · '))] },
       gpu: g && !g.integrated ? { name: g.name, length: g.len, lines: [g.vram ? `${Math.round(g.vram / 1024)} GB video memory` : '', `Speed in games: ${g.score} (RTX 4060 = 100)`] } : null,
       drives: myDisks().map((d) => ({ kind: d.kind, name: d.name, lines: [gb(d.size), d.label] })),
-      psu: { name: (ps && ps.name) || 'Power supply (PSU)', lines: ps ? [ps.power ? `${Math.round(ps.power)} W now` : ''] : ['Windows does not report the model — it is on the sticker on its side'] },
+      psu: S.pick.psu ? psuModel(S.pick.psu) : { name: (ps && ps.name) || 'Power supply (PSU)', lines: ps ? [ps.power ? `${Math.round(ps.power)} W now` : ''] : ['Choose yours in the list on the left — the model is on the sticker on its side'] },
       fans: null
     };
   }
@@ -155,10 +158,17 @@
       for (const p of chips.values()) {
         const sc = d.gpuScore(p.chip), price = d.price('gpu', p);
         if (!sc || !price || sc < cur.gpuS * 1.2) continue;
-        const gain = need.gpu * Math.log2(sc / cur.gpuS) + (S.use === 'designing' && p.mem >= 16 ? 0.15 : 0);
-        cand.push({ cat: 'gpu', title: p.chip.replace(/^GeForce |^Radeon /, ''), example: p.n, price, gain, pct: Math.round((sc / cur.gpuS - 1) * 100),
-          why: `${Math.round(sc / cur.gpuS * 10) / 10}× the speed of your ${g ? g.name.replace(/NVIDIA |AMD |Intel\(R\) /g, '') : 'graphics'} in games${p.mem ? ` · ${p.mem} GB video memory` : ''}`,
-          extra: `Your power supply should give about ${d.psuFor(sc)} W` });
+        const vNow = g && g.vram ? g.vram / 1024 : 2, vNew = p.mem || vNow;
+        if (S.use === 'ai' && vNew < Math.max(8, vNow)) continue;     // AI: never less video memory
+        const gain = need.gpu * Math.log2(sc / cur.gpuS) + (S.use === 'designing' && p.mem >= 16 ? 0.15 : 0)
+          + (need.vram ? need.vram * Math.log2(vNew / vNow) + (/NVIDIA/i.test(p.cmf || p.chip) ? 0.4 : 0) : 0);
+        const wantW = d.psuFor(sc), psu = S.pick.psu;
+        const psuNew = psu && psu.w && psu.w < wantW ? (S.parts.psu || []).filter((x) => x.w >= wantW && x.w <= wantW + 150 && /gold/i.test(x.eff || '')).sort((a, b) => d.price('psu', a) - d.price('psu', b))[0] : null;
+        const extraPrice = psuNew ? d.price('psu', psuNew) : 0;
+        cand.push({ cat: 'gpu', title: p.chip.replace(/^GeForce |^Radeon /, '') + (psuNew ? ` + ${psuNew.w} W power supply` : ''), example: p.n, price: price + extraPrice, gain, pct: Math.round((sc / cur.gpuS - 1) * 100),
+          parts: psuNew ? [[p.n, price], [psuNew.n, extraPrice]] : null,
+          why: `${Math.round(sc / cur.gpuS * 10) / 10}× the speed of your ${g ? g.name.replace(/NVIDIA |AMD |Intel\(R\) /g, '') : 'graphics'}${S.use === 'ai' ? '' : ' in games'}${p.mem ? ` · ${p.mem} GB video memory` : ''}${S.use === 'ai' && p.mem > vNow ? ` (you have ${Math.round(vNow)} GB — bigger models fit)` : ''}`,
+          extra: psuNew ? `Your ${psu.w} W power supply is too small for it — this card wants about ${wantW} W` : psu && psu.w ? `Your ${psu.w} W power supply is enough (it wants about ${wantW} W)` : `Your power supply should give about ${wantW} W` });
       }
     }
     // processor for the same socket (no new motherboard)
@@ -264,7 +274,7 @@
     if (disks.some((x) => x.kind === 'hdd') && !disks.some((x) => x.kind !== 'hdd')) t.push(['Biggest gain', 'Windows is on a hard disk. An SSD is the upgrade you will notice most, for little money.', null]);
     return t;
   }
-  const USE_TXT = { gaming: 'gaming', office: 'office work', coding: 'coding', designing: 'design work', multitasker: 'multitasking', server: 'a server' };
+  const USE_TXT = { gaming: 'gaming', office: 'office work', coding: 'coding', designing: 'design work', multitasker: 'multitasking', server: 'a server', ai: 'running AI on my PC' };
   function personalNote(r) {
     const u = S.use, top = r.picks[0];
     const gName = r.g ? r.g.name.replace(/NVIDIA |AMD |Intel\(R\) |GeForce |Radeon /g, '') : 'built-in graphics';
@@ -276,16 +286,18 @@
       coding: 'Building code uses every processor core and lots of memory — and a fast SSD makes big projects open quickly.',
       designing: 'Photo, video and 3D work want lots of memory, a strong graphics card with plenty of video memory, and many cores.',
       multitasker: 'With many things open at once, memory runs out first — then the processor’s cores.',
-      server: 'A server wants lots of memory, reliable storage and many cores; graphics don’t matter (and save power).'
+      server: 'A server wants lots of memory, reliable storage and many cores; graphics don’t matter (and save power).',
+      ai: `Running AI on your own PC (chat models, image generation) is all about video memory: it decides which models fit at all. ${r.g && r.g.vram ? `Your ${gName} has ${Math.round(r.g.vram / 1024)} GB — ` + (r.g.vram >= 16000 ? 'enough for mid-size models.' : r.g.vram >= 11000 ? 'fine for small models and image generation.' : 'tight for most models.') : ''} NVIDIA cards work with the most AI tools.`
     }[u];
     const buy = top ? ` With ${money(S.budget)}, start with ${top.cat === 'platform' ? 'a new processor, motherboard and memory' : top.title}${top.pct > 0 ? ` (about ${top.pct}% faster where it counts)` : ''}.`
-      : ` ${money(S.budget)} doesn’t buy a part that makes a real difference yet — the free tips below still help, and saving up for ${r.biggest ? r.biggest.title : 'a bigger budget'} gives the most.`;
+      : ` ${money(S.budget)} doesn’t buy a bigger part yet — the small buys and free tips below still help${r.biggest ? `, and saving up for ${r.biggest.title} gives the most` : ''}.`;
     return lines + buy;
   }
   function aiPrompt(r) {
     const disks = myDisks().map((d) => `${d.label} ${gb(d.size)}`).join(', ');
     return `I want to upgrade my PC for ${USE_TXT[S.use]} with a budget of ${money(S.budget)} (US dollars). My PC: processor ${r.cpu.name || 'unknown'}; graphics card ${r.g ? r.g.name : 'built-in graphics'}; `
-      + `memory ${r.ram.gb} GB ${r.ram.type} in ${r.ram.sticks} stick(s) at ${r.ram.mhz || '?'} MT/s; motherboard ${(S.mine && S.mine.board && S.mine.board.model) || 'unknown'}; storage ${disks || 'unknown'}. `
+      + `memory ${r.ram.gb} GB ${r.ram.type} in ${r.ram.sticks} stick(s) at ${r.ram.mhz || '?'} MT/s; motherboard ${(S.mine && S.mine.board && S.mine.board.model) || 'unknown'}; storage ${disks || 'unknown'}`
+      + `${S.pick.psu ? `; power supply ${S.pick.psu.n}` : ''}${S.pick.cooler ? `; CPU cooler ${S.pick.cooler.n}` : ''}. `
       + 'What should I upgrade to get the biggest gain for the least money? Name specific parts that fit my PC, today’s typical prices, and a short reason for each.';
   }
 
@@ -336,9 +348,9 @@
       case: dr.case ? caseModel(dr.case) : { name: 'Pick a case', type: 'ATX Mid Tower', panel: 'Tempered Glass' },
       board: board ? { name: board.n, ff: board.ff, socket: board.sock, info: [board.chip, board.ddr, board.slots ? board.slots + ' memory slots' : ''].filter(Boolean).join(' · ') } : { name: 'Pick a motherboard', ff: 'ATX' },
       cpu: cpu ? { name: cpu.n, lines: [`${cpu.c} cores · ${cpu.t || ''} threads`, cpu.boost ? `Up to ${cpu.boost} GHz` : '', cpu.arch, cpu.tdp ? `${cpu.tdp} W` : ''] } : { name: 'Pick a processor' },
-      cooler: cooler ? { name: cooler.n, aio: !!cooler.water, size: cooler.rad, lines: [cooler.water ? `${cooler.rad || ''} mm water cooler` : `${cooler.h || '?'} mm tall air cooler`, cooler.noise ? `From ${cooler.noise} dB` : ''] } : { name: 'Pick a cooler' },
+      cooler: cooler ? { name: cooler.n, aio: !!cooler.water, size: cooler.rad, h: cooler.h, lines: [cooler.water ? `${cooler.rad || ''} mm water cooler` : `${cooler.h || '?'} mm tall air cooler`, cooler.noise ? `From ${cooler.noise} dB` : ''] } : { name: 'Pick a cooler' },
       ram: ram ? { name: ram.n, count: ram.q || 2, slots: (board && board.slots) || 4, lines: [`${ram.cap} GB ${ram.ddr}`, ram.spd ? `${ram.spd} MT/s` : '', ram.cl ? `CL${ram.cl}` : ''] } : { count: 0 },
-      gpu: gpu ? { name: gpu.n, length: gpu.len, lines: [gpu.chip, gpu.mem ? `${gpu.mem} GB ${gpu.mt || ''}` : '', gpu.tdp ? `${gpu.tdp} W` : '', gpu.len ? `${gpu.len} mm long` : ''] } : null,
+      gpu: gpu ? { name: gpu.n, length: gpu.len, slots: gpu.slots, lines: [gpu.chip, gpu.mem ? `${gpu.mem} GB ${gpu.mt || ''}` : '', gpu.tdp ? `${gpu.tdp} W` : '', gpu.len ? `${gpu.len} mm long` : ''] } : null,
       drives: drv,
       psu: psu ? { name: psu.n, lines: [`${psu.w} W`, psu.eff, psu.mod] } : { name: 'Pick a power supply' },
       fans: null, keepSide: false
@@ -418,7 +430,7 @@
     const rows = model ? [['case', 'Case', model.case.name, model.case.type], ['cpu', 'Processor', model.cpu.name, model.cpu.lines.filter(Boolean).slice(0, 2).join(' · ')],
       ['gpu', 'Graphics card', model.gpu ? model.gpu.name : 'Built-in graphics', model.gpu ? model.gpu.lines.filter(Boolean)[0] : ''], ['ram', 'Memory', model.ram.name, model.ram.lines.filter(Boolean).slice(0, 2).join(' · ')],
       ['board', 'Motherboard', model.board.name, model.board.ff + ' (guessed from the name)'], ...model.drives.map((d, i) => ['drive-' + i, 'Drive', d.name, d.lines.join(' · ')]),
-      ['psu', 'Power supply', model.psu.name, model.psu.lines.filter(Boolean)[0] || ''], ['cooler', 'CPU cooler', 'Not reported to Windows', '']] : [];
+      ['psu', 'Power supply', null], ['cooler', 'CPU cooler', null]] : [];
     return `<section class="pane hw-casepane">
         <div class="pane-head"><h3>My case</h3>${c ? '<button class="chip hw-case-x" title="Back to a standard case">Clear</button>' : ''}</div>
         <div class="pane-body">
@@ -427,7 +439,26 @@
           ${hits ? `<ul class="list hw-hits">${hits}</ul>` : ''}
         </div></section>
       <section class="pane grow"><div class="pane-head"><h3>Parts in this PC</h3><span class="muted-s">from Windows · Settings › System</span></div>
-        <div class="pane-body"><ul class="list hw-plist">${rows.length ? rows.map(([id, k, n, sub]) => `<li data-part="${esc(id)}"><span class="hw-k">${esc(k)}</span><span class="hw-n"><b>${esc(n)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></li>`).join('') : '<li class="empty">Reading the parts…</li>'}</ul></div></section>`;
+        <div class="pane-body"><ul class="list hw-plist">${rows.length ? rows.map(([id, k, n, sub]) => n === null ? myPickRow(id, k) : `<li data-part="${esc(id)}"><span class="hw-k">${esc(k)}</span><span class="hw-n"><b>${esc(n)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></li>`).join('') : '<li class="empty">Reading the parts…</li>'}</ul></div></section>`;
+  }
+
+  // a part Windows can't see: a button that opens a searchable list from the parts database
+  function myPickRow(id, label) {
+    const p = S.pick[id], open = S.my === id, sock = myCpu().sock;
+    let list = '';
+    if (open) {
+      const all = S.parts[id];
+      if (!all) list = `<div class="hw-combo my"><small>${S.err[id] ? esc(S.err[id]) : 'Getting the list…'}</small></div>`;
+      else {
+        const words = S.myQ.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        const l = all.filter((x) => words.every((w) => x._l.includes(w)) && (id !== 'cooler' || !sock || !x.socks || !x.socks.length || x.socks.map(sockKey).includes(sockKey(sock))));
+        list = `<div class="hw-combo my"><input class="hw-myq" type="search" placeholder="Search ${id === 'psu' ? 'power supplies — e.g. Corsair RM850x' : 'coolers — e.g. Noctua NH-D15, Arctic Liquid Freezer 360'} (${l.length.toLocaleString('en-US')})" value="${esc(S.myQ)}" spellcheck="false">
+          <ul class="list hw-opts">${l.slice(0, 80).map((x) => `<li data-mypick="${all.indexOf(x)}"><b>${esc(x.n)}</b><small>${esc(specLine(id, x))}</small></li>`).join('') || '<li class="empty">Nothing matches</li>'}</ul></div>`;
+      }
+    }
+    return `<li data-part="${id}" class="hw-myrow"><span class="hw-k">${esc(label)}</span>
+      <button class="hw-pick hw-mypick" data-k="${id}">${p ? `<b>${esc(p.n)}</b><small>${esc(specLine(id, p))}</small>` : `<span class="muted-s">Not reported to Windows — choose yours…</span>`}</button>
+      ${p ? `<button class="del show hw-myx" data-k="${id}" title="Forget">×</button>` : ''}</li>${open ? `<li class="hw-comborow">${list}</li>` : ''}`;
   }
 
   /* ---- Recommended upgrade ---- */
@@ -471,6 +502,11 @@
         <div class="hw-note"><b>A tip for you</b><p>${esc(personalNote(r))}</p></div>
         ${r.picks.length ? `<h4 class="ws-sub">Best value for your budget</h4><ul class="hw-recs">${r.picks.map(item).join('')}</ul>` : ''}
         ${others.length ? `<h4 class="ws-sub">Also worth a look</h4><ul class="hw-recs alt">${others.map(item).join('')}</ul>` : ''}
+        ${(() => {
+          const acc = D().accessories(S.use).filter((a) => a[1] <= S.budget).sort((a, b) => S.budget <= 100 ? b[1] - a[1] : a[1] - b[1]).slice(0, S.budget <= 150 || !r.picks.length ? 6 : 3);
+          return acc.length ? `<h4 class="ws-sub">${r.picks.length ? 'Small buys that help too' : `Small buys for ${money(S.budget)}`}</h4><ul class="hw-recs alt hw-acc">${acc.map(([n, p, why, q]) => `<li class="hw-rec"><span class="hw-rn">+</span><span class="hw-rt"><b>${esc(n)}</b><small>${esc(why)}</small></span>
+            <span class="hw-rp"><b>≈ ${money(p)}</b><a href="${esc(priceLink(q))}" target="_blank" class="chip">Prices ↗</a></span></li>`).join('')}</ul>` : '';
+        })()}
         <h4 class="ws-sub">Free and cheap first</h4>
         <ul class="hw-tips">${r.tips.map(([k, t, go]) => `<li><i>${esc(k)}</i><span>${esc(t)}${go ? ` <button class="chip hw-go" data-go="${esc(go)}">Open ${esc(go)} ›</button>` : ''}</span></li>`).join('')}</ul>
         <p class="muted-s hw-fine">Prices are typical US prices worked out by the book (the parts database has none) — press Prices ↗ for today’s price in shops. Speeds are averages from public reviews.</p>
@@ -539,7 +575,7 @@
   function needFor() {
     loadMine();
     if (S.tab === 'pc') need('gpu', 'cpu');
-    if (S.tab === 'up') need('gpu', 'cpu', 'ram', 'storage', 'board');
+    if (S.tab === 'up') need('gpu', 'cpu', 'ram', 'storage', 'board', 'psu');
   }
   function say(t) { S.msg = t; }
 
@@ -557,6 +593,12 @@
       const hit = t.closest('.hw-hit');
       if (hit) { S.myCase = S.parts.case[+hit.dataset.i]; save('twb-hw-case', S.myCase); S.caseQ = ''; paintLeft(); return paintRight(); }
       if (t.closest('.hw-case-x')) { S.myCase = null; save('twb-hw-case', null); paintLeft(); return paintRight(); }
+      const mp = t.closest('.hw-mypick');
+      if (mp) { const k = mp.dataset.k; S.my = S.my === k ? '' : k; S.myQ = ''; if (S.my) loadParts(k); paintLeft(); const q = L.querySelector('.hw-myq'); if (q) q.focus(); return; }
+      const mx = t.closest('.hw-myx');
+      if (mx) { delete S.pick[mx.dataset.k]; save('twb-hw-mypick', S.pick); paintLeft(); return paintRight(); }
+      const myp = t.closest('[data-mypick]');
+      if (myp && S.my) { S.pick[S.my] = S.parts[S.my][+myp.dataset.mypick]; save('twb-hw-mypick', S.pick); S.my = ''; S.myQ = ''; paintLeft(); return paintRight(); }
       const ai = t.closest('.hw-ai');
       if (ai && S.mine) return askAi(ai.dataset.ai, aiPrompt(recommendSafe()));
       // dream build
@@ -580,6 +622,7 @@
     L.addEventListener('input', (e) => {
       if (e.target.classList.contains('hw-case-q')) { S.caseQ = e.target.value; if (S.caseQ.trim().length >= 2) loadParts('case'); return paintLeft(); }
       if (e.target.classList.contains('hw-q')) { S.slotQ = e.target.value; return paintLeft(); }
+      if (e.target.classList.contains('hw-myq')) { S.myQ = e.target.value; return paintLeft(); }
     });
     L.addEventListener('change', (e) => {
       const t = e.target;
@@ -594,7 +637,8 @@
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') e.stopPropagation();
       if (e.key === 'Enter' && e.target.classList.contains('hw-q')) { const f = L.querySelector('.hw-opts [data-pick]'); if (f) f.click(); }
       if (e.key === 'Enter' && e.target.classList.contains('hw-case-q')) { const f = L.querySelector('.hw-hit'); if (f) f.click(); }
-      if (e.key === 'Escape' && S.slot) { e.stopPropagation(); S.slot = ''; paintLeft(); }
+      if (e.key === 'Enter' && e.target.classList.contains('hw-myq')) { const f = L.querySelector('[data-mypick]'); if (f) f.click(); }
+      if (e.key === 'Escape' && (S.slot || S.my)) { e.stopPropagation(); S.slot = ''; S.my = ''; paintLeft(); }
     });
     // pointing at a part in the list lights it up in 3D
     L.addEventListener('mouseover', (e) => { const p = e.target.closest('[data-part]'); if (p && viewer) viewer.highlight(p.dataset.part); });

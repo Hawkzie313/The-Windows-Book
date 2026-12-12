@@ -2438,3 +2438,8 @@ input[type="text"]:focus, input[type="number"]:focus, input[type="search"]:focus
 .hw-left > .pane:not(.grow) .pane-body { overflow: visible; }
 .hw p.muted-s, .hw small.muted-s { font-family: var(--body); font-size: 12px; letter-spacing: 0; margin-bottom: 6px; }
 .hw .frm { margin-bottom: 0; }
+.hw-plist li.hw-myrow { align-items: center; }
+.hw-plist li.hw-comborow { display: block; padding: 0 0 6px; border: none; }
+.hw-plist li.hw-comborow:hover { background: none; }
+.hw-combo.my { padding: 2px 0 4px 0; max-height: 280px; }
+.hw-acc .hw-rn { font-weight: 700; }

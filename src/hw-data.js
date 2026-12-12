@@ -76,7 +76,7 @@
   }
 
   const USES = [
-    ['gaming', 'Gaming'], ['office', 'Office & everyday'], ['coding', 'Coding'], ['designing', 'Designing (photo, video, 3D)'], ['multitasker', 'Multitasking'], ['server', 'Server / home lab']
+    ['gaming', 'Gaming'], ['office', 'Office & everyday'], ['coding', 'Coding'], ['designing', 'Designing (photo, video, 3D)'], ['multitasker', 'Multitasking'], ['server', 'Server / home lab'], ['ai', 'AI (run models on your PC)']
   ];
   // how much each part matters for a use, and how much RAM it wants
   const NEED = {
@@ -85,10 +85,59 @@
     coding: { gpu: 0.1, cpu: 0.9, ram: 0.8, ssd: 0.6, ramGb: 32, cpuKind: 'work' },
     designing: { gpu: 0.8, cpu: 0.7, ram: 0.8, ssd: 0.5, ramGb: 64, cpuKind: 'work' },
     multitasker: { gpu: 0.3, cpu: 0.8, ram: 1.0, ssd: 0.5, ramGb: 64, cpuKind: 'work' },
-    server: { gpu: 0.0, cpu: 0.7, ram: 0.9, ssd: 0.9, ramGb: 64, cpuKind: 'work' }
+    server: { gpu: 0.0, cpu: 0.7, ram: 0.9, ssd: 0.9, ramGb: 64, cpuKind: 'work' },
+    // local AI (chat models, image generation): video memory decides what runs at all, then GPU speed and system memory
+    ai: { gpu: 0.9, vram: 1.2, cpu: 0.3, ram: 0.6, ssd: 0.5, ramGb: 64, cpuKind: 'work' }
   };
   const BUDGETS = [5, 10, 25, 50, 75, 100, 150, 200, 300, 400, 500, 750, 1000, 1500, 2000, 3000, 4000, 5000, 7000, 9000];
   // roughly what a graphics card of that speed needs from the power supply (whole PC)
+  // small things that help, for any budget: [name, typical US price, why, shop search words]
+  const COMMON = [
+    ['Thermal paste', 8, 'Fresh paste under the cooler lowers the processor’s temperature by several degrees on an older PC', 'thermal paste Arctic MX-6'],
+    ['Compressed air or an electric duster', 10, 'Dust-free fans and filters keep the PC cool and quiet', 'electric air duster PC'],
+    ['Velcro cable ties', 6, 'Tidy cables let air flow through the case', 'velcro cable ties'],
+    ['Surge protector power strip', 20, 'Protects the PC from power spikes in storms', 'surge protector power strip'],
+    ['Isopropyl alcohol and cotton swabs', 5, 'Cleans old thermal paste, sticky fan blades and dirty contacts safely', 'isopropyl alcohol 99 electronics'],
+    ['Microfibre cloths', 4, 'Clean the screen and glass side panel without scratches', 'microfiber cleaning cloth'],
+    ['Zip ties', 3, 'Bundle loose cables behind the motherboard tray', 'zip ties small']
+  ];
+  const ACCESSORIES = {
+    gaming: [['Cat 6 network cable', 8, 'A cable instead of Wi-Fi gives steadier ping in online games', 'cat6 ethernet cable'],
+      ['DisplayPort 1.4 cable', 12, 'Needed for high refresh rates (144 Hz and up) on most gaming monitors', 'displayport 1.4 cable vesa certified'],
+      ['Large desk mouse pad', 12, 'Room for low-sensitivity aiming', 'xxl desk mouse pad'],
+      ['120 mm case fan', 12, 'More fresh air for the graphics card means higher, steadier clocks', '120mm case fan pwm'],
+      ['Headset stand', 15, 'Keeps the headset safe and the desk tidy', 'headset stand'],
+      ['Wireless controller', 45, 'Many games play better from the couch', 'xbox wireless controller pc'],
+      ['Gaming mouse', 30, 'A light mouse with a good sensor is the cheapest aim upgrade', 'lightweight gaming mouse']],
+    office: [['Ergonomic mouse', 25, 'A vertical or shaped mouse is easier on the wrist all day', 'ergonomic vertical mouse'],
+      ['Wrist rest', 12, 'Less strain when typing a lot', 'keyboard wrist rest'],
+      ['Monitor riser', 20, 'The screen at eye height saves your neck', 'monitor stand riser'],
+      ['USB-C hub', 25, 'More ports for sticks, card readers and screens', 'usb c hub'],
+      ['Webcam with cover', 30, 'Clearer video calls than a laptop camera', '1080p webcam privacy cover'],
+      ['Quiet keyboard', 30, 'Comfortable typing without the noise', 'quiet keyboard']],
+    coding: [['Mechanical keyboard', 50, 'Typing all day is nicer on good switches', 'mechanical keyboard'],
+      ['Monitor arm', 35, 'Turn a screen to portrait for long files', 'monitor arm'],
+      ['External SSD for backups', 60, 'Back up your projects — a lost drive costs more than any upgrade', 'external ssd 1tb'],
+      ['USB-C hub', 25, 'Phones, test devices and sticks all at once', 'usb c hub'],
+      ['Blue light-free desk lamp', 25, 'A screen bar lamp lights the desk without glare', 'monitor light bar']],
+    designing: [['Drawing tablet', 40, 'Much more precise than a mouse for retouching and drawing', 'drawing tablet small'],
+      ['SD card reader', 12, 'Fast import from cameras', 'usb 3 sd card reader'],
+      ['External SSD for projects', 60, 'Fast space for big photo and video files', 'external ssd 1tb'],
+      ['Screen bar lamp', 25, 'Even light without reflections on the screen', 'monitor light bar']],
+    multitasker: [['Second monitor', 100, 'More screen space is the biggest multitasking upgrade', '24 inch monitor ips'],
+      ['Monitor arm', 35, 'Arrange two screens freely', 'dual monitor arm'],
+      ['USB-C hub', 25, 'Everything plugged in at once', 'usb c hub'],
+      ['KVM switch', 30, 'One keyboard and mouse for two computers', 'kvm switch usb']],
+    server: [['UPS (battery backup)', 60, 'Keeps the server running through short power cuts and shuts it down safely', 'ups battery backup 600va'],
+      ['Gigabit network switch', 20, 'More wired ports for the server and devices', 'gigabit network switch 8 port'],
+      ['Cat 6 network cable', 8, 'Wired is faster and steadier than Wi-Fi', 'cat6 ethernet cable'],
+      ['2.5 GbE USB network adapter', 20, 'Faster file transfers to the server', '2.5gbe usb adapter'],
+      ['External drive for backups', 70, 'A server needs a backup somewhere else', 'external hard drive 4tb']],
+    ai: [['External SSD for models', 60, 'AI models are big (5–50 GB each) — keep them on fast storage', 'external ssd 1tb'],
+      ['120 mm case fans', 12, 'AI keeps the graphics card at full load for a long time — more airflow keeps it fast', '120mm case fan pwm'],
+      ['Cat 6 network cable', 8, 'Downloading big models over a cable is faster', 'cat6 ethernet cable']]
+  };
+  const accessories = (use) => [...(ACCESSORIES[use] || []), ...COMMON];
   const psuFor = (score) => score >= 300 ? 1000 : score >= 220 ? 850 : score >= 160 ? 750 : score >= 110 ? 650 : 550;
   // graphics cards and processors from about the last five years (older ones are still in the full list)
   // "last five years": by year when the database knows it, otherwise by the chip's family
@@ -158,5 +207,5 @@
       psu: () => psuPrice(p), cooler: () => coolerPrice(p), case: () => casePrice(p) }[kind]();
   }
 
-  window.HawkzyHWData = { gpuScore, gpuKey, ARCH, guessArch, cpuGame, cpuWork, USES, NEED, BUDGETS, psuFor, recent, PRO_GPU, price, norm, cpuSpec };
+  window.HawkzyHWData = { gpuScore, gpuKey, ARCH, guessArch, cpuGame, cpuWork, USES, NEED, BUDGETS, psuFor, accessories, recent, PRO_GPU, price, norm, cpuSpec };
 })();

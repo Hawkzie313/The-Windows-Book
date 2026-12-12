@@ -15,6 +15,15 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.6.6', date: '2026-12-12', title: 'Hardware in realistic 3D, AI upgrades and small buys', items: [
+      'Hardware 3D view: reflections, soft shadows, spinning fans with real blades, heatsink fins and heat pipes, memory heat spreaders, the graphics card’s name on its shroud, cables and a power supply label',
+      'Water coolers (AIO): pump with a light ring, hoses and the radiator with its fans — on top of the case when it fits, else at the front',
+      'My PC: choose your CPU cooler and power supply from a searchable list (Windows does not report them) — the 3D view, upgrade advice and AI questions use them',
+      'Recommended upgrade: new use “AI (run models on your PC)” — puts video memory first',
+      'Recommended upgrade: checks that your power supply is big enough for a new graphics card, and adds one when it is not',
+      'Recommended upgrade: small buys for every use and budget from $5 — cables, cleaning, comfort and network gear, with a shop search',
+      'Recommended upgrade: picks the set of upgrades that gives the most for your budget'
+    ] },
     { v: '0.6.5', date: '2026-12-12', title: 'New chapter VIII: Hardware', items: [
       'New chapter VIII · Hardware, between Software and Advanced (the chapters after it moved up one number)',
       'My PC: every part Windows reports, in a 3D case you can turn, zoom and open — point at a part for its name and main specs',
@@ -452,7 +461,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV'];
   const api = () => (window.hawkzy && window.hawkzy.about) || {
-    info: async () => ({ version: '0.6.5', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
+    info: async () => ({ version: '0.6.6', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
     installUpdate: async () => ({ error: 'dev' }),
     security: async () => null,
     checkUpdate: async () => ({ state: 'preview' }), open: async () => {}

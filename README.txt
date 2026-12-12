@@ -1,7 +1,7 @@
 THE WINDOWS BOOK
 ================
 Your PC, bound in gold - made by Hawkzy
-TEST VERSION 0.6.5 - New chapter VIII: Hardware
+TEST VERSION 0.6.6 - Hardware in realistic 3D, AI upgrades and small buys
 
 FIRST TIME (one-time setup)
 1. Install Node.js (LTS) from https://nodejs.org
@@ -12,7 +12,7 @@ MAKE ONE INSTALLER (.exe)
 1. Fill in windowsbook.config.json FIRST (PayPal link, update repo) - after building
    it is locked inside the protected app.
 2. Double-click  Build-Installer.bat
-   -> installer\The Windows Book Setup 0.6.5.exe   (this ONE file is all you share)
+   -> installer\The Windows Book Setup 0.6.6.exe   (this ONE file is all you share)
    The installer: choose folder, Desktop + Start menu shortcuts, shows up in
    Windows "Apps" with an uninstaller, no admin needed. People who install it
    do NOT need Node.js - only you need it once, to build.
@@ -113,9 +113,10 @@ SOFTWARE (Menu VII)
 HARDWARE (Menu VIII) - three tabs
 - My PC: every part Windows reports (as in Settings > System) in a 3D case you can turn and zoom.
   Search for your own case - the 3D view uses its real size and side panel. Point at a part for its specs.
-- Recommended upgrade: pick what the PC is for (gaming, office, coding, designing, multitasking, server)
+  Windows does not report the CPU cooler or power supply - choose them from a searchable list.
+- Recommended upgrade: pick what the PC is for (gaming, office, coding, designing, multitasking, server, AI)
   and a budget ($5 - $9000). The book lists the upgrades with the most gain per dollar, free tips first,
-  a personal note - or sends your PC, use and budget to ChatGPT, Claude, Copilot or Grok.
+  small buys (cables, cleaning, comfort) for low budgets, a personal note - or sends your PC, use and budget to ChatGPT, Claude, Copilot or Grok.
 - Dream build: a list for every part, checked to fit together (socket, memory type, case size, power).
 - Parts come from BuildCores OpenDB (CC BY-NC-SA 4.0), downloaded once a month (~16 MB, kept as a
   ~5 MB index in %APPDATA%\the-windows-book\hw-parts). Prices are estimates; "Prices" opens a shop search.
