@@ -2443,3 +2443,16 @@ input[type="text"]:focus, input[type="number"]:focus, input[type="search"]:focus
 .hw-plist li.hw-comborow:hover { background: none; }
 .hw-combo.my { padding: 2px 0 4px 0; max-height: 280px; }
 .hw-acc .hw-rn { font-weight: 700; }
+/* the local AI card */
+.ai-localadd .ai-mono { font-size: 22px; }
+.ai-localform { cursor: default; }
+.ai-localform .ai-lf { margin: 6px 0 4px; }
+.ai-localform input { width: 100%; }
+.ai-l-exe { font-family: var(--body); font-size: 12px; letter-spacing: 0; text-transform: none; color: var(--text); overflow-wrap: anywhere; }
+.ai-l-presets .chip { font-size: 9px; padding: 2px 7px; }
+.ai-wait .gold-btn { margin-top: 10px; }
+/* My PC: monitors, keyboard and mouse; fan counts */
+.hw-perpane { flex: none; max-height: 40%; }
+.hw-perpane .pane-body { overflow: auto; }
+.hw-fanq { flex: none; width: 54px; padding: 3px 4px; font-size: 12.5px; }
+.hw-plist li.hw-myrow .hw-n { flex: 1; min-width: 0; }

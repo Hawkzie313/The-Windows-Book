@@ -1,4 +1,4 @@
-THE WINDOWS BOOK - SECURITY & FAIR PLAY            (version 0.6.6)  
+THE WINDOWS BOOK - SECURITY & FAIR PLAY            (version 0.6.7)  
 ==========================================
 
 HOW IT IS PROTECTED
@@ -98,6 +98,8 @@ REMOTE & COUCH GAMING (chapter X)
 HARDWARE (chapter VIII)
 - Reads your parts from Windows (the same as PC Monitor). Nothing about your PC is sent anywhere,
   unless you press an "Ask ..." button - then your parts list is typed into that AI's window for you.
+- Windows tells the chapter which screens are plugged in (their model code and current mode) - read on
+  this PC only.
 - Once a month it downloads the public parts database from codeload.github.com (BuildCores OpenDB,
   https only, max 150 MB), reads only the part files' text and keeps a small index in hw-parts\.
   Nothing from the download is run or written as a file of its own.
@@ -114,7 +116,12 @@ AI (chapter XI)
 - Files you download from them are saved in Downloads\The Windows Book AI.
   From the chapter, only pictures, sound, video and documents open with a
   click; anything else is only shown in its folder.
-- "Sign out of all four" closes their windows and deletes that profile.
+- "Sign out of all" closes their windows and deletes that profile.
+- Your own local AI (the sixth, only if you add it): its page may only be on this PC or
+  your home network (localhost, 127.0.0.1, 192.168.x.x, 10.x, 172.16-31.x, .local/.lan names) -
+  http is allowed there and nowhere else. It is saved in local-ai.json; the book only shows that
+  page and never talks to it itself. A program you choose for it (.exe or shortcut) starts only
+  when you press Start.
 
 SCREEN RECORDER (Handy Tools)
 - Records only after you press its button or its key (Scroll Lock, or

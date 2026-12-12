@@ -153,6 +153,56 @@ export function createViewer(host) {
     return g;
   }
 
+  // a perforated metal sheet: dots you can see through
+  function meshTex(white, rx, ry) {
+    return tex(256, 256, (ctx, w, h) => { ctx.fillStyle = white ? '#e4e4e8' : '#141418'; ctx.fillRect(0, 0, w, h); ctx.globalCompositeOperation = 'destination-out';
+      for (let yy = 0; yy < 8; yy++) for (let xx = 0; xx < 9; xx++) { ctx.beginPath(); ctx.arc(16 + xx * 32 - (yy % 2) * 16, 16 + yy * 32, 11, 0, Math.PI * 2); ctx.fill(); } }, [rx, ry]);
+  }
+  function meshPlane(w, h, white, cell = 13) {
+    const m = new THREE.MeshStandardMaterial({ map: meshTex(white, w / (cell * 2), h / (cell * 2)), transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.55, metalness: 0.5 }); mats.push(m);
+    return new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
+  }
+  // a flat panel with openings (rectangles and circles), t thick, in its own u/v plane
+  function panel(w, h, t, holes, m) {
+    const sh = new THREE.Shape(); sh.moveTo(-w / 2, -h / 2); sh.lineTo(w / 2, -h / 2); sh.lineTo(w / 2, h / 2); sh.lineTo(-w / 2, h / 2); sh.lineTo(-w / 2, -h / 2);
+    for (const o of holes) {
+      const p = new THREE.Path();
+      if (o.r) p.absarc(o.u, o.v, o.r, 0, Math.PI * 2, true);
+      else { p.moveTo(o.u0, o.v0); p.lineTo(o.u0, o.v1); p.lineTo(o.u1, o.v1); p.lineTo(o.u1, o.v0); p.lineTo(o.u0, o.v0); }
+      sh.holes.push(p);
+    }
+    return shade(new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: t, bevelEnabled: false, curveSegments: 48 }), m));
+  }
+  // the ports on the back of the motherboard (I/O shield), drawn for this board
+  function ioTex(boardName, w, h) {
+    const nm = String(boardName || '');
+    const wifi = /wi-?fi|ax|be\b|wireless/i.test(nm), old = /\b(H[1-3]\d0|B[1-3]\d0|Z[1-3]\d0|X[1-3]\d0|A320|B350|X370)\b/i.test(nm);
+    return tex(256, Math.round(256 * h / w), (ctx, cw, ch) => {
+      ctx.fillStyle = '#2b2d33'; ctx.fillRect(0, 0, cw, ch);
+      ctx.strokeStyle = '#4a4d55'; ctx.lineWidth = 3; ctx.strokeRect(4, 4, cw - 8, ch - 8);
+      let y = 16;
+      const port = (pw, ph, fill, inner, n = 1, gap = 6) => {
+        for (let i = 0; i < n; i++) {
+          const x = (cw - pw) / 2;
+          ctx.fillStyle = '#0c0c0e'; ctx.fillRect(x - 3, y - 3, pw + 6, ph + 6);
+          ctx.fillStyle = fill; ctx.fillRect(x, y, pw, ph);
+          if (inner) { ctx.fillStyle = inner; ctx.fillRect(x + pw * 0.15, y + ph * 0.3, pw * 0.7, ph * 0.4); }
+          y += ph + gap;
+        }
+        y += 8;
+      };
+      const round = (colors) => { const r = 13; colors.forEach((c, i) => { const x = cw / 2 + (i % 2 ? 22 : -22), yy = y + Math.floor(i / 2) * 34 + r; ctx.fillStyle = '#0c0c0e'; ctx.beginPath(); ctx.arc(x, yy, r + 3, 0, 7); ctx.fill(); ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, yy, r, 0, 7); ctx.fill(); ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(x, yy, 5, 0, 7); ctx.fill(); }); y += Math.ceil(colors.length / 2) * 34 + 10; };
+      if (wifi) { ctx.fillStyle = '#c9a23a'; [cw / 2 - 30, cw / 2 + 30].forEach((x) => { ctx.beginPath(); ctx.arc(x, y + 14, 12, 0, 7); ctx.fill(); }); y += 40; }
+      ctx.fillStyle = '#9a1b22'; ctx.fillRect(cw / 2 - 40, y, 80, 18); ctx.fillStyle = '#e8e2d2'; ctx.font = '700 12px Arial'; ctx.textAlign = 'center'; ctx.fillText('BIOS', cw / 2, y + 13); y += 30;
+      if (old) port(110, 34, '#5b3a8a', '#1a1a1a');                     // PS/2
+      port(150, 26, '#d8dbe0', null, 1); port(120, 22, '#d8dbe0', null, 1); // DisplayPort, HDMI
+      port(100, 34, '#c8ccd4', '#1d4fa8', 2, 8);                          // USB-A (blue: USB 3)
+      port(70, 22, '#c8ccd4', '#111', 2, 10);                             // USB-C
+      port(100, 34, '#c8ccd4', '#a81d2a', 2, 8);                          // USB-A (red: fast)
+      port(96, 70, '#c8ccd4', '#2a2a2a');                                 // network (LAN)
+      round(['#3f9b4a', '#4a7fd6', '#d86fa0', '#e0a020', '#222', '#999']);   // audio
+    });
+  }
   // every part is a group with { id, title, lines } — hovering shows those
   const part = (id, title, lines) => { const g = new THREE.Group(); g.userData = { id, title, lines: (lines || []).filter(Boolean) }; parts.push(g); root.add(g); return g; };
 
@@ -190,27 +240,21 @@ export function createViewer(host) {
     /* ---- the case ---- */
     const cs = part('case', c.name || 'Your case', [c.type, c.panel ? `Side panel: ${c.panel}` : '', Array.isArray(c.dim) ? `${c.dim.join(' × ')} mm` : '', c.volume ? `${Math.round(c.volume)} litres` : '', c.color ? `Colour: ${c.color}` : '', c.note]);
     const t = 5, rr = 6;
-    cs.add(rbox(t, H, W, 2, shell, -D / 2 + t / 2, 0, 0));                 // back
-    cs.add(rbox(D, t, W, rr, shell, 0, H / 2 - t / 2, 0));                 // top
     cs.add(rbox(D, t, W, rr, shell, 0, -H / 2 + t / 2, 0));                // bottom
     cs.add(box(D - 2, H - 2, 3, inner, 0, 0, -W / 2 + 1.5));               // motherboard tray / far side
     cs.add(rbox(D, H, 4, rr, shell, 0, 0, -W / 2 - 2));                    // far side panel
     // front: mesh (holes you can see through) or solid
     const meshFront = /mesh|airflow|flow/i.test((c.name || '') + ' ' + (c.front || '')) || !c.name;
     if (meshFront) {
-      const mt = tex(256, 256, (ctx, w, h) => { ctx.fillStyle = white ? '#e4e4e8' : '#141418'; ctx.fillRect(0, 0, w, h); ctx.globalCompositeOperation = 'destination-out';
-        for (let yy = 0; yy < 8; yy++) for (let xx = 0; xx < 8; xx++) { ctx.beginPath(); ctx.arc(16 + xx * 32 + (yy % 2) * 16, 16 + yy * 32, 11, 0, Math.PI * 2); ctx.fill(); } }, [W / 26, H / 26]);
+      const mt = meshTex(white, W / 26, H / 26);
       const fm = new THREE.MeshStandardMaterial({ map: mt, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.6, metalness: 0.4 }); mats.push(fm);
       const fp = new THREE.Mesh(new THREE.PlaneGeometry(W - 10, H - 10), fm); fp.rotation.y = Math.PI / 2; fp.position.set(D / 2 - 1, 0, 0); cs.add(fp);
       // the frame around the mesh
       cs.add(rbox(8, H, 8, 2, shell, D / 2 - 2, 0, W / 2 - 4)); cs.add(rbox(8, H, 8, 2, shell, D / 2 - 2, 0, -W / 2 + 4));
     } else cs.add(rbox(6, H, W, rr, shell, D / 2 - 3, 0, 0));
-    // rear: the I/O opening and expansion slot covers
-    const io = box(2, 160, 46, plastic(0x0c0c0e), -D / 2 - 0.5, H / 2 - 24 - 80, -W / 2 + 40); cs.add(io);
-    for (let i = 0; i < 7; i++) cs.add(box(2, 14, 30, metal(white ? 0xcfd0d4 : 0x2a2a30, 0.4), -D / 2 - 0.6, H / 2 - 24 - 170 - i * 20.3, -W / 2 + 40));
-    // a power button and USB ports on top at the front
-    cs.add(cyl(7, 3, metal(GOLD, 0.3), D / 2 - 40, H / 2 + 1, W / 2 - 40, 'y'));
-    cs.add(box(12, 1, 5, plastic(0x0a0a0c), D / 2 - 65, H / 2 + 0.6, W / 2 - 40)); cs.add(box(12, 1, 5, plastic(0x0a0a0c), D / 2 - 85, H / 2 + 0.6, W / 2 - 40));
+    // a power button and USB ports on top at the front, on the far side (clear of the top vents)
+    cs.add(cyl(7, 3, metal(GOLD, 0.3), D / 2 - 30, H / 2 + 1, -W / 2 + 26, 'y'));
+    cs.add(box(5, 1, 12, plastic(0x0a0a0c), D / 2 - 50, H / 2 + 0.6, -W / 2 + 26)); cs.add(box(5, 1, 12, plastic(0x0a0a0c), D / 2 - 62, H / 2 + 0.6, -W / 2 + 26));
     // feet
     [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(([a, b]) => cs.add(rbox(46, 12, 22, 4, plastic(0x0c0c0e, 0.9), a * (D / 2 - 40), -H / 2 - 6, b * (W / 2 - 26))));
     // the side panel: glass you can see through, or solid (then it starts opened)
@@ -247,8 +291,13 @@ export function createViewer(host) {
     const pcbM = mat(0xffffff, { map: pcbTex, roughness: 0.55, metalness: 0.15 });
     bp.add(box(bw, bh, 2, pcbM, bcx, bcy, zb));
     const vrm = metal(white ? 0xd8d8dc : 0x2d2f36, 0.45);
-    bp.add(rbox(30, Math.min(160, bh * 0.5), 34, 4, metal(white ? 0xe4e4e8 : 0x26272d, 0.4), bx0 + 15, by1 - Math.min(160, bh * 0.5) / 2, zb + 17));   // I/O cover
-    const sock = { x: bx0 + bw * 0.5, y: by1 - Math.min(90, bh * 0.35) };
+    const ioH = Math.min(160, bh * 0.5);
+    bp.add(rbox(30, ioH, 34, 4, metal(white ? 0xe4e4e8 : 0x26272d, 0.4), bx0 + 15, by1 - ioH / 2, zb + 17));   // I/O cover
+    const brand = label(short(String(b.name || '').replace(/^(ASUSTeK|ASUS|MSI|Micro-Star|Gigabyte|ASRock|Biostar)\s*/i, '').split(/\s+/).slice(0, 2).join(' ') || 'MOTHERBOARD', 22).toUpperCase(), ioH * 0.9, 18, { color: '#e8d6a0', align: 'center' });
+    brand.rotation.z = Math.PI / 2; brand.position.set(bx0 + 15, by1 - ioH / 2, zb + 34.3); bp.add(brand);
+    const sock = { x: bx0 + bw * 0.5, y: by1 - Math.min(75, bh * 0.42) };
+    const ramCy = by1 - 8 - 66.5;                                  // memory slots: from 8 mm under the top edge, 133 mm long
+    const slotY = by1 - Math.min(165, bh - 10);                    // the first PCIe slot, under the memory
     // power-stage heatsinks around the socket, with grooves
     const groove = tex(128, 128, (ctx, w, h) => { ctx.fillStyle = '#9da2ab'; ctx.fillRect(0, 0, w, h); ctx.fillStyle = '#5a5e66'; for (let i = 0; i < 8; i++) ctx.fillRect(0, i * 16 + 10, w, 4); }, [1, 3]);
     bp.add(rbox(90, 24, 20, 3, mat(white ? 0xe0e0e4 : 0x3a3c44, { metalness: 0.85, roughness: 0.4, map: groove }), sock.x - 10, sock.y + 50, zb + 11));
@@ -258,8 +307,7 @@ export function createViewer(host) {
     // memory slots, PCIe slots, connectors
     const ramX0 = Math.min(bx0 + bw - 40, sock.x + 80);
     const nSlots = Math.max(2, Math.min(4, (model.ram && model.ram.slots) || 4));
-    for (let i = 0; i < nSlots; i++) bp.add(box(6, 140, 6, plastic(0x0e0e10), ramX0 + i * 9, sock.y - 15, zb + 4));
-    const slotY = by1 - Math.min(165, bh * 0.55);
+    for (let i = 0; i < nSlots; i++) bp.add(box(6, 140, 6, plastic(0x0e0e10), ramX0 + i * 9, ramCy, zb + 4));
     for (let i = 0; i < (bh > 250 ? 3 : bh > 200 ? 2 : 1); i++) {
       const y = slotY - i * 40 - (i ? 20 : 0);
       bp.add(box(i ? 60 : 89, 7, 9, i ? plastic(0x0e0e10) : metal(0xb8bcc4, 0.3), bx0 + (i ? 36 : 50), y, zb + 5.5));
@@ -276,7 +324,7 @@ export function createViewer(host) {
     cpuP.add(rbox(40, 40, 4, 2, metal(0xc9ccd2, 0.22), sock.x, sock.y, zb + 6));
     const co = model.cooler || {};
     const cp = part('cooler', co.name || 'CPU cooler', co.lines || ['The model is not reported to Windows']);
-    let aioFront = false;
+    let aioFront = false, rad = null, frontRad = null;
     if (co.aio) {
       // pump block on the processor
       cp.add(cyl(33, 26, metal(0x1c1c22, 0.35), sock.x, sock.y, zb + 21, 'z', 48));
@@ -289,24 +337,28 @@ export function createViewer(host) {
       const rl = nf * fanW + 34;
       const finTex = tex(64, 64, (ctx, w, h) => { ctx.fillStyle = '#26272c'; ctx.fillRect(0, 0, w, h); ctx.fillStyle = '#4a4c54'; for (let i = 0; i < 8; i++) ctx.fillRect(i * 8, 0, 3, h); }, [rl / 6, 4]);
       const coreM = mat(0xffffff, { map: finTex, roughness: 0.6, metalness: 0.6 });
-      const top = rl <= D - 50 && H > 380;
+      const top = rl <= D - 66 && H > 380;     // room for a front fan and a rear fan beside it
       aioFront = !top;
       let tubeEnd;
       if (top) {
-        const ry = H / 2 - t - 16, rz = Math.min(W / 2 - fanW / 2 - 8, -W / 2 + 50 + fanW / 2);
+        const ry = H / 2 - t - 16, rz = Math.max(-W / 2 + fanW / 2 + 30, W / 2 - t - fanW / 2 - 10);
+        rad = { x0: -rl / 2, x1: rl / 2, z0: rz - fanW / 2, z1: rz + fanW / 2 };
         cp.add(box(rl - 34, 27, fanW - 4, coreM, 0, ry, rz));
         cp.add(rbox(17, 32, fanW, 3, metal(0x1c1c22, 0.4), -rl / 2 + 8, ry, rz)); cp.add(rbox(17, 32, fanW, 3, metal(0x1c1c22, 0.4), rl / 2 - 8, ry, rz));
         for (let i = 0; i < nf; i++) cp.add(fan(fanW / 2, -rl / 2 + 17 + fanW / 2 + i * fanW, ry - 26.5, rz, 'y', true));
-        tubeEnd = [-rl / 2 + 8, ry - 10, rz + fanW / 2 - 18];
+        // hoses go up into the front end tank, past the end of the fans
+        tubeEnd = (o) => [[rl / 2 - 8, ry - 60, rz + o * 1.5], [rl / 2 - 8, ry - 17, rz + o * 1.5]];
       } else {
         const rx = D / 2 - t - 40, rh = Math.min(rl, H - 40);
         cp.add(box(27, rh - 34, fanW - 4, coreM, rx, 0, 0));
         cp.add(rbox(32, 17, fanW, 3, metal(0x1c1c22, 0.4), rx, rh / 2 - 8, 0)); cp.add(rbox(32, 17, fanW, 3, metal(0x1c1c22, 0.4), rx, -rh / 2 + 8, 0));
         for (let i = 0; i < nf; i++) cp.add(fan(fanW / 2, rx - 26.5, rh / 2 - 17 - fanW / 2 - i * fanW, 0, 'x', true));
-        tubeEnd = [rx - 10, rh / 2 - 8, fanW / 2 - 18];
+        frontRad = { y0: -rh / 2, y1: rh / 2, w: fanW };
+        tubeEnd = (o) => [[rx - 60, rh / 2 - 8, o * 1.5], [rx - 17, rh / 2 - 8, o * 1.5]];
       }
       const hose = plastic(0x101014, 0.75);
-      [-8, 8].forEach((o, i) => cp.add(tube([[sock.x + 30, sock.y + o, zb + 24], [sock.x + 60, sock.y + o + 20, zb + 45 + i * 8], [(sock.x + tubeEnd[0]) / 2, (sock.y + tubeEnd[1]) / 2 + 30, zb + 60 + i * 10], [tubeEnd[0], tubeEnd[1] + o * 0.5, tubeEnd[2] - i * 14]], 5.5, hose)));
+      // out of the pump, towards the glass (clear of the memory), then over to the radiator
+      [-9, 9].forEach((o) => { const [p1, p2] = tubeEnd(o); cp.add(tube([[sock.x + 31, sock.y + o, zb + 24], [sock.x + 44, sock.y + o, zb + 64], [(sock.x + p1[0]) / 2, (sock.y + p1[1]) / 2 + 20, (zb + 70 + p1[2]) / 2], p1, p2], 5.5, hose)); });
     } else {
       // tower: copper base, nickel heat pipes, two fin stacks, a black top cap and a fan in front
       const h = Math.min(co.h || 158, W - 50);
@@ -338,21 +390,22 @@ export function createViewer(host) {
       const order = nSlots <= 2 ? [0, 1] : [1, 3, 0, 2];
       for (let i = 0; i < n; i++) {
         const sx = ramX0 + order[i] * 9;
-        rp.add(box(1.2, 133, 31, plastic(0x0f3a24, 0.6), sx, sock.y - 15, zb + 20));
-        rp.add(rbox(7, 135, 40, 1.5, metal(white ? 0xe8e8ec : 0x2a2b31, 0.35), sx, sock.y - 15, zb + 26));
-        rp.add(rbox(7.4, 132, 5, 2, light(i % 2 ? VIOLET : GOLD, 1.3), sx, sock.y - 15, zb + 47));
+        rp.add(box(1.2, 133, 31, plastic(0x0f3a24, 0.6), sx, ramCy, zb + 20));
+        rp.add(rbox(7, 135, 40, 1.5, metal(white ? 0xe8e8ec : 0x2a2b31, 0.35), sx, ramCy, zb + 26));
+        rp.add(rbox(7.4, 132, 5, 2, light(i % 2 ? VIOLET : GOLD, 1.3), sx, ramCy, zb + 47));
         const lb = label(short(ram.name || 'MEMORY', 24).toUpperCase(), 110, 16, { color: '#d9d2c0' });
-        lb.rotation.y = Math.PI / 2; lb.position.set(sx + 3.6, sock.y - 15, zb + 28); rp.add(lb);
+        lb.rotation.y = Math.PI / 2; lb.position.set(sx + 3.6, ramCy, zb + 28); rp.add(lb);
       }
     }
 
     /* ---- graphics card: shroud with the card's name, backplate, fans underneath, power cable ---- */
     const g = model.gpu;
-    let gpuTop = null;
+    let gpuTop = null, gpuLow = slotY - 60;
     if (g) {
       const L = Math.min(D - 40, g.length || 280), th = Math.max(36, Math.min(80, (g.slots || 2.5) * 20)), hz = 128;
       const gp = part('gpu', g.name || 'Graphics card', g.lines);
       const gx0 = -D / 2 + 8, gcx = gx0 + L / 2, gcy = slotY - 4 - th / 2, gcz = zb + 6 + hz / 2;
+      gpuLow = gcy - th / 2 - 14;
       gp.add(rbox(L, th - 6, hz, 5, mat(0x24252b, { metalness: 0.6, roughness: 0.38 }), gcx, gcy - 3, gcz));                 // shroud
       gp.add(rbox(L - 4, 3, hz - 2, 1.5, metal(0x32343b, 0.32), gcx, slotY - 4.5, gcz));                                     // backplate
       gp.add(box(L * 0.8, 2, 2, light(GOLD, 1.5), gcx + L * 0.05, gcy + th / 2 - 10, zb + 6 + hz + 0.6));                    // light strip on the edge
@@ -367,12 +420,16 @@ export function createViewer(host) {
     }
 
     /* ---- drives ---- */
-    (model.drives || []).slice(0, 6).forEach((d, i) => {
+    let m2 = 0;
+    (model.drives || []).slice(0, 8).forEach((d, i) => {
       const dp = part('drive-' + i, d.name || 'Drive', d.lines);
       if (d.kind === 'nvme') {
-        const y = by1 - bh * 0.62 - i * 34;
-        dp.add(rbox(80, 22, 6, 1.5, metal(white ? 0xe0e0e4 : 0x2f3138, 0.35, { map: groove }), bx0 + bw * 0.42 + (i % 2) * 22, y, zb + 5));
-        dp.add(box(40, 1, 1, light(GOLD, 0.8), bx0 + bw * 0.42 + (i % 2) * 22, y + 6, zb + 8.2));
+        const k = m2++;
+        const y = k === 0 ? (slotY + ramCy - 66.5) / 2 : Math.max(by1 - bh + 16, gpuLow - 22 - (k - 1) * 30);
+        const x = bx0 + bw * 0.45;
+        dp.add(rbox(80, 20, 6, 1.5, metal(white ? 0xe0e0e4 : 0x2f3138, 0.35, { map: groove }), x, y, zb + 5));
+        dp.add(box(40, 1, 1, light(GOLD, 0.8), x, y + 6, zb + 8.2));
+        const nl = label(short(d.name, 26), 70, 9, { color: '#e8e2d2' }); nl.position.set(x, y - 3, zb + 8.3); dp.add(nl);
       } else if (d.kind === 'hdd') dp.add(rbox(147, 26, 101, 3, metal(0x9a9ea6, 0.4), D / 2 - 95, -H / 2 + 22 + (i % 3) * 30, -W / 2 + 70));
       else {
         dp.add(rbox(100, 7, 70, 2, metal(0x2d2f36, 0.4), D / 2 - 80, -H / 2 + 112 + (i % 3) * 10, W / 2 - 55));
@@ -400,16 +457,64 @@ export function createViewer(host) {
     const sleeve = mat(0x101014, { roughness: 0.85 }), sleeveG = mat(0x2a2414, { roughness: 0.8, metalness: 0.3 });
     pp.add(tube([[p24.x + 22, p24.y - 26, zb - 6], [p24.x + 24, p24.y, zb + 6], [p24.x + 14, p24.y + 6, zb + 18], [p24.x + 2, p24.y, zb + 15]], 7, sleeve));
     pp.add(tube([[bx0 + 12, by1 + 8, zb - 6], [bx0 + 20, by1 + 10, zb + 8], [bx0 + 30, by1 - 2, zb + 12]], 4.5, sleeveG));
-    if (gpuTop && H > 300) pp.add(tube([[gpuTop[0] + 20, shroudY + 2, gpuTop[2] - 10], [gpuTop[0] + 14, (shroudY + gpuTop[1]) / 2, gpuTop[2] + 8], [gpuTop[0], gpuTop[1] - 4, gpuTop[2] + 2]], 4.5, sleeveG));
-
-    /* ---- case fans ---- */
-    const fc = model.fans != null ? model.fans : (H > 380 ? 3 : 2);
-    if (fc) {
-      const fp = part('fans', 'Case fans', [`${fc} fan${fc === 1 ? '' : 's'}`, 'Front: cool air in · back: warm air out']);
-      const front = aioFront ? 0 : Math.max(0, Math.min(3, fc - 1)), r = Math.min(60, (H - 160) / 6.5);
-      for (let i = 0; i < front; i++) fp.add(fan(r, D / 2 - t - 16, H / 2 - 30 - r - i * (r * 2 + 6), 0, 'x', true));
-      fp.add(fan(Math.min(60, r), -D / 2 + t + 16, sock.y, -W / 2 + 85, 'x', true));
+    if (gpuTop && H > 300) {
+      // from a rubber grommet in the shroud straight up to the plug on the card's edge
+      const gz = Math.min(gpuTop[2] - 6, W / 2 - 24), gxx = gpuTop[0];
+      cs.add(rbox(34, 3, 16, 2, plastic(0x050506, 0.9), gxx, shroudY + 1.2, gz));
+      pp.add(tube([[gxx, shroudY - 6, gz], [gxx, shroudY + 12, gz], [gxx, (shroudY + gpuTop[1]) / 2, gz + 6], [gxx, gpuTop[1] - 14, gpuTop[2] + 6], [gxx, gpuTop[1] - 5, gpuTop[2] + 1]], 4.5, sleeveG));
     }
+
+    /* ---- case fans: what you picked (front / top / rear), or a usual set ---- */
+    const F = model.fans && typeof model.fans === 'object' ? model.fans : null;
+    const spec = (k, size, q) => { const f = F && F[k]; return f ? { size: f.size || size, q: f.q != null ? f.q : q, name: f.name || '' } : { size, q, name: '' }; };
+    const fr = spec('front', H > 380 ? 120 : 92, H > 380 ? 3 : 2), tp = spec('top', 120, 0), rr2 = spec('rear', H > 380 ? 120 : 92, 1);
+    const fanLines = [];
+    const fp = part('fans', 'Case fans', fanLines);
+    const placed = { front: 0, top: 0, rear: 0 };
+    // front: as many as fit, from the top down (a front radiator takes the place)
+    if (!aioFront && fr.q > 0) {
+      const sz = Math.min(fr.size, H - 60, W - 16), r = sz / 2, n = Math.max(1, Math.min(fr.q, Math.floor((H - 34) / (sz + 6))));
+      const span = n * sz + (n - 1) * 6, y0 = Math.min(H / 2 - 30 - r, span / 2 - r + 10);
+      for (let i = 0; i < n; i++) fp.add(fan(r, D / 2 - t - 16, y0 - i * (sz + 6), 0, 'x', true));
+      placed.front = n; fanLines.push(`Front: ${n} × ${sz} mm${fr.name ? ' · ' + short(fr.name, 30) : ''} — cool air in`);
+    }
+    // top: in a row towards the glass, unless the radiator is up there
+    let topVent = rad ? { ...rad } : null;
+    if (!rad && tp.q > 0) {
+      const sz = Math.min(tp.size, W - 70), r = sz / 2, n = Math.max(1, Math.min(tp.q, Math.floor((D - 90) / (sz + 4))));
+      const z = Math.max(-W / 2 + r + 30, W / 2 - t - r - 10), x0 = -((n * (sz + 4)) - 4) / 2 + r;
+      for (let i = 0; i < n; i++) fp.add(fan(r, x0 + i * (sz + 4), H / 2 - t - 14, z, 'y', true));
+      topVent = { x0: x0 - r, x1: x0 + (n - 1) * (sz + 4) + r, z0: z - r, z1: z + r };
+      placed.top = n; fanLines.push(`Top: ${n} × ${sz} mm${tp.name ? ' · ' + short(tp.name, 30) : ''} — warm air out`);
+    }
+    if (rad) fanLines.push('Top: the radiator’s fans');
+    // rear: beside the motherboard's ports, towards the glass, behind an opening in the back
+    let rearFan = null;
+    if (rr2.q > 0) {
+      const sz = Math.min(rr2.size, 140, H / 2), r = sz / 2;
+      const z = Math.min(zb + 48 + r, W / 2 - r - 8), y = by1 - r - 6;
+      fp.add(fan(r, -D / 2 + t + 14, y, z, 'x', true));
+      rearFan = { y, z, r }; placed.rear = 1; fanLines.push(`Rear: 1 × ${sz} mm${rr2.name ? ' · ' + short(rr2.name, 30) : ''} — warm air out`);
+    }
+    if (!placed.front && !placed.top && !placed.rear && !rad && !aioFront) fanLines.push('No case fans');
+    if (aioFront) fanLines.push('Front: the radiator’s fans');
+
+    /* ---- the back and the top, with openings where air and cables go ---- */
+    const ioZ0 = zb - 3, ioZ1 = zb + 41;
+    const backHoles = [{ u0: ioZ0, u1: ioZ1, v0: by1 - ioH, v1: by1 }];
+    if (rearFan) backHoles.push({ u: rearFan.z, v: rearFan.y, r: rearFan.r - 3 });
+    const back = panel(W, H, t, backHoles, shell); back.rotation.y = -Math.PI / 2; back.position.set(-D / 2 + t, 0, 0); cs.add(back);
+    if (rearFan) { const g = meshPlane(rearFan.r * 2, rearFan.r * 2, white, 16); g.rotation.y = Math.PI / 2; g.position.set(-D / 2 + t / 2, rearFan.y, rearFan.z); cs.add(g); }
+    // the motherboard's ports, seen from the back
+    const shieldM = new THREE.MeshStandardMaterial({ map: ioTex(b.name, ioZ1 - ioZ0, ioH), roughness: 0.5, metalness: 0.6 }); mats.push(shieldM);
+    const shield = new THREE.Mesh(new THREE.PlaneGeometry(ioZ1 - ioZ0, ioH), shieldM); shield.rotation.y = -Math.PI / 2; shield.position.set(-D / 2 + t * 0.6, by1 - ioH / 2, (ioZ0 + ioZ1) / 2); bp.add(shield);
+    if (/wi-?fi|wireless/i.test(b.name || '')) [-10, 10].forEach((o) => bp.add(cyl(3, 7, metal(GOLD, 0.3), -D / 2 - 3, by1 - 14, (ioZ0 + ioZ1) / 2 + o, 'x')));
+    // expansion slot covers
+    for (let i = 0; i < 7; i++) cs.add(box(2, 14, 30, metal(white ? 0xcfd0d4 : 0x2a2a30, 0.4), -D / 2 - 0.6, slotY - 8 - i * 20.3, zb + 18));
+    // top: a vent over the radiator or top fans
+    const topHoles = topVent ? [{ u0: topVent.x0 + 4, u1: topVent.x1 - 4, v0: topVent.z0 + 4, v1: Math.min(topVent.z1 - 4, W / 2 - 10) }] : [];
+    const topP = panel(D, W, t, topHoles, shell); topP.rotation.x = Math.PI / 2; topP.position.set(0, H / 2, 0); cs.add(topP);
+    if (topVent) { const g = meshPlane(topVent.x1 - topVent.x0, topVent.z1 - topVent.z0, white, 22); g.rotation.x = -Math.PI / 2; g.position.set((topVent.x0 + topVent.x1) / 2, H / 2 - t / 2, (topVent.z0 + topVent.z1) / 2); cs.add(g); }
 
     // lights follow the case size
     key.position.set(D * 0.5, H * 1.4, W * 2.6); key.target.position.set(0, 0, 0);

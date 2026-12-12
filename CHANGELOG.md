@@ -2,6 +2,21 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 0.6.7 — Your fans, monitors, other parts and your own local AI
+
+*2026-12-12*
+
+- AI: add a sixth AI of your own — a local AI on your PC or home network (Open WebUI, LM Studio, Jan, ComfyUI…): its address shows it in the book, its program starts with Start
+- My PC: the case is now chosen in the parts list, like the cooler and power supply
+- My PC: front, top and rear case fans — search the fan you have (120, 140, 200 mm…) and how many; the 3D view uses their real size
+- My PC: “Other parts” — add anything from the parts database (headset, webcam, chair, an extra drive…) or just type it
+- My PC: new box for monitors, keyboard and mouse — the screens Windows sees are matched to their exact model
+- 3D: the rear fan sits beside the motherboard’s ports behind its own opening with a grille, and the top has a mesh vent over the radiator or top fans
+- 3D: a detailed I/O shield with your motherboard’s ports (USB, USB-C, network, audio, video, Wi-Fi antennas)
+- 3D: the radiator moved towards the glass; its hoses go to the front end and no longer pass through the fans
+- 3D: the graphics card’s power cable comes up through a grommet in the shroud; memory and the first NVMe drive no longer overlap the graphics card (the board is the real ATX size, 305 × 244 mm)
+- Parts database: adds case fans, monitors, keyboards, mice and other parts (downloaded again once for this update)
+
 ## 0.6.6 — Hardware in realistic 3D, AI upgrades and small buys
 
 *2026-12-12*

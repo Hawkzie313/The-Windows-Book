@@ -21,7 +21,8 @@
     ram: [{ slot: 'DIMM 1', size: 8589934592, type: 'DDR4', mhz: 3200, maker: 'Corsair' }, { slot: 'DIMM 2', size: 8589934592, type: 'DDR4', mhz: 3200, maker: 'Corsair' }],
     gpus: [{ model: 'NVIDIA GeForce RTX 3060', vram: 12288, vendor: 'NVIDIA' }], board: { maker: 'ASUSTeK COMPUTER INC.', model: 'TUF GAMING B550-PLUS' },
     disks: [{ name: 'Samsung SSD 970 EVO Plus 1TB', type: 'SSD', iface: 'NVMe', size: 1000204886016 }, { name: 'ST2000DM008-2FR102', type: 'HD', iface: 'SATA', size: 2000398934016 }],
-    mem: { total: 17179869184 }, psu: {}, cpuTemp: 62
+    mem: { total: 17179869184 }, psu: {}, cpuTemp: 62,
+    monitors: [{ name: 'LC34G55T', maker: 'SAM', mode: { w: 3440, h: 1440, hz: 165, primary: true } }, { name: 'LC27G5xT', maker: 'SAM', mode: { w: 2560, h: 1440, hz: 144, primary: false } }]
   };
   const api = () => (window.hawkzy && window.hawkzy.hw) || {
     demo: true,
@@ -40,6 +41,26 @@
     pick: load('twb-hw-mypick', {}), my: '', myQ: ''     // parts Windows can't see (cooler, power supply), chosen by you
   };
   if (!TABS.some(([k]) => k === S.tab)) S.tab = 'pc';
+  // the case used to have its own search box: it is a pick in the parts list now
+  if (S.myCase && !S.pick.case) { S.pick.case = S.myCase; save('twb-hw-mypick', S.pick); }
+  S.pick.fanQ = S.pick.fanQ || {};
+  S.pick.monitors = Array.isArray(S.pick.monitors) ? S.pick.monitors : [];
+  S.pick.other = Array.isArray(S.pick.other) ? S.pick.other : [];
+  // what each pick in the list searches
+  const FANS = [['fanFront', 'front', 'Front fans', 3], ['fanTop', 'top', 'Top fans', 0], ['fanRear', 'rear', 'Rear fan', 1]];
+  const ALL_KINDS = ['case', 'cpu', 'gpu', 'ram', 'storage', 'board', 'psu', 'cooler', 'fan', 'monitor', 'keyboard', 'mouse', 'other'];
+  const KIND_NAME = { case: 'Case', cpu: 'Processor', gpu: 'Graphics card', ram: 'Memory', storage: 'Drive', board: 'Motherboard', psu: 'Power supply', cooler: 'CPU cooler', fan: 'Case fan', monitor: 'Monitor', keyboard: 'Keyboard', mouse: 'Mouse' };
+  const pickKind = (k) => k.startsWith('fan') ? 'fan' : k.startsWith('monitor') ? 'monitor' : k === 'other' ? 'other' : k;
+  const HINT = { case: 'cases — e.g. Lian Li O11, NZXT H5, Meshify', psu: 'power supplies — e.g. Corsair RM850x', cooler: 'coolers — e.g. Noctua NH-D15, Arctic Liquid Freezer 360',
+    fan: 'fans — e.g. Noctua NF-A14, Lian Li Uni Fan, 200 mm', monitor: 'monitors — e.g. Samsung Odyssey G5, LG 27GP850', keyboard: 'keyboards — e.g. Logitech G915, Keychron', mouse: 'mice — e.g. Logitech G502, Razer Viper',
+    other: 'anything — headset, webcam, chair, desk, speakers…' };
+  const getPick = (k) => { const v = k.startsWith('monitor:') ? S.pick.monitors[+k.slice(8)] : k === 'other' ? null : S.pick[k]; return v && !v.none ? v : null; };
+  function setPick(k, v) {
+    if (k.startsWith('monitor:')) { const i = +k.slice(8); if (v) S.pick.monitors[i] = v; else S.pick.monitors.splice(i, 1); }
+    else if (k === 'other') { if (v) S.pick.other.push(v); }
+    else if (v) S.pick[k] = v; else delete S.pick[k];
+    save('twb-hw-mypick', S.pick);
+  }
   let L = null, R = null, viewer = null, viewerFor = '', hw3d = null;
 
   async function loadMine() {
@@ -101,9 +122,11 @@
   function myDisks() {
     return ((S.mine && S.mine.disks) || []).map((d) => {
       const nvme = /nvme/i.test(d.iface || ''), hdd = d.type === 'HD';
-      return { name: d.name, size: d.size, kind: nvme ? 'nvme' : hdd ? 'hdd' : 'ssd', label: nvme ? 'NVMe SSD' : hdd ? 'Hard disk (HDD)' : d.type === 'SSD' ? 'SATA SSD' : (d.type || 'Drive') };
+      const m2 = nvme || /nvme|\bm\.2\b|\bmp[5-7]\d0\b|\b9[789]0 (evo|pro)|\bsn[5-8]\d0\b|\bkc3000\b|\bfury renegade\b|\bp[35] plus\b|\bt[57]00\b|\bfirecuda 5\d0\b/i.test(d.name || '');
+      return { name: d.name, size: d.size, kind: m2 && !hdd ? 'nvme' : hdd ? 'hdd' : 'ssd', label: m2 && !hdd ? 'NVMe SSD' : hdd ? 'Hard disk (HDD)' : d.type === 'SSD' ? 'SATA SSD' : (d.type || 'Drive') };
     });
   }
+  const fanSize = (f) => { const m = f && /(\d{2,3})\s*mm/i.exec(f.n || ''); return m ? +m[1] : 0; };
   const caseModel = (c) => c ? { name: c.n, type: c.ff, panel: c.glass === false ? (c.panel || 'Solid') : (c.panel || 'Tempered Glass'), volume: c.vol, color: c.col, dim: c.dim,
     note: [c.gpuMax ? `Graphics cards up to ${c.gpuMax} mm` : '', c.coolMax ? `CPU coolers up to ${c.coolMax} mm` : ''].filter(Boolean).join(' · ') }
     : { name: 'Your case — search for it on the left', type: 'ATX Mid Tower', panel: 'Tempered Glass', note: 'A standard mid tower until you pick yours' };
@@ -113,7 +136,7 @@
     const m = S.mine || {}, cpu = myCpu(), g = myGpu(), ram = myRam(), b = m.board || {};
     const ps = m.psu && m.psu.sensor;
     return {
-      case: caseModel(S.myCase),
+      case: caseModel(S.pick.case),
       board: { name: [b.maker && b.maker.replace(/COMPUTER INC\.?|Co\.,? ?Ltd\.?|Corporation/gi, '').trim(), b.model].filter(Boolean).join(' ') || 'Motherboard', ff: guessBoard(b.model), socket: cpu.sock,
         info: m.bios && m.bios.version ? `BIOS ${m.bios.version}${m.bios.date ? ' · ' + m.bios.date : ''}` : '' },
       cpu: { name: cpu.name || 'Processor', lines: [cpu.cores ? `${cpu.cores} cores${cpu.threads ? ` · ${cpu.threads} threads` : ''}` : '', cpu.boost ? `Up to ${(+cpu.boost).toFixed(1)} GHz` : '', cpu.arch, cpu.sock ? `Socket ${cpu.sock}` : '', m.cpuTemp ? `${Math.round(m.cpuTemp)} °C now` : ''] },
@@ -121,9 +144,10 @@
       ram: { name: `${ram.gb} GB ${ram.type}`.trim(), count: ram.sticks, slots: ram.sticks > 2 ? 4 : (/itx/i.test(b.model || '') ? 2 : 4),
         lines: [ram.mhz ? `${ram.mhz} MT/s` : '', `${ram.sticks} stick${ram.sticks === 1 ? '' : 's'}`, ...ram.list.slice(0, 4).map((x) => [gb(x.size), x.maker, (x.part || '').trim()].filter(Boolean).join(' · '))] },
       gpu: g && !g.integrated ? { name: g.name, length: g.len, lines: [g.vram ? `${Math.round(g.vram / 1024)} GB video memory` : '', `Speed in games: ${g.score} (RTX 4060 = 100)`] } : null,
-      drives: myDisks().map((d) => ({ kind: d.kind, name: d.name, lines: [gb(d.size), d.label] })),
+      drives: [...myDisks().map((d) => ({ kind: d.kind, name: d.name, lines: [gb(d.size), d.label] })),
+        ...S.pick.other.filter((o) => o.k === 'storage').map((o) => ({ kind: /m\.2|nvme/i.test([o.ff, o.if].join(' ')) ? 'nvme' : /^hdd|\b(7200|5400)\b/i.test(o.type || '') ? 'hdd' : 'ssd', name: o.n, lines: [specLine('storage', o), 'Added by you'] }))],
       psu: S.pick.psu ? psuModel(S.pick.psu) : { name: (ps && ps.name) || 'Power supply (PSU)', lines: ps ? [ps.power ? `${Math.round(ps.power)} W now` : ''] : ['Choose yours in the list on the left — the model is on the sticker on its side'] },
-      fans: null
+      fans: Object.fromEntries(FANS.map(([k, pos, , def]) => { const f = S.pick[k], q = S.pick.fanQ[pos] != null ? S.pick.fanQ[pos] : def; return [pos, { size: (f && f.size) || fanSize(f), q, name: f ? f.n : '' }]; }))
     };
   }
 
@@ -415,50 +439,82 @@
 
   /* ---- My PC ---- */
   function pcLeft() {
-    const c = S.myCase, q = S.caseQ.trim().toLowerCase();
-    let hits = '';
-    if (q.length >= 2) {
-      if (!S.parts.case) hits = `<li class="empty">${S.err.case ? esc(S.err.case) : 'Getting the case list…'}</li>`;
-      else {
-        const words = q.split(/\s+/);
-        const l = S.parts.case.filter((p) => words.every((w) => p._l.includes(w))).slice(0, 40);
-        hits = l.length ? l.map((p, i) => `<li class="hw-hit" data-i="${S.parts.case.indexOf(p)}"><b>${esc(p.n)}</b><small>${esc([p.ff, p.glass ? 'glass side' : p.panel, p.dim ? p.dim.join(' × ') + ' mm' : '', p.vol ? p.vol.toFixed(0) + ' L' : ''].filter(Boolean).join(' · '))}</small></li>`).join('')
-          : `<li class="empty">No case matches “${esc(S.caseQ)}”</li>`;
-      }
-    }
     const model = S.mine ? myModel() : null;
-    const rows = model ? [['case', 'Case', model.case.name, model.case.type], ['cpu', 'Processor', model.cpu.name, model.cpu.lines.filter(Boolean).slice(0, 2).join(' · ')],
-      ['gpu', 'Graphics card', model.gpu ? model.gpu.name : 'Built-in graphics', model.gpu ? model.gpu.lines.filter(Boolean)[0] : ''], ['ram', 'Memory', model.ram.name, model.ram.lines.filter(Boolean).slice(0, 2).join(' · ')],
-      ['board', 'Motherboard', model.board.name, model.board.ff + ' (guessed from the name)'], ...model.drives.map((d, i) => ['drive-' + i, 'Drive', d.name, d.lines.join(' · ')]),
-      ['psu', 'Power supply', null], ['cooler', 'CPU cooler', null]] : [];
-    return `<section class="pane hw-casepane">
-        <div class="pane-head"><h3>My case</h3>${c ? '<button class="chip hw-case-x" title="Back to a standard case">Clear</button>' : ''}</div>
-        <div class="pane-body">
-          <div class="hw-mycase">${c ? `<b>${esc(c.n)}</b><small>${esc([c.ff, c.dim ? c.dim.join(' × ') + ' mm' : '', c.gpuMax ? `GPU ≤ ${c.gpuMax} mm` : ''].filter(Boolean).join(' · '))}</small>` : '<small>Search for your case — the 3D view is built from its real size and side panel.</small>'}</div>
-          <input class="hw-case-q" type="search" placeholder="Search a case — e.g. Lian Li O11, NZXT H5, Meshify" value="${esc(S.caseQ)}" spellcheck="false">
-          ${hits ? `<ul class="list hw-hits">${hits}</ul>` : ''}
-        </div></section>
-      <section class="pane grow"><div class="pane-head"><h3>Parts in this PC</h3><span class="muted-s">from Windows · Settings › System</span></div>
-        <div class="pane-body"><ul class="list hw-plist">${rows.length ? rows.map(([id, k, n, sub]) => n === null ? myPickRow(id, k) : `<li data-part="${esc(id)}"><span class="hw-k">${esc(k)}</span><span class="hw-n"><b>${esc(n)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></li>`).join('') : '<li class="empty">Reading the parts…</li>'}</ul></div></section>`;
+    const row = (id, k, n, sub) => `<li data-part="${esc(id)}"><span class="hw-k">${esc(k)}</span><span class="hw-n"><b>${esc(n)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></li>`;
+    const parts = model ? [
+      myPickRow('case', 'Case', 'Choose your case — the 3D view uses its real size'),
+      row('cpu', 'Processor', model.cpu.name, model.cpu.lines.filter(Boolean).slice(0, 2).join(' · ')),
+      row('gpu', 'Graphics card', model.gpu ? model.gpu.name : 'Built-in graphics', model.gpu ? model.gpu.lines.filter(Boolean)[0] : ''),
+      row('ram', 'Memory', model.ram.name, model.ram.lines.filter(Boolean).slice(0, 2).join(' · ')),
+      row('board', 'Motherboard', model.board.name, model.board.ff + ' (guessed from the name)'),
+      ...myDisks().map((d, i) => row('drive-' + i, 'Drive', d.name, [gb(d.size), d.label].join(' · '))),
+      myPickRow('psu', 'Power supply'), myPickRow('cooler', 'CPU cooler'),
+      ...FANS.map(([k, pos, label, def]) => myPickRow(k, label, 'Not reported to Windows — choose yours (or 120 mm)…', pos, def)),
+      ...S.pick.other.map((o, i) => `<li data-part="${o.k === 'storage' ? 'drive-' + (myDisks().length + S.pick.other.slice(0, i).filter((x) => x.k === 'storage').length) : 'other-' + i}" class="hw-myrow"><span class="hw-k">${esc(KIND_NAME[o.k] || o.t || 'Other')}</span>
+        <span class="hw-n"><b>${esc(o.n)}</b>${o.free ? '<small>Added by you</small>' : `<small>${esc(o.k === 'other' ? o.t || '' : specLine(o.k, o))}</small>`}</span>
+        <button class="del show hw-ox" data-i="${i}" title="Remove">×</button></li>`),
+      myPickRow('other', 'Other parts', '+ Add another part — search anything…')
+    ].join('') : '<li class="empty">Reading the parts…</li>';
+    return `<section class="pane grow"><div class="pane-head"><h3>Parts in this PC</h3><span class="muted-s">from Windows + your picks</span></div>
+        <div class="pane-body"><ul class="list hw-plist">${parts}</ul></div></section>
+      <section class="pane hw-perpane"><div class="pane-head"><h3>Monitors, keyboard and mouse</h3></div>
+        <div class="pane-body"><ul class="list hw-plist">${model ? perRows() : '<li class="empty">Reading…</li>'}</ul></div></section>`;
+  }
+  // screens Windows sees (with their exact model when the database has it), plus any you add; keyboard and mouse
+  function perRows() {
+    const seen = (S.mine && S.mine.monitors) || [];
+    const n = Math.max(seen.length, S.pick.monitors.length);
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const w = seen[i], key = 'monitor:' + i;
+      if (S.pick.monitors[i] == null && w && S.parts.monitor) { const hit = matchMonitor(w.name); if (hit) S.pick.monitors[i] = { ...hit, auto: true }; }
+      const mode = w && w.mode ? `${w.mode.w}×${w.mode.h} at ${w.mode.hz} Hz now${w.mode.primary ? ' · main screen' : ''}` : '';
+      out.push(myPickRow(key, n > 1 ? `Monitor ${i + 1}` : 'Monitor', w ? `${w.name} — choose the exact model…` : 'Choose a monitor…', null, null, mode ? mode + ' (from Windows)' : '', !w));
+    }
+    out.push(myPickRow('monitor:' + n, n ? 'Add monitor' : 'Monitor', '+ Add a monitor…'));
+    out.push(myPickRow('keyboard', 'Keyboard'), myPickRow('mouse', 'Mouse'));
+    return out.join('');
+  }
+  // Windows gives a screen's model code ("LC34G55T"): find it in the database names
+  function matchMonitor(name) {
+    const code = String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (code.length < 5 || /^screen\d/.test(code)) return null;
+    // Samsung adds an L in front ("LC34G55T" is sold as "C34G55T"); an x in the code stands for any letter or number
+    const res = [code, code.replace(/^l(?=[a-z]\d)/, '')].map((c) => new RegExp(c.replace(/x/g, '[a-z0-9]')));
+    for (const re of res) { const hit = (S.parts.monitor || []).find((m) => re.test(m._l.replace(/[^a-z0-9]/g, ''))); if (hit) return hit; }
+    return null;
   }
 
   // a part Windows can't see: a button that opens a searchable list from the parts database
-  function myPickRow(id, label) {
-    const p = S.pick[id], open = S.my === id, sock = myCpu().sock;
+  function myPickRow(id, label, empty, fanPos, fanDef, extra, removable) {
+    const kind = pickKind(id), p = getPick(id), open = S.my === id, sock = myCpu().sock;
     let list = '';
     if (open) {
-      const all = S.parts[id];
-      if (!all) list = `<div class="hw-combo my"><small>${S.err[id] ? esc(S.err[id]) : 'Getting the list…'}</small></div>`;
-      else {
-        const words = S.myQ.trim().toLowerCase().split(/\s+/).filter(Boolean);
-        const l = all.filter((x) => words.every((w) => x._l.includes(w)) && (id !== 'cooler' || !sock || !x.socks || !x.socks.length || x.socks.map(sockKey).includes(sockKey(sock))));
-        list = `<div class="hw-combo my"><input class="hw-myq" type="search" placeholder="Search ${id === 'psu' ? 'power supplies — e.g. Corsair RM850x' : 'coolers — e.g. Noctua NH-D15, Arctic Liquid Freezer 360'} (${l.length.toLocaleString('en-US')})" value="${esc(S.myQ)}" spellcheck="false">
-          <ul class="list hw-opts">${l.slice(0, 80).map((x) => `<li data-mypick="${all.indexOf(x)}"><b>${esc(x.n)}</b><small>${esc(specLine(id, x))}</small></li>`).join('') || '<li class="empty">Nothing matches</li>'}</ul></div>`;
+      const words = S.myQ.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      if (kind === 'other') {
+        // anything: every part type, plus what you type as it is
+        const got = ALL_KINDS.filter((k) => S.parts[k]);
+        const l = [];
+        if (words.length) for (const k of ['other', ...got.filter((k) => k !== 'other')]) { for (const x of S.parts[k] || []) { if (words.every((w) => x._l.includes(w))) { l.push([k, x]); if (l.length >= 80) break; } } if (l.length >= 80) break; }
+        list = `<div class="hw-combo my"><input class="hw-myq" type="search" placeholder="Search ${HINT.other}" value="${esc(S.myQ)}" spellcheck="false">
+          <ul class="list hw-opts">${words.length ? `<li data-myfree="1"><b>Add “${esc(S.myQ.trim())}”</b><small>as you typed it</small></li>` : ''}${l.map(([k, x]) => `<li data-myother="${k}:${S.parts[k].indexOf(x)}"><b>${esc(x.n)}</b><small>${esc(k === 'other' ? x.t : KIND_NAME[k] + ' · ' + specLine(k, x))}</small></li>`).join('')
+            || `<li class="empty">${got.length < ALL_KINDS.length ? 'Getting the lists…' : 'Type to search'}</li>`}</ul></div>`;
+      } else {
+        const all = S.parts[kind];
+        if (!all) list = `<div class="hw-combo my"><small>${S.err[kind] ? esc(S.err[kind]) : 'Getting the list…'}</small></div>`;
+        else {
+          const l = all.filter((x) => words.every((w) => x._l.includes(w)) && (kind !== 'cooler' || !sock || !x.socks || !x.socks.length || x.socks.map(sockKey).includes(sockKey(sock))));
+          list = `<div class="hw-combo my"><input class="hw-myq" type="search" placeholder="Search ${HINT[kind] || kind} (${l.length.toLocaleString('en-US')})" value="${esc(S.myQ)}" spellcheck="false">
+            <ul class="list hw-opts">${l.slice(0, 80).map((x) => `<li data-mypick="${all.indexOf(x)}"><b>${esc(x.n)}</b><small>${esc(specLine(kind, x))}</small></li>`).join('') || '<li class="empty">Nothing matches</li>'}</ul></div>`;
+        }
       }
     }
-    return `<li data-part="${id}" class="hw-myrow"><span class="hw-k">${esc(label)}</span>
-      <button class="hw-pick hw-mypick" data-k="${id}">${p ? `<b>${esc(p.n)}</b><small>${esc(specLine(id, p))}</small>` : `<span class="muted-s">Not reported to Windows — choose yours…</span>`}</button>
-      ${p ? `<button class="del show hw-myx" data-k="${id}" title="Forget">×</button>` : ''}</li>${open ? `<li class="hw-comborow">${list}</li>` : ''}`;
+    const sub = [p ? specLine(kind, p) : '', extra, p && p.auto ? 'matched from Windows' : ''].filter(Boolean).join(' · ');
+    const count = fanPos ? `<select class="hw-fanq" data-pos="${fanPos}" title="How many">${[0, 1, 2, 3, 4].map((n) => `<option value="${n}" ${(S.pick.fanQ[fanPos] != null ? S.pick.fanQ[fanPos] : fanDef) === n ? 'selected' : ''}>${n}×</option>`).join('')}</select>` : '';
+    const part = id.startsWith('fan') ? 'fans' : id.startsWith('monitor') || id === 'other' ? '' : id;
+    return `<li ${part ? `data-part="${part}"` : ''} class="hw-myrow"><span class="hw-k">${esc(label)}</span>
+      <button class="hw-pick hw-mypick" data-k="${id}">${p ? `<b>${esc(p.n)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}` : `<span class="muted-s">${esc(empty || 'Not reported to Windows — choose yours…')}</span>${extra ? `<small>${esc(extra)}</small>` : ''}`}</button>
+      ${count}${p || removable ? `<button class="del show hw-myx" data-k="${id}" title="${p && !removable ? 'Forget' : 'Remove'}">×</button>` : ''}</li>${open ? `<li class="hw-comborow">${list}</li>` : ''}`;
   }
 
   /* ---- Recommended upgrade ---- */
@@ -553,6 +609,11 @@
       case 'board': return j(x.sock, x.ff, x.chip, x.ddr);
       case 'psu': return j(x.w ? x.w + ' W' : '', x.eff, x.mod);
       case 'cooler': return j(x.water ? `water ${x.rad || ''} mm` : x.h ? `air · ${x.h} mm tall` : 'air', x.noise ? x.noise + ' dB' : '');
+      case 'fan': return j(x.size ? x.size + ' mm' : '', x.q > 1 ? `pack of ${x.q}` : '', x.cfm ? Math.round(x.cfm) + ' CFM' : '', x.db ? x.db + ' dB' : '', x.light || x.led, x.col);
+      case 'monitor': return j(x.in ? x.in + '″' : '', x.res ? x.res.join('×') : '', x.hz ? x.hz + ' Hz' : '', x.panel, x.ms ? x.ms + ' ms' : '');
+      case 'keyboard': return j(x.size, x.swt || x.sw, x.conn, x.light);
+      case 'mouse': return j(x.conn, x.dpi ? x.dpi.toLocaleString('en-US') + ' DPI' : '', x.g ? x.g + ' g' : '', x.sensor);
+      case 'other': return x.t || '';
     }
     return '';
   }
@@ -574,7 +635,7 @@
   }
   function needFor() {
     loadMine();
-    if (S.tab === 'pc') need('gpu', 'cpu');
+    if (S.tab === 'pc') need('gpu', 'cpu', 'monitor');
     if (S.tab === 'up') need('gpu', 'cpu', 'ram', 'storage', 'board', 'psu');
   }
   function say(t) { S.msg = t; }
@@ -590,15 +651,27 @@
         return api().update().then(() => { S.parts = {}; S.meta = null; }).catch((err) => { S.err.update = String(err.message || err); })
           .finally(() => { S.updating = false; needFor(); paint(); });
       }
-      const hit = t.closest('.hw-hit');
-      if (hit) { S.myCase = S.parts.case[+hit.dataset.i]; save('twb-hw-case', S.myCase); S.caseQ = ''; paintLeft(); return paintRight(); }
-      if (t.closest('.hw-case-x')) { S.myCase = null; save('twb-hw-case', null); paintLeft(); return paintRight(); }
       const mp = t.closest('.hw-mypick');
-      if (mp) { const k = mp.dataset.k; S.my = S.my === k ? '' : k; S.myQ = ''; if (S.my) loadParts(k); paintLeft(); const q = L.querySelector('.hw-myq'); if (q) q.focus(); return; }
+      if (mp) {
+        const k = mp.dataset.k; S.my = S.my === k ? '' : k; S.myQ = '';
+        if (S.my) { if (pickKind(k) === 'other') ALL_KINDS.forEach((x) => loadParts(x)); else loadParts(pickKind(k)); }
+        paintLeft(); const q = L.querySelector('.hw-myq'); if (q) q.focus(); return;
+      }
       const mx = t.closest('.hw-myx');
-      if (mx) { delete S.pick[mx.dataset.k]; save('twb-hw-mypick', S.pick); paintLeft(); return paintRight(); }
+      if (mx) {
+        const k = mx.dataset.k;
+        // a screen Windows sees: forget the model only (and don't match it again)
+        if (k.startsWith('monitor:') && ((S.mine && S.mine.monitors) || [])[+k.slice(8)]) { S.pick.monitors[+k.slice(8)] = { none: true }; save('twb-hw-mypick', S.pick); }
+        else setPick(k, null);
+        paintLeft(); return paintRight();
+      }
+      const ox = t.closest('.hw-ox');
+      if (ox) { S.pick.other.splice(+ox.dataset.i, 1); save('twb-hw-mypick', S.pick); paintLeft(); return paintRight(); }
       const myp = t.closest('[data-mypick]');
-      if (myp && S.my) { S.pick[S.my] = S.parts[S.my][+myp.dataset.mypick]; save('twb-hw-mypick', S.pick); S.my = ''; S.myQ = ''; paintLeft(); return paintRight(); }
+      if (myp && S.my) { setPick(S.my, S.parts[pickKind(S.my)][+myp.dataset.mypick]); S.my = ''; S.myQ = ''; paintLeft(); return paintRight(); }
+      const myo = t.closest('[data-myother]');
+      if (myo && S.my === 'other') { const [k, i] = myo.dataset.myother.split(':'); setPick('other', { ...S.parts[k][+i], k }); S.my = ''; S.myQ = ''; paintLeft(); return paintRight(); }
+      if (t.closest('[data-myfree]') && S.my === 'other' && S.myQ.trim()) { setPick('other', { n: S.myQ.trim().slice(0, 120), k: 'free', free: true }); S.my = ''; S.myQ = ''; paintLeft(); return paintRight(); }
       const ai = t.closest('.hw-ai');
       if (ai && S.mine) return askAi(ai.dataset.ai, aiPrompt(recommendSafe()));
       // dream build
@@ -620,7 +693,6 @@
       if (t.closest('.hw-dclear')) { SLOTS.forEach(([s]) => delete dr[s]); save('twb-hw-dream', dr); paintLeft(); return paintRight(); }
     });
     L.addEventListener('input', (e) => {
-      if (e.target.classList.contains('hw-case-q')) { S.caseQ = e.target.value; if (S.caseQ.trim().length >= 2) loadParts('case'); return paintLeft(); }
       if (e.target.classList.contains('hw-q')) { S.slotQ = e.target.value; return paintLeft(); }
       if (e.target.classList.contains('hw-myq')) { S.myQ = e.target.value; return paintLeft(); }
     });
@@ -630,14 +702,14 @@
       if (t.classList.contains('hw-budget')) { S.budget = +t.value; save('twb-hw-budget', S.budget); return paint(); }
       if (t.classList.contains('hw-recent')) { S.recentOnly = t.checked; save('twb-hw-recent', S.recentOnly); return paintLeft(); }
       if (t.classList.contains('hw-fit')) { S.fitOnly = t.checked; save('twb-hw-fit', S.fitOnly); return paintLeft(); }
+      if (t.classList.contains('hw-fanq')) { S.pick.fanQ[t.dataset.pos] = +t.value; save('twb-hw-mypick', S.pick); paintLeft(); return paintRight(); }
     });
     // typing ← → in a search box must not turn the page
     L.addEventListener('keydown', (e) => {
       if (!e.target.matches('input')) return;
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') e.stopPropagation();
       if (e.key === 'Enter' && e.target.classList.contains('hw-q')) { const f = L.querySelector('.hw-opts [data-pick]'); if (f) f.click(); }
-      if (e.key === 'Enter' && e.target.classList.contains('hw-case-q')) { const f = L.querySelector('.hw-hit'); if (f) f.click(); }
-      if (e.key === 'Enter' && e.target.classList.contains('hw-myq')) { const f = L.querySelector('[data-mypick]'); if (f) f.click(); }
+      if (e.key === 'Enter' && e.target.classList.contains('hw-myq')) { const f = L.querySelector('[data-mypick], [data-myother], [data-myfree]'); if (f) f.click(); }
       if (e.key === 'Escape' && (S.slot || S.my)) { e.stopPropagation(); S.slot = ''; S.my = ''; paintLeft(); }
     });
     // pointing at a part in the list lights it up in 3D

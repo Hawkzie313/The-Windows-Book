@@ -16,8 +16,15 @@ const ARCHIVE: &str = "https://codeload.github.com/buildcores/buildcores-open-db
 const MONTH_MS: u64 = 30 * 24 * 3600 * 1000;
 const MAX_ARCHIVE: usize = 150 * 1024 * 1024;
 /// OpenDB folder → the book's name for the part type
-const CATS: [(&str, &str); 8] = [("PCCase", "case"), ("CPU", "cpu"), ("GPU", "gpu"), ("RAM", "ram"), ("Storage", "storage"),
-    ("Motherboard", "board"), ("PSU", "psu"), ("CPUCooler", "cooler")];
+const CATS: [(&str, &str); 12] = [("PCCase", "case"), ("CPU", "cpu"), ("GPU", "gpu"), ("RAM", "ram"), ("Storage", "storage"),
+    ("Motherboard", "board"), ("PSU", "psu"), ("CPUCooler", "cooler"), ("CaseFan", "fan"), ("Monitor", "monitor"), ("Keyboard", "keyboard"), ("Mouse", "mouse")];
+/// everything else goes into one list ("other parts": headsets, webcams, chairs…) with its name and type only
+const OTHER: [(&str, &str); 17] = [("Accessory", "Accessory"), ("CaptureCard", "Capture card"), ("Chair", "Chair"), ("Desk", "Desk"),
+    ("Headphones", "Headphones"), ("Lighting", "Lighting"), ("Microphone", "Microphone"), ("Mousepad", "Mouse pad"), ("NetworkCard", "Network card"),
+    ("SoundCard", "Sound card"), ("Speaker", "Speakers"), ("Stand", "Stand"), ("ThermalCompound", "Thermal paste"), ("Webcam", "Webcam"),
+    ("GamingConsole", "Game console"), ("VRHeadset", "VR headset"), ("WallMountable", "Wall mount")];
+/// part types the chapter can ask for
+fn known(kind: &str) -> bool { kind == "other" || CATS.iter().any(|(_, k)| *k == kind) }
 
 fn dir() -> std::path::PathBuf {
     let d = util::data_dir().join("hw-parts");
@@ -84,6 +91,25 @@ fn compact(kind: &str, d: &Value) -> Option<Value> {
             put("w", f(&d["wattage"])); put("ff", s(&d["form_factor"], 12)); put("eff", s(&d["efficiency_rating"], 20)); put("mod", s(&d["modular"], 20));
             put("len", f(&d["length"]));
         }
+        "fan" => {
+            put("size", f(&d["size"])); put("q", f(&d["quantity"])); put("col", first(&d["color"])); put("led", s(&d["led"], 20)); put("light", first(&d["lighting"]));
+            put("cfm", f(&d["min_airflow"])); put("db", f(&d["min_noise_level"])); put("pwm", d["pwm"].as_bool().map(Value::Bool).unwrap_or(Value::Null));
+        }
+        "monitor" => {
+            put("in", f(&d["screen_size"])); put("hz", f(&d["refresh_rate"])); put("panel", s(&d["panel_type"], 12)); put("ms", f(&d["response_time"]));
+            let r = &d["resolution"];
+            if r["horizontalRes"].is_number() { put("res", json!([f(&r["horizontalRes"]), f(&r["verticalRes"])])); }
+            put("sync", s(&d["adaptive_sync"], 30)); put("hdr", s(&d["hdr"], 30)); put("nits", f(&d["max_brightness"])); put("ar", s(&d["aspect_ratio"], 8));
+        }
+        "keyboard" => {
+            put("layout", s(&d["layout"], 12)); put("size", s(&d["size"], 12)); put("sw", s(&d["switch"], 30)); put("swt", s(&d["switch_type"], 20));
+            put("conn", first(&d["connectivity"])); put("light", s(&d["backlighting"], 20));
+        }
+        "mouse" => {
+            put("conn", first(&d["connectivity"])); put("dpi", f(&d["max_dpi"])); put("g", f(&d["weight"])); put("sensor", s(&d["sensor"], 30));
+            put("light", first(&d["lighting"])); put("shape", s(&d["shape"], 16));
+        }
+        k if k.starts_with("other:") => { put("t", json!(&k[6..])); }
         "cooler" => {
             put("h", f(&d["height"])); put("water", d["water_cooled"].as_bool().map(Value::Bool).unwrap_or(Value::Null)); put("rad", f(&d["radiator_size"]));
             put("socks", strs(&d["cpu_sockets"], 24)); put("noise", f(&d["min_noise_level"]));
@@ -103,12 +129,14 @@ fn index(gz: &[u8]) -> Result<HashMap<&'static str, Vec<Value>>, String> {
         let Ok(path) = e.path().map(|p| p.to_string_lossy().replace('\\', "/")) else { continue };
         let parts: Vec<&str> = path.split('/').collect();
         if parts.len() != 4 || parts[1] != "open-db" || !parts[3].ends_with(".json") { continue; }
-        let Some((_, kind)) = CATS.iter().find(|(c, _)| *c == parts[2]) else { continue };
+        let (kind, compact_as): (&'static str, String) = if let Some((_, k)) = CATS.iter().find(|(c, _)| *c == parts[2]) { (k, k.to_string()) }
+            else if let Some((_, t)) = OTHER.iter().find(|(c, _)| *c == parts[2]) { ("other", format!("other:{t}")) }
+            else { continue };
         if e.size() > 512 * 1024 { continue; }
         let mut b = String::new();
         if e.read_to_string(&mut b).is_err() { continue; }
         let Ok(v) = serde_json::from_str::<Value>(&b) else { continue };
-        if let Some(c) = compact(kind, &v) {
+        if let Some(c) = compact(&compact_as, &v) {
             let l = out.entry(kind).or_default();
             if l.len() < 40_000 { l.push(c); }
         }
@@ -143,14 +171,16 @@ async fn sync() -> Result<Value, String> {
 /// The first call downloads the database; after that it is fetched again when it is a month old.
 #[tauri::command]
 pub async fn hw_parts(kind: String) -> Result<Value, String> {
-    if !CATS.iter().any(|(_, k)| *k == kind) { return Err("Unknown part type".into()); }
+    if !known(&kind) { return Err("Unknown part type".into()); }
     let mut m = meta();
     let mut err = Value::Null;
     let old = util::now_ms().saturating_sub(m["at"].as_u64().unwrap_or(0)) > MONTH_MS;
-    if m.is_null() || old {
+    // an index from an older book without this part type: fetch it again
+    let missing = |m: &Value| m["counts"].get(&kind).is_none();
+    if m.is_null() || old || missing(&m) {
         let _g = SYNC.lock().await;
         let again = meta();     // another call may have just downloaded it
-        let fresh = !again.is_null() && util::now_ms().saturating_sub(again["at"].as_u64().unwrap_or(0)) <= MONTH_MS;
+        let fresh = !again.is_null() && !missing(&again) && util::now_ms().saturating_sub(again["at"].as_u64().unwrap_or(0)) <= MONTH_MS;
         let r = if fresh { Ok(again) } else { sync().await };
         match r {
             Ok(x) => m = x,
@@ -181,9 +211,48 @@ pub async fn hw_mine() -> Value {
         let s = &m["static"];
         json!({
             "cpu": s["cpu"], "ram": s["ram"], "gpus": s["gpus"], "board": s["board"], "bios": s["bios"], "disks": m["disks"], "drives": m["drives"],
-            "mem": m["mem"], "psu": m["psu"], "cpuTemp": m["cpuTemp"], "gpu": m["gpu"], "os": s["os"],
+            "mem": m["mem"], "psu": m["psu"], "cpuTemp": m["cpuTemp"], "gpu": m["gpu"], "os": s["os"], "monitors": monitors(),
         })
     }).await.unwrap_or(Value::Null)
+}
+
+/// the screens plugged in: their names from Windows (WmiMonitorID) and each screen's resolution and refresh rate now
+fn monitors() -> Value {
+    use windows::core::PCWSTR;
+    use windows::Win32::Graphics::Gdi::{EnumDisplayDevicesW, EnumDisplaySettingsW, DEVMODEW, DISPLAY_DEVICEW, ENUM_CURRENT_SETTINGS};
+    let mut names: Vec<(String, String)> = vec![];
+    if let Ok(con) = wmi::WMIConnection::with_namespace_path(r"ROOT\WMI") {
+        let rows: Vec<HashMap<String, wmi::Variant>> = con.raw_query("SELECT UserFriendlyName, ManufacturerName, Active FROM WmiMonitorID").unwrap_or_default();
+        let text = |v: Option<&wmi::Variant>| -> String {
+            match v {
+                Some(wmi::Variant::Array(a)) => a.iter().filter_map(|x| match x { wmi::Variant::UI2(n) => Some(*n as u32), wmi::Variant::UI1(n) => Some(*n as u32), wmi::Variant::I4(n) => Some(*n as u32), _ => None })
+                    .filter(|n| *n > 31).filter_map(char::from_u32).collect::<String>().trim().to_string(),
+                _ => String::new(),
+            }
+        };
+        for r in rows {
+            if matches!(r.get("Active"), Some(wmi::Variant::Bool(false))) { continue; }
+            names.push((text(r.get("UserFriendlyName")), text(r.get("ManufacturerName"))));
+        }
+    }
+    let mut modes: Vec<Value> = vec![];
+    unsafe {
+        for i in 0..16u32 {
+            let mut dd = DISPLAY_DEVICEW { cb: std::mem::size_of::<DISPLAY_DEVICEW>() as u32, ..Default::default() };
+            if !EnumDisplayDevicesW(PCWSTR::null(), i, &mut dd, 0).as_bool() { break; }
+            if dd.StateFlags.0 & 1 == 0 { continue; }     // DISPLAY_DEVICE_ATTACHED_TO_DESKTOP
+            let mut dm = DEVMODEW { dmSize: std::mem::size_of::<DEVMODEW>() as u16, ..Default::default() };
+            if EnumDisplaySettingsW(PCWSTR(dd.DeviceName.as_ptr()), ENUM_CURRENT_SETTINGS, &mut dm).as_bool() {
+                modes.push(json!({ "w": dm.dmPelsWidth, "h": dm.dmPelsHeight, "hz": dm.dmDisplayFrequency, "primary": dd.StateFlags.0 & 4 != 0 }));
+            }
+        }
+    }
+    let n = names.len().max(modes.len());
+    Value::Array((0..n).map(|i| {
+        let (name, maker) = names.get(i).cloned().unwrap_or_default();
+        let mode = if names.len() == modes.len() || names.is_empty() { modes.get(i).cloned().unwrap_or(Value::Null) } else { Value::Null };
+        json!({ "name": if name.is_empty() { format!("Screen {}", i + 1) } else { name }, "maker": maker, "mode": mode })
+    }).collect())
 }
 
 #[cfg(test)]
@@ -200,9 +269,16 @@ mod tests {
         assert_eq!(c["gpuMax"], json!(315.0));
         assert!(c.get("identifiers").is_none());
         assert!(compact("case", &json!({ "metadata": { "name": " " } })).is_none());
+        let fan = compact("fan", &json!({ "size": 200, "quantity": 1, "min_airflow": 80.5, "metadata": { "name": "Big fan" } })).unwrap();
+        assert_eq!(fan["size"], json!(200.0));
+        assert_eq!(compact("other:Webcam", &json!({ "metadata": { "name": "Cam" } })).unwrap()["t"], "Webcam");
+        assert!(known("other") && known("monitor") && !known("nope"));
         let ram = compact("ram", &json!({ "ram_type": "DDR5", "speed": 6000, "modules": { "quantity": 2, "capacity_gb": 16 }, "metadata": { "name": "Kit" } })).unwrap();
         assert_eq!(ram["q"], json!(2.0));
     }
+    #[test]
+    #[ignore]
+    fn real_monitors() { println!("{}", monitors()); }
     /// downloads the real database once (cargo test real_sync -- --ignored --nocapture)
     #[test]
     #[ignore]

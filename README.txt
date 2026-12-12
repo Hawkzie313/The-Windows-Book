@@ -1,7 +1,7 @@
 THE WINDOWS BOOK
 ================
 Your PC, bound in gold - made by Hawkzy
-TEST VERSION 0.6.6 - Hardware in realistic 3D, AI upgrades and small buys
+TEST VERSION 0.6.7 - Your fans, monitors, other parts and your own local AI
 
 FIRST TIME (one-time setup)
 1. Install Node.js (LTS) from https://nodejs.org
@@ -12,7 +12,7 @@ MAKE ONE INSTALLER (.exe)
 1. Fill in windowsbook.config.json FIRST (PayPal link, update repo) - after building
    it is locked inside the protected app.
 2. Double-click  Build-Installer.bat
-   -> installer\The Windows Book Setup 0.6.6.exe   (this ONE file is all you share)
+   -> installer\The Windows Book Setup 0.6.7.exe   (this ONE file is all you share)
    The installer: choose folder, Desktop + Start menu shortcuts, shows up in
    Windows "Apps" with an uninstaller, no admin needed. People who install it
    do NOT need Node.js - only you need it once, to build.
@@ -112,8 +112,10 @@ SOFTWARE (Menu VII)
 
 HARDWARE (Menu VIII) - three tabs
 - My PC: every part Windows reports (as in Settings > System) in a 3D case you can turn and zoom.
-  Search for your own case - the 3D view uses its real size and side panel. Point at a part for its specs.
-  Windows does not report the CPU cooler or power supply - choose them from a searchable list.
+  Windows does not report the case, CPU cooler, power supply or fans - choose them from searchable lists
+  in the parts list (fans: front, top and rear, with how many). The 3D view uses their real sizes.
+  Other parts: add anything (headset, webcam, an extra drive...) from the database or as you type it.
+  Monitors, keyboard and mouse have their own box; screens Windows sees are matched to their model.
 - Recommended upgrade: pick what the PC is for (gaming, office, coding, designing, multitasking, server, AI)
   and a budget ($5 - $9000). The book lists the upgrades with the most gain per dollar, free tips first,
   small buys (cables, cleaning, comfort) for low budgets, a personal note - or sends your PC, use and budget to ChatGPT, Claude, Copilot or Grok.
@@ -131,6 +133,12 @@ ADVANCED (Menu IX) - debloat, optimise, clean
 - Make a restore point first (button at the top).
 - Settings changed with policies make Windows say "managed by your organization" - that is normal.
 - History of changes: %APPDATA%\The Windows Book\tweaks-log.json, original values: tweaks-backup.json
+
+AI (Menu XI)
+- ChatGPT, Copilot, Claude, Gemini and Grok on their own websites, right on the book's page.
+- The sixth is your own local AI: press "Add your own local AI" and give its address on this PC or your
+  home network (e.g. Open WebUI on http://localhost:3000) and/or choose its program (LM Studio, Jan...).
+  An address shows it in the book; a program starts with Start. Edit or remove it any time.
 
 NOTIFICATIONS (Menu XIII)
 - Messages: Discord, Messenger, TeamSpeak, WhatsApp... read from Windows' own notification

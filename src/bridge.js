@@ -42,6 +42,7 @@
     ai: {
       state: () => call('ai_state'), open: (id, q) => call('ai_open', { id, q }), close: (id) => call('ai_close', { id }),
       browser: (id) => call('ai_browser', { id }), file: (name, how) => call('ai_file', { name, how }), forget: () => call('ai_forget'), signout: (id) => call('ai_signout', { id }),
+      localSet: (name, url, exe) => call('ai_local_set', { name, url, exe }), localPick: () => call('ai_local_pick'), localRun: () => call('ai_local_run'),
       view: (id, p, go) => call('ai_view', { id, x: p.x, y: p.y, w: p.w, h: p.h, go: go || null }),
       move: (p) => call('ai_view_move', { x: p.x, y: p.y, w: p.w, h: p.h }), hide: () => call('ai_view_hide'),
       onChanged: on('ai:changed')

@@ -1,4 +1,5 @@
-//! Chapter X — AI: ChatGPT, Copilot, Claude, Gemini and Grok, each on its own website in a window of the book.
+//! Chapter XI — AI: ChatGPT, Copilot, Claude, Gemini and Grok, each on its own website in a window of the book,
+//! and a sixth you add yourself: a local AI (a web page on your own PC or home network, such as Open WebUI, or a program).
 //! You use whatever your account gives you: the free version, or everything your paid plan includes once you sign in.
 //! The sites run in their own WebView2 profile (folder "ai-web"), apart from the book's own page,
 //! and they can never call the app core (no capability, and lib.rs' trusted() only lets the book's own page in).
@@ -34,8 +35,80 @@ const SERVICES: [Service; 5] = [
     Service { id: "gemini", name: "Gemini", home: "https://gemini.google.com/app", ask: None },
     Service { id: "grok", name: "Grok", home: "https://grok.com/", ask: Some("https://grok.com/?q={q}") },
 ];
-fn service(id: &str) -> Option<&'static Service> {
-    SERVICES.iter().find(|s| s.id == id)
+/// one AI, built-in or your own local one
+#[derive(Clone)]
+struct Svc { id: String, name: String, home: String, ask: Option<String>, local: bool }
+fn service(id: &str) -> Option<Svc> {
+    if id == "local" {
+        let l = local_get();
+        let home = l["url"].as_str().unwrap_or("").to_string();
+        return Some(Svc { id: "local".into(), name: l["name"].as_str().filter(|n| !n.is_empty()).unwrap_or("Local AI").to_string(), home, ask: None, local: true });
+    }
+    SERVICES.iter().find(|s| s.id == id).map(|s| Svc { id: s.id.into(), name: s.name.into(), home: s.home.into(), ask: s.ask.map(String::from), local: false })
+}
+
+/* ---------- the local AI: your own address or program, saved in local-ai.json ---------- */
+/// a local AI's page may only be on this PC or your home network (http is fine there)
+fn local_ok(u: &url::Url) -> bool {
+    if !matches!(u.scheme(), "http" | "https") || !u.username().is_empty() || u.password().is_some() { return false; }
+    match u.host() {
+        Some(url::Host::Domain(d)) => { let d = d.to_ascii_lowercase(); d == "localhost" || d.ends_with(".localhost") || d.ends_with(".local") || d.ends_with(".lan") || d.ends_with(".home.arpa") }
+        Some(url::Host::Ipv4(ip)) => ip.is_loopback() || ip.is_private() || ip.is_link_local(),
+        Some(url::Host::Ipv6(ip)) => ip.is_loopback(),
+        None => false,
+    }
+}
+fn local_get() -> Value {
+    std::fs::read(util::data_file("local-ai.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(json!({}))
+}
+/// a program: an existing .exe or shortcut, by its full path
+fn exe_ok(p: &str) -> bool {
+    let path = Path::new(p);
+    p.len() < 400 && path.is_absolute() && !p.starts_with("\\\\") && !p.chars().any(|c| c.is_control())
+        && matches!(ext(p).as_str(), "exe" | "lnk" | "bat" | "cmd") && path.is_file()
+}
+/// save your local AI: a name, and a web address on this PC / home network and/or a program. Empty = remove it.
+#[tauri::command]
+pub fn ai_local_set(app: AppHandle, name: String, url: String, exe: String) -> Result<Value, String> {
+    let name: String = name.trim().chars().filter(|c| !c.is_control()).take(40).collect();
+    let url = url.trim().to_string();
+    let exe = exe.trim().to_string();
+    if url.is_empty() && exe.is_empty() {
+        let _ = std::fs::remove_file(util::data_file("local-ai.json"));
+        if let Some(v) = app.get_webview(&format!("{VIEW}local")) { let _ = v.close(); }
+        if let Some(w) = app.get_webview_window(&format!("{PREFIX}local")) { let _ = w.destroy(); }
+        emit_main(&app);
+        return Ok(json!({}));
+    }
+    let url = if url.is_empty() || url.contains("://") { url } else { format!("http://{url}") };
+    if !url.is_empty() {
+        let u: url::Url = url.parse().map_err(|_| "That address doesn't look right — e.g. http://localhost:3000".to_string())?;
+        if !local_ok(&u) { return Err("Only an address on this PC or your home network (localhost, 127.0.0.1, 192.168.x.x…)".into()); }
+    }
+    if !exe.is_empty() && !exe_ok(&exe) { return Err("Choose the AI program (.exe or shortcut)".into()); }
+    let v = json!({ "name": if name.is_empty() { "Local AI".to_string() } else { name }, "url": url, "exe": exe });
+    util::write_atomic(&util::data_file("local-ai.json"), v.to_string().as_bytes()).map_err(|e| e.to_string())?;
+    // an open view still shows the old address
+    if let Some(x) = app.get_webview(&format!("{VIEW}local")) { let _ = x.close(); }
+    *SHOWN.lock().unwrap() = None;
+    emit_main(&app);
+    Ok(v)
+}
+/// choose the local AI's program (LM Studio, Jan, Ollama…)
+#[tauri::command]
+pub async fn ai_local_pick(app: AppHandle) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let _g = util::single("dialog")?;
+    let d = app.dialog().file().set_title("Choose your local AI program").add_filter("Programs and shortcuts", &["exe", "lnk", "bat", "cmd"]);
+    let p = tauri::async_runtime::spawn_blocking(move || d.blocking_pick_file()).await.ok().flatten().and_then(|f| f.into_path().ok());
+    Ok(p.map(|p| p.display().to_string()).filter(|p| exe_ok(p)))
+}
+/// start the local AI's program
+#[tauri::command]
+pub fn ai_local_run() -> Result<(), String> {
+    let exe = local_get()["exe"].as_str().unwrap_or("").to_string();
+    if !exe_ok(&exe) { return Err("The program is not there any more — choose it again".into()); }
+    util::shell_open(&exe, "")
 }
 
 /// the sites' own profile (sign-ins, cookies) — kept apart from the book's page
@@ -132,7 +205,7 @@ fn popup(app: &AppHandle, url: url::Url, features: NewWindowFeatures) -> NewWind
     }
 }
 
-fn open_window(app: &AppHandle, s: &'static Service, url: &str) -> Result<(), String> {
+fn open_window(app: &AppHandle, s: &Svc, url: &str) -> Result<(), String> {
     let label = format!("{PREFIX}{}", s.id);
     let u: url::Url = url.parse().map_err(|_| "Bad address".to_string())?;
     if let Some(w) = app.get_webview_window(&label) {
@@ -151,7 +224,7 @@ fn open_window(app: &AppHandle, s: &'static Service, url: &str) -> Result<(), St
         .theme(Some(tauri::Theme::Dark))
         .background_color(tauri::window::Color(20, 14, 28, 255))
         .data_directory(profile_dir())
-        .on_navigation(nav_ok)
+        .on_navigation({ let local = s.local; move |u| nav_ok(u) || (local && local_ok(u)) })
         .on_new_window(move |u, f| popup(&a1, u, f))
         .on_download(move |_, e| on_download(&a2, e))
         .on_page_load(move |_, p| if matches!(p.event(), tauri::webview::PageLoadEvent::Finished) { emit_main(&a4); });
@@ -243,7 +316,7 @@ fn read_signed(app: &AppHandle) -> Value {
 
 #[tauri::command]
 pub async fn ai_state(app: AppHandle) -> Value {
-    let open: Vec<&str> = SERVICES.iter().filter(|s| app.get_webview_window(&format!("{PREFIX}{}", s.id)).is_some()).map(|s| s.id).collect();
+    let open: Vec<&str> = SERVICES.iter().map(|s| s.id).chain(std::iter::once("local")).filter(|id| app.get_webview_window(&format!("{PREFIX}{id}")).is_some()).collect();
     let signed = read_signed(&app);
     json!({
         "open": open,
@@ -252,6 +325,7 @@ pub async fn ai_state(app: AppHandle) -> Value {
         "signedIn": profile_dir().exists() && !forget_marker().exists(),
         "signed": signed,
         "last": LAST.lock().ok().and_then(|l| l.clone()),
+        "local": local_get(),
     })
 }
 
@@ -260,12 +334,14 @@ pub async fn ai_state(app: AppHandle) -> Value {
 #[tauri::command]
 pub async fn ai_open(app: AppHandle, id: String, q: Option<String>) -> Result<Value, String> {
     let s = service(&id).ok_or("Unknown service")?;
+    if s.local && s.home.is_empty() { ai_local_run()?; return Ok(json!({ "filled": false, "program": true })); }
+    if s.home.is_empty() { return Err("Add your local AI first".into()); }
     let q = q.unwrap_or_default().trim().chars().take(4000).collect::<String>();
-    let (url, filled) = match (s.ask, q.is_empty()) {
+    let (url, filled) = match (&s.ask, q.is_empty()) {
         (Some(a), false) => (a.replace("{q}", &urlencoding(&q)), true),
-        _ => (s.home.to_string(), false),
+        _ => (s.home.clone(), false),
     };
-    open_window(&app, s, &url)?;
+    open_window(&app, &s, &url)?;
     Ok(json!({ "filled": filled }))
 }
 fn urlencoding(s: &str) -> String {
@@ -275,7 +351,7 @@ fn urlencoding(s: &str) -> String {
 /// the same service in your own web browser instead
 #[tauri::command]
 pub fn ai_browser(app: AppHandle, id: String) -> bool {
-    match service(&id) { Some(s) => app.opener().open_url(s.home, None::<&str>).is_ok(), None => false }
+    match service(&id) { Some(s) if !s.home.is_empty() => app.opener().open_url(&s.home, None::<&str>).is_ok(), _ => false }
 }
 #[tauri::command]
 pub fn ai_close(app: AppHandle, id: String) {
@@ -296,14 +372,16 @@ pub async fn ai_signout(app: AppHandle, id: String) -> Result<Value, String> {
     let s = service(&id).ok_or("Unknown service")?;
     let v = any_site_view(&app).ok_or("Open the AI first")?;
     let mut n = 0;
-    for site in sign_sites(s.id) {
+    for site in sign_sites(&s.id) {
         for c in v.cookies_for_url(site.parse().unwrap()).map_err(|e| e.to_string())? {
             if v.delete_cookie(c).is_ok() { n += 1; }
         }
     }
     // reload whatever shows this AI so it notices
-    if let Some(x) = app.get_webview(&format!("{VIEW}{}", s.id)) { let _ = x.navigate(s.home.parse().unwrap()); }
-    if let Some(w) = app.get_webview_window(&format!("{PREFIX}{}", s.id)) { let _ = w.navigate(s.home.parse().unwrap()); }
+    if let Ok(home) = s.home.parse::<url::Url>() {
+        if let Some(x) = app.get_webview(&format!("{VIEW}{}", s.id)) { let _ = x.navigate(home.clone()); }
+        if let Some(w) = app.get_webview_window(&format!("{PREFIX}{}", s.id)) { let _ = w.navigate(home); }
+    }
     tokio::time::sleep(Duration::from_millis(300)).await;
     let signed = read_signed(&app);
     emit_main(&app);
@@ -367,6 +445,9 @@ pub(crate) fn rect(x: f64, y: f64, w: f64, h: f64) -> Result<(tauri::PhysicalPos
 #[tauri::command]
 pub async fn ai_view(app: AppHandle, id: String, x: f64, y: f64, w: f64, h: f64, go: Option<String>) -> Result<Value, String> {
     let s = service(&id).ok_or("Unknown service")?;
+    if s.home.is_empty() { return Err(if s.local { "Your local AI is a program — press Start".into() } else { "Unknown service".into() }); }
+    let home: url::Url = s.home.parse().map_err(|_| "Bad address".to_string())?;
+    let signin: url::Url = if s.local { home.clone() } else { signin_url(&s.id).parse().unwrap() };
     let (pos, size) = rect(x, y, w, h)?;
     let label = format!("{VIEW}{}", s.id);
     // hide the others
@@ -377,8 +458,8 @@ pub async fn ai_view(app: AppHandle, id: String, x: f64, y: f64, w: f64, h: f64,
             let _ = v.set_size(size);
             let _ = v.show();
             match go.as_deref() {
-                Some("home") => { let _ = v.navigate(s.home.parse().unwrap()); }
-                Some("signin") => { let _ = v.navigate(signin_url(s.id).parse().unwrap()); }
+                Some("home") => { let _ = v.navigate(home.clone()); }
+                Some("signin") => { let _ = v.navigate(signin.clone()); }
                 Some("back") => { let _ = v.eval("history.back()"); }
                 Some("reload") => { let _ = v.reload(); }
                 _ => {}
@@ -387,12 +468,13 @@ pub async fn ai_view(app: AppHandle, id: String, x: f64, y: f64, w: f64, h: f64,
         }
         None => {
             let main = app.get_window("main").ok_or("No book window")?;
-            let start = if go.as_deref() == Some("signin") { signin_url(s.id) } else { s.home };
+            let start = if go.as_deref() == Some("signin") { signin.clone() } else { home.clone() };
             let (a1, a2, a3) = (app.clone(), app.clone(), app.clone());
-            let b = tauri::webview::WebviewBuilder::new(&label, WebviewUrl::External(start.parse().unwrap()))
+            let local = s.local;
+            let b = tauri::webview::WebviewBuilder::new(&label, WebviewUrl::External(start))
                 .background_color(tauri::window::Color(20, 14, 28, 255))
                 .data_directory(profile_dir())
-                .on_navigation(nav_ok)
+                .on_navigation(move |u| nav_ok(u) || (local && local_ok(u)))
                 .on_new_window(move |u, f| popup(&a1, u, f))
                 .on_download(move |_, e| on_download(&a2, e))
                 .on_page_load(move |_, p| if matches!(p.event(), tauri::webview::PageLoadEvent::Finished) { emit_main(&a3); });
@@ -402,7 +484,7 @@ pub async fn ai_view(app: AppHandle, id: String, x: f64, y: f64, w: f64, h: f64,
         }
     };
     if go.is_some() { let _ = view.set_focus(); }
-    *SHOWN.lock().unwrap() = Some(s.id.to_string());
+    *SHOWN.lock().unwrap() = Some(s.id.clone());
     Ok(json!({ "shown": s.id }))
 }
 /// move the AI that is showing (the page was resized or scrolled)
@@ -446,6 +528,10 @@ mod tests {
         assert!(!nav_ok(&"file:///C:/Windows".parse().unwrap()));
         assert!(!nav_ok(&"ms-settings:".parse().unwrap()));
         assert_eq!(urlencoding("a b&c?"), "a%20b%26c%3F");
+        // the local AI: only this PC or the home network
+        for ok in ["http://localhost:3000/", "http://127.0.0.1:7860", "http://192.168.1.20:8080/", "https://ai.local/", "http://[::1]:11434/"] { assert!(local_ok(&ok.parse().unwrap()), "{ok}"); }
+        for no in ["http://chatgpt.com/", "http://8.8.8.8/", "file:///C:/x", "http://user:pw@localhost/", "ms-settings:"] { assert!(!local_ok(&no.parse().unwrap()), "{no}"); }
+        assert!(!exe_ok("notes.txt") && !exe_ok("\\\\server\\x.exe") && !exe_ok("C:\\nope\\missing.exe"));
         assert_eq!(unique(Path::new("Z:\\nope"), "a.png"), Path::new("Z:\\nope").join("a.png"));
     }
 
@@ -460,7 +546,7 @@ mod tests {
             .unwrap();
         let h = app.handle().clone();
         std::thread::spawn(move || {
-            for s in SERVICES.iter() { open_window(&h, s, s.home).unwrap(); std::thread::sleep(Duration::from_millis(400)); }
+            for s in SERVICES.iter() { open_window(&h, &service(s.id).unwrap(), s.home).unwrap(); std::thread::sleep(Duration::from_millis(400)); }
             std::thread::sleep(Duration::from_secs(14));
             let w = h.get_webview_window("twb-ai-gemini").unwrap();
             let _ = w.eval("window.open('https://accounts.google.com/', 'login', 'width=480,height=640')");
@@ -482,7 +568,7 @@ mod tests {
         let app = tauri::Builder::default().plugin(tauri_plugin_opener::init()).any_thread().build(tauri::generate_context!()).unwrap();
         let h = app.handle().clone();
         std::thread::spawn(move || {
-            open_window(&h, service("claude").unwrap(), "https://example.com/").unwrap();
+            open_window(&h, &service("claude").unwrap(), "https://example.com/").unwrap();
             std::thread::sleep(Duration::from_secs(5));
             let w = h.get_webview_window("twb-ai-claude").unwrap();
             let _ = w.eval("window.__p = window.open('https://example.org/', 'login', 'width=480,height=640')");
