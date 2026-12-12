@@ -37,7 +37,7 @@ Everything you type stays on your own PC. There are no accounts, no ads and no t
 | VII | **Software** | Quick links to the official sites of useful software |
 | VIII | **Advanced** | Debloat, optimise and clean Windows, with a restore-point button first and every switch reversible |
 | IX | **Remote** | Control another PC on your network or play your games from the couch, with pairing codes and encryption |
-| X | **AI** | ChatGPT, Copilot, Claude and Gemini inside the book for chat, pictures, music and video |
+| X | **AI** | ChatGPT, Copilot, Claude, Gemini and Grok inside the book for chat, pictures, music and video |
 | XI | **Keybinds** | Every shortcut key on your PC: what's taken, what it does, what's free, plus your games' keybinds |
 | XII | **Notifications** | Messages about your PC and patch notes for your games |
 | XIII | **About** | Version, one-click updates, security check and changelog |

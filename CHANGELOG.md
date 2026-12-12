@@ -1,0 +1,620 @@
+# The Windows Book — Changelog
+
+Every version from the newest to the first. The same list is in the book under About.
+
+## 0.6.4 — Keybinds that open apps, Grok, and a smarter Armoury
+
+*2026-12-12*
+
+- Fixed: Keybinds › Click to set keys did not catch the keys you pressed — it now catches them every time, also keys the book already uses
+- Keybinds can open an app or a file: pick from your most used apps, every app in the Start menu, a game from Gaming, or Custom to choose any file
+- AI: Grok is the fifth AI, with sign in and sign out like the others
+- Armoury: the Game field lists your games from Gaming, or choose a game on a disk, or type a name
+- Armoury: every loadout line has a slot list (from WoW, Diablo, Star Citizen and Path of Exile 2) with Custom to type your own; new Pets & companions and Other gear sections
+- Search the book: black with white text in dark mode, white with black text in light mode
+- New CHANGELOG.md next to the README with every version from the first
+
+## 0.6.3 — Game stats tab, Search the book and a Guide
+
+*2026-12-12*
+
+- Gaming has a new Game stats tab: everything each game keeps about you, read from its files on this PC and its servers, and checked again a minute after you close the game
+- Star Citizen: active days, sessions, crashes, contracts by name, places and quantum destinations, ships owned and called, your setup, on-foot kills and deaths where the game logs them, and your RSI citizen record
+- Hours found in a game’s own logs (or Steam, for Steam games added as a program) count as playtime from before the book
+- Main: Search the book finds any chapter, setting, tweak or tool and opens it
+- Main: the Guide button explains how the book works, with tips for every chapter
+
+## 0.6.2 — Game stats, app icons and two neon themes
+
+*2026-12-12*
+
+- Gaming › Stats now shows the stats each game keeps on your PC, found by itself when you add a game: Steam achievements and counters, Star Citizen kills, ship losses, K/D, missions, aUEC and ships flown, and your WoW characters
+- The Gaming page no longer flickers when it refreshes or when you pick a game; covers stay put
+- Every program has its icon in Personalisation › Other system tray icons, Startup apps and Installed apps
+- Windows Security: one switch turns all protection on or off — virus protection, firewall and SmartScreen
+- New themes: Cyberpunk (black, neon yellow & cyan) replaces Obsidian, Synthwave ’84 (purple, hot pink & cyan) replaces Walnut
+- New fonts built into the book: Sci-fi (Oxanium Bold + Exo 2), Cyberpunk (Orbitron + Rajdhani) and Synthwave ’84 (Audiowide + Saira)
+- Each profile badge shows that profile’s own theme colours
+- The Settings window is bigger
+
+## 0.6.1 — Backups, new themes and text size
+
+*2026-12-12*
+
+- ⚙ Settings › Backup: export the whole book to one file and import it again, e.g. after a new Windows
+- Three new themes: Gunmetal (steel & copper), Blossom (lilac & pearl pink) and Walnut (warm brown & brass)
+- Size is now UI Scale, and the new Text Scale makes only the text bigger or smaller (10–200 %)
+- Notification sound: a soft chime for new messages, patch notes and book updates, with its own on/off and volume
+- New versions are shown inside the book; a Windows notification only if you turn it on in ⚙ Settings › Background & startup
+- About: the “Update from an installer” box is gone — updates come from GitHub by themselves
+
+## 0.6.0 — First public release
+
+*2026-12-12*
+
+- The Windows Book is now on GitHub: github.com/Hawkzie313/The-Windows-Book
+- New versions arrive by themselves: About shows “New” and Update now installs them
+- Checked from cover to cover: security, every chapter and tab, and every screen size
+
+## 0.5.21 — Check for updates works
+
+*2026-12-12*
+
+- About → Check for updates now looks for new versions on GitHub
+- When a new version is out, About shows “New” and Update now installs it
+
+## 0.5.20 — Donation button fixed
+
+*2026-12-12*
+
+- Donation button fixed
+
+## 0.5.19 — Badges in the right place
+
+*2026-12-12*
+
+- Fixed: the number of unread notifications and patch notes showed on Keybinds instead of Notifications, and the “New” update mark showed on Notifications instead of About (they moved down one when Keybinds was added)
+
+## 0.5.18 — Real RAM temperatures
+
+*2026-12-12*
+
+- PC Monitor › All sensors: a folded RAM stick now shows its own temperature, not its “Critical High Limit” setting
+- Fixed: the Memory tab could show a stick’s limit settings (like 85 °C) as stick temperatures. Limits still show when a part is opened
+
+## 0.5.17 — Sensors fold up
+
+*2026-12-12*
+
+- PC Monitor › All sensors: each part (CPU, board, RAM, GPU, drives…) now folds up. Folded, it shows just its main temperature — CPU package, GPU core, drive temperature and so on — with lowest and highest
+- Click a part’s name to open it and see every reading; “Expand all” / “Collapse all” does them all at once. What you opened is remembered
+
+## 0.5.16 — UTC/GMT converter
+
+*2026-12-12*
+
+- Main: the city list is replaced by a small box in the top-right corner of the clock — pick UTC or GMT and a time (every 15 minutes), and it shows what that is in your own time, including “next day” / “day before”. Summer time is taken into account and your choice is remembered
+
+## 0.5.15 — World time
+
+*2026-12-11*
+
+- Main: above the digital clock there is now a list of time zones — each shows its UTC/GMT offset, the time there and a city (70 cities, sorted by offset)
+- Pick one and the clock shows the time in that city, with the day and how many hours ahead of or behind you it is. Summer time is taken into account, and your choice is remembered
+
+## 0.5.14 — Size slider
+
+*2026-12-11*
+
+- The book no longer zooms itself to fit the window — it is laid out as before, and fits every screen from 720p to 8K and ultrawide on its own
+- Settings › Look › Size is now a slider from 10 % up to 200 %. Ctrl + 0 puts it back to 100 % from anywhere; Ctrl + and Ctrl − step it by 10 %
+- On short windows (720p) the chapter pages scroll instead of squeezing their boxes flat
+- Fixed: the Keybinds view buttons ran past the edge on small windows
+
+## 0.5.13 — Fits every screen
+
+*2026-12-11*
+
+- The whole book now scales with its window — from a 720p laptop to 1080p, 1440p, 4K, 6K and 8K, and on ultrawide screens (3440 × 1440, 5120 × 2160). It looks the same on all of them, whatever Windows’ own scaling is
+- The Size setting on the Profile page (90–125 %) still works, on top of that
+- The window can now be made smaller (it zooms out to fit), so it also fits a 720p screen with 125 % scaling
+- Fixed: on short windows the AI chapter’s list ran off the bottom of the page — it now scrolls
+- Fixed: the numbers in the Gaming Tools comparison bars sat slightly too low
+
+## 0.5.12 — Keyboard keeps its shape
+
+*2026-12-11*
+
+- Keybinds: the drawn keyboard now grows in height with its width — keys stay square on a big full-screen window instead of looking stretched
+
+## 0.5.11 — Built-in sensors, keyboard sizes and layouts
+
+*2026-12-11*
+
+- PC Monitor: extra sensors are built in — no LibreHardwareMonitor or HWMonitor needed. Press “Turn on” once: the book installs the PawnIO sensor driver and its own small sensor reader (one admin prompt), and from then on it starts by itself whenever PC Monitor is open
+- New “All sensors” tab: every temperature, fan, voltage, power, clock and load reading on the PC — CPU cores, motherboard, each RAM stick, graphics card, drives — with now, lowest and highest, like HWMonitor
+- Keybinds: choose your keyboard size — 100% (with number pad), 80% TKL, 75%, 65% or 60%. Keys a small keyboard reaches with Fn are still listed
+- Keybinds: choose your layout — ANSI US, ISO UK, Nordic (Norwegian, Swedish / Finnish, Danish), German QWERTZ or French AZERTY. Keys show what is printed on them (Ø, Æ, Å, ß, é …) and the book guesses your layout from Windows
+- Number-pad keys and the ISO key next to Shift can now be checked, and number-pad keys can be used for your own keybinds
+
+## 0.5.10 — Game keybinds
+
+*2026-12-11*
+
+- Keybinds: “+ Add game or app” — choose a game’s main folder and the book finds its keybind files and adds a tab for it
+- Each game tab shows every key the game uses and what it does, on a keyboard view (per Ctrl / Alt / Shift) and as a searchable list grouped like in the game, with mouse, controller and joystick / HOTAS bindings listed apart
+- Clashes: keys the game uses that Windows, an overlay (NVIDIA, Steam, Discord …), another app or your own book keybinds also grab — and the keys that are still free
+- Star Citizen: your own changes (actionmaps.xml) on top of the game’s defaults, read straight out of Data.p4k with the game’s own action names — LIVE, PTU and EPTU each get their own list
+- Also reads Unreal Engine games (Input.ini), older Unreal games (Killing Floor 2, Borderlands, Rocket League), Counter-Strike 2 and other Source games, Minecraft, World of Warcraft and Elite Dangerous (your own controls and the game’s preset)
+- “Read again” after you change keys in a game. The book only reads these files — it never changes a game
+
+## 0.5.9 — Keybinds chapter
+
+*2026-12-11*
+
+- New chapter XI · Keybinds: every shortcut key on your PC — Windows’ own, your apps’ (read from PowerToys, OBS and ShareX settings, otherwise the known defaults of apps you have installed), keys set on Start-menu and desktop icons, and the book’s own
+- A live check of 887 key combinations shows which are held right now — and which are free. Windows does not say which program holds a key, so unknown ones are marked “a program running now”
+- A keyboard view per Ctrl / Alt / Shift / Win combination, a searchable full list and a list of free keys
+- Your own keybinds for the book: show / hide the book, open any chapter or Handy Tool, start the OCR translator, the recorder or the autoclicker — they work anywhere, also in games and while the book is in the tray
+- Profile page: a shortcut to the Keybinds chapter next to the tray icon setting (Notifications is now chapter XII, About XIII)
+- Fixed: minimise, maximise and close stopped working after the AI chapter (or the router login) had been opened. Showing the book from the tray was hit by the same bug
+
+## 0.5.8 — AI sign-in fixes
+
+*2026-12-11*
+
+- Fixed: the Google (and other) sign-in window stayed open as a blank “Sign In - Google Accounts” box after signing in to Claude or the others — it now closes by itself
+- Each AI now shows “✓ signed in” and a Sign out button once you are signed in, instead of always saying Sign in. Sign out signs you out of just that one (“Sign out of all” is still there)
+- Fixed: Gemini’s Sign in seemed to do nothing when Google was already signed in — it now shows Google’s account chooser
+
+## 0.5.7 — Tray shortcut and startup apps
+
+*2026-12-10*
+
+- Double-click the tray icon to jump straight to a page or tool — calculator, OCR translator, autoclicker, any chapter… Pick it in your profile (Profiles → Tray icon shortcut). Each profile has its own; a single click still just shows the book
+- Advanced → new Startup group: Startup apps — turn programs that start with Windows on or off, the same switches as Task Manager, with search and On / Off filters
+- Startup apps now include Store apps (Teams, Terminal, Phone Link…) and show each program’s real name and publisher, like Task Manager — also in Settings → Startup
+- Fixed: the OCR translator’s and autoclicker’s Start button text was squashed and off-centre when the window was small
+
+## 0.5.6 — Security, firewall, router & devices
+
+*2026-12-10*
+
+- Settings → new Security group. Windows Security: what Defender does with found viruses, malware and worms (per danger level), threats found with Allow / Restore, quick scan, SmartScreen on or off, and Core isolation (memory integrity, kernel stack protection, LSA protection, driver blocklist)
+- Settings → Firewall: every network profile on or off (or all at once), let a program through, or open a port or port range (TCP, UDP or both) — your own rules are listed and can be turned off or removed
+- Settings → BitLocker: turn drive encryption on or off per drive. The recovery key is saved to a file you choose first
+- Settings → PC → Virtual memory: page file size — automatic, 10 GB, 50 GB, 100 GB or your own, on the drive you pick
+- Settings → Windows → Windows features (turn optional features on or off) and Right-click menu (add installed programs such as Terminal, VS Code or Notepad++, or your own program, to the right-click menu of files, folders and folder backgrounds)
+- Advanced → new Network group: Router & devices. Finds your router, lists every device on your network with its name, maker and kind (you can rename them), port forwarding over UPnP, and the router’s own page inside the book with a login saved once (encrypted)
+- Advanced → Performance: “Speed up startup” now removes both of Windows’ waits before startup apps open
+- Every Settings and Advanced item now shows whether it works on Windows Home + Pro or needs Pro, and Settings shows which Windows you have
+- OCR translator: reads 10 languages at once — English, Chinese, Spanish, Russian, Portuguese, German, French, Japanese, Korean and Turkish — and picks the right one per line
+
+## 0.5.5 — Fewer antivirus false alarms
+
+*2026-12-10*
+
+- Admin and PowerShell actions now start PowerShell in a plain, readable way — no encoded commands, no execution-policy bypass and no hidden relaunch. That pattern is what malware uses, so Windows Defender’s AI scanner could flag the book (“Wacapew.A!ml”) even though it is safe
+- The installer now carries Microsoft’s own WebView2 setup instead of downloading it during install
+- Admin actions now also stop safely if their script was changed on disk before it ran (this check used to cover only normal actions)
+
+## 0.5.4 — Health, Explorer prompt, game folders, Choco Cooky font
+
+*2026-12-10*
+
+- Fixed: Reliability history (and Windows Memory Diagnostic) said “requires elevation” instead of asking — Windows’ admin prompt now shows
+- PC Monitor → Health: “Show in Event Viewer” opens Event Viewer filtered to just those events — hardware errors, unexpected shutdowns, blue screens or memory test results
+- Blue screens and Memory now have the Event Viewer button too
+- Advanced: tweaks that need Explorer restarted (like removing Bing web results) now ask “Restart Explorer now?” — or tell you how to do it later. Sign-out and restart tweaks ask the same way
+- Gaming: add a game by choosing its main folder — the book finds the game’s program inside by itself
+- Gaming: size on disk now counts the whole game folder, not only the folder the .exe is in (also for games you already added); “Change” picks another folder
+- Settings → Font: new Choco Cooky choice (uses Samsung’s Choco Cooky if it is installed, otherwise Windows’ Segoe Print)
+- Fixed: a build could finish without its installer being filed in builds\
+
+## 0.5.3 — AI inside the book
+
+*2026-12-10*
+
+- Chapter X · AI: the AI you pick now shows right inside the book, on the right page — type there and the answer comes there
+- Left page: the four AIs with a Sign in button each, what they can make, and the files you saved from them
+- Back, reload, new chat and “Pop out” (its own window) above the AI
+
+## 0.5.2 — AI windows fix
+
+*2026-12-10*
+
+- Fixed: an AI window (ChatGPT, Copilot, Claude, Gemini) could open blank and stay empty
+
+## 0.5.1 — AI chapter
+
+*2026-12-10*
+
+- New chapter X · AI: ChatGPT, Copilot, Claude and Gemini, each on its own website in a window of the book (Notifications and About are now XI and XII)
+- Free without signing in, or sign in inside its window to use a paid plan you already have — the book never sees your password
+- Chat with any of them; make pictures (ChatGPT, Copilot, Gemini), music (Gemini) and video (ChatGPT and Gemini, mostly on paid plans)
+- Ask box: type once, pick an AI and it opens a new chat with your question in it
+- Pictures, music and videos you download from them are saved in DownloadsThe Windows Book AI and listed in the chapter
+- The sites keep their sign-ins in their own profile, apart from the book, and can’t use the book’s commands; “Sign out of all four” clears them
+- Builds now leave out CPU threads that report hardware errors (scripts/cpu-mask.txt)
+
+## 0.5.0 — Remote, screen recorder, game stats & couch gaming
+
+*2026-12-10*
+
+- New chapter IX · Remote: connect two PCs that have the book — choose which is the host and which is the client, and control the host’s mouse and keyboard from the other PC (Notifications and About are now X and XI)
+- Pairing uses a 6-digit code shown on the host; after that the PCs know each other. Everything is encrypted, nothing goes through outside servers, and it is off until you turn on “Allow connections”
+- Picture made on the graphics card (NVIDIA / AMD, or the processor), with sound, a choice of screen, quality and frame rate, and Wake-on-LAN for saved PCs
+- Couch gaming: on the Gaming page, choose a paired PC above your games, press a game and Play — it starts on the main PC and streams to this one in full screen, with sound and your controller (a virtual Xbox controller; the host needs the free ViGEmBus driver)
+- Optional: the main PC switches to the TV’s resolution while you play, and back afterwards
+- Handy Tools → Recorder (next to the video cutter): record a screen with or without the PC’s sound, choose quality, frame rate and folder; Scroll Lock starts and stops it (Ctrl+Alt+F9 if another program has Scroll Lock)
+- The video cutter lists your recordings — open one and cut it straight away
+- Gaming: click a game to see its stats — this week, last 30 days, a day-by-day chart, weekday and time of day, sessions, streaks, rank and size on disk
+- About → Security check knows about the Remote port when you have turned it on
+
+## 0.4.14 — Tray profiles, OCR languages, name generator
+
+*2026-12-10*
+
+- Right-click the tray icon → Profiles ▸ to switch profile in one click
+- The PayPal link and update source are built into the app, so they can’t be changed by editing a file
+- OCR translator: translate to English or to the language your Windows is set to
+- Name generator: 13 kinds of names (gamertags, teams, mounts, weapons, spells, bosses, places, planets, taverns…) in 22 styles, plus masculine / feminine and “starts with”
+
+## 0.4.13 — Health details, Wi-Fi power saving
+
+*2026-12-10*
+
+- PC monitor → Health: click Hardware errors, Memory errors, Unexpected shutdowns or Blue screens to see each event, what it means and how to fix it — with buttons for Memory Diagnostic, crash dumps and Reliability history
+- Hardware errors no longer count Windows’ informational records
+- Settings → Network: Wi-Fi power saving (power plan) and whether Windows may switch the Wi-Fi card off
+- Notifications → Updates: the right page scrolls again
+
+## 0.4.12 — Softer, smoother page turns
+
+*2026-12-09*
+
+- Pages bend much more, and the turn starts and ends without any jolt
+- Turning back a chapter (3 → 2) bends the page the other way round
+- The curve stays round all the way: no folds, and the page edge never sticks to the book
+
+## 0.4.11 — Soft, bending pages
+
+*2026-12-09*
+
+- Pages are soft paper now: when a page turns it bends, its edge leads as it lifts and trails behind as it falls, and it settles last
+- Light and shadow follow the curve of the page, and the turn is a little slower and gentler
+- The cover stays stiff: it’s a hardcover
+
+## 0.4.10 — More apps in Debloat, and Teams really goes
+
+*2026-12-09*
+
+- Advanced → Debloat apps: LinkedIn, Snipping Tool, Paint, Notepad, Calculator, Microsoft Store, Cortana, Camera, Films & TV and Maps can now be removed
+- Fixed: Microsoft Teams stayed installed. Every kind of Teams is removed now (new Teams, the Windows 11 Chat Teams and classic Teams), plus the installer that put it back at every sign-in
+- Apps are closed before they are removed (Windows refuses to remove a running app), removed for every user, and the book only says “Removed” when Windows really removed it — otherwise it shows Windows’ own reason
+
+## 0.4.9 — Updates with just one file
+
+*2026-12-09*
+
+- The installer now carries its own signature inside it, so an update is only the .exe: no .sig file to send along
+- Still just as safe: the book checks that signature before installing, and a changed or fake installer is refused
+- Books older than 0.4.9 need the .sig next to the .exe one last time to update to this version
+
+## 0.4.8 — Clearer errors, and fixes for virtual machines
+
+*2026-12-09*
+
+- Sound works on PCs and virtual machines without a sound device: it explains why nothing is listed (and how to add a sound card to a VM), and can start the Windows Audio service if it is off
+- Sound reads straight from Windows’ audio system, which is much faster (no PowerShell)
+- Tweaks that Windows only lets an administrator change (like “Remove Bing web results”) now ask for admin instead of failing with “access denied”
+- Fixed: “Clean temporary files” said “PowerShell did not finish” because it also deleted the book’s own working folder
+- Error messages are in plain words with what to do, instead of raw PowerShell output
+
+## 0.4.7 — More software in the library
+
+*2026-12-09*
+
+- Emulators: DuckStation (PlayStation 1), and Waydroid moved here from Misc
+- Notetaking: Joplin. Designing: Draw.io. Coding: Notepad++, Zed and Git. Misc: 7-Zip
+- Monitoring: Prometheus, Grafana, Zabbix, CrystalDiskInfo, HDDScan, CrystalDiskMark, GPU-Z, TCPView, CurrPorts, RAMMap, BlueScreenView and the ELK Stack
+- A library you already have gets the new programs added once; anything you added or changed yourself is kept
+
+## 0.4.6 — Settings that do more, right in the book
+
+*2026-12-09*
+
+- System: full PC specs: motherboard, CPU, RAM, graphics card and VRAM, power supply estimate, SSDs and hard drives with live stats
+- Display: resolution, scale, HDR and night light for each screen, changed directly in Windows (a new resolution goes back by itself unless you keep it)
+- Sound: a volume mixer for each app. Power: disk sleep. Network: Cloudflare Family (1.1.1.3) in the DNS list
+- New Devices section: Bluetooth on/off, paired devices, and peripherals you can switch off
+- Personalisation: a wallpaper slideshow from a folder you choose, and which tray icons show
+- Startup apps and installed apps are now separate; installed apps show where they are and can be uninstalled
+
+## 0.4.5 — Every page works again — all in Rust
+
+*2026-12-09*
+
+- Gaming, Weather, Notifications, the Cleaner, the OCR translator, the autoclicker and the video cutter are back: nothing in the book waits for the rebuild any more
+- Much faster under the hood: finding running games takes 5 ms instead of a third of a second, the registry scan 1 s instead of about 10, and the tools no longer start helper programs
+- New messages show up within about 5 seconds (it was a minute)
+- Safer: the video cutter only starts its own unchanged ffmpeg, your DeepL key is locked with Windows’ own encryption, and the helper windows can do nothing but their one job
+- Registry fixes only ask for admin when they touch the whole PC; your own entries are fixed straight away (always backed up first)
+
+## 0.4.4 — A book that feels alive
+
+*2026-12-09*
+
+- Page turns are one smooth motion: the page lifts, bends a little, catches the light and throws a shadow on the page below. Still quick (0.7 s)
+- Opening and closing the cover is smoother too, and the closed book lifts a little under the mouse
+- Buttons press in, give a small gold ripple and lift under the mouse; menu numbers pop, panels glow, switches squish
+- Soft, quiet sounds: a paper rustle for page turns and a gentle tick for clicks. Turn them on or off and set the volume in ⚙ → Look
+- The open book now uses the width of the window, with a small gap on each side
+
+## 0.4.3 — Settings and Advanced are back
+
+*2026-12-09*
+
+- The Settings chapter works again on the new core: System, startup menu, Display, Sound, Power, Network, Personalization, Apps & Startup, Updates and Privacy
+- Advanced → tweaks and maintenance jobs work again, with the same one-time admin prompt and the original values saved first
+- Profiles can now save the PC’s Windows settings and tweaks and put them back later
+
+## 0.4.2 — Book settings, themes and profiles
+
+*2026-12-09*
+
+- The ⚙ button now opens the settings for the book itself. The Settings chapter is still there for Windows settings
+- Look: 7 themes (Royal, Emerald, Crimson, Sapphire, Obsidian, Rose, Ocean), dark, light or like Windows, 5 fonts, 4 sizes, and animations on or off
+- Background & startup: keep running in the background or close fully, start with Windows, start quietly in the tray
+- Profiles: up to 3, each with a round picture framed in its theme colour, its own look and its own Notifications, Settings and Advanced page choices. Switch with the round button in the title bar
+- A profile can save the PC’s Windows settings and Advanced tweaks and put them back later. It shows how many would change and asks before it changes anything
+
+## 0.4.1 — Updates install themselves
+
+*2026-12-09*
+
+- About → Updates: a newer installer in Downloads or your update folder (also its sub-folders, like builds .4.2) shows up by itself. Press Install and the book updates and opens again
+- Every update must be signed with the maker’s own key. A changed or fake installer is refused and nothing is installed
+- Ready for GitHub: once the update address is set, the book checks by itself every few hours. Press Update now and it downloads, installs and restarts
+- A notice tells you once when a new version is waiting. The About chapter is marked New
+- No Node.js and no zip needed any more
+
+## 0.4.0 — Rust core + new Handy Tools
+
+*2026-12-09*
+
+- Handy Tools → Data: bits, bytes, KB/MB/GB/TB and KiB/MiB/GiB/TiB, plus speeds (Mbps, MB/s, MiB/s…). Shows how Windows would write the size and why a 1 TB drive shows as 931 GB
+- Handy Tools → Calculator: normal and advanced mode (sin/cos/tan, inverse, ln, log, powers, roots, n!, mod, π, e, Deg/Rad, memory). Type on the keyboard, history you can reuse, and whole-number answers in HEX, OCT and BIN
+- Handy Tools → Download time: file size + your speed (Mbps or MB/s) gives the time and the clock time it’s done. Count what you already have, set a real-world speed, and compare with other speeds
+- The Rust core now runs the PC Monitor: no helper programs any more, and the microcode row no longer gets stuck on “Reading…”
+
+## 0.3.12 — Install finds Node.js
+
+*2026-12-09*
+
+- Fixed: About → Install said “Node.js is not installed” when Node.js was installed after the book was started — it now reads Windows’ current settings and the usual Node.js folders
+
+## 0.3.11 — Bigger clock + weather
+
+*2026-12-09*
+
+- Main: the clock is bigger
+- Main: weather under the clock — now, feels like, high/low, wind, rain chance and the next 4 days, in gold line drawings
+- Type your town once (⚙ to change it later), °C or °F. No location access needed
+- Weather from Open-Meteo (free, no account); only your town’s coordinates are sent. Works offline with the last weather
+
+## 0.3.10 — Back to 0.3.7
+
+*2026-12-09*
+
+- The update-file changes from 0.3.8 and 0.3.9 are removed — everything is exactly as in 0.3.7
+- Updating works as before: save the zip, open About and press Install
+
+## 0.3.7 — Notifications know your PC
+
+*2026-12-09*
+
+- Messages: text now scales with the window; the app list no longer gets cut off on small windows
+- Messages: the app list is every app Windows lets send notifications — newly installed apps show up by themselves, marked New
+- Updates → On your PC: tells you when an app is installed, updated or removed (checked every 30 minutes)
+- Updates → New versions: installed apps with a newer version (from winget), with an Update button
+- Built-in GitHub app sources are only checked when that app is installed
+
+## 0.3.6 — Settings chapter finished
+
+*2026-12-09*
+
+- Every Settings section now changes the real Windows settings
+- Advanced startup: restart to the F8 menu (Safe Mode etc.), to the recovery menu, or straight into the BIOS — plus “F8 works at every boot”
+- System: PC info and rename · Display: screens, windowed-game optimizations, VRR, Auto HDR, laptop brightness
+- Sound: output/input device, volume, mute, what happens to game sound during calls
+- Power: power plan, screen and sleep timers · Network: DNS (Cloudflare, Google, Quad9, AdGuard), private/public, fixes
+- Personalization: dark mode, accent colours, wallpaper, taskbar · Apps & Startup: turn startup apps on/off
+- Updates: pause up to 5 weeks, active hours, latest updates · Privacy: app permissions, clipboard history, security status
+
+## 0.3.5 — PC Monitor: GPU, VRAM, board, power & health
+
+*2026-12-09*
+
+- Four gauges: CPU, GPU, RAM and VRAM, with temperatures, and GPU in the 2-minute history
+- Graphics tab: usage, temperature, hot spot, VRAM use and temperature, clocks, power draw and limit, fan
+- Processor tab: temperature, power, clock and microcode (with Intel 13th/14th gen stability-fix check)
+- Health tab: hardware errors, memory errors, unexpected shutdowns and blue screens from Windows’ own records, plus temperatures and disk health
+- Board & power tab: motherboard, BIOS, board temperatures and fans; power supply sensors (smart PSUs) or an estimated load
+- Memory: temperature per RAM stick; Drives: activity, read/write speed, temperature, health, wear and hours per disk
+- Optional extra sensors via LibreHardwareMonitor (step-by-step on the Health tab)
+
+## 0.3.4 — Video cutter: names and folders
+
+*2026-12-08*
+
+- Video cutter: “Open clip…” remembers the folder you were in last time
+- Type the name of the cut clip yourself (a suggestion is filled in)
+- “Save to”: choose the folder cut clips are saved in — or keep them next to the original
+- Never overwrites: if the name is taken, a number is added
+
+## 0.3.3 — File cleaner & Registry cleaner
+
+*2026-12-08*
+
+- Advanced → File cleaner: temp files, Recycle Bin, thumbnail and web caches, error reports, crash dumps, DNS, recent documents, shader caches
+- Browsers: cache, history, cookies and last session for Chrome, Edge, Firefox, Brave, Opera, Opera GX and Vivaldi (bookmarks and passwords are never touched)
+- Apps: Discord, Steam, Battle.net, Epic, Spotify and VS Code caches; System items (Windows temp, memory dumps, update caches) ask for admin once
+- Analyze first to see how much space you get back, then Run Cleaner — browsers and apps that are open are skipped
+- Advanced → Registry cleaner: startup entries, leftover uninstall entries, app paths, file types, shared DLLs, fonts, sounds and more
+- Every registry fix is backed up to a .reg file first (Documents\The Windows Book\Registry backups) — restore with one click
+- No ads, no subscription, no internet — everything runs on your PC
+
+## 0.3.2 — Your own update folder
+
+*2026-12-08*
+
+- About → Updates: “Choose folder…” sets the folder you download updates to — new zips there show up by themselves
+- “Choose zip…” now opens in that folder (or the last place you picked a zip from)
+
+## 0.3.1 — Install button fixed
+
+*2026-12-08*
+
+- Fixed: About → Install stopped at “Build” with “The build made no installer” (older versions looked for the installer in the old place)
+- The Install button now finds the new installer in either place
+- The zip size no longer shows “· MB” when it is unknown
+- Version numbers now simply count up with every build (0.3.1, 0.3.2…)
+
+## 0.3.0-test.9 — New foreword
+
+*2026-12-08*
+
+- About → “From the maker” has a new foreword
+
+## 0.3.0-test.8 — Installer in its own folder
+
+*2026-12-08*
+
+- Building now puts the finished installer in its own folder, “installer” — just the one file you share
+- Older installers in that folder are removed, so it always holds the newest version
+- The big “dist” working folder is cleaned up after building
+- With a GitHub update address set, “installer\for GitHub release” holds the 3 files to upload
+
+## 0.3.0-test.7 — Separate game versions & video cutter
+
+*2026-12-08*
+
+- Games that share a program name (like World of Warcraft Midnight, Forever and Classic) are now counted separately
+- Every running game program is matched by its full folder path and belongs to exactly one game
+- Handy Tools → Video cutter: open or drop a clip, mark start and end, save the cut
+- Precise mode cuts exactly to the frame in a few seconds; Fast mode is instant
+- Drag the gold markers, press I / O, or type the time (like 0:12.4); preview just the cut part
+- Saved as a new file next to the original — the original is never changed
+
+## 0.3.0-test.6 — Games noticed every 30 seconds
+
+*2026-12-08*
+
+- The book looks for running games every 30 seconds again (start and end times stay exact to the second)
+- If the PC loses power mid-game, at most 30 seconds are lost
+
+## 0.3.0-test.5 — Exact game hours, quieter background
+
+*2026-12-08*
+
+- Game hours: the book looks for games once a minute, but start and end times now come from Windows itself — to the second
+- A game noticed late is counted from when it really started; when it closes, the exact moment is used
+- A launcher handing over to the game counts as one session; time while the PC sleeps is not counted
+- Even if the PC loses power mid-game, at most one minute is lost
+- Windows notifications are read once a minute
+
+## 0.3.0-test.4 — Faster autoclicker, lighter book
+
+*2026-12-08*
+
+- Autoclicker really clicks as fast as you set (up to 500 per second): it is no longer slowed down by Windows 11’s power saving for background programs
+- Each click now holds the button down for a moment, like a real finger — games no longer ignore clicks
+- Precise high-resolution timing for clicks and macros; long macros no longer drift
+- The Status panel shows the real, measured clicks per second
+- PC Monitor only reads sensors while its page is open — not in the background or when hidden in the tray
+- Countdown alarm rings on time even when the book is hidden in the tray
+- Clock, stopwatch and game pages pause drawing while the book is hidden
+
+## 0.3.0-test.3 — Update from a downloaded zip
+
+*2026-12-07*
+
+- Save the new The-Windows-Book zip in Downloads, open About and press Install — that’s all
+- The book unpacks it, checks it is a newer The Windows Book, builds the installer, installs it and opens again
+- If anything fails, nothing is changed; your games, hours, settings and your own PayPal / update settings are kept
+- A small notice tells you when a newer zip is waiting in Downloads
+- Your build folder is kept up to date too (new files + the new Setup in its dist folder)
+- Fixed: test versions were sometimes seen as newer than the finished version
+
+## 0.3.0-test.2 — Counts hours in the background
+
+*2026-12-07*
+
+- The book now lives in the taskbar tray: closing the window only hides it, so game hours are counted all the time
+- It doesn’t matter how a game is started — Steam, Battle.net, Epic or a desktop shortcut
+- Learns the other programs in each game’s folder, so a launcher that hands over to the real game is still counted
+- Steam games started outside Steam (which Steam doesn’t count) are added on top of Steam’s hours
+- Settings → Background & startup: keep running in the tray, start with Windows, start quietly in the tray
+- Tray icon shows what is being counted right now; right-click → Quit really closes it
+- Page turns: going down the chapters (1 → 2) now turns from left to right, going up from right to left
+
+## 0.3.0-test.1 — OCR translator & autoclicker
+
+*2026-12-07*
+
+- Handy Tools → OCR translator: select any area of the screen and it is read live and translated to Norwegian in a gold overlay
+- Reads English, French, Spanish, German and Russian at the same time and picks the right one for every line (Windows’ own OCR)
+- Google (free) or DeepL (your own key, stored encrypted); the overlay never grows past your area, lets clicks through and is hidden from screenshots and streams
+- Hotkeys Alt+Shift+A start · Alt+Shift+S stop · Alt+Shift+R new area; "Install missing languages" adds Windows OCR languages in one step
+- Handy Tools → Autoclicker: left / right / middle, single / double / triple, up to 100 clicks a second, at the cursor or a fixed spot, stop after clicks or time
+- Macro tab: record mouse clicks and keys with timing and play them back (loops and speed); profiles you can save and switch
+- Game guard (on by default) pauses the autoclicker while a game or anti-cheat protected program is in front
+- Fair-play text updated honestly: these two tools are the only parts that read the screen or send clicks, and only after you start them
+
+## 0.2.0-test.3 — One-click updates
+
+*2026-11-10*
+
+- "Update now" on the About page: downloads, checks and installs the new version, then reopens
+- Updates only come from your own GitHub releases and are checked with a SHA-512 fingerprint
+- Nothing is downloaded or installed without your click; your saved data is kept
+
+## 0.2.0-test.2 — Pages turn the right way
+
+*2026-11-10*
+
+- Going forward now turns the right page over to the left, like a normal book
+- The page is turned in two halves, so it looks right on every PC (it looked reversed on some)
+- Opening and closing the cover use the same smooth turn
+- Fixed: after opening, the inside of the cover could stay on top of the left page
+
+## 0.2.0-test.1 — Security test version
+
+*2026-11-10*
+
+- Newest supported engine (Electron 45) with debug & "run as Node" switches removed from the .exe
+- Every page runs sandboxed — no access to Node.js or your files
+- Strict Content Security Policy: no outside scripts, no eval, only listed image sites
+- Only the book’s own page can talk to the app core; every value is checked and rate-limited
+- Admin scripts (Advanced page) are fingerprint-checked before they run as administrator
+- Links only open https pages in your browser; the page cannot navigate away or open windows
+- Camera, microphone, screen capture, USB and location permissions are always refused
+- Fair play: never touches games — no injection, memory reading, input or overlays; no open ports
+- Security check on the About page to test all of this on your PC
+
+## 0.1.0 — The first edition
+
+*2026-11-10*
+
+- The book: black, purple and gold, opening cover and turning pages
+- I · Main — analog clock, calendar, events and things to do
+- II · Settings — PC and Windows settings (more coming)
+- III · PC Monitor — temperatures, usage, every RAM stick and drive
+- IV · Handy Tools — imperial ⇄ metric and currency converter
+- V · Gaming Tools — profit split, dice, armoury, timers, names, DPS
+- VI · Gaming — your games with hours played
+- VII · Software — library of official download sites
+- VIII · Advanced — debloat, optimise and clean Windows 11
+- IX · Notifications — only the messages you want + patch notes
+- X · About — this page

@@ -26,7 +26,7 @@
     weather: { get: (force) => call('weather_get', { force: force === true }), search: (q) => call('weather_search', { q }), set: (p, unit) => call('weather_set', { p: p ?? null, unit: unit ?? null }) },
     games: {
       list: () => call('games_list'), steamList: () => call('games_steam_list'),
-      addSteam: (appid, name) => call('games_add_steam', { appid, name }), addExe: () => call('games_add_exe'),
+      addSteam: (appid, name) => call('games_add_steam', { appid, name }), addExe: () => call('games_add_exe'), pickName: () => call('games_pick_name'),
       setExe: (id) => call('games_set_exe', { id }), addFolder: () => call('games_add_folder'), setFolder: (id) => call('games_set_folder', { id }), update: (id, patch) => call('games_update', { id, patch }),
       remove: (id) => call('games_remove', { id }), reorder: (ids) => call('games_reorder', { ids }), launch: (id) => call('games_launch', { id }),
       stats: (id) => call('games_stats', { id }), extra: (id, fresh) => call('games_extra', { id, fresh: !!fresh }), openFolder: (id) => call('games_open_folder', { id })
@@ -96,6 +96,7 @@
     },
     keys: {
       state: () => call('kb_state'), set: (binds) => call('kb_set', { binds }), scan: () => call('kb_scan'), onGo: on('kb:go'),
+      apps: () => call('kb_apps'), pickFile: () => call('kb_pick_file'), pause: (on) => call('kb_pause', { on: !!on }),
       games: { list: () => call('gk_list'), add: () => call('gk_add'), remove: (id) => call('gk_remove', { id }), rename: (id, name) => call('gk_rename', { id, name }), read: (id) => call('gk_read', { id }) }
     },
     winset: {

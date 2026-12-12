@@ -1,5 +1,5 @@
 /* =========================================================
-   CHAPTER X — AI: ChatGPT, Copilot, Claude and Gemini
+   CHAPTER X — AI: ChatGPT, Copilot, Claude, Gemini and Grok
    Left page:  pick an AI, sign in, things you saved from them
    Right page: the AI itself, right inside the book — type there and the answer comes there.
    It is that AI's own website (free version, or your paid plan once you sign in), shown in a
@@ -26,7 +26,9 @@
     { id: 'claude', name: 'Claude', by: 'Anthropic', mono: 'C', account: 'Needs a free account',
       can: [['Chat', 'free'], ['Voice', 'free'], ['Files & code', 'free']] },
     { id: 'gemini', name: 'Gemini', by: 'Google', mono: 'Ge', account: 'Chat works without an account',
-      can: [['Chat', 'free'], ['Pictures', 'free'], ['Voice', 'free'], ['Music', 'free', 'free: 30-second tracks · paid: up to 3 minutes'], ['Video', 'paid', 'Veo, mostly on paid plans']] }
+      can: [['Chat', 'free'], ['Pictures', 'free'], ['Voice', 'free'], ['Music', 'free', 'free: 30-second tracks · paid: up to 3 minutes'], ['Video', 'paid', 'Veo, mostly on paid plans']] },
+    { id: 'grok', name: 'Grok', by: 'xAI', mono: 'Gk', account: 'Needs a free account (xAI or X)',
+      can: [['Chat', 'free'], ['Pictures', 'free', 'Grok Imagine, a few a day free'], ['Voice', 'free'], ['Video', 'paid', 'Grok Imagine video, mostly on paid plans']] }
   ];
   const KIND = { image: '🖼', audio: '🎵', video: '🎬', file: '📄' };
 
@@ -194,13 +196,13 @@
       if (b && b.classList.contains('ai-folder')) return a.file('', 'show');
       if (b && b.classList.contains('ai-forget')) {
         if (!b.classList.contains('sure')) {
-          b.classList.add('sure', 'armed'); b.textContent = 'Sure? All four';
+          b.classList.add('sure', 'armed'); b.textContent = 'Sure? All five';
           return setTimeout(() => renderSigns(), 3500);
         }
         b.disabled = true; b.textContent = 'Signing out…';
         shown = null;
         const res = await a.forget().catch(() => ({ done: false }));
-        say(res.done ? 'Signed out of all four.' : 'Signed out — the rest is cleaned up next time the book starts.');
+        say(res.done ? 'Signed out of all five.' : 'Signed out — the rest is cleaned up next time the book starts.');
         refresh(); sync();
         return;
       }

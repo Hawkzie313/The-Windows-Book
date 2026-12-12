@@ -291,6 +291,16 @@ fn action_ok(a: &str) -> bool {
     matches!(a, "book:toggle" | "book:show" | "app:profiles" | "ocr:start" | "ocr:stop" | "ocr:area" | "rec:toggle" | "clk:toggle")
         || a.strip_prefix("tool:").is_some_and(|t| TOOLS.contains(&t))
         || a.strip_prefix("page:").is_some_and(|p| !p.is_empty() && p.len() <= 30 && p.chars().all(|c| c.is_ascii_alphabetic() || c == ' '))
+        || a.strip_prefix("game:").is_some_and(|g| !g.is_empty() && g.len() <= 40 && g.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+        || a.strip_prefix("open:").is_some_and(open_ok)
+}
+/// what an "open:" keybind may start: a file or folder by its full path, or a Store app (shell:AppsFolder\…)
+fn open_ok(p: &str) -> bool {
+    if p.is_empty() || p.chars().count() > 400 || p.chars().any(|c| c.is_control()) { return false; }
+    if let Some(id) = p.strip_prefix("shell:AppsFolder\\") {
+        return !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || "._-!{}".contains(c));
+    }
+    std::path::Path::new(p).is_absolute() && !p.starts_with("\\\\")
 }
 fn load() -> Vec<Bind> {
     let v: Value = std::fs::read_to_string(util::data_file("keybinds.json")).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or(Value::Null);
@@ -348,6 +358,16 @@ fn run(app: &AppHandle, action: &str) {
         "ocr:area" => tools::hk_ocr_area(app),
         "clk:toggle" => tools::hk_clk(),
         "rec:toggle" => crate::recorder::hk_toggle(app),
+        a if a.starts_with("game:") => { crate::games::games_launch(app.clone(), a[5..].to_string()); }
+        a if a.starts_with("open:") => {
+            let p = &a[5..];
+            if open_ok(p) && (p.starts_with("shell:") || std::path::Path::new(p).exists()) {
+                let (f, args) = if p.starts_with("shell:") { ("explorer.exe".to_string(), p.to_string()) } else { (p.to_string(), String::new()) };
+                if let Err(e) = util::shell_open(&f, &args) { shell::notify(app, "Keybind", &format!("Could not open it: {e}")); }
+            } else {
+                shell::notify(app, "Keybind", "The file this keybind opens is gone — change the keybind in the book");
+            }
+        }
         _ => { shell::show_book(app); let _ = app.emit_to("main", "kb:go", action.to_string()); }
     }
 }
@@ -401,6 +421,141 @@ pub async fn kb_scan() -> Result<Value, String> {
     let found = read.await.unwrap_or(Value::Null);
     let live = live.await.map_err(|e| e.to_string())?;
     Ok(build(&found, &live))
+}
+
+/* ---------- "open an app" keybinds ---------- */
+/// the apps you start most, from Windows' own count (UserAssist): [{ name, path, count }]
+#[tauri::command]
+pub async fn kb_apps() -> Value {
+    tauri::async_runtime::spawn_blocking(most_used).await.unwrap_or_default().into()
+}
+fn rot13(s: &str) -> String {
+    s.chars().map(|c| match c { 'a'..='z' => (((c as u8 - b'a') + 13) % 26 + b'a') as char, 'A'..='Z' => (((c as u8 - b'A') + 13) % 26 + b'A') as char, _ => c }).collect()
+}
+/// "{6D809377-…}\\Foo\\foo.exe" → a real path
+fn known_folder(p: &str) -> String {
+    let env = |k: &str| std::env::var(k).unwrap_or_default();
+    let win = env("SystemRoot");
+    let appdata = env("APPDATA");
+    let map: [(&str, String); 9] = [
+        ("{6D809377-6AF0-444B-8957-A3773F02200E}", env("ProgramW6432")), ("{7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E}", env("ProgramFiles(x86)")),
+        ("{905E63B6-C1BF-494E-B29C-65B732D3D21A}", env("ProgramFiles")), ("{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}", format!("{win}\\System32")),
+        ("{D65231B0-B2F1-4857-A4CE-A8E7C6EA7D27}", format!("{win}\\SysWOW64")), ("{F38BF404-1D43-42F2-9305-67DE0B28FC23}", win.clone()),
+        ("{0139D44E-6AFE-49F2-8690-3DAFCAE6FFB8}", format!("{}\\Microsoft\\Windows\\Start Menu\\Programs", env("ProgramData"))),
+        ("{A77F5D77-2E2B-44C3-A6A2-ABA601054A51}", format!("{appdata}\\Microsoft\\Windows\\Start Menu\\Programs")),
+        ("{9E3995AB-1F9C-4F13-B827-48B24B6C7174}", format!("{appdata}\\Microsoft\\Internet Explorer\\Quick Launch\\User Pinned")),
+    ];
+    for (g, base) in map.iter() {
+        if p.len() > g.len() && p[..g.len()].eq_ignore_ascii_case(g) && !base.is_empty() { return format!("{base}{}", &p[g.len()..]); }
+    }
+    p.to_string()
+}
+/// "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App" → "Windows Calculator"
+fn pretty_app(stem: &str) -> String {
+    let s = stem.split(['_', '!']).next().unwrap_or(stem);
+    let s = s.rsplit('.').next().unwrap_or(s);
+    let mut out = String::new();
+    let mut prev_lower = false;
+    for c in s.chars() {
+        if c == '-' || c == '_' { out.push(' '); prev_lower = false; continue; }
+        if c.is_uppercase() && prev_lower { out.push(' '); }
+        prev_lower = c.is_lowercase();
+        out.push(c);
+    }
+    out.trim().to_string()
+}
+fn most_used() -> Vec<Value> {
+    use winreg::{enums::HKEY_CURRENT_USER, RegKey};
+    let base = r"Software\Microsoft\Windows\CurrentVersion\Explorer\UserAssist";
+    let mut found: HashMap<String, (String, String, u32)> = HashMap::new();   // name (lower) → (name, path, count)
+    let skip = ["unins", "setup", "install", "update", "crashpad", "helper", "elevat", "rundll", "msiexec", "consent", "proxy", "the windows book"];
+    for g in ["{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}", "{F4E57C4B-2036-45F0-A9AB-443BCFE33D9F}"] {
+        let Ok(k) = RegKey::predef(HKEY_CURRENT_USER).open_subkey(format!("{base}\\{g}\\Count")) else { continue };
+        for (name, val) in k.enum_values().flatten() {
+            if val.bytes.len() < 8 { continue; }
+            let count = u32::from_le_bytes([val.bytes[4], val.bytes[5], val.bytes[6], val.bytes[7]]);
+            if count == 0 || count > 1_000_000 { continue; }
+            let raw = rot13(&name);
+            if raw.starts_with("UEME_") { continue; }
+            let (path, title) = if raw.contains('!') && !raw.contains('\\') {
+                (format!("shell:AppsFolder\\{raw}"), pretty_app(&raw))
+            } else {
+                let p = known_folder(&raw);
+                let pb = std::path::Path::new(&p);
+                let ext = pb.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+                if !pb.is_absolute() || !["exe", "lnk"].contains(&ext.as_str()) || !pb.is_file() { continue; }
+                let stem = pb.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+                (p.clone(), if ext == "exe" && !stem.contains(' ') { pretty_app(&stem) } else { stem })
+            };
+            if !open_ok(&path) || title.is_empty() { continue; }
+            let title = if title.eq_ignore_ascii_case("immersivecontrolpanel") { "Settings".to_string() } else { title };
+            let low: String = title.to_lowercase().chars().filter(|c| !c.is_whitespace()).collect();
+            if skip.iter().any(|w| low.contains(&w.replace(' ', ""))) { continue; }
+            let e = found.entry(low).or_insert((title, path.clone(), 0));
+            if count > e.2 { e.1 = path; }
+            e.2 += count;
+        }
+    }
+    let mut v: Vec<_> = found.into_values().collect();
+    v.sort_by(|a, b| b.2.cmp(&a.2).then(a.0.cmp(&b.0)));
+    let mut out: Vec<Value> = v.into_iter().take(30).map(|(n, p, c)| json!({ "name": n, "path": p, "count": c, "top": true })).collect();
+    // then every app in the Start menu
+    let key = |n: &str| n.to_lowercase().chars().filter(|c| !c.is_whitespace()).collect::<String>();
+    let mut seen: HashSet<String> = out.iter().filter_map(|a| a["name"].as_str()).map(key).collect();
+    let mut rest: Vec<(String, String)> = vec![];
+    let env = |k: &str| std::env::var(k).unwrap_or_default();
+    let dirs = [format!("{}\\Microsoft\\Windows\\Start Menu\\Programs", env("ProgramData")), format!("{}\\Microsoft\\Windows\\Start Menu\\Programs", env("APPDATA"))];
+    fn walk(d: &std::path::Path, depth: u32, out: &mut Vec<std::path::PathBuf>) {
+        let Ok(rd) = std::fs::read_dir(d) else { return };
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() { if depth < 3 { walk(&p, depth + 1, out); } }
+            else if p.extension().is_some_and(|x| x.eq_ignore_ascii_case("lnk")) && out.len() < 2000 { out.push(p); }
+        }
+    }
+    let mut files = vec![];
+    for d in dirs.iter().filter(|d| !d.starts_with('\\')) { walk(std::path::Path::new(d), 0, &mut files); }
+    let skip2 = ["unins", "uninstall", "readme", "help", "website", "license", "release notes", "documentation", "manual", "support", "the windows book"];
+    for f in files {
+        let n = f.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+        let low = n.to_lowercase();
+        if n.is_empty() || skip2.iter().any(|w| low.contains(w)) { continue; }
+        let p = f.display().to_string();
+        if open_ok(&p) && seen.insert(key(&n)) { rest.push((n, p)); }
+    }
+    rest.sort_by(|a, b| a.0.to_lowercase().cmp(&b.0.to_lowercase()));
+    out.extend(rest.into_iter().take(400).map(|(n, p)| json!({ "name": n, "path": p, "count": 0, "top": false })));
+    out
+}
+/// choose any file (or program) for a keybind to open
+#[tauri::command]
+pub async fn kb_pick_file(app: AppHandle) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let _g = util::single("dialog")?;
+    let d = app.dialog().file().set_title("Choose what the keybind opens")
+        .add_filter("Programs and shortcuts", &["exe", "lnk", "url", "bat", "cmd"]).add_filter("All files", &["*"]);
+    let p = tauri::async_runtime::spawn_blocking(move || d.blocking_pick_file()).await.ok().flatten().and_then(|f| f.into_path().ok());
+    Ok(p.map(|p| p.display().to_string()).filter(|p| open_ok(p)))
+}
+/// while you press keys for a new keybind, the book's own keys are let go so the page gets them; back after 30 s at most
+static PAUSED: Lazy<Mutex<u64>> = Lazy::new(|| Mutex::new(0));
+#[tauri::command]
+pub fn kb_pause(app: AppHandle, on: bool) {
+    let stamp = if on { util::now_ms() } else { 0 };
+    if let Ok(mut p) = PAUSED.lock() {
+        if !on && *p == 0 { return; }
+        *p = stamp;
+    }
+    if on {
+        let _ = app.global_shortcut().unregister_all();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(30));
+            let again = PAUSED.lock().map(|mut p| { let a = *p == stamp; if a { *p = 0; } a }).unwrap_or(false);
+            if again { tools::register_hotkeys(&app); }
+        });
+    } else {
+        tools::register_hotkeys(&app);
+    }
 }
 
 fn build(found: &Value, live: &HashMap<String, bool>) -> Value {
@@ -507,6 +662,21 @@ fn pretty(s: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    #[ignore]
+    fn real_most_used() { for a in super::most_used() { println!("{a}"); } }
+    #[test]
+    fn open_actions() {
+        assert!(super::action_ok("open:C:\\Windows\\notepad.exe"));
+        assert!(super::action_ok("open:shell:AppsFolder\\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"));
+        assert!(!super::action_ok("open:notepad.exe"));
+        assert!(!super::action_ok("open:\\\\server\\x.exe"));
+        assert!(!super::action_ok("open:shell:AppsFolder\\a b"));
+        assert!(super::action_ok("game:abc123"));
+        assert!(!super::action_ok("game:a/b"));
+        assert_eq!(super::pretty_app("Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"), "Windows Calculator");
+        assert_eq!(super::rot13("Pnyp"), "Calc");
+    }
     use super::*;
     #[test]
     fn names() {

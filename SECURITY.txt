@@ -1,4 +1,4 @@
-THE WINDOWS BOOK - SECURITY & FAIR PLAY            (version 0.6.3)  
+THE WINDOWS BOOK - SECURITY & FAIR PLAY            (version 0.6.4)  
 ==========================================
 
 HOW IT IS PROTECTED
@@ -96,7 +96,7 @@ REMOTE & COUCH GAMING (chapter IX)
   remote commands.
 
 AI (chapter X)
-- ChatGPT, Copilot, Claude and Gemini show their own websites (https only)
+- ChatGPT, Copilot, Claude, Gemini and Grok show their own websites (https only)
   in a separate view laid over the book's right page (or their own window). The book does not talk to them itself, and never sees
   what you type there or your password.
 - Those windows use their own WebView2 profile (sign-ins, cookies), apart

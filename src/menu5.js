@@ -292,9 +292,42 @@
      ======================================================= */
   const newChar = () => ({ id: uid(), name: 'New character', game: '', role: '', level: '', notes: '', portrait: '',
     armor: ['Helmet', 'Chest', 'Arms', 'Legs', 'Backpack'].map((s) => ({ id: uid(), slot: s, item: '' })),
-    weapons: [{ id: uid(), item: '', note: '' }], vehicles: [{ id: uid(), item: '', note: '' }] });
+    weapons: [{ id: uid(), slot: '', item: '', note: '' }], vehicles: [{ id: uid(), slot: '', item: '', note: '' }], pets: [], other: [] });
+  /* the slots each part of a loadout can have — gathered from WoW, Diablo, Star Citizen, Path of Exile 2 and other games */
+  const AR_SLOTS = {
+    armor: [
+      ['Head & body', ['Helmet', 'Head', 'Mask / face', 'Neck', 'Amulet', 'Shoulders', 'Cloak / back', 'Chest', 'Body armour', 'Core (torso)', 'Shirt', 'Tabard',
+        'Arms', 'Wrists / bracers', 'Gloves / hands', 'Belt / waist', 'Legs', 'Pants', 'Boots / feet']],
+      ['Suits & packs', ['Undersuit', 'Flight suit', 'Backpack', 'Bag', 'Quiver']],
+      ['Rings & trinkets', ['Ring', 'Ring 1', 'Ring 2', 'Trinket 1', 'Trinket 2', 'Charm', 'Relic', 'Talisman', 'Jewel']],
+      ['Flasks', ['Life flask', 'Mana flask', 'Flask']]],
+    weapons: [
+      ['Hands', ['Main hand', 'Off hand', 'Two-handed', 'Shield', 'Focus', 'Weapon set 1', 'Weapon set 2']],
+      ['Shooter', ['Primary', 'Secondary', 'Sidearm', 'Melee', 'Heavy / launcher', 'Throwable / grenade', 'Ammo']],
+      ['Ranged', ['Bow', 'Crossbow', 'Wand', 'Staff', 'Ranged']],
+      ['Ship & vehicle', ['Ship gun', 'Missiles', 'Torpedoes', 'Turret', 'Vehicle weapon']]],
+    vehicles: [
+      ['Space', ['Ship', 'Fighter', 'Cargo ship', 'Mining ship', 'Salvage ship', 'Exploration ship', 'Snub / small craft']],
+      ['Ground & sea', ['Car', 'Bike', 'Ground vehicle', 'Tank', 'Truck', 'Boat']],
+      ['Air', ['Aircraft', 'Helicopter', 'Drone']],
+      ['Mounts', ['Ground mount', 'Flying mount', 'Water mount', 'Horse']]],
+    pets: [
+      ['Fighting', ['Combat pet', 'Hunter pet', 'Minion', 'Summon', 'Mercenary', 'Follower']],
+      ['Friends', ['Companion', 'Battle pet', 'Vanity pet', 'Familiar']]],
+    other: [
+      ['Use', ['Consumable', 'Potion', 'Food', 'Med pen / med kit', 'Ammo pack', 'Scroll']],
+      ['Tools', ['Tool', 'Multi-tool', 'Tractor beam', 'Gadget', 'Profession tool', 'Key']],
+      ['Build', ['Skill gem', 'Support gem', 'Rune', 'Gem', 'Glyph', 'Talent', 'Perk', 'Paragon board', 'Enchant']],
+      ['Look', ['Cosmetic / transmog', 'Paint / livery', 'Title', 'Emote']],
+      ['Bag', ['Currency', 'Crafting material', 'Quest item']]]
+  };
+  const AR_SECTS = [['armor', 'Armour', 'Armour piece', ''], ['weapons', 'Weapons', 'Weapon', 'Attachments / note'], ['vehicles', 'Vehicles', 'Vehicle / ship / mount', 'Note'],
+    ['pets', 'Pets & companions', 'Pet / companion', 'Note'], ['other', 'Other gear', 'Item', 'Note']];
+  const arInList = (k, v) => AR_SLOTS[k].some(([, l]) => l.includes(v));
   let ar = load('hawkzy-armoury', null) || { chars: [], sel: null };
   if (!ar.chars.length) { const c = newChar(); ar.chars.push(c); ar.sel = c.id; }
+  ar.chars.forEach((c) => AR_SECTS.forEach(([k]) => { if (!Array.isArray(c[k])) c[k] = []; c[k].forEach((r) => { if (r.slot == null) r.slot = ''; if (r.note == null) r.note = ''; }); }));
+  let arGames = null, arTypeGame = false;   // the games in Gaming, for the Game list
   const curChar = () => ar.chars.find((c) => c.id === ar.sel) || ar.chars[0];
   const arSave = () => save('hawkzy-armoury', ar);
 
@@ -310,7 +343,7 @@
           <button class="ar-portrait" title="Choose a picture"></button>
           <div class="frm">
             <label>Name<input class="ar-f" data-f="name"></label>
-            <label>Game<input class="ar-f" data-f="game" placeholder="Any game"></label>
+            <label>Game<span class="ar-gamebox"></span></label>
           </div>
         </div>
         <div class="frm two">
@@ -338,26 +371,58 @@
   }
   function arRenderId() {
     const c = curChar();
+    arRenderGame();
     L.querySelectorAll('.ar-f').forEach((f) => (f.value = c[f.dataset.f] || ''));
     const p = L.querySelector('.ar-portrait');
     p.style.backgroundImage = c.portrait ? `url(${c.portrait})` : '';
     p.innerHTML = c.portrait ? '' : '<svg><use href="#emblem"/></svg><small>Add picture</small>';
   }
+  // the Game field: games in Gaming, one you picked on a disk, or a name you type
+  function arRenderGame() {
+    const box = L.querySelector('.ar-gamebox'); if (!box) return;
+    const c = curChar(), games = arGames || [];
+    if (arTypeGame) {
+      box.innerHTML = `<span class="ar-gtype"><input class="ar-gname" value="${esc(c.game)}" placeholder="Type the game’s name" spellcheck="false"><button class="chip ar-glist" title="Back to the list">List</button></span>`;
+      return;
+    }
+    const known = games.some((g) => g.name === c.game);
+    const o = (v, n) => `<option value="${esc(v)}" ${v === c.game ? 'selected' : ''}>${esc(n)}</option>`;
+    box.innerHTML = `<select class="ar-game">${o('', 'Any game')}
+      ${c.game && !known ? `<optgroup label="Chosen">${o(c.game, c.game)}</optgroup>` : ''}
+      ${games.length ? `<optgroup label="Your games (from Gaming)">${games.map((g) => o(g.name, g.name)).join('')}</optgroup>` : `<optgroup label="${arGames ? 'No games in Gaming yet' : 'Finding your games…'}"></optgroup>`}
+      <optgroup label="Custom"><option value="__disk">Choose a game on a disk…</option><option value="__type">Type a name…</option></optgroup></select>`;
+  }
+  async function arLoadGames() {
+    try {
+      const g = window.hawkzy && window.hawkzy.games ? await window.hawkzy.games.list() : { games: [{ name: 'Star Citizen' }, { name: 'World of Warcraft' }, { name: 'Path of Exile 2' }, { name: 'Diablo IV' }] };
+      arGames = [...new Set((g.games || []).map((x) => x.name).filter(Boolean))].map((name) => ({ name }));
+    } catch { arGames = []; }
+    arRenderGame();
+  }
+  function arSetGame(v) {
+    const c = curChar(); c.game = String(v || '').slice(0, 100); arSave(); arRenderList(); arRenderGame();
+  }
+  function arSlotCell(k, r) {
+    if (r.own || (r.slot && !arInList(k, r.slot))) return `<input class="f-slot" data-f="slot" value="${esc(r.slot)}" placeholder="Your own slot" title="Empty it to go back to the list">`;
+    const o = (v) => `<option value="${esc(v)}" ${v === r.slot ? 'selected' : ''}>${esc(v)}</option>`;
+    return `<select class="f-slot ar-slot" data-f="slot" title="Slot / type"><option value="" ${r.slot ? '' : 'selected'}>Slot…</option>
+      ${AR_SLOTS[k].map(([g, l]) => `<optgroup label="${esc(g)}">${l.map(o).join('')}</optgroup>`).join('')}
+      <optgroup label="Custom"><option value="__own">Type your own…</option></optgroup></select>`;
+  }
   function arRenderGear() {
     const c = curChar();
     R.querySelector('.ar-who').textContent = c.name;
-    const sect = (key, title, cols) => `
+    const sect = ([key, title, itemPh, notePh]) => `
       <div class="sub-h">${title}</div>
       <div class="rows" data-k="${key}">${c[key].map((r) => `
         <div class="row" data-id="${r.id}">
-          ${cols.map(([f, ph, cls]) => `<input class="${cls}" data-f="${f}" value="${esc(r[f])}" placeholder="${ph}">`).join('')}
+          ${arSlotCell(key, r)}
+          <input data-f="item" value="${esc(r.item)}" placeholder="${itemPh}">
+          ${notePh ? `<input class="f-note" data-f="note" value="${esc(r.note)}" placeholder="${notePh}">` : ''}
           <button class="del show" title="Remove">×</button></div>`).join('')}
       </div>
       <button class="chip add-line" data-add="${key}">+ Add</button>`;
-    R.querySelector('.ar-gear').innerHTML =
-      sect('armor', 'Armour', [['slot', 'Slot', 'f-slot'], ['item', 'Armour piece', '']]) +
-      sect('weapons', 'Weapons', [['item', 'Weapon', ''], ['note', 'Attachments / note', 'f-note']]) +
-      sect('vehicles', 'Vehicles', [['item', 'Vehicle / ship / mount', ''], ['note', 'Note', 'f-note']]);
+    R.querySelector('.ar-gear').innerHTML = AR_SECTS.map(sect).join('');
   }
 
   async function arExport() {
@@ -379,9 +444,25 @@
     const c0 = curChar(); ar.sel = c0.id;
     L.querySelector('.ar-list').addEventListener('click', (e) => {
       const b = e.target.closest('.ar-card'); if (!b) return;
-      ar.sel = b.dataset.id; arSave(); arRenderList(); arRenderId(); arRenderGear();
+      ar.sel = b.dataset.id; arTypeGame = false; arSave(); arRenderList(); arRenderId(); arRenderGear();
     });
-    L.querySelector('.ar-new').onclick = () => { const c = newChar(); ar.chars.push(c); ar.sel = c.id; arSave(); arRenderList(); arRenderId(); arRenderGear(); L.querySelector('.ar-f[data-f=name]').select(); };
+    const gbox = L.querySelector('.ar-gamebox');
+    gbox.addEventListener('change', async (e) => {
+      if (!e.target.classList.contains('ar-game')) return;
+      const v = e.target.value;
+      if (v === '__type') { arTypeGame = true; arRenderGame(); const i = gbox.querySelector('.ar-gname'); if (i) { i.focus(); i.select(); } return; }
+      if (v !== '__disk') return arSetGame(v);
+      e.target.value = curChar().game;
+      const api = window.hawkzy && window.hawkzy.games;
+      try {
+        const r = api && api.pickName ? await api.pickName() : { name: 'Elden Ring' };
+        if (r && r.name) arSetGame(r.name);
+      } catch (err) { const m = R.querySelector('.ar-msg'); if (m) { m.textContent = String(err.message || err); setTimeout(() => (m.textContent = ''), 3000); } }
+    });
+    gbox.addEventListener('input', (e) => { if (e.target.classList.contains('ar-gname')) { curChar().game = e.target.value.slice(0, 100); arSave(); arRenderList(); } });
+    gbox.addEventListener('keydown', (e) => { if (e.target.classList.contains('ar-gname') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) e.stopPropagation(); });
+    gbox.addEventListener('click', (e) => { if (e.target.closest('.ar-glist')) { arTypeGame = false; arRenderGame(); } });
+    L.querySelector('.ar-new').onclick = () => { const c = newChar(); ar.chars.push(c); ar.sel = c.id; arTypeGame = false; arSave(); arRenderList(); arRenderId(); arRenderGear(); L.querySelector('.ar-f[data-f=name]').select(); };
     L.querySelector('.ar-del').onclick = () => {
       const c = curChar();
       if (!confirmDel(L.querySelector('.ar-del'))) return;
@@ -409,23 +490,33 @@
     };
     const gear = R.querySelector('.ar-gear');
     gear.addEventListener('input', (e) => {
-      const rows = e.target.closest('.rows'), row = e.target.closest('.row'); if (!rows || !row) return;
+      const rows = e.target.closest('.rows'), row = e.target.closest('.row'); if (!rows || !row || e.target.tagName === 'SELECT') return;
       curChar()[rows.dataset.k].find((r) => r.id === row.dataset.id)[e.target.dataset.f] = e.target.value; arSave();
+    });
+    gear.addEventListener('change', (e) => {
+      const rows = e.target.closest('.rows'), row = e.target.closest('.row'); if (!rows || !row) return;
+      const r = curChar()[rows.dataset.k].find((x) => x.id === row.dataset.id); if (!r) return;
+      if (e.target.tagName === 'SELECT') {
+        if (e.target.value === '__own') { r.slot = ''; r.own = true; arSave(); arRenderGear(); const i = gear.querySelector(`.row[data-id="${r.id}"] .f-slot`); if (i) i.focus(); return; }
+        r.slot = e.target.value; r.own = false; arSave(); return;
+      }
+      // an emptied own slot goes back to the list
+      if (e.target.dataset.f === 'slot' && !e.target.value.trim()) { r.slot = ''; r.own = false; arSave(); arRenderGear(); }
     });
     gear.addEventListener('click', (e) => {
       const c = curChar();
       if (e.target.dataset.add) {
         const k = e.target.dataset.add;
-        c[k].push(k === 'armor' ? { id: uid(), slot: '', item: '' } : { id: uid(), item: '', note: '' });
+        c[k].push({ id: uid(), slot: '', item: '', note: '' });
         arSave(); arRenderGear();
-        const last = gear.querySelector(`.rows[data-k="${k}"] .row:last-child input`); last && last.focus();
+        const last = gear.querySelector(`.rows[data-k="${k}"] .row:last-child .f-slot`); last && last.focus();
       } else if (e.target.classList.contains('del')) {
         const k = e.target.closest('.rows').dataset.k;
         c[k] = c[k].filter((r) => r.id !== e.target.closest('.row').dataset.id); arSave(); arRenderGear();
       }
     });
     R.querySelector('.ar-export').onclick = arExport;
-    arRenderList(); arRenderId(); arRenderGear();
+    arRenderList(); arRenderId(); arRenderGear(); arLoadGames();
   }
 
   // two-click delete instead of a popup
@@ -480,8 +571,8 @@
     const W = 1000, rowH = 46;
     const sections = [
       ['ARMOUR', c.armor.filter((r) => r.item || r.slot).map((r) => [r.slot, r.item])],
-      ['WEAPONS', c.weapons.filter((r) => r.item).map((r) => [r.item, r.note])],
-      ['VEHICLES', c.vehicles.filter((r) => r.item).map((r) => [r.item, r.note])]
+      ...[['WEAPONS', 'weapons'], ['VEHICLES', 'vehicles'], ['PETS', 'pets'], ['OTHER GEAR', 'other']]
+        .map(([t, k]) => [t, (c[k] || []).filter((r) => r.item).map((r) => [r.item, [r.slot, r.note].filter(Boolean).join(' · ')])])
     ].filter((s) => s[1].length);
     const notesH = c.notes ? 70 : 0;
     const H = Math.max(900, 420 + notesH + sections.reduce((a, s) => a + 90 + s[1].length * rowH, 0) + 110);

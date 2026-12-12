@@ -14,7 +14,7 @@ const MENUS = [
   { name: 'Software',   intro: 'Links to the official sites of my software.', ...window.MenuSeven },
   { name: 'Advanced',   intro: 'Debloat, optimise and clean Windows.', ...window.MenuEight },
   { name: 'Remote',     intro: 'Control another PC, or play your games from the couch.', ...window.MenuRemote },
-  { name: 'AI',         intro: 'ChatGPT, Copilot, Claude and Gemini — chat, pictures, music and video.', ...window.MenuAI },
+  { name: 'AI',         intro: 'ChatGPT, Copilot, Claude, Gemini and Grok — chat, pictures, music and video.', ...window.MenuAI },
   { name: 'Keybinds',   intro: 'Every shortcut key on your PC — what is taken, what it does, what is free — and your own.', ...window.MenuKeys },
   { name: 'Notifications', intro: 'Messages and patch notes.', ...window.MenuNine },
   { name: 'About',      intro: 'The app, the maker and updates.', ...window.MenuTen }
@@ -327,7 +327,7 @@ function localStorageSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
 /* ---------- "TEST VERSION" label in the title bar ---------- */
 (async () => {
   try {
-    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.6.3' };
+    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.6.4' };
     if (/test|beta|alpha/i.test(i.version)) {
       const b = document.createElement('span'); b.className = 'tb-test'; b.textContent = 'Test version ' + i.version; b.title = 'This is a test build — please report anything strange';
       document.querySelector('.tb-left').appendChild(b);

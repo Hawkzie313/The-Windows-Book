@@ -1,4 +1,4 @@
-//! Chapter X — AI: ChatGPT, Copilot, Claude and Gemini, each on its own website in a window of the book.
+//! Chapter X — AI: ChatGPT, Copilot, Claude, Gemini and Grok, each on its own website in a window of the book.
 //! You use whatever your account gives you: the free version, or everything your paid plan includes once you sign in.
 //! The sites run in their own WebView2 profile (folder "ai-web"), apart from the book's own page,
 //! and they can never call the app core (no capability, and lib.rs' trusted() only lets the book's own page in).
@@ -27,11 +27,12 @@ struct Service {
     /// address that opens a new chat with a question already typed in ({q})
     ask: Option<&'static str>,
 }
-const SERVICES: [Service; 4] = [
+const SERVICES: [Service; 5] = [
     Service { id: "chatgpt", name: "ChatGPT", home: "https://chatgpt.com/", ask: Some("https://chatgpt.com/?q={q}") },
     Service { id: "copilot", name: "Copilot", home: "https://copilot.microsoft.com/", ask: Some("https://copilot.microsoft.com/?q={q}") },
     Service { id: "claude", name: "Claude", home: "https://claude.ai/new", ask: Some("https://claude.ai/new?q={q}") },
     Service { id: "gemini", name: "Gemini", home: "https://gemini.google.com/app", ask: None },
+    Service { id: "grok", name: "Grok", home: "https://grok.com/", ask: Some("https://grok.com/?q={q}") },
 ];
 fn service(id: &str) -> Option<&'static Service> {
     SERVICES.iter().find(|s| s.id == id)
@@ -202,15 +203,16 @@ fn in_folder(name: &str) -> Option<PathBuf> {
 }
 
 /* =================== commands =================== */
-/// which of the four you are signed in to, read from each site's own sign-in cookie (async: WebView2 cookie calls
+/// which of the five you are signed in to, read from each site's own sign-in cookie (async: WebView2 cookie calls
 /// deadlock in a main-thread command). Needs one of the sites open; otherwise the last answer is kept.
 static SIGNED: Lazy<Mutex<Value>> = Lazy::new(|| Mutex::new(json!({})));
 /// (service, address to read cookies for, cookie names that mean "signed in")
-const SIGN_COOKIES: [(&str, &str, &[&str]); 4] = [
+const SIGN_COOKIES: [(&str, &str, &[&str]); 5] = [
     ("chatgpt", "https://chatgpt.com/", &["__Secure-next-auth.session-token", "__Secure-next-auth.session-token.0"]),
     ("claude", "https://claude.ai/", &["sessionKey"]),
     ("gemini", "https://gemini.google.com/", &["__Secure-1PSID", "SID"]),
     ("copilot", "https://login.live.com/", &["__Host-MSAAUTH", "__Host-MSAAUTHP", "MSPAuth"]),
+    ("grok", "https://grok.com/", &["sso", "sso-rw"]),
 ];
 /// the sites whose cookies "Sign out" clears for each service
 fn sign_sites(id: &str) -> &'static [&'static str] {
@@ -218,6 +220,7 @@ fn sign_sites(id: &str) -> &'static [&'static str] {
         "chatgpt" => &["https://chatgpt.com/", "https://auth.openai.com/", "https://openai.com/"],
         "claude" => &["https://claude.ai/", "https://www.anthropic.com/"],
         "gemini" => &["https://gemini.google.com/", "https://accounts.google.com/", "https://www.google.com/", "https://google.com/"],
+        "grok" => &["https://grok.com/", "https://accounts.x.ai/", "https://x.ai/"],
         "copilot" => &["https://copilot.microsoft.com/", "https://login.live.com/", "https://login.microsoftonline.com/", "https://www.bing.com/", "https://account.microsoft.com/"],
         _ => &[],
     }
@@ -307,7 +310,7 @@ pub async fn ai_signout(app: AppHandle, id: String) -> Result<Value, String> {
     Ok(json!({ "removed": n, "signed": signed }))
 }
 
-/// sign out of all four at once: close their windows and delete the sites' profile (sign-ins, cookies, history)
+/// sign out of all five at once: close their windows and delete the sites' profile (sign-ins, cookies, history)
 #[tauri::command]
 pub async fn ai_forget(app: AppHandle) -> Value {
     for w in ai_windows(&app) { let _ = w.destroy(); }
@@ -344,6 +347,7 @@ fn signin_url(id: &str) -> &'static str {
     match id {
         "chatgpt" => "https://chatgpt.com/auth/login",
         "claude" => "https://claude.ai/login",
+        "grok" => "https://accounts.x.ai/sign-in?redirect=grok-com",
         "gemini" => "https://accounts.google.com/AccountChooser?continue=https%3A%2F%2Fgemini.google.com%2Fapp&service=bard",
         // Copilot signs in from its own page (the Sign in button at the top)
         _ => "https://copilot.microsoft.com/",

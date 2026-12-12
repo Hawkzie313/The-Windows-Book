@@ -120,7 +120,7 @@
     ['Software', 'Links to official software sites.', ['Every link goes to the maker’s own page.']],
     ['Advanced', 'Debloat, optimise and clean Windows.', ['Make a restore point first — the button is at the top.', 'Each tweak says how safe it is and what it changes; most can be turned back off.', 'Startup apps shows what slows down your PC’s start.']],
     ['Remote', 'Control another PC, or play your games from the couch.', ['Pair two PCs once with a code; after that they find each other.']],
-    ['AI', 'ChatGPT, Copilot, Claude and Gemini side by side.', ['Sign in once per service; the book remembers it.']],
+    ['AI', 'ChatGPT, Copilot, Claude, Gemini and Grok side by side.', ['Sign in once per service; the book remembers it.']],
     ['Keybinds', 'Every shortcut on your PC — what is taken and what is free.', ['Search a key to see which program uses it.']],
     ['Notifications', 'Messages and patch notes for your games and apps.', ['A soft chime plays for new items; turn it off in the book’s settings.']],
     ['About', 'The app, updates and support.', ['New versions arrive by themselves; About shows when one is ready.']],

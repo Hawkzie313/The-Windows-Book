@@ -26,6 +26,9 @@ const mask = fs.existsSync(maskFile) ? fs.readFileSync(maskFile, 'utf8').trim() 
 const useMask = /^[0-9a-f]{1,16}$/i.test(mask);
 if (useMask) console.log(`Building on CPU mask ${mask} (from scripts/cpu-mask.txt)`);
 
+// CHANGELOG.md next to README.md, from the book's own changelog
+spawnSync(process.execPath, [path.join(__dirname, 'changelog.js')], { stdio: 'inherit', cwd: root });
+
 let ok = false;
 for (let i = 1; i <= 3 && !ok; i++) {
   if (i > 1) console.log(`\nThe build failed — trying again (${i} of 3)…\n`);

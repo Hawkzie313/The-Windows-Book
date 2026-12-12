@@ -15,6 +15,15 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.6.4', date: '2026-12-12', title: 'Keybinds that open apps, Grok, and a smarter Armoury', items: [
+      'Fixed: Keybinds › Click to set keys did not catch the keys you pressed — it now catches them every time, also keys the book already uses',
+      'Keybinds can open an app or a file: pick from your most used apps, every app in the Start menu, a game from Gaming, or Custom to choose any file',
+      'AI: Grok is the fifth AI, with sign in and sign out like the others',
+      'Armoury: the Game field lists your games from Gaming, or choose a game on a disk, or type a name',
+      'Armoury: every loadout line has a slot list (from WoW, Diablo, Star Citizen and Path of Exile 2) with Custom to type your own; new Pets & companions and Other gear sections',
+      'Search the book: black with white text in dark mode, white with black text in light mode',
+      'New CHANGELOG.md next to the README with every version from the first'
+    ] },
     { v: '0.6.3', date: '2026-12-12', title: 'Game stats tab, Search the book and a Guide', items: [
       'Gaming has a new Game stats tab: everything each game keeps about you, read from its files on this PC and its servers, and checked again a minute after you close the game',
       'Star Citizen: active days, sessions, crashes, contracts by name, places and quantum destinations, ships owned and called, your setup, on-foot kills and deaths where the game logs them, and your RSI citizen record',
@@ -433,7 +442,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV'];
   const api = () => (window.hawkzy && window.hawkzy.about) || {
-    info: async () => ({ version: '0.6.3', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
+    info: async () => ({ version: '0.6.4', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
     installUpdate: async () => ({ error: 'dev' }),
     security: async () => null,
     checkUpdate: async () => ({ state: 'preview' }), open: async () => {}

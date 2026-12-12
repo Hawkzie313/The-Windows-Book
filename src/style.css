@@ -2301,6 +2301,21 @@ input[type="text"]:focus, input[type="number"]:focus, input[type="search"]:focus
 .bs-out { position: absolute; left: 12px; right: 12px; top: calc(100% - 8px); max-height: 320px; overflow: auto; margin: 0; z-index: 20;
   background: linear-gradient(180deg, var(--plum), var(--night)); border: 1px solid rgba(var(--gold-rgb),.5); border-radius: 10px; box-shadow: 0 12px 30px rgba(0,0,0,.5); }
 .bs-out li { cursor: pointer; }
+/* Search the book: black with white text in dark mode, white with black text in light mode */
+.bs-in { background: #000 !important; color: #fff !important; border-color: rgba(var(--gold-rgb),.45) !important; caret-color: #fff; }
+.bs-in::placeholder { color: rgba(255,255,255,.55) !important; }
+.bs-out { background: #000 !important; color: #fff; }
+.bs-out li, .bs-out li .txt { color: #fff; } .bs-out li.empty { color: rgba(255,255,255,.65); }
+:root[data-twb-mode="light"] .bs-in { background: #fff !important; color: #000 !important; caret-color: #000; }
+:root[data-twb-mode="light"] .bs-in::placeholder { color: rgba(0,0,0,.5) !important; }
+:root[data-twb-mode="light"] .bs-out { background: #fff !important; color: #000; }
+:root[data-twb-mode="light"] .bs-out li, :root[data-twb-mode="light"] .bs-out li .txt { color: #000; }
+:root[data-twb-mode="light"] .bs-out li.empty { color: rgba(0,0,0,.6); }
+/* Armoury: slot lists and the Game list */
+.row .f-slot, .row select.f-slot { flex: 0 0 136px; min-width: 0; }
+.ar-gamebox { display: block; }
+.ar-gamebox select { width: 100%; box-sizing: border-box; }
+.ar-gtype { display: flex; gap: 5px; align-items: center; } .ar-gtype input { flex: 1; min-width: 0; }
 .bs-out li.on, .bs-out li:hover { background: rgba(var(--gold-rgb),.12); }
 .bs-guide-card { width: min(860px, calc(100vw - 80px)); max-height: calc(100vh - 90px); display: flex; flex-direction: column; text-align: left; }
 .bs-guide-head { display: flex; justify-content: space-between; align-items: flex-start; }

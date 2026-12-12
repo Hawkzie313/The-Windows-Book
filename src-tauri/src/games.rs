@@ -651,6 +651,25 @@ async fn pick_exe(app: &AppHandle) -> Option<PathBuf> {
     let p = tauri::async_runtime::spawn_blocking(move || d.blocking_pick_file()).await.ok()??.into_path().ok()?;
     (p.is_absolute() && p.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe")) && p.is_file()).then_some(p)
 }
+/// a program's file name, and a readable name made from it ("FortniteClient-Win64-Shipping" → "Fortnite Client")
+fn pretty_exe(exe: &Path) -> (String, String) {
+    let base = exe.file_stem().map(|x| x.to_string_lossy().to_string()).unwrap_or_default();
+    static SEP: Lazy<regex::Regex> = Lazy::new(|| regex::Regex::new(r"[_-]+").unwrap());
+    static CAMEL: Lazy<regex::Regex> = Lazy::new(|| regex::Regex::new(r"([a-z])([A-Z])").unwrap());
+    static NOISE: Lazy<regex::Regex> = Lazy::new(|| regex::Regex::new(r"(?i)\b(win64|shipping|x64|launcher)\b").unwrap());
+    let pretty = NOISE.replace_all(&CAMEL.replace_all(&SEP.replace_all(&base, " "), "$1 $2"), "").split_whitespace().collect::<Vec<_>>().join(" ");
+    (base, pretty)
+}
+/// pick a game's program anywhere on the disks and get its name (Armoury: the character's game) — nothing is added to Gaming
+#[tauri::command]
+pub async fn games_pick_name(app: AppHandle) -> Result<Value, String> {
+    let _g = util::single("dialog")?;
+    let Some(exe) = pick_exe(&app).await else { return Ok(Value::Null) };
+    let (base, pretty) = pretty_exe(&exe);
+    let folder = root_from_exe(&exe).and_then(|r| r.file_name().map(|x| x.to_string_lossy().to_string())).filter(|n| !n.trim().is_empty());
+    let name = folder.unwrap_or(if pretty.is_empty() { base } else { pretty });
+    Ok(json!({ "name": name.chars().take(100).collect::<String>(), "exe": exe.display().to_string() }))
+}
 fn valid_data_image(x: &str) -> bool {
     static RE: Lazy<regex::Regex> = Lazy::new(|| regex::Regex::new(r"^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$").unwrap());
     x.len() <= 2_621_440 && RE.is_match(x)
@@ -869,11 +888,7 @@ pub fn games_add_steam(appid: Value, name: Value) -> Result<Value, String> {
 pub async fn games_add_exe(app: AppHandle) -> Result<Value, String> {
     let _g = util::single("dialog")?;
     let Some(exe) = pick_exe(&app).await else { return Ok(Value::Null) };
-    let base = exe.file_stem().map(|x| x.to_string_lossy().to_string()).unwrap_or_default();
-    static SEP: Lazy<regex::Regex> = Lazy::new(|| regex::Regex::new(r"[_-]+").unwrap());
-    static CAMEL: Lazy<regex::Regex> = Lazy::new(|| regex::Regex::new(r"([a-z])([A-Z])").unwrap());
-    static NOISE: Lazy<regex::Regex> = Lazy::new(|| regex::Regex::new(r"(?i)\b(win64|shipping|x64|launcher)\b").unwrap());
-    let pretty = NOISE.replace_all(&CAMEL.replace_all(&SEP.replace_all(&base, " "), "$1 $2"), "").trim().to_string();
+    let (base, pretty) = pretty_exe(&exe);
     let icon = exe_icon(&exe.display().to_string()).await;
     let mut db = DB.lock().map_err(|_| "Busy")?;
     if db.games.len() >= 500 { return Err("Library is full".into()); }

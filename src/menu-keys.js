@@ -17,8 +17,11 @@
     ['ocr:start', 'OCR translator: start'], ['ocr:stop', 'OCR translator: stop'], ['ocr:area', 'OCR translator: pick an area'],
     ['rec:toggle', 'Recorder: start / stop'], ['clk:toggle', 'Autoclicker: start / stop']];
   const chapters = () => (window.HawkzyMenus || []).map((m) => m.name);
+  const fileName = (p) => String(p).replace(/^shell:AppsFolder\\/, '').split('\\').pop().replace(/\.(lnk|exe|url)$/i, '');
   function actionName(a) {
     const d = DO.find(([k]) => k === a); if (d) return d[1];
+    if (a.startsWith('open:')) { const p = a.slice(5); const x = (S.apps || []).find((y) => y.path === p); return 'Open ' + (x ? x.name : fileName(p)); }
+    if (a.startsWith('game:')) { const g = (S.bookGames || []).find((y) => y.id === a.slice(5)); return 'Start ' + (g ? g.name : 'a game'); }
     if (a.startsWith('page:')) return 'Open chapter ' + a.slice(5);
     const t = TOOLS.find(([k]) => 'tool:' + k === a); if (t) return 'Open ' + t[1];
     return a;
@@ -29,7 +32,29 @@
       + `<optgroup label="The book">${DO.slice(0, 3).map(([k, n]) => o(k, n)).join('')}</optgroup>`
       + `<optgroup label="Do it at once (even in a game)">${DO.slice(3).map(([k, n]) => o(k, n)).join('')}</optgroup>`
       + `<optgroup label="Open a chapter">${chapters().map((c) => o('page:' + c, c)).join('')}</optgroup>`
-      + `<optgroup label="Open a Handy Tool">${TOOLS.map(([k, n]) => o('tool:' + k, n)).join('')}</optgroup>`;
+      + `<optgroup label="Open a Handy Tool">${TOOLS.map(([k, n]) => o('tool:' + k, n)).join('')}</optgroup>`
+      + appOptions(sel, o);
+  }
+  // open an app, a game in the book, or any file you choose
+  function appOptions(sel, o) {
+    const apps = S.apps || [], games = S.bookGames || [];
+    const top = apps.filter((a) => a.top), rest = apps.filter((a) => !a.top);
+    const own = sel && sel.startsWith('open:') && !apps.some((a) => 'open:' + a.path === sel) ? o(sel, 'Open ' + fileName(sel.slice(5))) : '';
+    return `<optgroup label="Open an app or a file">${own}<option value="__custom">Custom — choose a file…</option></optgroup>`
+      + (games.length ? `<optgroup label="Start a game (from Gaming)">${games.map((g) => o('game:' + g.id, g.name)).join('')}</optgroup>` : '')
+      + (top.length ? `<optgroup label="Your most used apps">${top.map((a) => o('open:' + a.path, a.name)).join('')}</optgroup>` : '')
+      + (rest.length ? `<optgroup label="All apps (Start menu)">${rest.map((a) => o('open:' + a.path, a.name)).join('')}</optgroup>` : '')
+      + (S.apps ? '' : '<optgroup label="Finding your apps…"></optgroup>');
+  }
+  async function loadApps() {
+    if (S.appsLoading || S.apps) return;
+    S.appsLoading = true;
+    try { S.apps = await (api().apps ? api().apps() : []); } catch { S.apps = []; }
+    try {
+      const g = window.hawkzy && window.hawkzy.games ? await window.hawkzy.games.list() : { games: [{ id: 'g1', name: 'Star Citizen' }, { id: 'g2', name: 'World of Warcraft' }] };
+      S.bookGames = (g.games || []).map((x) => ({ id: x.id, name: x.name }));
+    } catch { S.bookGames = []; }
+    S.appsLoading = false; paintLeft();
   }
 
   /* ---------- the keyboard drawing: 5 sizes, regional layouts ---------- */
@@ -191,7 +216,10 @@
     const st = () => ({ binds: binds.map((b) => ({ ...b })), own });
     const I = (keys, who, what, kind, scope, src, live) => ({ keys, who, what, kind, scope, src, live });
     return {
-      demo: true, state: async () => st(), onGo: () => {},
+      demo: true, state: async () => st(), onGo: () => {}, pause: async () => {},
+      apps: async () => [{ name: 'Discord', path: 'C:\\Users\\you\\AppData\\Local\\Discord\\Update.exe', top: true }, { name: 'Vivaldi', path: 'C:\\Program Files\\Vivaldi\\vivaldi.exe', top: true },
+        { name: 'Notepad', path: 'shell:AppsFolder\\Microsoft.WindowsNotepad_8wekyb3d8bbwe!App', top: true }, { name: '3DMark', path: 'C:\\ProgramData\\x\\3DMark.lnk', top: false }, { name: 'OBS Studio', path: 'C:\\ProgramData\\x\\OBS Studio.lnk', top: false }],
+      pickFile: async () => 'C:\\Tools\\My script.bat',
       set: async (b) => { binds = b.map((x, i) => ({ id: x.id || 'n' + i, keys: x.keys, action: x.action, on: x.on !== false, error: x.keys === 'Ctrl+Alt+Space' ? 'Another program already uses this key — pick another' : null })); return st(); },
       scan: async () => {
         await new Promise((r) => setTimeout(r, 700));
@@ -546,15 +574,42 @@
   function startDraft(keys, id) {
     const b = id && S.st.binds.find((x) => x.id === id);
     S.draft = { id: id || '', keys: keys || (b && b.keys) || '', action: (b && b.action) || '' };
-    S.capture = !keys && !b; paintLeft();
+    loadApps();
+    setCapture(!keys && !b);
   }
+  /* catching keys: the whole window listens (not only the box), so nothing is lost when the page redraws;
+     the book's own global keys are let go meanwhile, so keys it already holds reach the page too */
+  function setCapture(on) {
+    on = !!on;
+    if (S.capture !== on) { try { const p = api().pause && api().pause(on); if (p && p.catch) p.catch(() => {}); } catch {} }
+    S.capture = on; paintLeft();
+  }
+  function onCapKey(e) {
+    if (!S.capture || !S.draft || !L || !L.isConnected) return;
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    if (e.type === 'keyup') {
+      if (e.code !== 'PrintScreen') return;              // Print Screen only arrives as "key up" in a page
+      S.draft.keys = (e.ctrlKey ? 'Ctrl+' : '') + (e.altKey ? 'Alt+' : '') + (e.shiftKey ? 'Shift+' : '') + 'PrintScreen'; say(''); return setCapture(false);
+    }
+    if (e.repeat) return;
+    if (e.key === 'Escape' && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) return setCapture(false);
+    const k = codeName(e.code); if (!k) return;                // only a modifier so far: wait for the key
+    const mod = (e.metaKey ? 'Win+' : '') + (e.ctrlKey ? 'Ctrl+' : '') + (e.altKey ? 'Alt+' : '') + (e.shiftKey ? 'Shift+' : '');
+    if ((!mod || mod === 'Shift+') && !BARE.test(k)) { say(`${mod}${keysTxt(k)} alone is how you type — hold Ctrl, Alt or Win too`, true); return; }
+    S.draft.keys = mod + k; say(''); setCapture(false);
+  }
+  window.addEventListener('keydown', onCapKey, true);
+  window.addEventListener('keyup', onCapKey, true);
+  // a click anywhere else stops catching
+  window.addEventListener('mousedown', (e) => { if (S.capture && !(e.target.closest && e.target.closest('.kb-cap'))) setCapture(false); }, true);
+  window.addEventListener('blur', () => { if (S.capture) setCapture(false); });
   async function saveDraft() {
     const d = S.draft; if (!d || !d.keys || !d.action) return;
     const list = S.st.binds.map((b) => ({ ...b }));
     const i = list.findIndex((b) => b.id === d.id);
     if (i >= 0) list[i] = { ...list[i], keys: d.keys, action: d.action, on: true };
     else list.push({ id: '', keys: d.keys, action: d.action, on: true });
-    if (await saveBinds(list, `${d.keys} now: ${actionName(d.action)}`)) { S.draft = null; S.capture = false; paintLeft(); }
+    if (await saveBinds(list, `${d.keys} now: ${actionName(d.action)}`)) { S.draft = null; setCapture(false); }
   }
 
   function mount(l, r) {
@@ -562,8 +617,8 @@
     L.addEventListener('click', async (e) => {
       const t = e.target;
       if (t.closest('.kb-add')) return startDraft();
-      if (t.closest('.kb-cap')) { S.capture = true; return paintLeft(); }
-      if (t.closest('.kb-cancel')) { S.draft = null; S.capture = false; return paintLeft(); }
+      if (t.closest('.kb-cap')) return setCapture(!S.capture);
+      if (t.closest('.kb-cancel')) { S.draft = null; return setCapture(false); }
       if (t.closest('.kb-save')) return saveDraft();
       const row = t.closest('.kb-bind'); if (!row) return;
       const id = row.dataset.id;
@@ -576,7 +631,13 @@
       }
     });
     L.addEventListener('change', (e) => {
-      if (e.target.classList.contains('kb-act')) { S.draft.action = e.target.value; return paintLeft(); }
+      if (e.target.classList.contains('kb-act')) {
+        if (e.target.value !== '__custom') { S.draft.action = e.target.value; return paintLeft(); }
+        const before = S.draft.action;
+        e.target.value = before || '';
+        return Promise.resolve(api().pickFile ? api().pickFile() : null).then((p) => { if (p && S.draft) { S.draft.action = 'open:' + p; } paintLeft(); })
+          .catch((err) => { if (S.draft) S.draft.action = before; say(String(err.message || err), true); });
+      }
       if (e.target.classList.contains('kb-on')) {
         const id = e.target.closest('.kb-bind').dataset.id;
         const list = S.st.binds.map((b) => (b.id === id ? { ...b, on: e.target.checked } : b));
@@ -584,24 +645,6 @@
         saveBinds(list, `${b.keys} ${b.on ? 'is on' : 'is off'}`);
       }
     });
-    // catching the keys: the box swallows them, so the book does not turn pages or close
-    L.addEventListener('keydown', (e) => {
-      if (!e.target.classList.contains('kb-cap') || !S.capture) return;
-      e.preventDefault(); e.stopPropagation();
-      if (e.key === 'Escape' && !e.ctrlKey && !e.altKey && !e.shiftKey) { S.capture = false; return paintLeft(); }
-      const k = codeName(e.code); if (!k) return;                // only a modifier so far: wait for the key
-      const mod = (e.metaKey ? 'Win+' : '') + (e.ctrlKey ? 'Ctrl+' : '') + (e.altKey ? 'Alt+' : '') + (e.shiftKey ? 'Shift+' : '');
-      if ((!mod || mod === 'Shift+') && !BARE.test(k)) { say(`${mod}${k} alone is how you type — hold Ctrl, Alt or Win too`, true); return; }
-      S.draft.keys = mod + k; S.capture = false; say(''); paintLeft();
-    }, true);
-    // Print Screen only arrives as "key up" in a page
-    L.addEventListener('keyup', (e) => {
-      if (!e.target.classList.contains('kb-cap') || !S.capture || e.code !== 'PrintScreen') return;
-      e.preventDefault(); e.stopPropagation();
-      S.draft.keys = (e.ctrlKey ? 'Ctrl+' : '') + (e.altKey ? 'Alt+' : '') + (e.shiftKey ? 'Shift+' : '') + 'PrintScreen'; S.capture = false; paintLeft();
-    }, true);
-    L.addEventListener('focusout', (e) => { if (e.target.classList.contains('kb-cap') && S.capture) { S.capture = false; setTimeout(paintLeft, 0); } });
-
     R.addEventListener('click', (e) => {
       const t = e.target;
       const src = t.closest('.kb-src');
@@ -641,6 +684,7 @@
     paintLeft(); paintRight();
     loadState();
     loadGames();
+    loadApps();
     if (!S.scan || Date.now() - S.scan.at > 60000) scan();
   }
 
