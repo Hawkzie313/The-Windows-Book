@@ -1,0 +1,700 @@
+/* =========================================================
+   MENU TEN — About
+   Left page:  the app (title page, buttons, contents)
+   Right page: from the maker + updates
+   Edit the texts below freely.
+   ========================================================= */
+(function () {
+  const ABOUT_ME = [
+    'Hey, I’m Hawkzy — a solo developer.',
+    'I have decades of experience with PCs, and I’m trying to make a handy app for the things you would normally need many different apps for.',
+    'It might be a large and complex app, but I feel it’s handy — and it’s kind of like a debloater: an all-in-one tool. Fewer apps to install, fewer windows, fewer resources being used.',
+    'The app is still at an early stage, but it works very well.',
+    'Hope you enjoy the app!'
+  ];
+  const SIGNATURE = 'Hawkzy';
+
+  const CHANGELOG = [
+    { v: '0.5.21', date: '2026-12-12', title: 'Check for updates works', items: [
+      'About → Check for updates now looks for new versions on GitHub',
+      'When a new version is out, About shows “New” and Update now installs it'
+    ] },
+    { v: '0.5.20', date: '2026-12-12', title: 'Donation button fixed', items: [
+      'Donation button fixed'
+    ] },
+    { v: '0.5.19', date: '2026-12-12', title: 'Badges in the right place', items: [
+      'Fixed: the number of unread notifications and patch notes showed on Keybinds instead of Notifications, and the “New” update mark showed on Notifications instead of About (they moved down one when Keybinds was added)'
+    ] },
+    { v: '0.5.18', date: '2026-12-12', title: 'Real RAM temperatures', items: [
+      'PC Monitor › All sensors: a folded RAM stick now shows its own temperature, not its “Critical High Limit” setting',
+      'Fixed: the Memory tab could show a stick’s limit settings (like 85 °C) as stick temperatures. Limits still show when a part is opened'
+    ] },
+    { v: '0.5.17', date: '2026-12-12', title: 'Sensors fold up', items: [
+      'PC Monitor › All sensors: each part (CPU, board, RAM, GPU, drives…) now folds up. Folded, it shows just its main temperature — CPU package, GPU core, drive temperature and so on — with lowest and highest',
+      'Click a part’s name to open it and see every reading; “Expand all” / “Collapse all” does them all at once. What you opened is remembered'
+    ] },
+    { v: '0.5.16', date: '2026-12-12', title: 'UTC/GMT converter', items: [
+      'Main: the city list is replaced by a small box in the top-right corner of the clock — pick UTC or GMT and a time (every 15 minutes), and it shows what that is in your own time, including “next day” / “day before”. Summer time is taken into account and your choice is remembered'
+    ] },
+    { v: '0.5.15', date: '2026-12-11', title: 'World time', items: [
+      'Main: above the digital clock there is now a list of time zones — each shows its UTC/GMT offset, the time there and a city (70 cities, sorted by offset)',
+      'Pick one and the clock shows the time in that city, with the day and how many hours ahead of or behind you it is. Summer time is taken into account, and your choice is remembered'
+    ] },
+    { v: '0.5.14', date: '2026-12-11', title: 'Size slider', items: [
+      'The book no longer zooms itself to fit the window — it is laid out as before, and fits every screen from 720p to 8K and ultrawide on its own',
+      'Settings › Look › Size is now a slider from 10 % up to 200 %. Ctrl + 0 puts it back to 100 % from anywhere; Ctrl + and Ctrl − step it by 10 %',
+      'On short windows (720p) the chapter pages scroll instead of squeezing their boxes flat',
+      'Fixed: the Keybinds view buttons ran past the edge on small windows'
+    ] },
+    { v: '0.5.13', date: '2026-12-11', title: 'Fits every screen', items: [
+      'The whole book now scales with its window — from a 720p laptop to 1080p, 1440p, 4K, 6K and 8K, and on ultrawide screens (3440 × 1440, 5120 × 2160). It looks the same on all of them, whatever Windows’ own scaling is',
+      'The Size setting on the Profile page (90–125 %) still works, on top of that',
+      'The window can now be made smaller (it zooms out to fit), so it also fits a 720p screen with 125 % scaling',
+      'Fixed: on short windows the AI chapter’s list ran off the bottom of the page — it now scrolls',
+      'Fixed: the numbers in the Gaming Tools comparison bars sat slightly too low'
+    ] },
+    { v: '0.5.12', date: '2026-12-11', title: 'Keyboard keeps its shape', items: [
+      'Keybinds: the drawn keyboard now grows in height with its width — keys stay square on a big full-screen window instead of looking stretched'
+    ] },
+    { v: '0.5.11', date: '2026-12-11', title: 'Built-in sensors, keyboard sizes and layouts', items: [
+      'PC Monitor: extra sensors are built in — no LibreHardwareMonitor or HWMonitor needed. Press “Turn on” once: the book installs the PawnIO sensor driver and its own small sensor reader (one admin prompt), and from then on it starts by itself whenever PC Monitor is open',
+      'New “All sensors” tab: every temperature, fan, voltage, power, clock and load reading on the PC — CPU cores, motherboard, each RAM stick, graphics card, drives — with now, lowest and highest, like HWMonitor',
+      'Keybinds: choose your keyboard size — 100% (with number pad), 80% TKL, 75%, 65% or 60%. Keys a small keyboard reaches with Fn are still listed',
+      'Keybinds: choose your layout — ANSI US, ISO UK, Nordic (Norwegian, Swedish / Finnish, Danish), German QWERTZ or French AZERTY. Keys show what is printed on them (Ø, Æ, Å, ß, é …) and the book guesses your layout from Windows',
+      'Number-pad keys and the ISO key next to Shift can now be checked, and number-pad keys can be used for your own keybinds'
+    ] },
+    { v: '0.5.10', date: '2026-12-11', title: 'Game keybinds', items: [
+      'Keybinds: “+ Add game or app” — choose a game’s main folder and the book finds its keybind files and adds a tab for it',
+      'Each game tab shows every key the game uses and what it does, on a keyboard view (per Ctrl / Alt / Shift) and as a searchable list grouped like in the game, with mouse, controller and joystick / HOTAS bindings listed apart',
+      'Clashes: keys the game uses that Windows, an overlay (NVIDIA, Steam, Discord …), another app or your own book keybinds also grab — and the keys that are still free',
+      'Star Citizen: your own changes (actionmaps.xml) on top of the game’s defaults, read straight out of Data.p4k with the game’s own action names — LIVE, PTU and EPTU each get their own list',
+      'Also reads Unreal Engine games (Input.ini), older Unreal games (Killing Floor 2, Borderlands, Rocket League), Counter-Strike 2 and other Source games, Minecraft, World of Warcraft and Elite Dangerous (your own controls and the game’s preset)',
+      '“Read again” after you change keys in a game. The book only reads these files — it never changes a game'
+    ] },
+    { v: '0.5.9', date: '2026-12-11', title: 'Keybinds chapter', items: [
+      'New chapter XI · Keybinds: every shortcut key on your PC — Windows’ own, your apps’ (read from PowerToys, OBS and ShareX settings, otherwise the known defaults of apps you have installed), keys set on Start-menu and desktop icons, and the book’s own',
+      'A live check of 887 key combinations shows which are held right now — and which are free. Windows does not say which program holds a key, so unknown ones are marked “a program running now”',
+      'A keyboard view per Ctrl / Alt / Shift / Win combination, a searchable full list and a list of free keys',
+      'Your own keybinds for the book: show / hide the book, open any chapter or Handy Tool, start the OCR translator, the recorder or the autoclicker — they work anywhere, also in games and while the book is in the tray',
+      'Profile page: a shortcut to the Keybinds chapter next to the tray icon setting (Notifications is now chapter XII, About XIII)',
+      'Fixed: minimise, maximise and close stopped working after the AI chapter (or the router login) had been opened. Showing the book from the tray was hit by the same bug'
+    ] },
+    { v: '0.5.8', date: '2026-12-11', title: 'AI sign-in fixes', items: [
+      'Fixed: the Google (and other) sign-in window stayed open as a blank “Sign In - Google Accounts” box after signing in to Claude or the others — it now closes by itself',
+      'Each AI now shows “✓ signed in” and a Sign out button once you are signed in, instead of always saying Sign in. Sign out signs you out of just that one (“Sign out of all” is still there)',
+      'Fixed: Gemini’s Sign in seemed to do nothing when Google was already signed in — it now shows Google’s account chooser',
+    ] },
+    { v: '0.5.7', date: '2026-12-10', title: 'Tray shortcut and startup apps', items: [
+      'Double-click the tray icon to jump straight to a page or tool — calculator, OCR translator, autoclicker, any chapter… Pick it in your profile (Profiles → Tray icon shortcut). Each profile has its own; a single click still just shows the book',
+      'Advanced → new Startup group: Startup apps — turn programs that start with Windows on or off, the same switches as Task Manager, with search and On / Off filters',
+      'Startup apps now include Store apps (Teams, Terminal, Phone Link…) and show each program’s real name and publisher, like Task Manager — also in Settings → Startup',
+      'Fixed: the OCR translator’s and autoclicker’s Start button text was squashed and off-centre when the window was small',
+    ] },
+    { v: '0.5.6', date: '2026-12-10', title: 'Security, firewall, router & devices', items: [
+      'Settings → new Security group. Windows Security: what Defender does with found viruses, malware and worms (per danger level), threats found with Allow / Restore, quick scan, SmartScreen on or off, and Core isolation (memory integrity, kernel stack protection, LSA protection, driver blocklist)',
+      'Settings → Firewall: every network profile on or off (or all at once), let a program through, or open a port or port range (TCP, UDP or both) — your own rules are listed and can be turned off or removed',
+      'Settings → BitLocker: turn drive encryption on or off per drive. The recovery key is saved to a file you choose first',
+      'Settings → PC → Virtual memory: page file size — automatic, 10 GB, 50 GB, 100 GB or your own, on the drive you pick',
+      'Settings → Windows → Windows features (turn optional features on or off) and Right-click menu (add installed programs such as Terminal, VS Code or Notepad++, or your own program, to the right-click menu of files, folders and folder backgrounds)',
+      'Advanced → new Network group: Router & devices. Finds your router, lists every device on your network with its name, maker and kind (you can rename them), port forwarding over UPnP, and the router’s own page inside the book with a login saved once (encrypted)',
+      'Advanced → Performance: “Speed up startup” now removes both of Windows’ waits before startup apps open',
+      'Every Settings and Advanced item now shows whether it works on Windows Home + Pro or needs Pro, and Settings shows which Windows you have',
+      'OCR translator: reads 10 languages at once — English, Chinese, Spanish, Russian, Portuguese, German, French, Japanese, Korean and Turkish — and picks the right one per line',
+    ] },
+    { v: '0.5.5', date: '2026-12-10', title: 'Fewer antivirus false alarms', items: [
+      'Admin and PowerShell actions now start PowerShell in a plain, readable way — no encoded commands, no execution-policy bypass and no hidden relaunch. That pattern is what malware uses, so Windows Defender’s AI scanner could flag the book (“Wacapew.A!ml”) even though it is safe',
+      'The installer now carries Microsoft’s own WebView2 setup instead of downloading it during install',
+      'Admin actions now also stop safely if their script was changed on disk before it ran (this check used to cover only normal actions)',
+    ] },
+    { v: '0.5.4', date: '2026-12-10', title: 'Health, Explorer prompt, game folders, Choco Cooky font', items: [
+      'Fixed: Reliability history (and Windows Memory Diagnostic) said “requires elevation” instead of asking — Windows’ admin prompt now shows',
+      'PC Monitor → Health: “Show in Event Viewer” opens Event Viewer filtered to just those events — hardware errors, unexpected shutdowns, blue screens or memory test results',
+      'Blue screens and Memory now have the Event Viewer button too',
+      'Advanced: tweaks that need Explorer restarted (like removing Bing web results) now ask “Restart Explorer now?” — or tell you how to do it later. Sign-out and restart tweaks ask the same way',
+      'Gaming: add a game by choosing its main folder — the book finds the game’s program inside by itself',
+      'Gaming: size on disk now counts the whole game folder, not only the folder the .exe is in (also for games you already added); “Change” picks another folder',
+      'Settings → Font: new Choco Cooky choice (uses Samsung’s Choco Cooky if it is installed, otherwise Windows’ Segoe Print)',
+      'Fixed: a build could finish without its installer being filed in builds\\'
+    ] },
+    { v: '0.5.3', date: '2026-12-10', title: 'AI inside the book', items: [
+      'Chapter X · AI: the AI you pick now shows right inside the book, on the right page — type there and the answer comes there',
+      'Left page: the four AIs with a Sign in button each, what they can make, and the files you saved from them',
+      'Back, reload, new chat and “Pop out” (its own window) above the AI'
+    ] },
+    { v: '0.5.2', date: '2026-12-10', title: 'AI windows fix', items: [
+      'Fixed: an AI window (ChatGPT, Copilot, Claude, Gemini) could open blank and stay empty'
+    ] },
+    { v: '0.5.1', date: '2026-12-10', title: 'AI chapter', items: [
+      'New chapter X · AI: ChatGPT, Copilot, Claude and Gemini, each on its own website in a window of the book (Notifications and About are now XI and XII)',
+      'Free without signing in, or sign in inside its window to use a paid plan you already have — the book never sees your password',
+      'Chat with any of them; make pictures (ChatGPT, Copilot, Gemini), music (Gemini) and video (ChatGPT and Gemini, mostly on paid plans)',
+      'Ask box: type once, pick an AI and it opens a new chat with your question in it',
+      'Pictures, music and videos you download from them are saved in Downloads\The Windows Book AI and listed in the chapter',
+      'The sites keep their sign-ins in their own profile, apart from the book, and can’t use the book’s commands; “Sign out of all four” clears them',
+      'Builds now leave out CPU threads that report hardware errors (scripts/cpu-mask.txt)'
+    ] },
+    { v: '0.5.0', date: '2026-12-10', title: 'Remote, screen recorder, game stats & couch gaming', items: [
+      'New chapter IX · Remote: connect two PCs that have the book — choose which is the host and which is the client, and control the host’s mouse and keyboard from the other PC (Notifications and About are now X and XI)',
+      'Pairing uses a 6-digit code shown on the host; after that the PCs know each other. Everything is encrypted, nothing goes through outside servers, and it is off until you turn on “Allow connections”',
+      'Picture made on the graphics card (NVIDIA / AMD, or the processor), with sound, a choice of screen, quality and frame rate, and Wake-on-LAN for saved PCs',
+      'Couch gaming: on the Gaming page, choose a paired PC above your games, press a game and Play — it starts on the main PC and streams to this one in full screen, with sound and your controller (a virtual Xbox controller; the host needs the free ViGEmBus driver)',
+      'Optional: the main PC switches to the TV’s resolution while you play, and back afterwards',
+      'Handy Tools → Recorder (next to the video cutter): record a screen with or without the PC’s sound, choose quality, frame rate and folder; Scroll Lock starts and stops it (Ctrl+Alt+F9 if another program has Scroll Lock)',
+      'The video cutter lists your recordings — open one and cut it straight away',
+      'Gaming: click a game to see its stats — this week, last 30 days, a day-by-day chart, weekday and time of day, sessions, streaks, rank and size on disk',
+      'About → Security check knows about the Remote port when you have turned it on'
+    ] },
+    { v: '0.4.14', date: '2026-12-10', title: 'Tray profiles, OCR languages, name generator', items: [
+      'Right-click the tray icon → Profiles ▸ to switch profile in one click',
+      'The PayPal link and update source are built into the app, so they can’t be changed by editing a file',
+      'OCR translator: translate to English or to the language your Windows is set to',
+      'Name generator: 13 kinds of names (gamertags, teams, mounts, weapons, spells, bosses, places, planets, taverns…) in 22 styles, plus masculine / feminine and “starts with”'
+    ] },
+    { v: '0.4.13', date: '2026-12-10', title: 'Health details, Wi-Fi power saving', items: [
+      'PC monitor → Health: click Hardware errors, Memory errors, Unexpected shutdowns or Blue screens to see each event, what it means and how to fix it — with buttons for Memory Diagnostic, crash dumps and Reliability history',
+      'Hardware errors no longer count Windows’ informational records',
+      'Settings → Network: Wi-Fi power saving (power plan) and whether Windows may switch the Wi-Fi card off',
+      'Notifications → Updates: the right page scrolls again'
+    ] },
+    { v: '0.4.12', date: '2026-12-09', title: 'Softer, smoother page turns', items: [
+      'Pages bend much more, and the turn starts and ends without any jolt',
+      'Turning back a chapter (3 → 2) bends the page the other way round',
+      'The curve stays round all the way: no folds, and the page edge never sticks to the book'
+    ] },
+    { v: '0.4.11', date: '2026-12-09', title: 'Soft, bending pages', items: [
+      'Pages are soft paper now: when a page turns it bends, its edge leads as it lifts and trails behind as it falls, and it settles last',
+      'Light and shadow follow the curve of the page, and the turn is a little slower and gentler',
+      'The cover stays stiff: it’s a hardcover'
+    ] },
+    { v: '0.4.10', date: '2026-12-09', title: 'More apps in Debloat, and Teams really goes', items: [
+      'Advanced → Debloat apps: LinkedIn, Snipping Tool, Paint, Notepad, Calculator, Microsoft Store, Cortana, Camera, Films & TV and Maps can now be removed',
+      'Fixed: Microsoft Teams stayed installed. Every kind of Teams is removed now (new Teams, the Windows 11 Chat Teams and classic Teams), plus the installer that put it back at every sign-in',
+      'Apps are closed before they are removed (Windows refuses to remove a running app), removed for every user, and the book only says “Removed” when Windows really removed it — otherwise it shows Windows’ own reason'
+    ] },
+    { v: '0.4.9', date: '2026-12-09', title: 'Updates with just one file', items: [
+      'The installer now carries its own signature inside it, so an update is only the .exe: no .sig file to send along',
+      'Still just as safe: the book checks that signature before installing, and a changed or fake installer is refused',
+      'Books older than 0.4.9 need the .sig next to the .exe one last time to update to this version'
+    ] },
+    { v: '0.4.8', date: '2026-12-09', title: 'Clearer errors, and fixes for virtual machines', items: [
+      'Sound works on PCs and virtual machines without a sound device: it explains why nothing is listed (and how to add a sound card to a VM), and can start the Windows Audio service if it is off',
+      'Sound reads straight from Windows’ audio system, which is much faster (no PowerShell)',
+      'Tweaks that Windows only lets an administrator change (like “Remove Bing web results”) now ask for admin instead of failing with “access denied”',
+      'Fixed: “Clean temporary files” said “PowerShell did not finish” because it also deleted the book’s own working folder',
+      'Error messages are in plain words with what to do, instead of raw PowerShell output'
+    ] },
+    { v: '0.4.7', date: '2026-12-09', title: 'More software in the library', items: [
+      'Emulators: DuckStation (PlayStation 1), and Waydroid moved here from Misc',
+      'Notetaking: Joplin. Designing: Draw.io. Coding: Notepad++, Zed and Git. Misc: 7-Zip',
+      'Monitoring: Prometheus, Grafana, Zabbix, CrystalDiskInfo, HDDScan, CrystalDiskMark, GPU-Z, TCPView, CurrPorts, RAMMap, BlueScreenView and the ELK Stack',
+      'A library you already have gets the new programs added once; anything you added or changed yourself is kept'
+    ] },
+    { v: '0.4.6', date: '2026-12-09', title: 'Settings that do more, right in the book', items: [
+      'System: full PC specs: motherboard, CPU, RAM, graphics card and VRAM, power supply estimate, SSDs and hard drives with live stats',
+      'Display: resolution, scale, HDR and night light for each screen, changed directly in Windows (a new resolution goes back by itself unless you keep it)',
+      'Sound: a volume mixer for each app. Power: disk sleep. Network: Cloudflare Family (1.1.1.3) in the DNS list',
+      'New Devices section: Bluetooth on/off, paired devices, and peripherals you can switch off',
+      'Personalisation: a wallpaper slideshow from a folder you choose, and which tray icons show',
+      'Startup apps and installed apps are now separate; installed apps show where they are and can be uninstalled'
+    ] },
+    { v: '0.4.5', date: '2026-12-09', title: 'Every page works again — all in Rust', items: [
+      'Gaming, Weather, Notifications, the Cleaner, the OCR translator, the autoclicker and the video cutter are back: nothing in the book waits for the rebuild any more',
+      'Much faster under the hood: finding running games takes 5 ms instead of a third of a second, the registry scan 1 s instead of about 10, and the tools no longer start helper programs',
+      'New messages show up within about 5 seconds (it was a minute)',
+      'Safer: the video cutter only starts its own unchanged ffmpeg, your DeepL key is locked with Windows’ own encryption, and the helper windows can do nothing but their one job',
+      'Registry fixes only ask for admin when they touch the whole PC; your own entries are fixed straight away (always backed up first)'
+    ] },
+    { v: '0.4.4', date: '2026-12-09', title: 'A book that feels alive', items: [
+      'Page turns are one smooth motion: the page lifts, bends a little, catches the light and throws a shadow on the page below. Still quick (0.7 s)',
+      'Opening and closing the cover is smoother too, and the closed book lifts a little under the mouse',
+      'Buttons press in, give a small gold ripple and lift under the mouse; menu numbers pop, panels glow, switches squish',
+      'Soft, quiet sounds: a paper rustle for page turns and a gentle tick for clicks. Turn them on or off and set the volume in ⚙ → Look',
+      'The open book now uses the width of the window, with a small gap on each side'
+    ] },
+    { v: '0.4.3', date: '2026-12-09', title: 'Settings and Advanced are back', items: [
+      'The Settings chapter works again on the new core: System, startup menu, Display, Sound, Power, Network, Personalization, Apps & Startup, Updates and Privacy',
+      'Advanced → tweaks and maintenance jobs work again, with the same one-time admin prompt and the original values saved first',
+      'Profiles can now save the PC’s Windows settings and tweaks and put them back later'
+    ] },
+    { v: '0.4.2', date: '2026-12-09', title: 'Book settings, themes and profiles', items: [
+      'The ⚙ button now opens the settings for the book itself. The Settings chapter is still there for Windows settings',
+      'Look: 7 themes (Royal, Emerald, Crimson, Sapphire, Obsidian, Rose, Ocean), dark, light or like Windows, 5 fonts, 4 sizes, and animations on or off',
+      'Background & startup: keep running in the background or close fully, start with Windows, start quietly in the tray',
+      'Profiles: up to 3, each with a round picture framed in its theme colour, its own look and its own Notifications, Settings and Advanced page choices. Switch with the round button in the title bar',
+      'A profile can save the PC’s Windows settings and Advanced tweaks and put them back later. It shows how many would change and asks before it changes anything'
+    ] },
+    { v: '0.4.1', date: '2026-12-09', title: 'Updates install themselves', items: [
+      'About → Updates: a newer installer in Downloads or your update folder (also its sub-folders, like builds\0.4.2) shows up by itself. Press Install and the book updates and opens again',
+      'Every update must be signed with the maker’s own key. A changed or fake installer is refused and nothing is installed',
+      'Ready for GitHub: once the update address is set, the book checks by itself every few hours. Press Update now and it downloads, installs and restarts',
+      'A notice tells you once when a new version is waiting. The About chapter is marked New',
+      'No Node.js and no zip needed any more'
+    ] },
+    { v: '0.4.0', date: '2026-12-09', title: 'Rust core + new Handy Tools', items: [
+      'Handy Tools → Data: bits, bytes, KB/MB/GB/TB and KiB/MiB/GiB/TiB, plus speeds (Mbps, MB/s, MiB/s…). Shows how Windows would write the size and why a 1 TB drive shows as 931 GB',
+      'Handy Tools → Calculator: normal and advanced mode (sin/cos/tan, inverse, ln, log, powers, roots, n!, mod, π, e, Deg/Rad, memory). Type on the keyboard, history you can reuse, and whole-number answers in HEX, OCT and BIN',
+      'Handy Tools → Download time: file size + your speed (Mbps or MB/s) gives the time and the clock time it’s done. Count what you already have, set a real-world speed, and compare with other speeds',
+      'The Rust core now runs the PC Monitor: no helper programs any more, and the microcode row no longer gets stuck on “Reading…”'
+    ] },
+    { v: '0.3.12', date: '2026-12-09', title: 'Install finds Node.js', items: [
+      'Fixed: About → Install said “Node.js is not installed” when Node.js was installed after the book was started — it now reads Windows’ current settings and the usual Node.js folders'
+    ] },
+    { v: '0.3.11', date: '2026-12-09', title: 'Bigger clock + weather', items: [
+      'Main: the clock is bigger',
+      'Main: weather under the clock — now, feels like, high/low, wind, rain chance and the next 4 days, in gold line drawings',
+      'Type your town once (⚙ to change it later), °C or °F. No location access needed',
+      'Weather from Open-Meteo (free, no account); only your town’s coordinates are sent. Works offline with the last weather'
+    ] },
+    { v: '0.3.10', date: '2026-12-09', title: 'Back to 0.3.7', items: [
+      'The update-file changes from 0.3.8 and 0.3.9 are removed — everything is exactly as in 0.3.7',
+      'Updating works as before: save the zip, open About and press Install'
+    ] },
+    { v: '0.3.7', date: '2026-12-09', title: 'Notifications know your PC', items: [
+      'Messages: text now scales with the window; the app list no longer gets cut off on small windows',
+      'Messages: the app list is every app Windows lets send notifications — newly installed apps show up by themselves, marked New',
+      'Updates → On your PC: tells you when an app is installed, updated or removed (checked every 30 minutes)',
+      'Updates → New versions: installed apps with a newer version (from winget), with an Update button',
+      'Built-in GitHub app sources are only checked when that app is installed'
+    ] },
+    { v: '0.3.6', date: '2026-12-09', title: 'Settings chapter finished', items: [
+      'Every Settings section now changes the real Windows settings',
+      'Advanced startup: restart to the F8 menu (Safe Mode etc.), to the recovery menu, or straight into the BIOS — plus “F8 works at every boot”',
+      'System: PC info and rename · Display: screens, windowed-game optimizations, VRR, Auto HDR, laptop brightness',
+      'Sound: output/input device, volume, mute, what happens to game sound during calls',
+      'Power: power plan, screen and sleep timers · Network: DNS (Cloudflare, Google, Quad9, AdGuard), private/public, fixes',
+      'Personalization: dark mode, accent colours, wallpaper, taskbar · Apps & Startup: turn startup apps on/off',
+      'Updates: pause up to 5 weeks, active hours, latest updates · Privacy: app permissions, clipboard history, security status'
+    ] },
+    { v: '0.3.5', date: '2026-12-09', title: 'PC Monitor: GPU, VRAM, board, power & health', items: [
+      'Four gauges: CPU, GPU, RAM and VRAM, with temperatures, and GPU in the 2-minute history',
+      'Graphics tab: usage, temperature, hot spot, VRAM use and temperature, clocks, power draw and limit, fan',
+      'Processor tab: temperature, power, clock and microcode (with Intel 13th/14th gen stability-fix check)',
+      'Health tab: hardware errors, memory errors, unexpected shutdowns and blue screens from Windows’ own records, plus temperatures and disk health',
+      'Board & power tab: motherboard, BIOS, board temperatures and fans; power supply sensors (smart PSUs) or an estimated load',
+      'Memory: temperature per RAM stick; Drives: activity, read/write speed, temperature, health, wear and hours per disk',
+      'Optional extra sensors via LibreHardwareMonitor (step-by-step on the Health tab)'
+    ] },
+    { v: '0.3.4', date: '2026-12-08', title: 'Video cutter: names and folders', items: [
+      'Video cutter: “Open clip…” remembers the folder you were in last time',
+      'Type the name of the cut clip yourself (a suggestion is filled in)',
+      '“Save to”: choose the folder cut clips are saved in — or keep them next to the original',
+      'Never overwrites: if the name is taken, a number is added'
+    ] },
+    { v: '0.3.3', date: '2026-12-08', title: 'File cleaner & Registry cleaner', items: [
+      'Advanced → File cleaner: temp files, Recycle Bin, thumbnail and web caches, error reports, crash dumps, DNS, recent documents, shader caches',
+      'Browsers: cache, history, cookies and last session for Chrome, Edge, Firefox, Brave, Opera, Opera GX and Vivaldi (bookmarks and passwords are never touched)',
+      'Apps: Discord, Steam, Battle.net, Epic, Spotify and VS Code caches; System items (Windows temp, memory dumps, update caches) ask for admin once',
+      'Analyze first to see how much space you get back, then Run Cleaner — browsers and apps that are open are skipped',
+      'Advanced → Registry cleaner: startup entries, leftover uninstall entries, app paths, file types, shared DLLs, fonts, sounds and more',
+      'Every registry fix is backed up to a .reg file first (Documents\\The Windows Book\\Registry backups) — restore with one click',
+      'No ads, no subscription, no internet — everything runs on your PC'
+    ] },
+    { v: '0.3.2', date: '2026-12-08', title: 'Your own update folder', items: [
+      'About → Updates: “Choose folder…” sets the folder you download updates to — new zips there show up by themselves',
+      '“Choose zip…” now opens in that folder (or the last place you picked a zip from)'
+    ] },
+    { v: '0.3.1', date: '2026-12-08', title: 'Install button fixed', items: [
+      'Fixed: About → Install stopped at “Build” with “The build made no installer” (older versions looked for the installer in the old place)',
+      'The Install button now finds the new installer in either place',
+      'The zip size no longer shows “· MB” when it is unknown',
+      'Version numbers now simply count up with every build (0.3.1, 0.3.2…)'
+    ] },
+    { v: '0.3.0-test.9', date: '2026-12-08', title: 'New foreword', items: [
+      'About → “From the maker” has a new foreword'
+    ] },
+    { v: '0.3.0-test.8', date: '2026-12-08', title: 'Installer in its own folder', items: [
+      'Building now puts the finished installer in its own folder, “installer” — just the one file you share',
+      'Older installers in that folder are removed, so it always holds the newest version',
+      'The big “dist” working folder is cleaned up after building',
+      'With a GitHub update address set, “installer\\for GitHub release” holds the 3 files to upload'
+    ] },
+    { v: '0.3.0-test.7', date: '2026-12-08', title: 'Separate game versions & video cutter', items: [
+      'Games that share a program name (like World of Warcraft Midnight, Forever and Classic) are now counted separately',
+      'Every running game program is matched by its full folder path and belongs to exactly one game',
+      'Handy Tools → Video cutter: open or drop a clip, mark start and end, save the cut',
+      'Precise mode cuts exactly to the frame in a few seconds; Fast mode is instant',
+      'Drag the gold markers, press I / O, or type the time (like 0:12.4); preview just the cut part',
+      'Saved as a new file next to the original — the original is never changed'
+    ] },
+    { v: '0.3.0-test.6', date: '2026-12-08', title: 'Games noticed every 30 seconds', items: [
+      'The book looks for running games every 30 seconds again (start and end times stay exact to the second)',
+      'If the PC loses power mid-game, at most 30 seconds are lost'
+    ] },
+    { v: '0.3.0-test.5', date: '2026-12-08', title: 'Exact game hours, quieter background', items: [
+      'Game hours: the book looks for games once a minute, but start and end times now come from Windows itself — to the second',
+      'A game noticed late is counted from when it really started; when it closes, the exact moment is used',
+      'A launcher handing over to the game counts as one session; time while the PC sleeps is not counted',
+      'Even if the PC loses power mid-game, at most one minute is lost',
+      'Windows notifications are read once a minute'
+    ] },
+    { v: '0.3.0-test.4', date: '2026-12-08', title: 'Faster autoclicker, lighter book', items: [
+      'Autoclicker really clicks as fast as you set (up to 500 per second): it is no longer slowed down by Windows 11’s power saving for background programs',
+      'Each click now holds the button down for a moment, like a real finger — games no longer ignore clicks',
+      'Precise high-resolution timing for clicks and macros; long macros no longer drift',
+      'The Status panel shows the real, measured clicks per second',
+      'PC Monitor only reads sensors while its page is open — not in the background or when hidden in the tray',
+      'Countdown alarm rings on time even when the book is hidden in the tray',
+      'Clock, stopwatch and game pages pause drawing while the book is hidden'
+    ] },
+    { v: '0.3.0-test.3', date: '2026-12-07', title: 'Update from a downloaded zip', items: [
+      'Save the new The-Windows-Book zip in Downloads, open About and press Install — that’s all',
+      'The book unpacks it, checks it is a newer The Windows Book, builds the installer, installs it and opens again',
+      'If anything fails, nothing is changed; your games, hours, settings and your own PayPal / update settings are kept',
+      'A small notice tells you when a newer zip is waiting in Downloads',
+      'Your build folder is kept up to date too (new files + the new Setup in its dist folder)',
+      'Fixed: test versions were sometimes seen as newer than the finished version'
+    ] },
+    { v: '0.3.0-test.2', date: '2026-12-07', title: 'Counts hours in the background', items: [
+      'The book now lives in the taskbar tray: closing the window only hides it, so game hours are counted all the time',
+      'It doesn’t matter how a game is started — Steam, Battle.net, Epic or a desktop shortcut',
+      'Learns the other programs in each game’s folder, so a launcher that hands over to the real game is still counted',
+      'Steam games started outside Steam (which Steam doesn’t count) are added on top of Steam’s hours',
+      'Settings → Background & startup: keep running in the tray, start with Windows, start quietly in the tray',
+      'Tray icon shows what is being counted right now; right-click → Quit really closes it',
+      'Page turns: going down the chapters (1 → 2) now turns from left to right, going up from right to left'
+    ] },
+    { v: '0.3.0-test.1', date: '2026-12-07', title: 'OCR translator & autoclicker', items: [
+      'Handy Tools → OCR translator: select any area of the screen and it is read live and translated to Norwegian in a gold overlay',
+      'Reads English, French, Spanish, German and Russian at the same time and picks the right one for every line (Windows’ own OCR)',
+      'Google (free) or DeepL (your own key, stored encrypted); the overlay never grows past your area, lets clicks through and is hidden from screenshots and streams',
+      'Hotkeys Alt+Shift+A start · Alt+Shift+S stop · Alt+Shift+R new area; "Install missing languages" adds Windows OCR languages in one step',
+      'Handy Tools → Autoclicker: left / right / middle, single / double / triple, up to 100 clicks a second, at the cursor or a fixed spot, stop after clicks or time',
+      'Macro tab: record mouse clicks and keys with timing and play them back (loops and speed); profiles you can save and switch',
+      'Game guard (on by default) pauses the autoclicker while a game or anti-cheat protected program is in front',
+      'Fair-play text updated honestly: these two tools are the only parts that read the screen or send clicks, and only after you start them'
+    ] },
+    { v: '0.2.0-test.3', date: '2026-11-10', title: 'One-click updates', items: [
+      '"Update now" on the About page: downloads, checks and installs the new version, then reopens',
+      'Updates only come from your own GitHub releases and are checked with a SHA-512 fingerprint',
+      'Nothing is downloaded or installed without your click; your saved data is kept'
+    ] },
+    { v: '0.2.0-test.2', date: '2026-11-10', title: 'Pages turn the right way', items: [
+      'Going forward now turns the right page over to the left, like a normal book',
+      'The page is turned in two halves, so it looks right on every PC (it looked reversed on some)',
+      'Opening and closing the cover use the same smooth turn',
+      'Fixed: after opening, the inside of the cover could stay on top of the left page'
+    ] },
+    { v: '0.2.0-test.1', date: '2026-11-10', title: 'Security test version', items: [
+      'Newest supported engine (Electron 45) with debug & "run as Node" switches removed from the .exe',
+      'Every page runs sandboxed — no access to Node.js or your files',
+      'Strict Content Security Policy: no outside scripts, no eval, only listed image sites',
+      'Only the book’s own page can talk to the app core; every value is checked and rate-limited',
+      'Admin scripts (Advanced page) are fingerprint-checked before they run as administrator',
+      'Links only open https pages in your browser; the page cannot navigate away or open windows',
+      'Camera, microphone, screen capture, USB and location permissions are always refused',
+      'Fair play: never touches games — no injection, memory reading, input or overlays; no open ports',
+      'Security check on the About page to test all of this on your PC'
+    ] },
+    { v: '0.1.0', date: '2026-11-10', title: 'The first edition', items: [
+      'The book: black, purple and gold, opening cover and turning pages',
+      'I · Main — analog clock, calendar, events and things to do',
+      'II · Settings — PC and Windows settings (more coming)',
+      'III · PC Monitor — temperatures, usage, every RAM stick and drive',
+      'IV · Handy Tools — imperial ⇄ metric and currency converter',
+      'V · Gaming Tools — profit split, dice, armoury, timers, names, DPS',
+      'VI · Gaming — your games with hours played',
+      'VII · Software — library of official download sites',
+      'VIII · Advanced — debloat, optimise and clean Windows 11',
+      'IX · Notifications — only the messages you want + patch notes',
+      'X · About — this page'
+    ] }
+  ];
+
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV'];
+  const api = () => (window.hawkzy && window.hawkzy.about) || {
+    info: async () => ({ version: '0.5.21', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
+    installUpdate: async () => ({ error: 'dev' }),
+    security: async () => null,
+    checkUpdate: async () => ({ state: 'preview' }), open: async () => {}
+  };
+  let info = null, upd = null, checking = false, L = null, R = null;
+
+  function left() {
+    const chapters = (window.HawkzyMenus || []).map((m, i) => `<li><span class="toc-num">${ROMAN[i]}</span><span class="toc-name">${esc(m.name)}</span><span class="toc-dots"></span><small>${esc(m.intro || '')}</small></li>`).join('');
+    return `
+    <div class="planner about">
+      <div class="ab-title">
+        <svg class="ab-emblem"><use href="#emblem"/></svg>
+        <h1><small>The</small>Windows Book</h1>
+        <svg class="ab-div"><use href="#divider"/></svg>
+        <div class="ab-tag">Your PC, bound in gold</div>
+        <div class="ab-by">made by Hawkzy</div>
+        <div class="ab-ver"><span class="ab-ed">First edition</span> · <span class="ab-v">version …</span></div>
+        <div class="ab-btns">
+          <button class="gold-btn ab-check">Check for updates</button>
+          <button class="ab-donate" aria-haspopup="true" aria-expanded="false"><span>♥</span> Support the book</button>
+        </div>
+        <div class="ab-give" hidden>
+          <div class="ab-give-h">Thank you for thinking of it — choose how you’d like to give</div>
+          <div class="ab-give-opts">
+            <button class="ab-give-opt" data-give="revolut"><i>R</i><b>Revolut</b><small>Opens in your browser</small></button>
+            <button class="ab-give-opt" data-give="paypal"><i>P</i><b>PayPal</b><small>Opens in your browser</small></button>
+            <button class="ab-give-opt" data-give="crypto"><i>Ξ</i><b>Crypto</b><small>Wallet address</small></button>
+          </div>
+          <div class="ab-wallet" hidden>
+            <code class="ab-addr"></code>
+            <button class="chip ab-copy">Copy</button>
+            <small class="ab-wnote"></small>
+          </div>
+        </div>
+        <div class="ab-status muted-s"></div>
+      </div>
+      <section class="pane grow">
+        <div class="pane-head"><h3>Contents</h3></div>
+        <div class="pane-body"><ol class="toc ab-toc">${chapters}</ol>
+          <div class="sub-h">Good to know</div>
+          <ul class="ab-facts">
+            <li>Everything you type is saved only on this PC — no accounts, no tracking.</li>
+            <li>Online only for: exchange rates, Steam & GitHub patch notes, website logos.</li>
+            <li class="ab-tech"></li>
+          </ul>
+          <button class="chip ab-data">Open my data folder</button>
+          <div class="sub-h">Security & fair play</div>
+          <p class="ab-fair">The Windows Book never injects into games and never reads or changes their memory. It opens no network ports — unless you turn on <b>Remote</b> (chapter IX) yourself; then only PCs you paired with a one-time code can connect, everything is encrypted, and you can stop it at any time. It only reads the names of running programs to count playtime. Two Handy Tools work only after you start them: the <b>OCR translator</b> reads the screen area you choose and shows a click-through overlay, and the <b>Autoclicker</b> sends mouse clicks and keys — its Game guard pauses it while a game is in front. Using automation in online games can break their rules; you choose where you use it.</p>
+          <button class="gold-btn ab-sec">Run security check</button>
+          <ul class="ab-checks"></ul>
+        </div>
+      </section>
+    </div>`;
+  }
+
+  function right() {
+    return `
+    <div class="planner about">
+      <div class="panes" data-split="about">
+        <section class="pane ab-letter">
+          <div class="pane-body">
+            <div class="chap-num">Foreword</div>
+            <h2 class="chap-title small">From the maker</h2>
+            <svg class="page-div"><use href="#divider"/></svg>
+            ${ABOUT_ME.map((p, i) => `<p class="${i === 0 ? 'lead' : ''}">${esc(p)}</p>`).join('')}
+            <div class="ab-sign">— ${esc(SIGNATURE)}</div>
+          </div>
+        </section>
+        <div class="splitter"><svg><use href="#divider"/></svg></div>
+        <section class="pane">
+          <div class="pane-head"><h3>Updates</h3><span class="muted-s ab-upd-sub"></span></div>
+          <div class="pane-body">
+            <div class="ab-zip"></div>
+            <div class="ab-upd"></div>
+            ${CHANGELOG.map((c) => `
+              <div class="ab-rel">
+                <div class="ab-rel-h"><b>Version ${esc(c.v)}</b><span>${esc(c.title)}</span><small>${new Date(c.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</small></div>
+                <ul>${c.items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+              </div>`).join('')}
+          </div>
+        </section>
+      </div>
+    </div>`;
+  }
+
+  function badge() {
+    const li = document.querySelector('#menu li[data-chapter="About"]'); if (!li) return;
+    let b = li.querySelector('.menu-badge');
+    if ((upd && upd.state === 'available') || (loc && loc.found)) { if (!b) { b = document.createElement('span'); b.className = 'menu-badge'; li.appendChild(b); } b.textContent = 'New'; }
+    else if (b) b.remove();
+  }
+  function renderStatus() {
+    badge();
+    if (!L || !L.querySelector('.ab-v')) return;
+    if (info) {
+      L.querySelector('.ab-v').textContent = 'version ' + info.version;
+      if (/test|beta|alpha/i.test(info.version)) L.querySelector('.ab-ed').textContent = 'Test version';
+      L.querySelector('.ab-tech').textContent = info.preview ? 'Preview in a browser — buttons work in the app.'
+        : `Built with Rust · Tauri ${info.tauri} · WebView2 ${info.webview} · ${info.platform}`;
+      const has = { revolut: !!info.revolut, paypal: !!info.paypal, crypto: !!info.crypto };
+      L.querySelectorAll('.ab-give-opt').forEach((b) => { b.disabled = !has[b.dataset.give]; b.title = has[b.dataset.give] ? '' : 'Not set up yet'; });
+      L.querySelector('.ab-donate').classList.toggle('dim', !has.revolut && !has.paypal && !has.crypto);
+      L.querySelector('.ab-addr').textContent = info.crypto || '';
+      L.querySelector('.ab-wnote').textContent = info.cryptoNote ? `${info.cryptoNote} — check the network before you send` : 'Check the network before you send';
+    }
+    const st = L.querySelector('.ab-status'), box = R.querySelector('.ab-upd');
+    L.querySelector('.ab-check').textContent = checking ? 'Checking…' : 'Check for updates';
+    let html = '', line = '';
+    if (!upd) line = '';
+    else if (upd.state === 'available') {
+      line = `New version ${esc(upd.latest)} is ready`;
+      html = `<div class="ab-new"><b>Version ${esc(upd.latest)} is available</b><small>You have ${esc(info ? info.version : '')}</small>
+        <div class="ab-upbtns">
+          ${info && info.canAutoUpdate ? `<button class="gold-btn ab-install">Update now</button>` : ''}
+          ${/^https:\/\/github\.com\//.test(upd.url || '') ? `<a class="chip ab-page" href="${esc(upd.url)}" target="_blank" rel="noopener noreferrer">Release page ↗</a>` : ''}
+        </div>
+        ${info && !info.canAutoUpdate ? `<small class="ab-hint">${info.updateRepo ? 'One-click update works in the installed app (from the Setup .exe).' : ''}</small>` : '<small class="ab-hint">Downloads, checks the signature and installs by itself. The book closes and opens again.</small>'}
+        <div class="ab-prog" hidden><i></i><span></span></div>
+        ${upd.notes ? `<p>${esc(upd.notes.replace(/[#*`>]/g, '').trim().slice(0, 400))}</p>` : ''}
+        </div>`;
+    } else if (upd.state === 'uptodate') line = '✓ You have the newest version';
+    else if (upd.state === 'none') line = 'No releases published yet';
+    else if (upd.state === 'unset') line = 'Online updates are not set up yet';
+    else if (upd.state === 'preview') line = 'Update check works in the app';
+    else if (upd.state === 'error') line = 'Could not check: ' + esc(upd.msg || '');
+    st.innerHTML = line;
+    box.innerHTML = html;
+    const ib = box.querySelector('.ab-install'); if (ib) ib.onclick = installNow;
+    R.querySelector('.ab-upd-sub').textContent = info ? 'You have ' + info.version : '';
+  }
+
+  let installing = false;
+  async function installNow() {
+    if (installing) return;
+    installing = true;
+    const box = R.querySelector('.ab-new'); if (!box) return;
+    box.querySelector('.ab-install').disabled = true;
+    box.querySelector('.ab-install').textContent = 'Updating…';
+    const pr = box.querySelector('.ab-prog'); pr.hidden = false; pr.querySelector('span').textContent = 'Getting ready…';
+    let r; try { r = await api().installUpdate(); } catch (e) { r = { error: String(e.message || e) }; }
+    if (r && r.error) {
+      installing = false;
+      const msg = { dev: 'Updates install by themselves only in the installed app.', unset: 'Update source not set.', uptodate: 'You already have the newest version.' }[r.error] || ('Update failed: ' + r.error + ' — nothing was changed.');
+      pr.querySelector('span').textContent = msg; pr.classList.add('bad');
+      box.querySelector('.ab-install').disabled = false; box.querySelector('.ab-install').textContent = 'Try again';
+    }
+  }
+  if (window.hawkzy && window.hawkzy.about && window.hawkzy.about.onUpdateProgress) {
+    window.hawkzy.about.onUpdateProgress((p) => {
+      const pr = R && R.querySelector('.ab-prog'); if (!pr) return;
+      pr.hidden = false; pr.classList.toggle('bad', !!p.error);
+      if (p.error) { pr.querySelector('span').textContent = 'Update failed: ' + p.error + ' — nothing was changed.'; installing = false; return; }
+      if (p.installing) { pr.querySelector('i').style.width = '100%'; pr.querySelector('span').textContent = `Installing ${p.version || ''} — the book will close and open again…`; return; }
+      pr.querySelector('i').style.width = (p.percent || 0) + '%';
+      pr.querySelector('span').textContent = p.total ? `Downloading ${p.percent}% · ${p.mb} / ${p.total} MB` : 'Downloading…';
+    });
+  }
+
+  /* ---- update from an installer on this PC (downloaded, or built in builds\<version>\) ---- */
+  let loc = null, locBusy = false, lstate = {};
+  function renderLocal() {
+    const box = R && R.querySelector('.ab-zip'); if (!box) return;
+    const z = loc || {};
+    if (z.windows === false) { box.innerHTML = ''; return; }
+    const f = z.found, st = lstate;
+    const where = f ? (f.fromDownloads ? 'from your Downloads' : (f.folder ? `from your “${esc(f.folder)}” folder` : '')) : '';
+    box.innerHTML = `
+      <div class="ab-zip-card ${f ? 'has' : ''}">
+        <div class="ab-zip-top">
+          <span class="ab-zip-ico">⇩</span>
+          <div class="ab-zip-txt">${f
+            ? `<b>Version ${esc(f.version || '?')} is ready to install</b><small>${esc(f.name)}${f.mb ? ` · ${esc(String(f.mb))} MB` : ''}${where ? ' · ' + where : ''}</small>`
+            : `<b>Update from an installer</b><small>Save the new The Windows Book_…_x64-setup.exe and its .sig in Downloads${z.lastFolder ? ` or “${esc(z.lastFolder)}”` : ''}. It shows up here by itself. Or choose it yourself.</small>`}</div>
+        </div>
+        ${f && f.signed === false ? `<div class="ab-zip-warn">This installer has no signature inside it. It is an older one, so its signature file (${esc(f.name)}.sig) must be in the same folder.</div>` : ''}
+        <div class="ab-upbtns">
+          ${f ? `<button class="gold-btn ab-zip-go" ${locBusy || f.signed === false ? 'disabled' : ''}>Install ${esc(f.version || '')}</button>` : ''}
+          <button class="chip ab-zip-pick" ${locBusy ? 'disabled' : ''}>Choose installer…</button>
+        </div>
+        <div class="ab-zip-where"><span>Looks in: <b>${esc(z.lastFolder || 'Downloads')}</b>${z.lastFolder ? ' (and its folders) and Downloads' : ''}</span>
+          <button class="chip ab-zip-folder" ${locBusy ? 'disabled' : ''} title="The folder you save updates to">Choose folder…</button></div>
+        <div class="ab-prog ab-zip-prog ${st.error ? 'bad' : ''}" ${st.msg || st.error ? '' : 'hidden'}><i style="width:${st.error ? 100 : Math.round(((st.step || 0) / 2) * 100)}%"></i><span>${esc(st.error || st.msg || '')}</span></div>
+        <small class="ab-hint">The book checks that the installer is signed by its maker and newer than yours, installs it and opens again. If anything is wrong, nothing is installed. Your games, hours and settings are kept.</small>
+      </div>`;
+    const go = box.querySelector('.ab-zip-go'); if (go) go.onclick = () => localInstall(f.token);
+    box.querySelector('.ab-zip-pick').onclick = async () => {
+      const r = await api().localPick().catch(() => null); if (!r) return;
+      lstate = {}; loc = { ...(loc || {}), found: r, picked: true };
+      renderLocal();
+    };
+    box.querySelector('.ab-zip-folder').onclick = async () => { const r = await api().localPickFolder().catch(() => null); if (r && r.ok) { lstate = {}; scanLocal(true); } };
+  }
+  async function localInstall(token) {
+    if (locBusy) return;
+    locBusy = true; lstate = { step: 0.5, msg: 'Starting…' }; renderLocal();
+    let r; try { r = await api().localInstall(token); } catch (e) { r = { error: String(e.message || e) }; }
+    if (r && r.error) { locBusy = false; lstate = { error: r.error }; renderLocal(); }
+  }
+  async function scanLocal(force) {
+    if (loc && loc.picked && !force) return renderLocal();              // keep an installer you chose by hand
+    try { loc = await api().localScan(); } catch { loc = null; }
+    badge();
+    if (!locBusy) renderLocal();
+  }
+  if (window.hawkzy && window.hawkzy.about && window.hawkzy.about.onLocalProgress) {
+    window.hawkzy.about.onLocalProgress((p) => { lstate = { step: p.step, msg: p.msg }; renderLocal(); });
+    window.hawkzy.about.onLocalFound(() => { if (!locBusy) scanLocal(); });
+    window.hawkzy.about.onUpdateFound((u) => { if (u && u.state === 'available') { upd = u; renderStatus(); } });
+  }
+
+  async function check() {
+    if (checking) return;
+    checking = true; renderStatus();
+    try { upd = await api().checkUpdate(); } catch (e) { upd = { state: 'error', msg: String(e.message || e) }; }
+    checking = false; renderStatus();
+  }
+
+  async function securityCheck() {
+    const ul = L.querySelector('.ab-checks'), btn = L.querySelector('.ab-sec');
+    btn.textContent = 'Checking…'; btn.disabled = true;
+    const rows = [];
+    const add = (ok, name, detail) => rows.push({ ok, name, detail });
+    // tests run inside the page itself
+    add(typeof require === 'undefined' && typeof process === 'undefined' && typeof module === 'undefined', 'No Node.js inside the page', 'the page cannot touch files or start programs');
+    let evalBlocked = false; try { (0, eval)('1'); } catch { evalBlocked = true; }
+    add(evalBlocked, 'Code injection blocked', 'eval and inline scripts are refused (Content Security Policy)');
+    let netBlocked = false;
+    try { await fetch('https://example.com/', { cache: 'no-store' }); } catch { netBlocked = true; }
+    add(netBlocked, 'Page cannot reach the internet', 'only the app core makes the few online calls');
+    const br = window.hawkzy || {};
+    const generic = ['ipcRenderer', 'invoke', 'send', 'sendSync', 'require', 'electron', 'process'].some((k) => k in br);
+    add(!generic, 'Only named app functions exposed', 'no all-purpose channel to the app core');
+    let m = null; try { m = await api().security(); } catch {}
+    if (m) {
+      add(m.engineSupported, 'Supported engine', m.engine);
+      add(m.sandbox && m.contextIsolation && !m.nodeIntegration, 'Sandbox & isolation on', 'sandbox ' + m.sandbox + ' · isolation ' + m.contextIsolation);
+      add(m.webSecurity, 'Web security on', 'same-origin rules enforced');
+      add(!m.debugFlags && !m.runAsNode, 'No debug / remote-control switches', m.packaged ? 'release build refuses them' : 'test run from source');
+      add(!m.devTools || !m.packaged, 'Developer tools locked', m.packaged ? 'disabled in the .exe' : 'allowed only when run from source');
+      {
+        // Remote (chapter IX) listens on 47821 only while you have "Allow connections" on
+        const other = (m.ports || '').split(',').filter((p) => p && !(m.remoteOn && p === '47821')).join(',');
+        add(m.ports === null ? null : other === '', m.remoteOn ? 'Only the Remote port is open' : 'No open network ports',
+          m.ports === null ? 'could not check' : other ? 'listening on ' + other : m.remoteOn ? '47821 for Remote (you turned it on) — paired PCs only, encrypted' : 'nothing can connect to the app');
+      }
+      add(true, 'Blocked so far', `${m.blocked.netBlocked} web requests · ${m.blocked.navBlocked} navigations · ${m.blocked.permBlocked} permissions · ${m.blocked.ipcBlocked} bad messages`);
+    } else add(null, 'App core checks', 'run the check inside the app');
+    ul.innerHTML = rows.map((r) => `<li class="${r.ok === null ? 'na' : r.ok ? 'ok' : 'bad'}"><b>${r.ok === null ? '–' : r.ok ? '✓' : '✕'} ${esc(r.name)}</b><small>${esc(r.detail || '')}</small></li>`).join('');
+    btn.textContent = 'Run security check'; btn.disabled = false;
+  }
+
+  function mount(l, r) {
+    L = l; R = r;
+    L.querySelector('.ab-sec').onclick = securityCheck;
+    window.HawkzySplit && window.HawkzySplit(R.querySelector('.panes'), 72);
+    L.querySelector('.ab-check').onclick = check;
+    const give = L.querySelector('.ab-give'), don = L.querySelector('.ab-donate'), wal = L.querySelector('.ab-wallet');
+    don.onclick = () => {
+      if (info && !info.paypal && !info.revolut && !info.crypto) { L.querySelector('.ab-status').textContent = 'Donations are not set up yet'; return; }
+      give.hidden = !give.hidden; don.setAttribute('aria-expanded', String(!give.hidden));
+      if (give.hidden) { wal.hidden = true; L.querySelectorAll('.ab-give-opt').forEach((b) => b.classList.remove('on')); }
+    };
+    give.onclick = (e) => {
+      const opt = e.target.closest('.ab-give-opt');
+      if (opt && !opt.disabled) {
+        const w = opt.dataset.give;
+        L.querySelectorAll('.ab-give-opt').forEach((b) => b.classList.toggle('on', b === opt && w === 'crypto' && wal.hidden));
+        if (w === 'crypto') wal.hidden = !wal.hidden;
+        else { wal.hidden = true; api().open(w); L.querySelector('.ab-status').textContent = `Opening ${w === 'paypal' ? 'PayPal' : 'Revolut'} in your browser — thank you ♥`; }
+      }
+      if (e.target.closest('.ab-copy')) {
+        const btn = e.target.closest('.ab-copy'), addr = (info && info.crypto) || '';
+        const done = () => { btn.textContent = 'Copied ✓'; setTimeout(() => { btn.textContent = 'Copy'; }, 1600); };
+        (navigator.clipboard ? navigator.clipboard.writeText(addr) : Promise.reject()).then(done, () => {
+          const r = document.createRange(); r.selectNodeContents(L.querySelector('.ab-addr'));
+          const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); document.execCommand('copy'); done();
+        });
+      }
+    };
+    L.querySelector('.ab-data').onclick = () => api().open('data');
+    renderStatus();
+    if (!info) api().info().then((i) => { info = i; renderStatus(); });
+    if (api().localScan) { if (locBusy) renderLocal(); else scanLocal(); }
+  }
+
+  // quiet update check shortly after start, so the menu can show "New"
+  setTimeout(async () => {
+    try { info = await api().info(); if (info.updateRepo) { upd = await api().checkUpdate(); } } catch {}
+    if (api().localScan) { try { loc = await api().localScan(); } catch {} }
+    renderStatus();
+  }, 5000);
+
+  window.MenuTen = { left, right, mount };
+})();

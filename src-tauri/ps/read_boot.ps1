@@ -1,0 +1,1 @@
+@{ ok = $true } | ConvertTo-Json -Depth 6 -Compress | Out-File -Encoding utf8 '__OUT__'

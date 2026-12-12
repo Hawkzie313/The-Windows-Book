@@ -1,0 +1,60 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "The Windows Book",
+  "version": "0.5.21",
+  "identifier": "com.hawkzy.thewindowsbook",
+  "build": {
+    "frontendDist": "../src"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://twbimg.localhost https://www.google.com https://*.gstatic.com https://*.steamstatic.com https://steamcdn-a.akamaihd.net; font-src 'self' data:; connect-src ipc: http://ipc.localhost; media-src http://twbvideo.localhost; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/icon.png",
+      "icons/icon.ico"
+    ],
+    "copyright": "Copyright © 2026 Hawkzy",
+    "publisher": "Hawkzy",
+    "shortDescription": "The Windows Book",
+    "longDescription": "The Windows Book - your PC, bound in gold",
+    "resources": {
+        "bin/ffmpeg.exe": "bin/ffmpeg.exe",
+        "bin/ffmpeg-LICENSE.txt": "bin/ffmpeg-LICENSE.txt"
+    },
+    "licenseFile": "license.txt",
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "sidebarImage": "installerSidebar.bmp",
+        "headerImage": "installerHeader.bmp",
+        "displayLanguageSelector": false
+      },
+      "webviewInstallMode": {
+        "type": "embedBootstrapper",
+        "silent": true
+      }
+    },
+    "createUpdaterArtifacts": true
+  },
+  "mainBinaryName": "TheWindowsBook",
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEY4Q0VCOUE3MzM0NzBBMjYKUldRbUNrY3pwN25PK09QdDZIUzc3K1RhWGcvSmFGakRQZjR6M1BZL3VKTTVOYnRNb3RYL0RyemcK",
+      "endpoints": [],
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

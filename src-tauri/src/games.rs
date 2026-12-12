@@ -1,0 +1,997 @@
+//! Game library + playtime. (Rust port of games.js)
+//! - Steam games: hours + last played from Steam's own files (userdata/<id>/config/localconfig.vdf),
+//!   covers from Steam's local library cache (served to the page by twbimg://, see lib.rs).
+//! - Other games: you pick the .exe and the book counts the time while it runs.
+//! - It does not matter HOW a game is started: the book watches for the game's own programs, learns
+//!   the other programs in the game's folder (launcher → game hand-off), and adds time for Steam games
+//!   started outside Steam on top of Steam's hours.
+//!
+//! Faster than the Electron version: the running-program list is one Toolhelp snapshot, and each
+//! running game program is watched by a small thread that Windows wakes the moment it closes
+//! (the old version started a PowerShell per program).
+
+use crate::util::{self, cut};
+use once_cell::sync::Lazy;
+use serde_json::{json, Value};
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::Duration;
+use tauri::AppHandle;
+use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_opener::OpenerExt;
+
+pub struct Running {
+    pub name: String,
+    pub since: u64,
+}
+
+/* ---------- the library (games.json, same format as before) ---------- */
+struct Db {
+    games: Vec<Value>,
+    dirty: bool,
+}
+static DB: Lazy<Mutex<Db>> = Lazy::new(|| {
+    let v: Value = std::fs::read_to_string(util::data_file("games.json")).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or(json!({}));
+    let games = v["games"].as_array().cloned().unwrap_or_default().into_iter().filter(|g| g.is_object()).collect();
+    Mutex::new(Db { games, dirty: false })
+});
+fn save(db: &mut Db) {
+    let body = json!({ "games": db.games }).to_string();
+    if util::write_atomic(&util::data_file("games.json"), body.as_bytes()).is_ok() { db.dirty = false; }
+}
+fn now() -> f64 {
+    util::now_ms() as f64
+}
+fn uid() -> String {
+    let r: u32 = (util::now_ms() as u32).wrapping_mul(2654435761) ^ std::process::id();
+    format!("{}{:x}", radix36(util::now_ms()), r & 0xfffff)
+}
+fn radix36(mut n: u64) -> String {
+    let mut s = vec![];
+    while n > 0 { s.push(b"0123456789abcdefghijklmnopqrstuvwxyz"[(n % 36) as usize]); n /= 36; }
+    s.reverse();
+    String::from_utf8(s).unwrap_or_default()
+}
+fn s<'a>(g: &'a Value, k: &str) -> &'a str {
+    g.get(k).and_then(Value::as_str).unwrap_or("")
+}
+fn f(g: &Value, k: &str) -> f64 {
+    g.get(k).and_then(Value::as_f64).unwrap_or(0.0)
+}
+
+/* ---------- Valve KeyValues (.vdf / .acf) parser ---------- */
+pub fn parse_vdf(txt: &str) -> Value {
+    let c: Vec<char> = txt.chars().collect();
+    let mut i = 0usize;
+    fn skip(c: &[char], i: &mut usize) {
+        while *i < c.len() {
+            match c[*i] {
+                ' ' | '\t' | '\n' | '\r' => *i += 1,
+                '/' if c.get(*i + 1) == Some(&'/') => { while *i < c.len() && c[*i] != '\n' { *i += 1; } }
+                _ => break,
+            }
+        }
+    }
+    fn string(c: &[char], i: &mut usize) -> String {
+        let mut s = String::new();
+        if c.get(*i) == Some(&'"') {
+            *i += 1;
+            while *i < c.len() && c[*i] != '"' {
+                if c[*i] == '\\' && *i + 1 < c.len() { s.push(c[*i + 1]); *i += 2; continue; }
+                s.push(c[*i]); *i += 1;
+            }
+            *i += 1;
+            return s;
+        }
+        while *i < c.len() && !c[*i].is_whitespace() && !matches!(c[*i], '{' | '}' | '"') { s.push(c[*i]); *i += 1; }
+        s
+    }
+    fn obj(c: &[char], i: &mut usize, depth: usize) -> Value {
+        let mut o = serde_json::Map::new();
+        loop {
+            skip(c, i);
+            if *i >= c.len() { return Value::Object(o); }
+            if c[*i] == '}' { *i += 1; return Value::Object(o); }
+            let before = *i;
+            let k = string(c, i).to_lowercase();
+            skip(c, i);
+            if c.get(*i) == Some(&'{') {
+                *i += 1;
+                let v = if depth < 64 { obj(c, i, depth + 1) } else { Value::Null };
+                o.insert(k, v);
+            } else {
+                let v = string(c, i);
+                o.insert(k, Value::String(v));
+            }
+            if *i == before { *i += 1; } // never loop on a stray character
+        }
+    }
+    obj(&c, &mut i, 0)
+}
+fn read_vdf(p: &Path) -> Option<Value> {
+    let t = std::fs::read(p).ok()?;
+    if t.len() > 64 * 1024 * 1024 { return None; }
+    Some(parse_vdf(&String::from_utf8_lossy(&t)))
+}
+
+/* ---------- Steam ---------- */
+fn steam_key() -> Option<winreg::RegKey> {
+    winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER).open_subkey(r"Software\Valve\Steam").ok()
+}
+static STEAM_ROOT: Lazy<Option<PathBuf>> = Lazy::new(|| {
+    let reg: Option<String> = steam_key().and_then(|k| k.get_value("SteamPath").ok());
+    let home = dirs::home_dir().map(|h| h.join(".steam").join("steam"));
+    [reg.map(|p| PathBuf::from(p.replace('/', "\\"))), Some(PathBuf::from(r"C:\Program Files (x86)\Steam")), Some(PathBuf::from(r"C:\Program Files\Steam")), home]
+        .into_iter().flatten().find(|g| g.join("steamapps").is_dir())
+});
+fn steam_libraries() -> Vec<PathBuf> {
+    let Some(root) = STEAM_ROOT.clone() else { return vec![] };
+    let mut libs = vec![root.clone()];
+    if let Some(v) = read_vdf(&root.join("steamapps").join("libraryfolders.vdf")) {
+        let lf = v.get("libraryfolders").or_else(|| v.get("libraryfolder")).cloned().unwrap_or(Value::Null);
+        if let Some(o) = lf.as_object() {
+            for val in o.values() {
+                let p = match val { Value::String(x) if x.contains(['\\', '/']) => Some(x.clone()), Value::Object(_) => val["path"].as_str().map(String::from), _ => None };
+                if let Some(p) = p { let p = PathBuf::from(p); if !libs.contains(&p) { libs.push(p); } }
+            }
+        }
+    }
+    libs.into_iter().filter(|l| l.join("steamapps").is_dir()).collect()
+}
+fn manifests() -> Vec<Value> {
+    let mut out = vec![];
+    for lib in steam_libraries() {
+        let dir = lib.join("steamapps");
+        let Ok(rd) = std::fs::read_dir(&dir) else { continue };
+        for e in rd.flatten() {
+            let n = e.file_name().to_string_lossy().to_string();
+            let ok = n.starts_with("appmanifest_") && n.ends_with(".acf") && n[12..n.len() - 4].chars().all(|c| c.is_ascii_digit());
+            if !ok { continue; }
+            if let Some(a) = read_vdf(&e.path()) {
+                let mut st = a["appstate"].clone();
+                if st.is_object() { st["_dir"] = json!(dir.display().to_string()); out.push(st); }
+            }
+        }
+    }
+    out
+}
+static NOT_GAMES: Lazy<regex::Regex> = Lazy::new(|| regex::Regex::new(r"(?i)redistributable|steamworks common|steam linux runtime|proton|steamvr|wallpaper engine|soundtrack").unwrap());
+fn steam_installed() -> Vec<(String, String)> {
+    let mut v: Vec<(String, String)> = manifests().iter()
+        .filter(|s| !s["appid"].is_null() && !s["name"].is_null() && !NOT_GAMES.is_match(s["name"].as_str().unwrap_or("")))
+        .map(|s| (cut(&s["appid"], 12), cut(&s["name"], 200))).collect();
+    v.sort_by_key(|x| x.1.to_lowercase());
+    v
+}
+
+/// playtime per appid, merged across all Steam accounts on this PC (cached until the files change)
+static PT: Lazy<Mutex<(String, HashMap<String, (f64, f64, f64)>)>> = Lazy::new(|| Mutex::new((String::new(), HashMap::new())));
+fn steam_playtime() -> HashMap<String, (f64, f64, f64)> {
+    let Some(root) = STEAM_ROOT.clone() else { return HashMap::new() };
+    let files: Vec<PathBuf> = std::fs::read_dir(root.join("userdata")).map(|rd| rd.flatten().map(|u| u.path().join("config").join("localconfig.vdf")).filter(|f| f.is_file()).collect()).unwrap_or_default();
+    let key = files.iter().map(|f| format!("{}{:?}", f.display(), std::fs::metadata(f).and_then(|m| m.modified()).ok())).collect::<Vec<_>>().join("|");
+    if let Ok(c) = PT.lock() { if c.0 == key { return c.1.clone(); } }
+    let mut map: HashMap<String, (f64, f64, f64)> = HashMap::new();
+    for fl in &files {
+        let Some(v) = read_vdf(fl) else { continue };
+        let Some(apps) = v["userlocalconfigstore"]["software"]["valve"]["steam"]["apps"].as_object().cloned() else { continue };
+        for (id, a) in apps {
+            let p = |k: &str| a[k].as_str().and_then(|x| x.parse::<f64>().ok()).unwrap_or(0.0);
+            let e = map.entry(id).or_insert((0.0, 0.0, 0.0));
+            e.0 = e.0.max(p("playtime"));
+            e.1 = e.1.max(p("lastplayed"));
+            e.2 = e.2.max(p("playtime2wks"));
+        }
+    }
+    if let Ok(mut c) = PT.lock() { *c = (key, map.clone()); }
+    map
+}
+/// the cover file for a Steam app id (only ever inside Steam's library cache)
+pub fn steam_cover_file(appid: &str) -> Option<PathBuf> {
+    if appid.is_empty() || appid.len() > 10 || !appid.chars().all(|c| c.is_ascii_digit()) { return None; }
+    let lc = STEAM_ROOT.as_ref()?.join("appcache").join("librarycache");
+    for t in [lc.join(format!("{appid}_library_600x900.jpg")), lc.join(appid).join("library_600x900.jpg")] {
+        if t.is_file() { return Some(t); }
+    }
+    std::fs::read_dir(lc.join(appid)).ok()?.flatten().map(|e| e.path().join("library_600x900.jpg")).find(|f| f.is_file())
+}
+fn steam_running_app() -> u64 {
+    steam_key().and_then(|k| k.get_value::<u32, _>("RunningAppID").ok()).unwrap_or(0) as u64
+}
+
+/* ---------- which programs belong to a game ---------- */
+static NOT_GAME_EXE: Lazy<regex::Regex> = Lazy::new(|| regex::Regex::new(r"(?i)(crash|report|error|setup|install|redist|uninst|unins\d|update|prereq|launcher|helper|anticheat|easyanticheat|battleye|beservice|cefprocess|webengine|webhelper|browser|bugsplat|sentry|dxsetup|dotnet|service|agent|vcredist|ue4prereq|dumper|benchmark|config|settings|editor|server)").unwrap());
+static SKIP_DIR: Lazy<regex::Regex> = Lazy::new(|| regex::Regex::new(r"(?i)^(redist|_commonredist|directx|vcredist|dotnet|support|tools|easyanticheat|battleye|__installer|installer|prereq)").unwrap());
+pub fn is_broad_dir(dir: &Path) -> bool {
+    let d = dir.display().to_string().to_lowercase().replace('/', "\\").trim_end_matches('\\').to_string();
+    if d.len() <= 2 || d.split('\\').filter(|x| !x.is_empty()).count() < 3 { return true; }
+    let home = dirs::home_dir().map(|h| h.display().to_string().to_lowercase()).unwrap_or_default();
+    let broad = [home.clone(), format!("{home}\\desktop"), format!("{home}\\downloads"), format!("{home}\\documents"),
+        r"c:\program files".into(), r"c:\program files (x86)".into(), r"c:\windows".into()];
+    static END: Lazy<regex::Regex> = Lazy::new(|| regex::Regex::new(r"\\(steamapps\\common|epic games|games|xboxgames|program files( \(x86\))?)$").unwrap());
+    broad.contains(&d) || END.is_match(&d)
+}
+fn scan_exes(dir: &Path) -> Vec<String> {
+    let mut out: Vec<String> = vec![];
+    let mut seen = 0usize;
+    fn walk(d: &Path, lvl: u32, out: &mut Vec<String>, seen: &mut usize) {
+        let Ok(rd) = std::fs::read_dir(d) else { return };
+        for e in rd.flatten() {
+            *seen += 1;
+            if *seen > 4000 || out.len() >= 40 { return; }
+            let n = e.file_name().to_string_lossy().to_string();
+            let Ok(ft) = e.file_type() else { continue };
+            if ft.is_file() && n.to_lowercase().ends_with(".exe") && !NOT_GAME_EXE.is_match(&n) {
+                let l = n.to_lowercase();
+                if !out.contains(&l) { out.push(l); }
+            } else if ft.is_dir() && lvl < 3 && !SKIP_DIR.is_match(&n) {
+                walk(&e.path(), lvl + 1, out, seen);
+            }
+        }
+    }
+    walk(dir, 0, &mut out, &mut seen);
+    out
+}
+/// the game's main folder from where its .exe sits: K:\Epic Games\Library\Fortnite\FortniteGame\Binaries\Win64 → K:\Epic Games\Library\Fortnite
+pub fn root_from_exe(exe: &Path) -> Option<PathBuf> {
+    let start = exe.parent()?.to_path_buf();
+    let ok = |d: &Path| d.is_dir() && !is_broad_dir(d);
+    // a launcher marks the main folder: Epic (.egstore), Steam (…\steamapps\common\<game>), GOG (goggame-*.info)
+    let mut d = start.clone();
+    for _ in 0..7 {
+        if d.join(".egstore").is_dir() && ok(&d) { return Some(d); }
+        if let Some(p) = d.parent() {
+            let pn = p.file_name().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
+            let gp = p.parent().and_then(|g| g.file_name()).map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
+            if pn == "common" && gp == "steamapps" { return ok(&d).then_some(d); }
+            d = p.to_path_buf();
+        } else { break; }
+    }
+    // otherwise step out of the usual program sub-folders (Binaries\Win64, bin\x64 …) and Unreal's <Name>Game folder
+    static BIN: Lazy<regex::Regex> = Lazy::new(|| regex::Regex::new(r"(?i)^(binaries|binary|bin|bin32|bin64|win32|win64|wingdk|x64|x86|x86_64|amd64|release|shipping|game|client)$").unwrap());
+    let mut d = start;
+    loop {
+        let name = d.file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default();
+        let Some(p) = d.parent().map(Path::to_path_buf) else { break };
+        if !ok(&p) { break; }
+        let unreal = name.to_lowercase().ends_with("game") && name.len() > 4 && (p.join("Engine").is_dir() || p.join(".egstore").is_dir()
+            || p.file_name().is_some_and(|pn| name.to_lowercase().starts_with(&pn.to_string_lossy().to_lowercase().replace(' ', ""))));
+        if BIN.is_match(&name) || unreal { d = p; } else { break; }
+    }
+    ok(&d).then_some(d)
+}
+/// the folder that holds the whole game (what "size on disk" counts)
+fn game_root(g: &Value) -> Option<PathBuf> {
+    if s(g, "kind") == "steam" { return steam_install_dir(s(g, "appid")); }
+    let f = PathBuf::from(s(g, "folder"));
+    if !s(g, "folder").is_empty() && f.is_dir() && !is_broad_dir(&f) { return Some(f); }
+    if s(g, "exe").is_empty() { return None; }
+    root_from_exe(Path::new(s(g, "exe")))
+}
+/// the game program inside a folder you picked: the biggest .exe, preferring one named like the folder (…-Shipping, Win64)
+fn best_exe(dir: &Path) -> Option<PathBuf> {
+    let mut found: Vec<(PathBuf, u64, u32)> = vec![];
+    let mut seen = 0usize;
+    fn walk(d: &Path, lvl: u32, out: &mut Vec<(PathBuf, u64, u32)>, seen: &mut usize) {
+        let Ok(rd) = std::fs::read_dir(d) else { return };
+        for e in rd.flatten() {
+            *seen += 1;
+            if *seen > 40_000 { return; }
+            let n = e.file_name().to_string_lossy().to_string();
+            let Ok(ft) = e.file_type() else { continue };
+            if ft.is_file() && n.to_lowercase().ends_with(".exe") {
+                out.push((e.path(), e.metadata().map(|m| m.len()).unwrap_or(0), lvl));
+            } else if ft.is_dir() && lvl < 7 && !SKIP_DIR.is_match(&n) && !n.starts_with('.') && !n.eq_ignore_ascii_case("engine") {
+                walk(&e.path(), lvl + 1, out, seen);
+            }
+        }
+    }
+    walk(dir, 0, &mut found, &mut seen);
+    let norm = |x: &str| x.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect::<String>();
+    let folder = norm(&dir.file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default());
+    let score = |(p, size, lvl): &(PathBuf, u64, u32)| -> f64 {
+        let stem = norm(&p.file_stem().map(|x| x.to_string_lossy().to_string()).unwrap_or_default());
+        let name = p.file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default();
+        let mut sc = (*size as f64 / 1_048_576.0).min(400.0) - *lvl as f64 * 3.0;
+        if !folder.is_empty() && (stem.contains(&folder) || (stem.len() >= 3 && folder.contains(&stem))) { sc += 500.0; }
+        if stem.contains("shipping") || stem.contains("win64") { sc += 200.0; }
+        if NOT_GAME_EXE.is_match(&name) { sc -= 10_000.0; }
+        sc
+    };
+    found.into_iter().max_by(|a, b| score(a).total_cmp(&score(b))).map(|x| x.0)
+}
+static INSTALL_DIRS: Lazy<Mutex<(f64, HashMap<String, PathBuf>)>> = Lazy::new(|| Mutex::new((0.0, HashMap::new())));
+fn steam_install_dir(appid: &str) -> Option<PathBuf> {
+    let mut c = INSTALL_DIRS.lock().ok()?;
+    if now() - c.0 > 3600.0 * 1000.0 {
+        c.1 = manifests().iter().filter(|st| !st["appid"].is_null() && st["installdir"].is_string())
+            .map(|st| (cut(&st["appid"], 12), PathBuf::from(s(st, "_dir")).join("common").join(s(st, "installdir")))).collect();
+        c.0 = now();
+    }
+    c.1.get(appid).cloned()
+}
+/// learn (once a day) which program names belong to a game
+fn learn_procs(g: &mut Value) -> bool {
+    if f(g, "autoAt") > 0.0 && now() - f(g, "autoAt") < 24.0 * 3600.0 * 1000.0 { return false; }
+    g["autoAt"] = json!(now());
+    let dir = game_root(g);
+    let mut names = match &dir { Some(d) if d.is_dir() && !is_broad_dir(d) => scan_exes(d), _ => vec![] };
+    if !s(g, "procName").is_empty() { names.insert(0, s(g, "procName").to_lowercase()); }
+    let mut seen = HashSet::new();
+    names.retain(|n| seen.insert(n.clone()));
+    names.truncate(40);
+    g["installDir"] = dir.map(|d| json!(d.display().to_string())).unwrap_or(Value::Null);
+    g["autoProcs"] = json!(names);
+    true
+}
+
+/* ---------- process tracking ---------- */
+fn low(x: &str) -> String {
+    x.to_lowercase().replace('/', "\\")
+}
+fn dir_of(fp: &str) -> String {
+    let l = low(fp);
+    l.rsplit_once('\\').map(|x| x.0.to_string()).unwrap_or_default()
+}
+fn names_of(g: &Value) -> HashSet<String> {
+    let mut n: HashSet<String> = g["autoProcs"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_lowercase)).collect()).unwrap_or_default();
+    if !s(g, "procName").is_empty() { n.insert(s(g, "procName").to_lowercase()); }
+    n
+}
+fn fit(g: &Value, file: &str) -> usize {
+    let fl = low(file);
+    if fl.is_empty() { return 0; }
+    if !s(g, "exe").is_empty() && fl == low(s(g, "exe")) { return 1_000_000; }
+    let mut best = 0;
+    for d in [(!s(g, "exe").is_empty()).then(|| dir_of(s(g, "exe"))), (!s(g, "installDir").is_empty()).then(|| low(s(g, "installDir")).trim_end_matches('\\').to_string())].into_iter().flatten() {
+        if fl.starts_with(&format!("{d}\\")) { best = best.max(d.len()); }
+    }
+    best
+}
+fn owner_for(games: &[Value], name: &str, file: &str) -> Option<String> {
+    let cands: Vec<&Value> = games.iter().filter(|g| names_of(g).contains(name)).collect();
+    if cands.is_empty() { return None; }
+    let exact: Vec<&&Value> = cands.iter().filter(|g| s(g, "procName").to_lowercase() == name).collect();
+    if !file.is_empty() {
+        let mut best: Option<&Value> = None;
+        let mut score = 0;
+        for g in &cands { let sc = fit(g, file); if sc > score { score = sc; best = Some(g); } }
+        if let Some(b) = best { return Some(s(b, "id").to_string()); }
+        return (exact.len() == 1).then(|| s(exact[0], "id").to_string());
+    }
+    if exact.len() == 1 { return Some(s(exact[0], "id").to_string()); }
+    (cands.len() == 1).then(|| s(cands[0], "id").to_string())
+}
+fn credit(g: &mut Value, up_to: f64, via_steam: Option<bool>) {
+    let via = via_steam.unwrap_or_else(|| g["viaSteam"].as_bool().unwrap_or(false));
+    let from = [f(g, "credited"), f(g, "session")].into_iter().find(|x| *x > 0.0).unwrap_or(up_to);
+    let sec = ((up_to - from) / 1000.0).max(0.0);
+    g["tracked"] = json!(f(g, "tracked") + sec);
+    if sec > 0.0 { add_day(g, up_to, sec); }
+    if s(g, "kind") == "steam" && !via { g["outside"] = json!(f(g, "outside") + sec); }
+    g["credited"] = json!(from.max(up_to));
+    g["lastPlayed"] = g["credited"].clone();
+}
+/// seconds played per day (local date), for the game's stats page
+fn add_day(g: &mut Value, at: f64, sec: f64) {
+    let Some(d) = chrono::DateTime::from_timestamp_millis(at as i64).map(|t| t.with_timezone(&chrono::Local).format("%Y-%m-%d").to_string()) else { return };
+    if !g["days"].is_object() { g["days"] = json!({}); }
+    let m = g["days"].as_object_mut().unwrap();
+    let v = m.get(&d).and_then(Value::as_f64).unwrap_or(0.0) + sec;
+    m.insert(d, json!(v.round()));
+    if m.len() > 800 { if let Some(k) = m.keys().min().cloned() { m.remove(&k); } }
+}
+fn last_end(g: &Value) -> f64 {
+    g["sessions"].get(0).map(|x| f(x, "end")).unwrap_or(0.0)
+}
+fn start_session(g: &mut Value, at: f64) {
+    let n = now();
+    let start = n.min(at.max(last_end(g)).max(n - 7.0 * 24.0 * 3600.0 * 1000.0));
+    g["session"] = json!(start); g["credited"] = json!(start); g["running"] = json!(true);
+}
+fn close_session(g: &mut Value, end: f64) {
+    let mut ss = g["sessions"].as_array().cloned().unwrap_or_default();
+    ss.insert(0, json!({ "start": g["session"], "end": end }));
+    ss.truncate(1000); // a long history for the stats page
+    g["sessions"] = json!(ss);
+    g["session"] = Value::Null; g["credited"] = Value::Null; g["running"] = json!(false); g["pendingEnd"] = Value::Null;
+}
+
+/// exe name (lowercase) → pids, from one Toolhelp snapshot
+pub(crate) fn list_procs() -> HashMap<String, Vec<u32>> {
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS};
+    let mut map: HashMap<String, Vec<u32>> = HashMap::new();
+    unsafe {
+        let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else { return map };
+        let mut e = PROCESSENTRY32W { dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+        let mut ok = Process32FirstW(snap, &mut e).is_ok();
+        while ok {
+            let len = e.szExeFile.iter().position(|&c| c == 0).unwrap_or(e.szExeFile.len());
+            let name = String::from_utf16_lossy(&e.szExeFile[..len]).to_lowercase();
+            map.entry(name).or_default().push(e.th32ProcessID);
+            ok = Process32NextW(snap, &mut e).is_ok();
+        }
+        let _ = CloseHandle(snap);
+    }
+    map
+}
+const FT_EPOCH: u64 = 116_444_736_000_000_000;
+/// open a process: its full path, start time (ms) and a handle to wait on
+fn open_proc(pid: u32) -> Option<(windows::Win32::Foundation::HANDLE, String, f64)> {
+    use windows::core::PWSTR;
+    use windows::Win32::Foundation::FILETIME;
+    use windows::Win32::System::Threading::{GetProcessTimes, OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE};
+    unsafe {
+        let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_SYNCHRONIZE, false, pid).ok()?;
+        let mut buf = [0u16; 1024];
+        let mut n = buf.len() as u32;
+        let path = if QueryFullProcessImageNameW(h, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut n).is_ok() { String::from_utf16_lossy(&buf[..n as usize]) } else { String::new() };
+        let (mut c, mut e, mut k, mut u) = (FILETIME::default(), FILETIME::default(), FILETIME::default(), FILETIME::default());
+        let start = if GetProcessTimes(h, &mut c, &mut e, &mut k, &mut u).is_ok() {
+            let t = ((c.dwHighDateTime as u64) << 32) | c.dwLowDateTime as u64;
+            if t > FT_EPOCH { ((t - FT_EPOCH) / 10_000) as f64 } else { 0.0 }
+        } else { 0.0 };
+        Some((h, path, start))
+    }
+}
+
+struct Info {
+    owner: Option<String>,
+    ended: bool,
+    failed: bool,
+}
+static PIDS: Lazy<Mutex<HashMap<u32, Info>>> = Lazy::new(|| Mutex::new(HashMap::new()));
+const MAX_WATCHERS: usize = 40;
+
+fn owned_live(owner: &str) -> usize {
+    PIDS.lock().map(|p| p.values().filter(|i| i.owner.as_deref() == Some(owner) && !i.ended).count()).unwrap_or(0)
+}
+
+fn watch_pid(pid: u32, name: String) {
+    {
+        let Ok(mut p) = PIDS.lock() else { return };
+        if pid == 0 || p.contains_key(&pid) || p.len() >= MAX_WATCHERS { return; }
+        p.insert(pid, Info { owner: None, ended: false, failed: false });
+    }
+    std::thread::Builder::new().name("twb-game-watch".into()).stack_size(64 * 1024).spawn(move || {
+        use windows::Win32::Foundation::{CloseHandle, WAIT_OBJECT_0};
+        use windows::Win32::System::Threading::{WaitForSingleObject, INFINITE};
+        let Some((h, path, start)) = open_proc(pid) else {
+            // protected program: the 30-second check decides instead
+            if let Ok(mut p) = PIDS.lock() { if let Some(i) = p.get_mut(&pid) { i.ended = true; i.failed = true; } }
+            return;
+        };
+        // which game is it, and start its session from the real start time
+        let owner = {
+            let Ok(mut db) = DB.lock() else { return };
+            let owner = owner_for(&db.games, &name, &path);
+            if let Some(o) = &owner {
+                if let Some(g) = db.games.iter_mut().find(|g| s(g, "id") == o) {
+                    if g["session"].is_null() || f(g, "session") == 0.0 { start_session(g, if start > 0.0 { start } else { now() }); }
+                    else if f(g, "pendingEnd") > 0.0 { g["pendingEnd"] = Value::Null; }
+                    else if start > 0.0 && start < f(g, "session") && f(g, "credited") == f(g, "session") {
+                        let real = start.max(last_end(g));
+                        if real < f(g, "session") { g["session"] = json!(real); g["credited"] = json!(real); }
+                    }
+                    g["running"] = json!(true);
+                }
+                db.dirty = true;
+            }
+            owner
+        };
+        if let Ok(mut p) = PIDS.lock() { if let Some(i) = p.get_mut(&pid) { i.owner = owner.clone(); } }
+        let r = unsafe { WaitForSingleObject(h, INFINITE) };
+        unsafe { let _ = CloseHandle(h); }
+        let end = now();
+        if let Ok(mut p) = PIDS.lock() { if let Some(i) = p.get_mut(&pid) { i.ended = true; i.failed = r != WAIT_OBJECT_0; } }
+        if let Some(o) = owner { program_closed(&o, end); }
+        std::thread::sleep(Duration::from_secs(1));
+        if let Ok(mut p) = PIDS.lock() { p.remove(&pid); }
+    }).ok();
+}
+
+fn program_closed(owner: &str, end: f64) {
+    if owned_live(owner) > 0 { return; } // another program of the same game still runs
+    let names = {
+        let Ok(mut db) = DB.lock() else { return };
+        let Some(g) = db.games.iter_mut().find(|g| s(g, "id") == owner) else { return };
+        if g["session"].is_null() { return; }
+        credit(g, end, None);
+        g["pendingEnd"] = json!(end); // a launcher may be handing over to the real game
+        let n = names_of(g);
+        save(&mut db);
+        n
+    };
+    let procs = list_procs();
+    for n in names { for pid in procs.get(&n).cloned().unwrap_or_default() { watch_pid(pid, n.clone()); } }
+    std::thread::sleep(Duration::from_secs(6));
+    if owned_live(owner) > 0 {
+        if let Ok(mut db) = DB.lock() { if let Some(g) = db.games.iter_mut().find(|g| s(g, "id") == owner) { if f(g, "pendingEnd") == end { g["pendingEnd"] = Value::Null; } } }
+        return;
+    }
+    if let Ok(mut db) = DB.lock() {
+        if let Some(g) = db.games.iter_mut().find(|g| s(g, "id") == owner) {
+            if f(g, "pendingEnd") == end { close_session(g, end); }
+        }
+        save(&mut db);
+    }
+}
+
+static LAST_TICK: Lazy<Mutex<f64>> = Lazy::new(|| Mutex::new(now()));
+fn tick() {
+    let n = now();
+    let prev = LAST_TICK.lock().map(|mut l| std::mem::replace(&mut *l, n)).unwrap_or(n);
+    // a long gap means the PC was asleep: don't count the sleeping time
+    let slept = n - prev > 120_000.0;
+    let (wanted, any_steam) = {
+        let Ok(mut db) = DB.lock() else { return };
+        if db.games.is_empty() { return; }
+        let mut changed = false;
+        for g in db.games.iter_mut() {
+            if slept && f(g, "session") > 0.0 { g["credited"] = json!(n); }
+            changed |= learn_procs(g);
+        }
+        if changed { db.dirty = true; }
+        let w: HashSet<String> = db.games.iter().flat_map(names_of).collect();
+        (w, db.games.iter().any(|g| s(g, "kind") == "steam"))
+    };
+    let procs = list_procs();
+    for name in &wanted { for pid in procs.get(name).cloned().unwrap_or_default() { watch_pid(pid, name.clone()); } }
+    let steam_app = if any_steam { steam_running_app() } else { 0 };
+    let alive: HashSet<u32> = procs.values().flatten().copied().collect();
+    let pids: Vec<(u32, Option<String>, bool, bool)> = PIDS.lock().map(|p| p.iter().map(|(k, i)| (*k, i.owner.clone(), i.ended, i.failed)).collect()).unwrap_or_default();
+    let Ok(mut db) = DB.lock() else { return };
+    for g in db.games.iter_mut() {
+        let id = s(g, "id").to_string();
+        let via = s(g, "kind") == "steam" && steam_app != 0 && steam_app.to_string() == s(g, "appid");
+        let mine = pids.iter().any(|p| p.1.as_deref() == Some(&id) && !p.2);
+        let failed_alive = pids.iter().any(|p| p.1.as_deref() == Some(&id) && p.3 && alive.contains(&p.0));
+        if via || mine || failed_alive {
+            g["viaSteam"] = json!(via);
+            if g["session"].is_null() { start_session(g, n); }
+            credit(g, n, Some(via));
+            g["running"] = json!(true);
+        } else if !g["session"].is_null() && f(g, "pendingEnd") == 0.0 {
+            credit(g, prev + (n - prev) / 2.0, Some(via));
+            let c = f(g, "credited");
+            close_session(g, c);
+        }
+    }
+    if let Ok(mut p) = PIDS.lock() { p.retain(|k, i| !(i.failed && !alive.contains(k))); }
+    if db.dirty || db.games.iter().any(|g| g["running"].as_bool() == Some(true)) { save(&mut db); }
+}
+
+/// start the 30-second check (called once at start-up)
+pub fn start() {
+    if let Ok(mut db) = DB.lock() {
+        // the PC was switched off mid-game: close that session
+        let mut any = false;
+        for g in db.games.iter_mut() {
+            if f(g, "session") > 0.0 { let end = f(g, "session").max(f(g, "lastPlayed")); close_session(g, end); any = true; }
+        }
+        if any { save(&mut db); }
+    }
+    std::thread::Builder::new().name("twb-games".into()).spawn(|| {
+        std::thread::sleep(Duration::from_secs(3));
+        loop { tick(); std::thread::sleep(Duration::from_secs(30)); }
+    }).ok();
+}
+
+pub fn running_now() -> Vec<Running> {
+    DB.lock().map(|db| db.games.iter().filter(|g| g["running"].as_bool() == Some(true))
+        .map(|g| Running { name: s(g, "name").to_string(), since: if f(g, "session") > 0.0 { f(g, "session") as u64 } else { util::now_ms() } }).collect()).unwrap_or_default()
+}
+/// save the play hours counted so far (called on quit / log off / before an update)
+pub fn flush() {
+    if let Ok(mut db) = DB.lock() {
+        let n = now();
+        for g in db.games.iter_mut() { if f(g, "session") > 0.0 { credit(g, n, None); close_session(g, n); } }
+        save(&mut db);
+    }
+}
+/// Steam games in the library (for the Notifications page)
+pub fn steam_games() -> Vec<(String, String)> {
+    DB.lock().map(|db| db.games.iter().filter(|g| s(g, "kind") == "steam").map(|g| (s(g, "appid").to_string(), s(g, "name").to_string())).collect()).unwrap_or_default()
+}
+/// appid → { name, lastUpdated, buildid } from Steam's manifests
+pub fn steam_manifests() -> HashMap<String, Value> {
+    manifests().into_iter().filter(|m| !m["appid"].is_null()).map(|m| (cut(&m["appid"], 12), json!({
+        "name": m["name"], "lastUpdated": s(&m, "lastupdated").parse::<f64>().unwrap_or(0.0), "buildid": s(&m, "buildid")
+    }))).collect()
+}
+/// program names of the games in the library (the autoclicker's Game guard)
+pub fn exe_names() -> Vec<String> {
+    static OK: Lazy<regex::Regex> = Lazy::new(|| regex::Regex::new(r"(?i)^[\w .()+-]{1,100}\.exe$").unwrap());
+    let mut set: Vec<String> = DB.lock().map(|db| db.games.iter().flat_map(|g| {
+        let mut v: Vec<String> = g["autoProcs"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_lowercase)).collect()).unwrap_or_default();
+        let main = if !s(g, "procName").is_empty() { s(g, "procName").to_string() } else { Path::new(s(g, "exe")).file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default() };
+        v.insert(0, main.to_lowercase());
+        v
+    }).collect()).unwrap_or_default();
+    set.retain(|n| OK.is_match(n));
+    set.sort(); set.dedup();
+    set
+}
+
+/* ---------- the program's icon, as a small PNG data URL ---------- */
+async fn exe_icon(exe: &str) -> String {
+    let script = format!("{}Add-Type -AssemblyName System.Drawing; $i = [System.Drawing.Icon]::ExtractAssociatedIcon($A.p); $b = $i.ToBitmap(); $m = New-Object IO.MemoryStream; $b.Save($m, [System.Drawing.Imaging.ImageFormat]::Png)
+@{{ png = [Convert]::ToBase64String($m.ToArray()) }} | ConvertTo-Json -Compress | Out-File -Encoding utf8 '__OUT__'",
+        crate::ps::arg(json!({ "p": exe })));
+    match crate::ps::run_ps(&script, false).await {
+        Ok(v) => v["png"].as_str().filter(|b| b.len() < 400_000 && b.bytes().all(|c| c.is_ascii_alphanumeric() || b"+/=".contains(&c))).map(|b| format!("data:image/png;base64,{b}")).unwrap_or_default(),
+        Err(_) => String::new(),
+    }
+}
+async fn pick_exe(app: &AppHandle) -> Option<PathBuf> {
+    let d = app.dialog().file().set_title("Choose the game program").add_filter("Programs", &["exe"]);
+    let p = tauri::async_runtime::spawn_blocking(move || d.blocking_pick_file()).await.ok()??.into_path().ok()?;
+    (p.is_absolute() && p.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe")) && p.is_file()).then_some(p)
+}
+fn valid_data_image(x: &str) -> bool {
+    static RE: Lazy<regex::Regex> = Lazy::new(|| regex::Regex::new(r"^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$").unwrap());
+    x.len() <= 2_621_440 && RE.is_match(x)
+}
+
+/* ---------- commands ---------- */
+#[tauri::command]
+pub async fn games_list() -> Value {
+    let any_steam = DB.lock().map(|db| db.games.iter().any(|g| s(g, "kind") == "steam")).unwrap_or(false);
+    let pt = if any_steam { tauri::async_runtime::spawn_blocking(steam_playtime).await.unwrap_or_default() } else { HashMap::new() };
+    let Ok(db) = DB.lock() else { return json!({ "games": [], "steam": false, "windows": true }) };
+    let games: Vec<Value> = db.games.iter().map(|g| {
+        let steam = s(g, "kind") == "steam";
+        let p = if steam { pt.get(s(g, "appid")).copied() } else { None };
+        let steam_h = p.map(|x| x.0 / 60.0).unwrap_or(0.0) + f(g, "outside") / 3600.0;
+        let tracked_h = f(g, "tracked") / 3600.0;
+        let local = if steam && steam_cover_file(s(g, "appid")).is_some() { format!("http://twbimg.localhost/steam/{}", s(g, "appid")) } else { String::new() };
+        json!({
+            "id": g["id"], "name": g["name"], "kind": g["kind"], "appid": g["appid"], "exe": g["exe"], "procName": g["procName"],
+            "cover": if !s(g, "cover").is_empty() { s(g, "cover").to_string() } else { local },
+            "coverWeb": if steam { format!("https://cdn.cloudflare.steamstatic.com/steam/apps/{}/library_600x900.jpg", s(g, "appid")) } else { String::new() },
+            "icon": s(g, "icon"), "running": g["running"].as_bool() == Some(true), "manualHours": f(g, "manualHours"),
+            "steamHours": steam_h, "trackedHours": tracked_h,
+            "hours": f(g, "manualHours") + if steam { steam_h } else { tracked_h },
+            "lastPlayed": f(g, "lastPlayed").max(p.map(|x| x.1 * 1000.0).unwrap_or(0.0)),
+            "sessions": g["sessions"].as_array().map(|a| a.iter().take(30).cloned().collect::<Vec<_>>()).unwrap_or_default(), "added": g["added"]
+        })
+    }).collect();
+    json!({ "games": games, "steam": STEAM_ROOT.is_some(), "windows": true })
+}
+
+/// everything the book knows about one game, for its stats page
+#[tauri::command]
+pub async fn games_stats(id: String) -> Value {
+    tauri::async_runtime::spawn_blocking(move || stats(&id)).await.unwrap_or(Value::Null)
+}
+fn stats(id: &str) -> Value {
+    use chrono::{Datelike, Local, TimeZone, Timelike};
+    let (g, all) = {
+        let Ok(db) = DB.lock() else { return Value::Null };
+        let Some(g) = db.games.iter().find(|g| s(g, "id") == id).cloned() else { return Value::Null };
+        (g, db.games.clone())
+    };
+    let steam = s(&g, "kind") == "steam";
+    let pt = if all.iter().any(|x| s(x, "kind") == "steam") { steam_playtime() } else { HashMap::new() };
+    let hours_of = |x: &Value| -> f64 {
+        let st = s(x, "kind") == "steam";
+        let p = if st { pt.get(s(x, "appid")).copied() } else { None };
+        f(x, "manualHours") + if st { p.map(|p| p.0 / 60.0).unwrap_or(0.0) + f(x, "outside") / 3600.0 } else { f(x, "tracked") / 3600.0 }
+    };
+    let hours = hours_of(&g);
+    let total_all: f64 = all.iter().map(hours_of).sum();
+    let mut ranked: Vec<f64> = all.iter().map(hours_of).collect();
+    ranked.sort_by(|a, b| b.total_cmp(a));
+    let rank = ranked.iter().position(|h| (*h - hours).abs() < 1e-9).map(|p| p + 1).unwrap_or(0);
+    let sp = if steam { pt.get(s(&g, "appid")).copied() } else { None };
+
+    // sessions (newest first) → per day, per weekday, per hour of the day
+    let sessions: Vec<(f64, f64)> = g["sessions"].as_array().cloned().unwrap_or_default().iter()
+        .map(|x| (f(x, "start"), f(x, "end"))).filter(|(a, b)| *a > 0.0 && b > a).collect();
+    let mut day: HashMap<String, f64> = HashMap::new();
+    let mut wd = [0f64; 7];
+    let mut hr = [0f64; 24];
+    for &(a, b) in &sessions {
+        let mut t = a;
+        while t < b {
+            let Some(lt) = Local.timestamp_millis_opt(t as i64).single() else { break };
+            let next_hour = (t - (lt.minute() as f64 * 60_000.0 + lt.second() as f64 * 1000.0)) + 3_600_000.0;
+            let end = b.min(next_hour);
+            let sec = (end - t) / 1000.0;
+            hr[lt.hour() as usize] += sec;
+            wd[lt.weekday().num_days_from_monday() as usize] += sec;
+            *day.entry(lt.format("%Y-%m-%d").to_string()).or_default() += sec;
+            t = end;
+        }
+    }
+    // the daily totals counted live are more complete than the kept sessions
+    if let Some(m) = g["days"].as_object() {
+        for (k, v) in m { let e = day.entry(k.clone()).or_default(); *e = e.max(v.as_f64().unwrap_or(0.0)); }
+    }
+    let today = Local::now().date_naive();
+    let key = |d: chrono::NaiveDate| d.format("%Y-%m-%d").to_string();
+    let last_days: Vec<Value> = (0..30).rev().map(|i| {
+        let d = today - chrono::Duration::days(i);
+        json!({ "d": key(d), "h": (day.get(&key(d)).copied().unwrap_or(0.0) / 3600.0 * 100.0).round() / 100.0 })
+    }).collect();
+    let sum_days = |n: i64| (0..n).map(|i| day.get(&key(today - chrono::Duration::days(i))).copied().unwrap_or(0.0)).sum::<f64>() / 3600.0;
+    // streaks: days in a row with some play
+    let played = |d: chrono::NaiveDate| day.get(&key(d)).copied().unwrap_or(0.0) >= 60.0;
+    let mut cur = 0;
+    let mut d = if played(today) { today } else { today - chrono::Duration::days(1) };
+    while played(d) { cur += 1; d -= chrono::Duration::days(1); }
+    let mut dates: Vec<chrono::NaiveDate> = day.iter().filter(|(_, v)| **v >= 60.0).filter_map(|(k, _)| chrono::NaiveDate::parse_from_str(k, "%Y-%m-%d").ok()).collect();
+    dates.sort();
+    let (mut best, mut run) = (0, 0);
+    for (i, d) in dates.iter().enumerate() {
+        run = if i > 0 && *d - dates[i - 1] == chrono::Duration::days(1) { run + 1 } else { 1 };
+        best = best.max(run);
+    }
+    let lens: Vec<f64> = sessions.iter().map(|(a, b)| (b - a) / 60000.0).collect();
+    let longest = sessions.iter().max_by(|x, y| (x.1 - x.0).total_cmp(&(y.1 - y.0))).map(|(a, b)| json!({ "start": a, "min": ((b - a) / 60000.0).round() }));
+
+    // the game on disk
+    let mut disk = json!({});
+    if steam {
+        if let Some(m) = manifests().into_iter().find(|m| cut(&m["appid"], 12) == s(&g, "appid")) {
+            let dir = PathBuf::from(s(&m, "_dir")).join("common").join(s(&m, "installdir"));
+            disk = json!({ "folder": dir.display().to_string(), "bytes": s(&m, "sizeondisk").parse::<f64>().unwrap_or(0.0),
+                "updated": s(&m, "lastupdated").parse::<f64>().unwrap_or(0.0) * 1000.0, "build": s(&m, "buildid") });
+        }
+    } else if let Some(dir) = game_root(&g) {
+        let mut bytes = 0u64;
+        let mut n = 0usize;
+        fn walk(d: &Path, b: &mut u64, n: &mut usize) {
+            let Ok(rd) = std::fs::read_dir(d) else { return };
+            for e in rd.flatten() {
+                *n += 1;
+                if *n > 250_000 { return; }
+                let Ok(m) = e.metadata() else { continue };
+                if m.is_dir() { walk(&e.path(), b, n); } else { *b += m.len(); }
+            }
+        }
+        walk(&dir, &mut bytes, &mut n);
+        disk = json!({ "folder": dir.display().to_string(), "bytes": bytes, "partial": n > 250_000 });
+    }
+    let first = sessions.last().map(|x| x.0).unwrap_or(0.0);
+    json!({
+        "id": g["id"], "name": g["name"], "kind": g["kind"], "appid": g["appid"],
+        "hours": hours, "trackedHours": f(&g, "tracked") / 3600.0, "manualHours": f(&g, "manualHours"),
+        "steamHours": sp.map(|p| p.0 / 60.0), "steam2wk": sp.map(|p| p.2 / 60.0),
+        "lastPlayed": f(&g, "lastPlayed").max(sp.map(|p| p.1 * 1000.0).unwrap_or(0.0)), "added": g["added"], "firstSession": first,
+        "running": g["running"].as_bool() == Some(true),
+        "sessions": { "count": sessions.len(), "avgMin": if lens.is_empty() { 0.0 } else { (lens.iter().sum::<f64>() / lens.len() as f64).round() },
+            "longest": longest, "recent": sessions.iter().take(12).map(|(a, b)| json!({ "start": a, "end": b })).collect::<Vec<_>>() },
+        "week": (sum_days(7) * 10.0).round() / 10.0, "month": (sum_days(30) * 10.0).round() / 10.0,
+        "days": last_days, "weekday": wd.iter().map(|x| (x / 3600.0 * 10.0).round() / 10.0).collect::<Vec<_>>(),
+        "hourOfDay": hr.iter().map(|x| (x / 3600.0 * 10.0).round() / 10.0).collect::<Vec<_>>(),
+        "streak": cur, "bestStreak": best, "rank": rank, "of": all.len(),
+        "share": if total_all > 0.0 { (hours / total_all * 1000.0).round() / 10.0 } else { 0.0 },
+        "disk": disk
+    })
+}
+
+#[tauri::command]
+pub async fn games_steam_list() -> Value {
+    let have: HashSet<String> = DB.lock().map(|db| db.games.iter().filter(|g| s(g, "kind") == "steam").map(|g| s(g, "appid").to_string()).collect()).unwrap_or_default();
+    let (installed, pt) = tauri::async_runtime::spawn_blocking(|| (steam_installed(), steam_playtime())).await.unwrap_or_default();
+    Value::Array(installed.into_iter().filter(|(a, _)| !have.contains(a)).map(|(a, n)| json!({ "appid": a, "name": n, "hours": pt.get(&a).map(|x| x.0 / 60.0).unwrap_or(0.0) })).collect())
+}
+
+#[tauri::command]
+pub fn games_add_steam(appid: Value, name: Value) -> Result<Value, String> {
+    let appid = match &appid { Value::String(x) => x.clone(), Value::Number(n) => n.to_string(), _ => String::new() };
+    let name = name.as_str().filter(|n| !n.trim().is_empty() && n.chars().count() <= 200).ok_or("Invalid game")?.to_string();
+    if appid.is_empty() || appid.len() > 10 || !appid.chars().all(|c| c.is_ascii_digit()) { return Err("Invalid game".into()); }
+    let mut db = DB.lock().map_err(|_| "Busy")?;
+    if db.games.len() >= 500 { return Err("Library is full".into()); }
+    if db.games.iter().any(|g| s(g, "kind") == "steam" && s(g, "appid") == appid) { return Ok(Value::Null); }
+    let id = uid();
+    db.games.push(json!({ "id": id, "kind": "steam", "appid": appid, "name": name, "tracked": 0, "manualHours": 0, "sessions": [], "added": now() }));
+    save(&mut db);
+    Ok(json!(id))
+}
+
+#[tauri::command]
+pub async fn games_add_exe(app: AppHandle) -> Result<Value, String> {
+    let _g = util::single("dialog")?;
+    let Some(exe) = pick_exe(&app).await else { return Ok(Value::Null) };
+    let base = exe.file_stem().map(|x| x.to_string_lossy().to_string()).unwrap_or_default();
+    static SEP: Lazy<regex::Regex> = Lazy::new(|| regex::Regex::new(r"[_-]+").unwrap());
+    static CAMEL: Lazy<regex::Regex> = Lazy::new(|| regex::Regex::new(r"([a-z])([A-Z])").unwrap());
+    static NOISE: Lazy<regex::Regex> = Lazy::new(|| regex::Regex::new(r"(?i)\b(win64|shipping|x64|launcher)\b").unwrap());
+    let pretty = NOISE.replace_all(&CAMEL.replace_all(&SEP.replace_all(&base, " "), "$1 $2"), "").trim().to_string();
+    let icon = exe_icon(&exe.display().to_string()).await;
+    let mut db = DB.lock().map_err(|_| "Busy")?;
+    if db.games.len() >= 500 { return Err("Library is full".into()); }
+    let id = uid();
+    db.games.push(json!({ "id": id, "kind": "exe", "name": (if pretty.is_empty() { base } else { pretty }).chars().take(100).collect::<String>(),
+        "exe": exe.display().to_string(), "procName": exe.file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default(),
+        "icon": icon, "tracked": 0, "manualHours": 0, "sessions": [], "added": now() }));
+    save(&mut db);
+    Ok(json!(id))
+}
+
+/// add a game by its main folder: the book finds the game's .exe inside by itself
+#[tauri::command]
+pub async fn games_add_folder(app: AppHandle) -> Result<Value, String> {
+    let _g = util::single("dialog")?;
+    let Some(dir) = pick_game_folder(&app).await? else { return Ok(Value::Null) };
+    let d2 = dir.clone();
+    let exe = tauri::async_runtime::spawn_blocking(move || best_exe(&d2)).await.ok().flatten()
+        .ok_or("No game program (.exe) found in that folder — choose the folder the game is installed in")?;
+    let name = dir.file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default();
+    let icon = exe_icon(&exe.display().to_string()).await;
+    let mut db = DB.lock().map_err(|_| "Busy")?;
+    if db.games.len() >= 500 { return Err("Library is full".into()); }
+    let id = uid();
+    db.games.push(json!({ "id": id, "kind": "exe", "name": name.chars().take(100).collect::<String>(),
+        "exe": exe.display().to_string(), "procName": exe.file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default(),
+        "folder": dir.display().to_string(), "icon": icon, "tracked": 0, "manualHours": 0, "sessions": [], "added": now() }));
+    save(&mut db);
+    Ok(json!(id))
+}
+/// change which folder counts as the game (its size on disk, and where its programs are looked for)
+#[tauri::command]
+pub async fn games_set_folder(app: AppHandle, id: String) -> Result<bool, String> {
+    let _g = util::single("dialog")?;
+    if !DB.lock().map(|db| db.games.iter().any(|g| s(g, "id") == id && s(g, "kind") != "steam")).unwrap_or(false) { return Ok(false); }
+    let Some(dir) = pick_game_folder(&app).await? else { return Ok(false) };
+    let mut db = DB.lock().map_err(|_| "Busy")?;
+    let Some(g) = db.games.iter_mut().find(|g| s(g, "id") == id) else { return Ok(false) };
+    g["folder"] = json!(dir.display().to_string());
+    g["autoAt"] = json!(0);
+    save(&mut db);
+    Ok(true)
+}
+async fn pick_game_folder(app: &AppHandle) -> Result<Option<PathBuf>, String> {
+    let d = app.dialog().file().set_title("Choose the game's main folder (where it is installed)");
+    let Some(p) = tauri::async_runtime::spawn_blocking(move || d.blocking_pick_folder()).await.ok().flatten().and_then(|f| f.into_path().ok()) else { return Ok(None) };
+    if !p.is_absolute() || !p.is_dir() { return Ok(None); }
+    if is_broad_dir(&p) { return Err("That folder holds more than one game — choose the game’s own folder".into()); }
+    Ok(Some(p))
+}
+
+#[tauri::command]
+pub fn games_update(id: String, patch: Value) -> bool {
+    let Ok(mut db) = DB.lock() else { return false };
+    let Some(g) = db.games.iter_mut().find(|g| s(g, "id") == id) else { return false };
+    if !patch.is_object() { return false; }
+    if let Some(n) = patch["name"].as_str().filter(|n| n.chars().count() <= 100 && !n.trim().is_empty()) { g["name"] = json!(n.trim()); }
+    if let Some(h) = patch["manualHours"].as_f64().filter(|h| h.is_finite() && (0.0..=1e6).contains(h)) { g["manualHours"] = json!(h); }
+    if let Some(c) = patch["cover"].as_str().filter(|c| valid_data_image(c)) { g["cover"] = json!(c); }
+    save(&mut db);
+    true
+}
+
+#[tauri::command]
+pub async fn games_set_exe(app: AppHandle, id: String) -> Result<bool, String> {
+    let _g = util::single("dialog")?;
+    if !DB.lock().map(|db| db.games.iter().any(|g| s(g, "id") == id)).unwrap_or(false) { return Ok(false); }
+    let Some(exe) = pick_exe(&app).await else { return Ok(false) };
+    let icon = exe_icon(&exe.display().to_string()).await;
+    let mut db = DB.lock().map_err(|_| "Busy")?;
+    let Some(g) = db.games.iter_mut().find(|g| s(g, "id") == id) else { return Ok(false) };
+    g["exe"] = json!(exe.display().to_string());
+    g["procName"] = json!(exe.file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default());
+    g["autoAt"] = json!(0);
+    if !icon.is_empty() { g["icon"] = json!(icon); }
+    save(&mut db);
+    Ok(true)
+}
+
+#[tauri::command]
+pub fn games_remove(id: String) -> bool {
+    let Ok(mut db) = DB.lock() else { return false };
+    db.games.retain(|g| s(g, "id") != id);
+    save(&mut db);
+    true
+}
+
+#[tauri::command]
+pub fn games_reorder(ids: Vec<String>) -> bool {
+    if ids.len() > 1000 { return false; }
+    let Ok(mut db) = DB.lock() else { return false };
+    let pos = |id: &str| ids.iter().position(|x| x == id).map(|p| p as i64).unwrap_or(-1);
+    db.games.sort_by_key(|g| pos(s(g, "id")));
+    save(&mut db);
+    true
+}
+
+#[tauri::command]
+pub fn games_open_folder(app: AppHandle, id: String) -> bool {
+    let Some(st) = Some(stats(&id)).filter(|v| !v.is_null()) else { return false };
+    let Some(dir) = st["disk"]["folder"].as_str().map(PathBuf::from).filter(|d| d.is_dir()) else { return false };
+    app.opener().open_path(dir.display().to_string(), None::<&str>).is_ok()
+}
+
+#[tauri::command]
+pub fn games_launch(app: AppHandle, id: String) -> bool {
+    let Some(g) = DB.lock().ok().and_then(|db| db.games.iter().find(|g| s(g, "id") == id).cloned()) else { return false };
+    let appid = s(&g, "appid");
+    if s(&g, "kind") == "steam" && !appid.is_empty() && appid.len() <= 10 && appid.chars().all(|c| c.is_ascii_digit()) {
+        let _ = app.opener().open_url(format!("steam://rungameid/{appid}"), None::<&str>);
+    } else {
+        // only a real .exe you picked yourself
+        let exe = PathBuf::from(s(&g, "exe"));
+        if exe.is_absolute() && exe.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe")) && exe.is_file() {
+            let _ = app.opener().open_path(exe.display().to_string(), None::<&str>);
+        }
+    }
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn game_folders() {
+        let t = std::env::temp_dir().join("twb-root-test");
+        let _ = std::fs::remove_dir_all(&t);
+        let lib = t.join("Epic Games").join("Library");
+        let fort = lib.join("Fortnite");
+        let bin = fort.join("FortniteGame").join("Binaries").join("Win64");
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::create_dir_all(fort.join(".egstore")).unwrap();
+        std::fs::write(bin.join("FortniteClient-Win64-Shipping.exe"), vec![0u8; 4096]).unwrap();
+        std::fs::write(bin.join("FortniteLauncher.exe"), vec![0u8; 8192]).unwrap();
+        std::fs::write(bin.join("CrashReportClient.exe"), vec![0u8; 9000]).unwrap();
+        assert_eq!(root_from_exe(&bin.join("FortniteClient-Win64-Shipping.exe")), Some(fort.clone()));
+        assert_eq!(best_exe(&fort).unwrap().file_name().unwrap(), "FortniteClient-Win64-Shipping.exe");
+        // no launcher marker: steps out of bin\x64 and <Name>Game
+        let g = t.join("Games2").join("Cool Game");
+        let b2 = g.join("CoolGame").join("Binaries").join("Win64");
+        std::fs::create_dir_all(&b2).unwrap();
+        assert_eq!(root_from_exe(&b2.join("CoolGame.exe")), Some(g.clone()));
+        let _ = std::fs::remove_dir_all(&t);
+    }
+
+    #[test]
+    fn vdf() {
+        let v = parse_vdf("\"AppState\"\n{\n \"appid\" \"570\"\n // c\n \"Name\" \"Dota \\\"2\\\"\"\n \"x\" { \"y\" \"1\" }\n}");
+        assert_eq!(v["appstate"]["appid"], "570");
+        assert_eq!(v["appstate"]["name"], "Dota \"2\"");
+        assert_eq!(v["appstate"]["x"]["y"], "1");
+        let _ = parse_vdf("}}}{{{\"\"\"");  // garbage must not hang or crash
+    }
+    #[test]
+    fn broad_dirs() {
+        assert!(is_broad_dir(Path::new("C:\\")));
+        assert!(is_broad_dir(Path::new("C:\\Games")));
+        assert!(is_broad_dir(Path::new(r"D:\SteamLibrary\steamapps\common")));
+        assert!(!is_broad_dir(Path::new(r"D:\SteamLibrary\steamapps\common\Dota 2")));
+    }
+    #[test]
+    fn owners() {
+        let games = vec![
+            json!({ "id": "a", "exe": r"C:\G\WoW\_retail_\Wow.exe", "procName": "Wow.exe" }),
+            json!({ "id": "b", "exe": r"C:\G\WoW\_classic_\Wow.exe", "procName": "Wow.exe" }),
+        ];
+        assert_eq!(owner_for(&games, "wow.exe", r"C:\G\WoW\_classic_\Wow.exe").as_deref(), Some("b"));
+        assert_eq!(owner_for(&games, "wow.exe", "").as_deref(), None);
+        let mut g = json!({ "kind": "steam", "session": 1000.0, "credited": 1000.0 });
+        credit(&mut g, 61_000.0, Some(false));
+        assert_eq!(g["tracked"], json!(60.0));
+        assert_eq!(g["outside"], json!(60.0));
+    }
+    /// cargo test --lib live_games -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn live_games() {
+        let t = std::time::Instant::now();
+        let p = list_procs();
+        println!("processes: {} names in {:?}", p.len(), t.elapsed());
+        println!("steam root: {:?}", *STEAM_ROOT);
+        let t = std::time::Instant::now();
+        let inst = steam_installed();
+        println!("steam installed: {} in {:?}; first: {:?}", inst.len(), t.elapsed(), inst.first());
+        let pt = steam_playtime();
+        println!("playtime entries: {}", pt.len());
+        if let Some((a, _)) = inst.first() { println!("cover {a}: {:?}", steam_cover_file(a)); }
+        let me = std::process::id();
+        let o = open_proc(me).map(|(h, p, s)| { unsafe { let _ = windows::Win32::Foundation::CloseHandle(h); } (p, s) });
+        println!("own process: {o:?}");
+    }
+}

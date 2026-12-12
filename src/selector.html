@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'none'; font-src 'self' data:; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Select</title>
+<link rel="stylesheet" href="overlay.css">
+</head>
+<body class="sel">
+<div class="sel-dim" id="dim"></div>
+<div class="sel-box" id="box" hidden><span class="sel-size" id="size"></span></div>
+<div class="sel-help" id="help">Drag a box around the text to translate · <b>Esc</b> or right-click cancels</div>
+<div class="sel-cross" id="cross" hidden></div>
+<script src="tools-bridge.js"></script>
+<script src="selector.js"></script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+/* The Windows Book — overlay + picker (kept tiny and self-contained) */
+:root { --gold:#d4a640; --gold-hi:#f7e08a; --gold-lo:#9c7322; --plum:#2a0f3d; --night:#0d0614; --text:#f3e9ff; --muted:#b9a6cf;
+  --serif:"Cinzel","Trajan Pro","Palatino Linotype",Georgia,serif; --body:"Segoe UI",system-ui,sans-serif; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; font-family: var(--body); color: var(--text); user-select: none; }
+
+/* ---------- overlay: never larger than the window it was given ---------- */
+.ovl { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden;
+  background: linear-gradient(160deg, rgba(42,15,61,var(--a,.9)), rgba(13,6,20,var(--a,.9)));
+  border: 1px solid rgba(212,166,64,.75); border-radius: 12px;
+  box-shadow: inset 0 0 0 1px rgba(247,224,138,.12), inset 0 0 24px rgba(0,0,0,.45); }
+.ovl::before, .ovl::after { content: ""; position: absolute; width: 14px; height: 14px; border: 1.5px solid var(--gold); pointer-events: none; }
+.ovl::before { top: 4px; left: 4px; border-right: 0; border-bottom: 0; border-top-left-radius: 8px; }
+.ovl::after { bottom: 4px; right: 4px; border-left: 0; border-top: 0; border-bottom-right-radius: 8px; }
+.ovl-head { flex: none; display: flex; gap: 6px; align-items: center; padding: 6px 12px 4px 14px; font: 600 10px var(--serif); letter-spacing: .14em; text-transform: uppercase; color: var(--gold);
+  border-bottom: 1px solid rgba(212,166,64,.25); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ovl-mark { color: var(--gold-hi); }
+.ovl.compact .ovl-head { display: none; }
+.ovl-lines { flex: 1; min-height: 0; overflow: hidden; padding: 6px 12px 8px 14px; display: flex; flex-direction: column; gap: .28em; font-size: var(--fs, 14px); line-height: 1.3; }
+.ovl-lines > :first-child { margin-top: auto; }   /* newest lines sit at the bottom, overflow is measurable */
+.ovl-line { flex: none; display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+.ovl-tag { flex: none; font: 700 .62em var(--body); letter-spacing: .06em; padding: .12em .4em; border-radius: 4px; color: var(--night); background: linear-gradient(180deg, var(--gold-hi), var(--gold)); }
+.ovl-tag.same { background: rgba(185,166,207,.25); color: var(--muted); }
+.ovl-tag.fail { background: #c0504d; color: #fff; }
+.ovl-txt { min-width: 0; overflow-wrap: anywhere; text-shadow: 0 1px 2px #000; }
+.ovl-txt.same { color: var(--muted); }
+.ovl-orig { display: block; font-size: .78em; color: var(--muted); font-style: italic; }
+.ovl-wait { flex: none; color: var(--muted); font-style: italic; }
+
+/* ---------- picker ---------- */
+body.sel { cursor: crosshair; background: rgba(0,0,0,.01); }   /* never fully transparent, so Windows keeps sending the mouse to the picker */
+.sel-dim { position: fixed; inset: 0; background: rgba(13,6,20,.45); }
+.sel-box { position: fixed; border: 2px solid var(--gold); border-radius: 6px; box-shadow: 0 0 0 9999px rgba(13,6,20,.45), 0 0 14px rgba(247,224,138,.5); background: rgba(255,255,255,.02); pointer-events: none; }
+body.sel.dragging .sel-dim { background: transparent; }
+.sel-size { position: absolute; left: 0; top: -22px; font: 600 11px var(--body); color: var(--night); background: var(--gold); padding: 2px 6px; border-radius: 4px; white-space: nowrap; }
+.sel-help { position: fixed; left: 50%; top: 28px; transform: translateX(-50%); padding: 10px 18px; border-radius: 12px; font: 13px var(--body);
+  background: linear-gradient(160deg, #2a0f3d, #0d0614); border: 1px solid var(--gold); color: var(--text); box-shadow: 0 8px 30px rgba(0,0,0,.6); white-space: nowrap; }
+.sel-help b { color: var(--gold-hi); }
+.sel-cross { position: fixed; width: 26px; height: 26px; margin: -13px 0 0 -13px; border: 2px solid var(--gold-hi); border-radius: 50%; pointer-events: none; box-shadow: 0 0 10px var(--gold); }

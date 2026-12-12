@@ -1,0 +1,31 @@
+THE WINDOWS BOOK  -  made by Hawkzy
+Test version 0.5.21
+
+Please read before installing.
+
+1. This is a TEST VERSION. Things may change or not work perfectly yet.
+   Please report anything strange to the maker.
+
+2. The Windows Book is free to use. Donations are optional.
+
+3. Your data stays on your PC. The app has no accounts and no tracking.
+   It only goes online for exchange rates, Steam/GitHub patch notes and
+   website logos.
+
+4. The "Advanced" chapter changes real Windows settings when YOU switch
+   them on and press Apply. Create a restore point first (there is a
+   button for it). Every switch can be turned back off, except removed
+   apps, which you can reinstall from the Microsoft Store.
+
+5. Fair play: The Windows Book never injects into games, never reads or
+   changes their memory, and opens no network ports. Two optional tools
+   work only after you start them: the OCR translator (reads the screen
+   area you choose and shows a click-through overlay) and the Autoclicker
+   (sends mouse clicks/keys; its Game guard pauses it while a game is in
+   front). Using automation in online games can break their rules - you
+   are responsible for where you use it.
+
+6. The software is provided "as is", without warranty of any kind. The
+   maker is not responsible for any damage or data loss from using it.
+
+By clicking "I Agree" you accept these terms.

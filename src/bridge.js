@@ -1,0 +1,166 @@
+/* The bridge between the page and the Rust app core (replaces Electron's preload.js).
+   It builds the same window.hawkzy object the menus already use, so nothing else in
+   the page has to change. Opened in a normal browser (no Tauri) it does nothing,
+   and the page shows its preview mode like before. */
+(() => {
+  const T = window.__TAURI__;
+  if (!T || !T.core || !T.event) return;
+
+  const toError = (e) => (e instanceof Error ? e : new Error(typeof e === 'string' ? e : (e && e.message) || String(e)));
+  const call = (cmd, args) => T.core.invoke(cmd, args || {}).catch((e) => { throw toError(e); });
+  const fire = (cmd, args) => { call(cmd, args).catch(() => {}); };
+  const on = (event) => (cb) => { T.event.listen(event, (e) => cb(e.payload)); };
+
+  window.hawkzy = Object.freeze({
+    minimize: () => fire('win_minimize'),
+    uiFit: (size) => fire('ui_fit', { size }),
+    maximize: () => fire('win_maximize'),
+    close:    () => fire('win_close'),
+    sys:      () => call('sys'),
+    sysSmart: () => call('sys_smart'),
+    sysLhm:   () => call('sys_lhm_help'),
+    sens:     { status: () => call('sens_status'), setup: (driver) => call('sens_setup', { driver }), remove: () => call('sens_remove'), retry: () => call('sens_retry') },
+    sysHealthEvents: () => call('sys_health_events'),
+    sysHealthOpen:   (what, view) => call('sys_health_open', { what, view: view || null }),
+    rates:    (force) => call('rates', { force: !!force }),
+    weather: { get: (force) => call('weather_get', { force: force === true }), search: (q) => call('weather_search', { q }), set: (p, unit) => call('weather_set', { p: p ?? null, unit: unit ?? null }) },
+    games: {
+      list: () => call('games_list'), steamList: () => call('games_steam_list'),
+      addSteam: (appid, name) => call('games_add_steam', { appid, name }), addExe: () => call('games_add_exe'),
+      setExe: (id) => call('games_set_exe', { id }), addFolder: () => call('games_add_folder'), setFolder: (id) => call('games_set_folder', { id }), update: (id, patch) => call('games_update', { id, patch }),
+      remove: (id) => call('games_remove', { id }), reorder: (ids) => call('games_reorder', { ids }), launch: (id) => call('games_launch', { id }),
+      stats: (id) => call('games_stats', { id }), openFolder: (id) => call('games_open_folder', { id })
+    },
+    remote: {
+      state: () => call('rm_state'), hostSet: (p) => call('rm_host_set', { p }), newCode: () => call('rm_new_code'),
+      untrust: (id) => call('rm_untrust', { id }), forget: (id) => call('rm_forget', { id }), kick: () => call('rm_kick'),
+      scan: () => call('rm_scan'), wake: (id) => call('rm_wake', { id }), connect: (p) => call('rm_connect', { p }), pair: (p) => call('rm_pair', { p }),
+      disconnect: () => call('rm_disconnect'), games: (id) => call('rm_games', { id }), play: (id, game) => call('rm_play', { id, game }),
+      onHost: on('rm:host'), onClient: on('rm:client')
+    },
+    ai: {
+      state: () => call('ai_state'), open: (id, q) => call('ai_open', { id, q }), close: (id) => call('ai_close', { id }),
+      browser: (id) => call('ai_browser', { id }), file: (name, how) => call('ai_file', { name, how }), forget: () => call('ai_forget'), signout: (id) => call('ai_signout', { id }),
+      view: (id, p, go) => call('ai_view', { id, x: p.x, y: p.y, w: p.w, h: p.h, go: go || null }),
+      move: (p) => call('ai_view_move', { x: p.x, y: p.y, w: p.w, h: p.h }), hide: () => call('ai_view_hide'),
+      onChanged: on('ai:changed')
+    },
+    router: {
+      info: () => call('rt_info'), devices: () => call('rt_devices'), maps: () => call('rt_maps'),
+      add: (p) => call('rt_map_add', { p }), del: (ext, proto) => call('rt_map_del', { ext, proto }),
+      rename: (key, name) => call('rt_rename', { key, name }), login: (user, pass) => call('rt_login', { user, pass }), browser: () => call('rt_browser'),
+      view: (p, go) => call('rt_view', { x: p.x, y: p.y, w: p.w, h: p.h, go: go || null }), move: (p) => call('rt_view_move', { x: p.x, y: p.y, w: p.w, h: p.h }), hide: () => call('rt_view_hide')
+    },
+    rec: {
+      get: () => call('rec_get'), set: (p) => call('rec_set', { p }), pickFolder: () => call('rec_pick_folder'), toggle: () => call('rec_toggle'),
+      list: () => call('rec_list'), show: (name) => call('rec_show', { name }), cut: (name) => call('rec_cut', { name }),
+      onState: on('rec:state'), onSaved: on('rec:saved')
+    },
+    tweaks: {
+      state: () => call('tw_state'),
+      apply: (changes) => call('tw_apply', { changes }),
+      run:   (id) => call('tw_run', { id }),
+      restart: (what) => call('tw_restart', { what }),
+      log:   () => call('tw_log'),
+      store: (id) => call('tw_store', { id })
+    },
+    notify: {
+      list: () => call('notify_list'), check: () => call('notify_check'),
+      setSource: (id, on) => call('notify_set_source', { id, on }), addSource: (src) => call('notify_add_source', { src }),
+      removeSource: (id) => call('notify_remove_source', { id }), clear: (kind) => call('notify_clear', { kind }),
+      openApp: (url) => call('notify_open_app', { url }), scanPc: () => call('notify_scan_pc'), upgrade: (id) => call('notify_upgrade', { id }),
+      onNew: on('notify:new'), onStatus: on('notify:status'), onApps: on('notify:apps'), onPc: on('notify:pc')
+    },
+    ocr: {
+      get: () => call('ocr_get'), langs: () => call('ocr_langs_cmd'), set: (p) => call('ocr_set', { p }), select: () => call('ocr_select'),
+      start: () => call('ocr_start'), stop: () => call('ocr_stop'), install: (tags) => call('ocr_install', { tags }),
+      onStatus: on('ocr:status'), onLines: on('ocr:lines'), onRegion: on('ocr:region')
+    },
+    clicker: {
+      get: () => call('clk_get'), set: (p) => call('clk_set', { p }), start: (t) => call('clk_start', { t }), stop: () => call('clk_stop'),
+      record: () => call('clk_record'), stopRecord: () => call('clk_stop_record'), play: (m) => call('clk_play', { m }), pick: () => call('clk_pick'),
+      onStatus: on('clk:status'), onRecorded: on('clk:recorded')
+    },
+    cleaner: {
+      rules: () => call('clean_rules'), analyze: (ids) => call('clean_analyze', { list: ids }), run: (ids) => call('clean_run', { list: ids }),
+      regCats: () => call('reg_cats'), regScan: (cats) => call('reg_scan', { cats }), regFix: (ids) => call('reg_fix', { list: ids }),
+      regIgnore: (id) => call('reg_ignore', { id }), regBackups: () => call('reg_backups'), regRestore: (name) => call('reg_restore', { name }),
+      regOpenBackups: () => call('reg_open_backups'),
+      onProgress: on('clean:progress')
+    },
+    video: {
+      pick: () => call('vcut_pick'), openDropped: () => call('vcut_open_dropped'), cut: (p) => call('vcut_cut', { p }), cancel: () => call('vcut_cancel'),
+      recent: () => call('vcut_recent'), show: (i) => call('vcut_show', { i }), status: () => call('vcut_status'), prefs: () => call('vcut_prefs'),
+      pickSaveDir: () => call('vcut_pick_save_dir'), sameFolder: () => call('vcut_same_folder'), onDropped: on('vcut:dropped'), dropsNative: true,
+      onProgress: on('vcut:progress')
+    },
+    keys: {
+      state: () => call('kb_state'), set: (binds) => call('kb_set', { binds }), scan: () => call('kb_scan'), onGo: on('kb:go'),
+      games: { list: () => call('gk_list'), add: () => call('gk_add'), remove: (id) => call('gk_remove', { id }), rename: (id, name) => call('gk_rename', { id, name }), read: (id) => call('gk_read', { id }) }
+    },
+    winset: {
+      read: (cat) => call('ws_read', { cat }),
+      set:  (cat, id, value) => call('ws_set', { cat, id, value }),
+      act:  (cat, id) => call('ws_act', { cat, id }),
+      open: (key) => call('ws_open', { key }), onChanged: on('ws:changed')
+    },
+    alarm: {
+      set:    (at, label) => call('alarm_set', { at, label }),
+      clear:  () => call('alarm_clear'),
+      onRing: (cb) => { T.event.listen('alarm:ring', () => cb()); }
+    },
+    app: {
+      settings:    () => call('app_settings'),
+      setSettings: (p) => call('app_set_settings', { p }),
+      // the tray icon's Profiles ▸ menu
+      trayProfiles:  (list, active) => fire('tray_profiles', { list, active }),
+      onTrayProfile: on('tray:profile'),
+      onTrayManage:  on('tray:profiles'),
+      onTrayDouble:  on('tray:dbl')
+    },
+    about: {
+      info:          () => call('app_info'),
+      checkUpdate:   () => call('app_check_update'),
+      open:          (what) => call('app_open', { what }),
+      security:      () => call('app_security'),
+      installUpdate: () => call('app_install_update'),
+      onUpdateProgress: on('update:progress'),
+      onUpdateFound:    on('update:found'),
+      // an installer (+ .sig) waiting on this PC
+      localScan:       () => call('upd_scan'),
+      localPick:       () => call('upd_pick'),
+      localPickFolder: () => call('upd_pick_folder'),
+      localInstall:    (token) => call('upd_install', { token }),
+      onLocalProgress: on('upd:local'),
+      onLocalFound:    on('upd:found')
+    },
+    onState: on('win-state'),
+    onGoto:  on('nav:goto')
+  });
+
+  /* ---- title bar dragging: Electron did this from the CSS (-webkit-app-region: drag) ---- */
+  const NO_DRAG = 'button, a, input, select, textarea, label, [contenteditable], .tb-controls';
+  const region = (el) => {
+    const s = getComputedStyle(el);
+    return s.getPropertyValue('-webkit-app-region') || s.getPropertyValue('app-region') || '';
+  };
+  const inDragArea = (target) => {
+    for (let el = target; el && el.nodeType === 1; el = el.parentElement) {
+      const r = region(el).trim();
+      if (r === 'no-drag') return false;
+      if (r === 'drag') return true;
+    }
+    // the engine does not report the region: fall back to the title bar itself
+    return !!(target.closest && target.closest('.titlebar') && !target.closest(NO_DRAG));
+  };
+  window.addEventListener('mousedown', (e) => {
+    if (e.button !== 0 || !inDragArea(e.target)) return;
+    e.preventDefault();
+    if (e.detail === 2) fire('win_maximize');      // double-click the title bar: maximize / restore
+    else fire('win_drag');
+  });
+
+  // the page has drawn itself: show the window (Electron's ready-to-show)
+  const ready = () => requestAnimationFrame(() => fire('app_ready'));
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready); else ready();
+})();

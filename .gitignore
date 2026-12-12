@@ -1,0 +1,27 @@
+# build output and downloaded packages
+node_modules/
+src-tauri/target/
+src-tauri/gen/
+builds/
+installer/
+dist/
+
+# old Electron version (kept only on this PC)
+reference-electron/
+
+# sensor helper build files (the finished files live in src-tauri/sensors/)
+sensors-helper/obj/
+sensors-helper/out/
+sensors-helper/once.*
+
+# ffmpeg is 80 MB: kept on this PC, not in the repository
+src-tauri/bin/ffmpeg.exe
+
+# local tools and notes
+.claude/
+PORT-STATUS.md
+
+# never publish signing keys
+*.key
+*.key.pub
+.env

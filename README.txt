@@ -1,0 +1,198 @@
+THE WINDOWS BOOK
+================
+Your PC, bound in gold - made by Hawkzy
+TEST VERSION 0.5.21 - Check for updates works
+
+FIRST TIME (one-time setup)
+1. Install Node.js (LTS) from https://nodejs.org
+2. Unzip this folder anywhere.
+3. Double-click  Start-The-Windows-Book.bat   (the first run downloads what it needs, ~1-2 min)
+
+MAKE ONE INSTALLER (.exe)
+1. Fill in windowsbook.config.json FIRST (PayPal link, update repo) - after building
+   it is locked inside the protected app.
+2. Double-click  Build-Installer.bat
+   -> installer\The Windows Book Setup 0.5.21.exe   (this ONE file is all you share)
+   The installer: choose folder, Desktop + Start menu shortcuts, shows up in
+   Windows "Apps" with an uninstaller, no admin needed. People who install it
+   do NOT need Node.js - only you need it once, to build.
+   Your saved data is kept if someone uninstalls and reinstalls.
+3. Want a single file without installing? Run:  npm run build:portable
+
+HOW UPDATES WORK
+Updates come from GitHub:  https://github.com/Hawkzie313/The-Windows-Book
+The book knows this address (it is built into the app since 0.5.21).
+Version 0.6.0 is the first version published there.
+
+For everyone who installed the book:
+  - The book checks GitHub by itself shortly after it starts. When a new version
+    is out, About shows "New" in the menu.
+  - Or open About and press "Check for updates".
+  - Press "Update now": it downloads the new Setup, checks its signature (made with
+    your private key, so nobody else can fake an update), installs it and opens again.
+    Saved data (games, hours, notes, settings...) is kept.
+  - "Update now" works in the installed app (from the Setup .exe), not when started
+    with Start-The-Windows-Book.bat.
+  - Until 0.6.0 is published, "Check for updates" says "No releases published yet".
+
+To publish a new version (for you, the maker):
+  1. Build it as usual: the files land in  builds\<version>\
+       The Windows Book_<version>_x64-setup.exe
+       The Windows Book_<version>_x64-setup.exe.sig
+       latest.json
+  2. On GitHub: The-Windows-Book > Releases > Draft a new release
+       Tag:   v<version>   (for example v0.6.0 - the "v" matters)
+       Title: The Windows Book <version>
+       Notes: what's new + the SHA-256 from build-info.txt
+  3. Drag ALL THREE files from builds\<version>\ into the release and press Publish.
+     Do NOT tick "Set as a pre-release" - the book only looks at the latest full release.
+  4. Done: every installed book finds the new version by itself.
+  Keep the repository Public, and turn on 2-step login on your GitHub account -
+  your releases are what everyone installs.
+  Never upload %USERPROFILE%\.tauri\the-windows-book.key - it stays only on your PC
+  (and in your backup).
+
+WINDOWS WARNING ON FIRST RUN
+- The installer isn't code-signed (a signing certificate costs money), so Windows
+  SmartScreen may say "Windows protected your PC". Click "More info" > "Run anyway".
+
+QUICK PREVIEW
+Open src\index.html in any browser to see the design (window buttons only work in the app).
+
+WHERE TO CHANGE THINGS
+- Menu names / text ........ src\app.js   (the MENUS list at the top)
+- Colours .................. src\style.css (the :root block at the top)
+- Window size .............. main.js
+
+PC MONITOR (Menu III)
+- CPU, RAM and GPU usage + temperatures, every CPU thread, each RAM stick, all drives
+- Updates every 2 seconds (drives and temperatures every 8 seconds)
+- Windows hides the CPU, board and RAM temperatures, fans and voltages. Press
+  "Turn on" under Extra sensors (Health tab) once: the book installs the PawnIO
+  sensor driver and its own sensor reader (one admin prompt). After that every
+  sensor shows - also in the "All sensors" tab, like HWMonitor.
+- LibreHardwareMonitor's web server (port 8085) still works too, if you run it.
+
+HANDY TOOLS (Menu IV)
+- Imperial <-> metric converter: length, area, volume, cooking, weight, temperature,
+  speed, pressure, energy, power, torque, fuel economy
+- Type a number (comma or dot both work, simple maths like 6*12 too)
+- Click the result to copy it; click any unit on the right page to convert to it
+- Currency tab: 160+ currencies with today's rates (ExchangeRate-API, backup: European Central Bank)
+  Rates refresh every 3 hours or with Refresh; the last rates are kept for offline use.
+  Star a currency on the right page to pin it to the top.
+
+GAMING TOOLS (Menu V) - six tabs
+- Profit: total reward, costs (pick who paid -> they get it back), crew size & names,
+          share each, payout per person, total sum. "Copy as text" for Discord.
+- Dice: add names (comma separated works), roll a d20 for everyone, ranked results,
+        crits/fumbles, reroll ties, history. Also d4-d100 and a single big die.
+- Armoury: characters from any game with picture, armour, weapons and vehicles.
+           "Export picture" saves a PNG card.
+- Timer: stopwatch with laps + countdown with presets, sound and a Windows notification.
+         Keeps running while you use other pages.
+- Names: character / guild / pet / vehicle names in Fantasy, Sci-fi, Norse or Dark style.
+- DPS: compare weapon A vs B - burst DPS, sustained DPS (with reloads) and time to kill.
+
+GAMING (Menu VI)
+- Your favourite games as cover boxes. Click "+ Add game":
+    * Steam games: picked from the games installed on this PC. Hours, last played and
+      the cover come from Steam's own files (no login needed). Hours update after you quit.
+    * Any other game: choose its .exe. the app counts time while that program runs
+      (exact start and end times) - the book must be running; in the tray is fine.
+- Type "hours from before" to add time you played before using the app.
+- Play button starts the game. Change cover lets you use your own picture.
+- Drag boxes to change the order, or sort by most played / recently played / A-Z.
+
+SOFTWARE (Menu VII)
+- Your software list as a book: contents on the left, sections of cards on the right
+- Click a card to open the official website in your normal browser
+- Search everything, or filter by platform (WIN / MAC / LINUX / ANDROID / iOS / XBOX / PI)
+- "+ Add software" adds your own; hover a card and click the pencil to edit, move or delete
+
+ADVANCED (Menu VIII) - debloat, optimise, clean
+- 6 sections: Privacy & Ads, Performance, Interface, Memory & Storage, Debloat Apps, Maintenance
+- Every switch shows the REAL current Windows setting. Click ? for what it does / what it affects.
+- Flip the switches you want (purple = waiting), then press Apply. One Windows admin prompt.
+- The app saves the original value first, so switching off puts it back the way it was.
+- Removed apps come back via "Get it back" (Microsoft Store).
+- After Apply, the app re-reads Windows and tells you if a change did not stick.
+- Make a restore point first (button at the top).
+- Settings changed with policies make Windows say "managed by your organization" - that is normal.
+- History of changes: %APPDATA%\The Windows Book\tweaks-log.json, original values: tweaks-backup.json
+
+NOTIFICATIONS (Menu IX)
+- Messages: Discord, Messenger, TeamSpeak, WhatsApp... read from Windows' own notification
+  centre (read-only, nothing leaves your PC). Pick which apps show, highlight words (your name),
+  hide words ("is now playing"). The apps must have Windows notifications turned on.
+- Updates: patch notes for Steam games on your Gaming page (Steam news), apps from GitHub
+  releases (with "you have / latest" versions), and any RSS feed you add. Also tells you when
+  Steam updated a game on your PC. Checked every 3 hours or with Check now.
+- New items show a purple number on the menu and a small pop-up inside the app.
+
+ABOUT (Menu X)
+- About the app, about the maker, version history, Check for updates and Donate.
+- To switch on the two buttons, open windowsbook.config.json (in the app folder) BEFORE building and fill in:
+    "paypal":     your PayPal link   e.g. https://www.paypal.com/paypalme/YourName
+    "updateRepo": where you publish new versions as GitHub releases, e.g. YourName/the-windows-book
+- Texts are at the top of src\menu10.js (ABOUT_ME, CHANGELOG) - edit them freely.
+
+CONTROLS
+- Click a menu item -> the book opens / turns pages
+- Left / Right arrow keys -> previous / next chapter
+- Esc or "Close book" -> closes the book
+- Gear button (top right) -> Settings (same as menu II)
+- Drag the right edge of the menu -> make the menu wider/narrower
+- Drag window edges -> resize; double-click title bar -> maximize
+
+
+OCR TRANSLATOR (Handy Tools > OCR translator)
+  1. Press "Select area" and drag a box around the chat / text.
+  2. Press Start (or Alt+Shift+A). The translation appears in a gold box
+     over that area (or just below it - see "Overlay").
+  3. Alt+Shift+S stops, Alt+Shift+R picks a new area.
+  If a language shows a red dot it is not installed in Windows yet:
+  press "Install missing languages" (one admin prompt; needs internet).
+  Games must run in BORDERLESS / WINDOWED mode - Windows can't put
+  anything over exclusive fullscreen.
+  If your Windows is older than 10 (2004) the overlay can't hide itself
+  from screen capture: choose "Just below the area" in that case.
+
+AUTOCLICKER (Handy Tools > Autoclicker)
+  Timer: Click [Left] [Single] at [10] [cps] at [the cursor] Stop [never],
+  then Start or F7 (change the key on the right). Macro: Record, do your
+  clicks/keys, stop with F7, then Play. Save setups as profiles.
+  Game guard (right side) pauses it while a game is in front.
+
+COUNTING GAME HOURS IN THE BACKGROUND
+  Closing the book hides it to the tray (the small icons by the clock;
+  click the ^ arrow if you don't see it). It keeps counting hours there,
+  however you start your games. Right-click the icon > Quit to close it.
+  Settings (chapter II) > Background & startup:
+    - Keep running in the tray            (on)
+    - Start with Windows                  (off - switch on to count from sign-in)
+    - Start quietly in the tray           (on)
+  Start with Windows only works in the installed app, not with
+  Start-The-Windows-Book.bat.
+
+UPDATING (from version 0.3.0-test.3 on)
+  1. Save the new The-Windows-Book-x.y.z.zip in your Downloads folder - or in your
+     own update folder (About > Updates > "Choose folder...").
+  2. Open the book > About (chapter XII) > press "Install x.y.z".
+     (Or "Choose zip..." if it is somewhere else.)
+  3. Wait a minute or two - it builds and installs, then opens again.
+  Needs Node.js (same as Build-Installer.bat) - this way is for YOU (the builder).
+  FRIENDS: don't send them the zip. Send the Setup .exe from your "installer"
+  folder - it installs over their version, keeps their data, no Node.js needed. The first time, if it asks,
+  show it the folder you build from (the one with Build-Installer.bat).
+  Updating TO 0.3.0-test.3 itself must be done the old way, once:
+  unzip over your folder (keep node_modules) > Build-Installer.bat > Setup.
+
+VIDEO CUTTER (Handy Tools > Video cutter)
+  Open a clip (or drag it onto the page), drag the gold start/end markers
+  or press I / O while playing, then "Save cut". Precise = exact to the
+  frame (a few seconds), Fast = instant but may start up to ~1 s early.
+  Type a name for the cut and pick "Save to" (or keep it next to the original).
+  Existing files are never overwritten - a number is added instead.
+  This version adds the ffmpeg tool, so the first build/update downloads
+  about 70 MB once and takes a bit longer.

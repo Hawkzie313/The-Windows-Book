@@ -1,0 +1,507 @@
+/* =========================================================
+   MENU SIX — Gaming: favourite games + hours played
+   Left page:  your games as cover boxes (+ add box)
+   Right page: the chosen game, or the "add a game" panel
+   ========================================================= */
+(function () {
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+  const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+  const hrs = (h) => (!h ? '0 h' : h < 1 ? Math.round(h * 60) + ' min' : h < 100 ? h.toFixed(1) + ' h' : Math.round(h).toLocaleString('en-GB') + ' h');
+  const when = (t) => {
+    if (!t) return 'Never';
+    const d = (Date.now() - t) / 864e5;
+    if (d < 1 / 24) return 'Just now';
+    if (d < 1) return Math.round(d * 24) + ' hours ago';
+    if (d < 2) return 'Yesterday';
+    if (d < 30) return Math.round(d) + ' days ago';
+    return new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  };
+  const dur = (ms) => { const m = Math.round(ms / 60000); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
+
+  /* ---------- data source (the app, or demo data in a browser) ---------- */
+  const demoApi = (() => {
+    const now = Date.now(), H = 3600e3;
+    let games = [
+      { id: 'd1', name: 'Star Citizen', kind: 'exe', procName: 'StarCitizen.exe', trackedHours: 412.6, manualHours: 900, running: true, lastPlayed: now - 6e4, sessions: [{ start: now - 5 * H, end: now - 2 * H }] },
+      { id: 'd2', name: 'Elden Ring', kind: 'steam', appid: '1245620', steamHours: 187.3, manualHours: 0, lastPlayed: now - 3 * 864e5, sessions: [] },
+      { id: 'd3', name: 'Baldur’s Gate 3', kind: 'steam', appid: '1086940', steamHours: 243.9, manualHours: 0, lastPlayed: now - 9 * 864e5, sessions: [] },
+      { id: 'd4', name: 'Valheim', kind: 'steam', appid: '892970', steamHours: 96.2, manualHours: 0, lastPlayed: now - 40 * 864e5, sessions: [] },
+      { id: 'd5', name: 'World of Warcraft', kind: 'exe', procName: 'Wow.exe', trackedHours: 12.4, manualHours: 2100, lastPlayed: now - 2 * 864e5, sessions: [] }
+    ];
+    const fix = (g) => ({ ...g, cover: '', coverWeb: '', icon: '', hours: g.manualHours + (g.kind === 'steam' ? g.steamHours : g.trackedHours) });
+    return {
+      demo: true,
+      list: async () => ({ games: games.map(fix), steam: true, windows: true }),
+      steamList: async () => [{ appid: '413150', name: 'Stardew Valley', hours: 64.1 }, { appid: '1091500', name: 'Cyberpunk 2077', hours: 88.5 }, { appid: '292030', name: 'The Witcher 3: Wild Hunt', hours: 140 }],
+      addSteam: async (appid, name) => { const id = 'd' + Math.random(); games.push({ id, name, kind: 'steam', appid, steamHours: 10, manualHours: 0, sessions: [] }); return id; },
+      addExe: async () => null, setExe: async () => false, addFolder: async () => null, setFolder: async () => false,
+      update: async (id, p) => { Object.assign(games.find((g) => g.id === id), p); return true; },
+      remove: async (id) => { games = games.filter((g) => g.id !== id); return true; },
+      reorder: async () => true, launch: async () => true
+    };
+  })();
+  const api = () => (window.hawkzy && window.hawkzy.games) || demoApi;
+
+  let data = { games: [], steam: false };
+  let sel = load('hawkzy-gm-sel', null);
+  let sortBy = load('hawkzy-gm-sort', 'mine');
+  let panel = 'detail';              // detail | add | pair
+  let tab = load('hawkzy-gm-tab', 'stats');   // stats | details (the right page of a game)
+  let lib = load('hawkzy-gm-lib', 'local');   // 'local' = this PC, or the id of a paired PC (couch gaming)
+  let remoteData = null, remoteErr = '', remoteBusy = false, statsCache = {};
+  const rapi = () => window.hawkzy && window.hawkzy.remote;
+  const couch = load('twb-rm-couch', { fit: false });
+  let steamList = null, steamFilter = '';
+  let L = null, R = null, timer = null;
+
+  /* ---------- pieces ---------- */
+  function coverHTML(g, big) {
+    const ph = `<div class="gm-ph">${g.icon ? `<img src="${g.icon}" class="gm-ico">` : `<svg class="gm-emb"><use href="#emblem"/></svg>`}<span>${esc(g.name)}</span></div>`;
+    const src = g.cover || g.coverWeb;
+    if (!src) return ph;
+    // try the local cover, then Steam's online cover, then the placeholder
+    return `<img class="gm-img" src="${esc(src)}" data-alt="${esc(g.cover && g.coverWeb ? g.coverWeb : '')}" alt="">${ph}`;
+  }
+  function wireImgs(root) {
+    root.querySelectorAll('img.gm-img').forEach((img) => {
+      img.onerror = () => { if (img.dataset.alt) { img.src = img.dataset.alt; img.dataset.alt = ''; } else img.remove(); };
+      img.onload = () => img.classList.add('ok');
+    });
+  }
+
+  function sorted(list) {
+    const g = [...(list || data.games)];
+    if (sortBy === 'hours') g.sort((a, b) => b.hours - a.hours);
+    if (sortBy === 'recent') g.sort((a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0));
+    if (sortBy === 'az') g.sort((a, b) => a.name.localeCompare(b.name));
+    return g;
+  }
+
+  /* ---------- page HTML ---------- */
+  function left() {
+    return `
+    <div class="planner gm">
+      <div class="pl-head"><span class="chap-num">Chapter VI</span><h2 class="chap-title small">Gaming</h2></div>
+      <div class="gm-libs"></div>
+      <div class="gm-sum"></div>
+      <div class="gm-bar">
+        <span class="muted-s gm-note"></span>
+        <select class="gm-sort">
+          <option value="mine">My order</option><option value="hours">Most played</option>
+          <option value="recent">Recently played</option><option value="az">A–Z</option>
+        </select>
+      </div>
+      <section class="pane grow"><div class="pane-body"><div class="gm-grid"></div></div></section>
+    </div>`;
+  }
+  function right() {
+    return `<div class="planner gm"><div class="gm-right"></div><input type="file" class="gm-file" accept="image/*" hidden></div>`;
+  }
+
+  /* ---------- library: this PC or a paired PC (couch gaming) ---------- */
+  let pcs = [];
+  async function loadPcs() {
+    const r = rapi(); if (!r) return;
+    try { const st = await r.state(); pcs = (st.known || []).filter((k) => k.games); } catch { pcs = []; }
+    if (lib !== 'local' && !pcs.some((p) => p.id === lib)) { lib = 'local'; save('hawkzy-gm-lib', lib); }
+    renderLibs();
+  }
+  function renderLibs() {
+    const el = L && L.querySelector('.gm-libs'); if (!el) return;
+    el.hidden = !rapi();
+    el.innerHTML = `<button class="chip ${lib === 'local' ? 'on' : ''}" data-lib="local">This PC</button>` +
+      pcs.map((p) => `<button class="chip ${lib === p.id ? 'on' : ''}" data-lib="${esc(p.id)}" title="Play ${esc(p.name)}'s games on this screen">⇢ ${esc(p.name)}</button>`).join('') +
+      `<button class="chip gm-libadd ${panel === 'pair' ? 'on' : ''}" title="Play the games of another PC with the book on this screen">+ Stream from a PC</button>`;
+  }
+  async function loadRemote(force) {
+    const r = rapi(); if (!r || lib === 'local') return;
+    if (remoteBusy) return;
+    if (!force && remoteData && remoteData.host.id === lib && Date.now() - remoteData.at < 60000) return;
+    remoteBusy = true; remoteErr = ''; if (!remoteData || remoteData.host.id !== lib) remoteData = null;
+    renderLeft(); renderRight();
+    try { const d = await r.games(lib); remoteData = { ...d, at: Date.now() }; if (!remoteData.games.some((g) => g.id === sel)) sel = remoteData.games[0] && remoteData.games[0].id; }
+    catch (e) { remoteErr = e.message || String(e); }
+    remoteBusy = false; renderLeft(); renderRight();
+  }
+  const remote = () => lib !== 'local';
+  const shown = () => (remote() ? (remoteData ? remoteData.games : []) : data.games);
+
+  /* ---------- rendering ---------- */
+  function renderLeft() {
+    if (!L || !L.querySelector('.gm-grid')) return;
+    renderLibs();
+    if (remote()) return renderLeftRemote();
+    const total = data.games.reduce((a, g) => a + g.hours, 0);
+    const playing = data.games.filter((g) => g.running);
+    const top = [...data.games].sort((a, b) => b.hours - a.hours)[0];
+    L.querySelector('.gm-sum').innerHTML = `
+      <div class="stat"><label>Total played</label><b class="gold">${hrs(total)}</b></div>
+      <div class="stat"><label>Games</label><b>${data.games.length}</b></div>
+      <div class="stat"><label>${playing.length ? 'Playing now' : 'Most played'}</label><b class="${playing.length ? 'live' : ''}">${esc(playing.length ? playing.map((g) => g.name).join(', ') : top ? top.name : '—')}</b></div>`;
+    L.querySelector('.gm-note').textContent = api().demo ? 'Demo games — your own show in the app' : '';
+    L.querySelector('.gm-sort').value = sortBy;
+    const grid = L.querySelector('.gm-grid');
+    grid.innerHTML = sorted().map((g) => `
+      <button class="gm-box ${g.id === sel && panel === 'detail' ? 'on' : ''} ${g.running ? 'live' : ''}" data-id="${g.id}" draggable="${sortBy === 'mine'}" title="${esc(g.name)}">
+        <div class="gm-cover">${coverHTML(g)}</div>
+        ${g.running ? '<span class="gm-live">Playing</span>' : ''}
+        <div class="gm-cap"><b>${esc(g.name)}</b><span>${hrs(g.hours)}</span></div>
+      </button>`).join('') +
+      `<button class="gm-box gm-add ${panel === 'add' ? 'on' : ''}" title="Add a game"><div class="gm-cover"><span class="plus">+</span><small>Add game</small></div></button>`;
+    wireImgs(grid);
+  }
+
+  function renderLeftRemote() {
+    const pc = pcs.find((p) => p.id === lib) || { name: 'the other PC' };
+    const games = shown();
+    const total = games.reduce((a, g) => a + (g.hours || 0), 0);
+    L.querySelector('.gm-sum').innerHTML = `
+      <div class="stat"><label>Streaming from</label><b class="gold">${esc(pc.name)}</b></div>
+      <div class="stat"><label>Games there</label><b>${remoteData ? games.length : '—'}</b></div>
+      <div class="stat"><label>Played there</label><b>${remoteData ? hrs(total) : '—'}</b></div>`;
+    L.querySelector('.gm-note').textContent = remoteBusy ? 'Asking ' + pc.name + '…' : 'Press a game, then Play — it starts there and shows here';
+    const grid = L.querySelector('.gm-grid');
+    if (remoteErr) { grid.innerHTML = `<div class="gm-off"><b>${esc(pc.name)} didn’t answer</b><small>${esc(remoteErr)}</small><div><button class="chip gm-retry">Try again</button>${pc.wake ? '<button class="chip gm-wake">Wake it</button>' : ''}</div></div>`; return; }
+    if (!remoteData) { grid.innerHTML = '<div class="gm-off"><small>Connecting…</small></div>'; return; }
+    grid.innerHTML = sorted(games).map((g) => `
+      <button class="gm-box ${g.id === sel ? 'on' : ''} ${g.running ? 'live' : ''}" data-id="${esc(g.id)}" title="${esc(g.name)}">
+        <div class="gm-cover">${coverHTML(g)}</div>
+        ${g.running ? '<span class="gm-live">Running</span>' : ''}
+        <div class="gm-cap"><b>${esc(g.name)}</b><span>${hrs(g.hours)}</span></div>
+      </button>`).join('') || '<div class="gm-off"><small>No games in the book on that PC yet</small></div>';
+    wireImgs(grid);
+  }
+
+  function renderRemoteRight(box) {
+    const pc = pcs.find((p) => p.id === lib) || { name: 'the other PC' };
+    const g = shown().find((x) => x.id === sel);
+    if (!g) { box.innerHTML = `<section class="pane grow"><div class="pane-body"><div class="note">${remoteBusy ? 'Asking ' + esc(pc.name) + ' for its games…' : 'Choose a game on the left'}</div></div></section>`; return; }
+    box.innerHTML = `
+      <section class="pane grow">
+        <div class="pane-body">
+          <div class="gd-head">
+            <div class="gd-cover">${coverHTML(g, true)}</div>
+            <div class="gd-info">
+              <div class="gd-name ro">${esc(g.name)}</div>
+              <div class="gd-tags"><span class="badge">On ${esc(pc.name)}</span>${g.kind === 'steam' ? '<span class="badge">Steam</span>' : ''}${g.running ? '<span class="badge live">Running there</span>' : ''}</div>
+              <div class="gd-hours">${hrs(g.hours)}</div>
+              <div class="muted-s">played on ${esc(pc.name)}</div>
+              <div class="gd-last">Last played: <b>${when(g.lastPlayed)}</b></div>
+              <div class="gd-btns"><button class="gold-btn gd-rplay">▶ Play here</button></div>
+            </div>
+          </div>
+          <div class="gd-msg" hidden></div>
+          <div class="sub-h">Couch gaming</div>
+          <label class="tg-row"><span>Match ${esc(pc.name)}’s screen to this one<small>While you play, ${esc(pc.name)} switches to this screen’s resolution (sharper on a TV, less to send). It switches back when you stop.</small></span><label class="sw ${couch.fit ? 'on' : ''}"><input type="checkbox" class="gd-fit" ${couch.fit ? 'checked' : ''}><i></i></label></label>
+          <div class="gd-rows">
+            <div class="gd-row"><span>Controller</span><b>${remoteData && remoteData.vigem === false ? 'needs the ViGEmBus driver there' : 'plug it into this PC'}</b></div>
+            <div class="gd-row"><span>Stop playing</span><b>Ctrl+Alt+Q</b></div>
+            <div class="gd-row"><span>Let go of the mouse</span><b>Esc</b></div>
+          </div>
+          <p class="tool-note">The game runs on ${esc(pc.name)} and is streamed here with its sound. Your controller, mouse and keyboard work as if they were plugged into ${esc(pc.name)}. Best over a cable or 5 GHz Wi-Fi.</p>
+        </div>
+      </section>`;
+    wireImgs(box);
+    box.querySelector('.gd-fit').onchange = (e) => { couch.fit = e.target.checked; save('twb-rm-couch', couch); e.target.parentElement.classList.toggle('on', couch.fit); };
+    const playBtn = box.querySelector('.gd-rplay');
+    playBtn.onclick = async () => {
+      const m = box.querySelector('.gd-msg');
+      playBtn.disabled = true; playBtn.textContent = 'Starting…'; m.hidden = true;
+      try { await rapi().play(lib, g.id); }
+      catch (e) { m.hidden = false; m.textContent = e.message || String(e); }
+      playBtn.disabled = false; playBtn.textContent = '▶ Play here';
+    };
+  }
+
+  async function renderPair(box) {
+    box.innerHTML = `
+      <section class="pane grow">
+        <div class="pane-head"><h3>Stream games from another PC</h3><button class="chip gp-close">Close</button></div>
+        <div class="pane-body">
+          <p class="gp-lead">Play the games of your main PC on this one — on the couch, on the TV — while the game really runs on the main PC.</p>
+          <ol class="gp-steps">
+            <li>On the <b>main PC</b>: open chapter IX · Remote and turn on <b>Allow connections</b> (with <b>Couch gaming</b>).</li>
+            <li>Here: pick it below (or type its address) and type the code it shows.</li>
+          </ol>
+          <div class="sub-h">Found on this network</div>
+          <ul class="list gp-found"><li class="empty">Looking…</li></ul>
+          <div class="frm two">
+            <label>Address<input class="gp-ip" spellcheck="false" placeholder="192.168.1.20"></label>
+            <label>Its code<input class="gp-code" inputmode="numeric" maxlength="7" placeholder="000 000"></label>
+          </div>
+          <button class="gold-btn gp-go">Pair</button>
+          <div class="gd-msg" hidden></div>
+        </div>
+      </section>`;
+    box.querySelector('.gp-close').onclick = () => { panel = 'detail'; renderLeft(); renderRight(); };
+    const ip = box.querySelector('.gp-ip'), code = box.querySelector('.gp-code'), msg = box.querySelector('.gd-msg');
+    const say = (t, bad) => { msg.hidden = !t; msg.textContent = t || ''; msg.classList.toggle('bad', !!bad); };
+    box.querySelector('.gp-go').onclick = async () => {
+      const c = code.value.replace(/\D/g, '');
+      if (!ip.value.trim()) return say('Type the main PC’s address, or pick it above', true);
+      if (c.length !== 6) return say('Type the 6-digit code shown on the main PC', true);
+      say('Pairing…');
+      try {
+        const st = await rapi().pair({ ip: ip.value.trim(), code: c });
+        pcs = (st.known || []).filter((k) => k.games);
+        const k = (st.known || [])[0];
+        if (k) { lib = k.id; save('hawkzy-gm-lib', lib); }
+        panel = 'detail'; remoteData = null; loadRemote(true);
+      } catch (e) { say(e.message || String(e), true); }
+    };
+    const list = await rapi().scan().catch(() => []);
+    const ul = box.querySelector('.gp-found'); if (!ul) return;
+    const mine = new Set(pcs.map((p) => p.id));
+    const others = list.filter((f) => !f.self && !mine.has(f.id));
+    ul.innerHTML = others.length ? others.map((f) => `<li><span class="txt">${esc(f.name)}<small>${esc(f.ip)}${f.games ? '' : ' · couch gaming is off there'}</small></span><button class="chip gp-pick" data-ip="${esc(f.ip)}">Choose</button></li>`).join('') : '<li class="empty">No PCs found — is “Allow connections” on there?</li>';
+    ul.onclick = (e) => { const b = e.target.closest('.gp-pick'); if (b) { ip.value = b.dataset.ip; code.focus(); say('Now type the code shown on that PC'); } };
+  }
+
+  function renderRight() {
+    if (!R || !R.querySelector('.gm-right')) return;
+    const box = R.querySelector('.gm-right');
+    if (panel === 'pair') return renderPair(box);
+    if (remote()) return renderRemoteRight(box);
+    if (panel === 'add' || !data.games.length) return renderAdd(box);
+    const g = data.games.find((x) => x.id === sel) || data.games[0];
+    sel = g.id; save('hawkzy-gm-sel', sel);
+    const steam = g.kind === 'steam';
+    box.innerHTML = `
+      <section class="pane grow">
+        <div class="pane-body">
+          <div class="gd-head">
+            <div class="gd-cover">${coverHTML(g, true)}</div>
+            <div class="gd-info">
+              <input class="gd-name" value="${esc(g.name)}" title="Click to rename">
+              <div class="gd-tags"><span class="badge">${steam ? 'Steam' : 'Program'}</span>${g.running ? '<span class="badge live">Playing now</span>' : ''}</div>
+              <div class="gd-hours">${hrs(g.hours)}</div>
+              <div class="muted-s">played in total</div>
+              <div class="gd-last">Last played: <b>${when(g.lastPlayed)}</b></div>
+              <div class="gd-btns">
+                <button class="gold-btn gd-launch">▶ Play</button>
+                <button class="chip gd-cover-btn">Change cover</button>
+              </div>
+            </div>
+          </div>
+          <div class="seg gd-tabs"><button class="chip ${tab === 'stats' ? 'on' : ''}" data-tab="stats">Stats</button><button class="chip ${tab === 'details' ? 'on' : ''}" data-tab="details">Hours &amp; settings</button></div>
+          <div class="gd-stats" ${tab === 'stats' ? '' : 'hidden'}><div class="note">Counting…</div></div>
+          <div class="gd-details" ${tab === 'details' ? '' : 'hidden'}>
+          <div class="sub-h">Where the hours come from</div>
+          <div class="gd-rows">
+            ${steam ? `<div class="gd-row"><span>Steam playtime</span><b>${hrs(g.steamHours)}</b></div>` : ''}
+            ${!steam || g.procName ? `<div class="gd-row"><span>Counted by The Windows Book${g.procName ? ` <small>(${esc(g.procName)})</small>` : ''}</span><b>${hrs(g.trackedHours)}</b></div>` : ''}
+            <div class="gd-row"><span>Hours from before <small>(type your own)</small></span><input class="gd-manual" inputmode="decimal" value="${g.manualHours || ''}" placeholder="0"></div>
+          </div>
+          <div class="note">${steam ? 'Steam hours are read from Steam on this PC and update after you quit the game.' : 'The Windows Book counts time while this program runs — it needs to be open (minimised is fine).'}</div>
+          <div class="sub-h">Recent sessions</div>
+          <ul class="list gd-sessions">${(g.sessions || []).slice(0, 12).map((s) => `<li><span class="txt">${new Date(s.start).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} · ${new Date(s.start).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span><span class="badge">${dur(s.end - s.start)}</span></li>`).join('') || '<li class="empty">Sessions show up here once the book has seen you play</li>'}</ul>
+          </div>
+        </div>
+        <div class="ar-foot">
+          ${steam && !g.procName ? '<button class="chip gd-exe" title="Also count time when this .exe runs">Track .exe too</button>' : '<span></span>'}
+          <button class="chip gd-remove">Remove</button>
+        </div>
+      </section>`;
+    wireImgs(box);
+    box.querySelector('.gd-tabs').onclick = (e) => {
+      const b = e.target.closest('.chip'); if (!b) return;
+      tab = b.dataset.tab; save('hawkzy-gm-tab', tab);
+      box.querySelectorAll('.gd-tabs .chip').forEach((x) => x.classList.toggle('on', x === b));
+      box.querySelector('.gd-stats').hidden = tab !== 'stats'; box.querySelector('.gd-details').hidden = tab !== 'details';
+      if (tab === 'stats') renderStats(box, g);
+    };
+    if (tab === 'stats') renderStats(box, g);
+    const name = box.querySelector('.gd-name');
+    name.onchange = async () => { await api().update(g.id, { name: name.value.trim() || g.name }); refresh(); };
+    const man = box.querySelector('.gd-manual');
+    man.onchange = async () => { await api().update(g.id, { manualHours: Math.max(0, parseFloat(man.value.replace(',', '.')) || 0) }); refresh(); };
+    box.querySelector('.gd-launch').onclick = () => api().launch(g.id);
+    box.querySelector('.gd-cover-btn').onclick = () => R.querySelector('.gm-file').click();
+    const exeBtn = box.querySelector('.gd-exe'); if (exeBtn) exeBtn.onclick = async () => { if (await api().setExe(g.id)) refresh(); };
+    const rm = box.querySelector('.gd-remove');
+    rm.onclick = async () => {
+      if (!rm.classList.contains('armed')) { rm.classList.add('armed'); rm.textContent = 'Sure?'; setTimeout(() => { rm.classList.remove('armed'); rm.textContent = 'Remove'; }, 2500); return; }
+      await api().remove(g.id); sel = null; refresh();
+    };
+  }
+
+  /* ---------- the game's stats (adapts to what the book knows about each game) ---------- */
+  const bytes = (b) => (b >= 1e12 ? (b / 1e12).toFixed(2) + ' TB' : b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b >= 1e6 ? Math.round(b / 1e6) + ' MB' : b ? Math.round(b / 1e3) + ' KB' : '—');
+  const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  function bars(vals, labels, tips, cls) {
+    const max = Math.max(...vals, 0);
+    return `<div class="gs-bars ${cls || ''}">${vals.map((v, i) => `<div class="gs-col" data-tip="${esc(tips[i])}"><i style="height:${max ? Math.max(v > 0 ? 3 : 0, v / max * 100) : 0}%"></i>${labels[i] ? `<small>${esc(labels[i])}</small>` : ''}</div>`).join('')}</div>`;
+  }
+  async function renderStats(box, g) {
+    const el = box.querySelector('.gd-stats'); if (!el) return;
+    let st = statsCache[g.id];
+    if (!st || Date.now() - st.at > 60000) {
+      if (!st) el.innerHTML = '<div class="note">Counting…</div>';
+      try { st = { ...(await (api().stats ? api().stats(g.id) : demoStats(g))), at: Date.now() }; statsCache[g.id] = st; } catch { el.innerHTML = '<div class="note">Couldn’t read the stats</div>'; return; }
+      if (!st || !st.id) { el.innerHTML = '<div class="note">No stats yet</div>'; return; }
+    }
+    if (!el.isConnected || sel !== g.id) return;
+    const ses = st.sessions || {}, any = (st.days || []).some((d) => d.h > 0);
+    const tile = (label, val, sub) => `<div class="stat"><label>${label}</label><b>${val}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+    const days = st.days || [];
+    el.innerHTML = `
+      <div class="gs-tiles">
+        ${tile('This week', hrs(st.week))}
+        ${tile('Last 30 days', hrs(st.month))}
+        ${st.steam2wk != null ? tile('Steam · 2 weeks', hrs(st.steam2wk)) : tile('Sessions', ses.count || 0)}
+        ${tile('Average session', ses.avgMin ? dur(ses.avgMin * 60000) : '—')}
+        ${tile('Longest session', ses.longest ? dur(ses.longest.min * 60000) : '—', ses.longest ? new Date(ses.longest.start).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '')}
+        ${tile('Streak', st.streak ? st.streak + (st.streak === 1 ? ' day' : ' days') : '—', st.bestStreak ? 'best ' + st.bestStreak + ' days' : '')}
+        ${tile('Rank', st.rank ? '#' + st.rank + ' of ' + st.of : '—', st.share ? st.share + '% of all your play' : '')}
+        ${tile('First seen', st.firstSession ? when(st.firstSession) : st.added ? when(st.added) : '—', st.firstSession ? 'first counted session' : 'added to the book')}
+      </div>
+      <div class="sub-h">Last 30 days</div>
+      ${any ? bars(days.map((d) => d.h), days.map((d, i) => (i % 5 === 4 || i === days.length - 1 ? new Date(d.d).getDate() + '.' : '')), days.map((d) => `${new Date(d.d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}: ${hrs(d.h)}`), 'month')
+        : `<div class="note">${g.kind === 'steam' && !g.procName ? 'Day-by-day play shows up as the book sees you play (Steam only gives totals).' : 'Day-by-day play shows up as the book sees you play.'}</div>`}
+      ${(ses.count || 0) >= 3 ? `
+      <div class="gs-two">
+        <div><div class="sub-h">By weekday</div>${bars(st.weekday, DAYS, st.weekday.map((h, i) => DAYS[i] + ': ' + hrs(h)), 'week')}</div>
+        <div><div class="sub-h">Time of day</div>${bars(st.hourOfDay, st.hourOfDay.map((_, i) => (i % 6 === 0 ? String(i).padStart(2, '0') : '')), st.hourOfDay.map((h, i) => `${String(i).padStart(2, '0')}:00–${String((i + 1) % 24).padStart(2, '0')}:00: ${hrs(h)}`), 'hours')}</div>
+      </div>` : ''}
+      <div class="sub-h">On this PC</div>
+      <div class="gd-rows">
+        ${st.disk && st.disk.folder ? `<div class="gd-row"><span>Size on disk${st.disk.partial ? ' <small>(at least)</small>' : ''}</span><b>${bytes(st.disk.bytes)}</b></div>
+        <div class="gd-row"><span class="gs-path" title="${esc(st.disk.folder)}">${esc(st.disk.folder)}</span><span class="gs-fbtns"><button class="chip gs-folder">Open folder</button>${g.kind !== 'steam' ? '<button class="chip gs-setfolder" title="Not the whole game? Choose its main folder">Change</button>' : ''}</span></div>` : `<div class="gd-row"><span>Game folder</span>${g.kind !== 'steam' ? '<button class="chip gs-setfolder">Choose folder</button>' : '<b>unknown</b>'}</div>`}
+        ${st.disk && st.disk.updated ? `<div class="gd-row"><span>Last updated by Steam</span><b>${when(st.disk.updated)}</b></div>` : ''}
+        ${st.disk && st.disk.build ? `<div class="gd-row"><span>Build</span><b>${esc(st.disk.build)}</b></div>` : ''}
+      </div>`;
+    const f = el.querySelector('.gs-folder'); if (f) f.onclick = () => api().openFolder && api().openFolder(g.id);
+    const sf = el.querySelector('.gs-setfolder'); if (sf) sf.onclick = async () => { try { if (await api().setFolder(g.id)) { delete statsCache[g.id]; refresh(); } } catch (e) { sf.textContent = String(e.message || e); } };
+    // hover: the value of each bar
+    el.querySelectorAll('.gs-bars').forEach((b) => {
+      let tip = null;
+      b.addEventListener('mousemove', (e) => {
+        const c = e.target.closest('.gs-col'); if (!c) { if (tip) tip.hidden = true; return; }
+        if (!tip) { tip = document.createElement('div'); tip.className = 'gs-tip'; b.appendChild(tip); }
+        tip.hidden = false; tip.textContent = c.dataset.tip;
+        const r = b.getBoundingClientRect(), cr = c.getBoundingClientRect();
+        tip.style.left = Math.min(r.width - 10, Math.max(10, cr.left - r.left + cr.width / 2)) + 'px';
+        b.querySelectorAll('.gs-col.hl').forEach((x) => x.classList.remove('hl')); c.classList.add('hl');
+      });
+      b.addEventListener('mouseleave', () => { if (tip) tip.hidden = true; b.querySelectorAll('.gs-col.hl').forEach((x) => x.classList.remove('hl')); });
+    });
+  }
+  // a browser preview has no app core: made-up numbers, clearly from the demo games
+  function demoStats(g) {
+    const r = (n) => Math.abs(Math.sin(n * 9.7 + g.name.length)) ;
+    const days = Array.from({ length: 30 }, (_, i) => ({ d: new Date(Date.now() - (29 - i) * 864e5).toISOString().slice(0, 10), h: r(i) > .45 ? +(r(i + 3) * 4).toFixed(1) : 0 }));
+    return { id: g.id, week: 9.5, month: 31.2, steam2wk: g.kind === 'steam' ? 6.1 : null, sessions: { count: 24, avgMin: 96, longest: { start: Date.now() - 6 * 864e5, min: 312 } },
+      streak: 3, bestStreak: 9, rank: 2, of: 5, share: 21.4, firstSession: Date.now() - 80 * 864e5, days,
+      weekday: [1, 2, 1.5, 3, 4, 9, 7].map((x) => x * r(2)), hourOfDay: Array.from({ length: 24 }, (_, i) => (i > 17 || i < 1 ? 3 * r(i) : i > 12 ? r(i) : 0)), disk: { folder: 'C:\\Games\\' + g.name, bytes: 74e9 } };
+  }
+
+  async function renderAdd(box) {
+    box.innerHTML = `
+      <section class="pane grow">
+        <div class="pane-head"><h3>Add a game</h3>${data.games.length ? '<button class="chip ga-cancel">Close</button>' : ''}</div>
+        <div class="pane-body">
+          <div class="ga-opt">
+            <div><b>A game on Steam</b><small>Hours and cover come straight from Steam on this PC.</small></div>
+          </div>
+          <input class="ga-filter" placeholder="Search your Steam games…">
+          <div class="ga-steam"><div class="note">Looking for Steam games…</div></div>
+          <div class="ga-opt other">
+            <div><b>Any other game</b><small>Epic, Battle.net, Riot, Star Citizen… Choose the folder the game is installed in — the book finds its program by itself and counts the hours while it runs.</small></div>
+            <span class="ga-btns"><button class="gold-btn ga-folder">Choose game folder</button><button class="chip ga-exe" title="Or pick the game's .exe yourself">Choose .exe</button></span>
+          </div>
+          <div class="rm-msg bad ga-msg" hidden></div>
+        </div>
+      </section>`;
+    const c = box.querySelector('.ga-cancel'); if (c) c.onclick = () => { panel = 'detail'; renderLeft(); renderRight(); };
+    const added = (id) => { if (id) { sel = id; panel = 'detail'; refresh(); } };
+    const fail = (e) => { const m = box.querySelector('.ga-msg'); m.textContent = String((e && e.message) || e); m.hidden = false; };
+    box.querySelector('.ga-exe').onclick = () => api().addExe().then(added, fail);
+    box.querySelector('.ga-folder').onclick = () => api().addFolder().then(added, fail);
+    const f = box.querySelector('.ga-filter'); f.value = steamFilter;
+    f.oninput = () => { steamFilter = f.value; renderSteam(box); };
+    if (!steamList) { try { steamList = await api().steamList(); } catch { steamList = []; } }
+    renderSteam(box);
+  }
+  function renderSteam(box) {
+    const el = box.querySelector('.ga-steam'); if (!el) return;
+    const q = steamFilter.toLowerCase();
+    const list = (steamList || []).filter((s) => !q || s.name.toLowerCase().includes(q));
+    el.innerHTML = !data.steam && !(steamList || []).length ? '<div class="note">Steam was not found on this PC.</div>'
+      : !list.length ? '<div class="note">No more Steam games to add.</div>'
+      : list.map((s) => `<div class="ga-row" data-a="${esc(s.appid)}" data-n="${esc(s.name)}"><span class="txt">${esc(s.name)}</span><span class="muted-s">${hrs(s.hours)}</span><button class="add" title="Add">+</button></div>`).join('');
+    el.onclick = async (e) => {
+      const row = e.target.closest('.ga-row'); if (!row || !e.target.classList.contains('add')) return;
+      const id = await api().addSteam(row.dataset.a, row.dataset.n);
+      steamList = steamList.filter((s) => s.appid !== row.dataset.a);
+      if (id) sel = id;
+      await refresh(true);
+    };
+  }
+
+  async function refresh(keepPanel) {
+    if (remote()) { loadRemote(); return; }
+    try { data = await api().list(); } catch { return; }
+    if (!keepPanel && panel === 'add' && data.games.length) panel = 'detail';
+    renderLeft();
+    if (panel === 'detail' || !R.querySelector('.ga-steam')) renderRight();
+    else if (keepPanel) renderSteam(R.querySelector('.gm-right'));
+  }
+
+  /* ---------- mount ---------- */
+  function mount(l, r) {
+    L = l; R = r; panel = 'detail';
+    L.querySelector('.gm-sort').onchange = (e) => { sortBy = e.target.value; save('hawkzy-gm-sort', sortBy); renderLeft(); };
+    const grid = L.querySelector('.gm-grid');
+    L.querySelector('.gm-libs').addEventListener('click', (e) => {
+      const b = e.target.closest('.chip'); if (!b) return;
+      if (b.classList.contains('gm-libadd')) { panel = 'pair'; renderLibs(); renderRight(); return; }
+      lib = b.dataset.lib; save('hawkzy-gm-lib', lib); panel = 'detail';
+      if (lib === 'local') { sel = load('hawkzy-gm-sel', null); refresh(); } else { remoteData = null; loadRemote(true); }
+    });
+    grid.addEventListener('click', (e) => {
+      if (e.target.closest('.gm-retry')) return loadRemote(true);
+      if (e.target.closest('.gm-wake')) { rapi() && rapi().wake(lib); e.target.textContent = 'Signal sent'; setTimeout(() => loadRemote(true), 30000); return; }
+      const b = e.target.closest('.gm-box'); if (!b) return;
+      if (remote()) { sel = b.dataset.id; renderLeft(); renderRight(); return; }
+      if (b.classList.contains('gm-add')) { panel = 'add'; steamList = null; }
+      else { panel = 'detail'; sel = b.dataset.id; save('hawkzy-gm-sel', sel); }
+      renderLeft(); renderRight();
+    });
+    // drag boxes to change "My order"
+    let dragId = null;
+    grid.addEventListener('dragstart', (e) => { if (remote()) return e.preventDefault(); const b = e.target.closest('.gm-box'); dragId = b && b.dataset.id; });
+    grid.addEventListener('dragover', (e) => { if (dragId) e.preventDefault(); });
+    grid.addEventListener('drop', async (e) => {
+      const b = e.target.closest('.gm-box[data-id]'); if (!dragId || !b || b.dataset.id === dragId) return;
+      e.preventDefault();
+      const ids = data.games.map((g) => g.id).filter((id) => id !== dragId);
+      ids.splice(ids.indexOf(b.dataset.id), 0, dragId);
+      data.games.sort((a, c) => ids.indexOf(a.id) - ids.indexOf(c.id));
+      dragId = null; renderLeft(); await api().reorder(ids);
+    });
+    const file = R.querySelector('.gm-file');
+    file.onchange = () => {
+      const f = file.files[0]; if (!f) return;
+      const img = new Image();
+      img.onload = async () => {
+        const w = 400, h = 600, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+        const k = Math.max(w / img.width, h / img.height);
+        cv.getContext('2d').drawImage(img, (w - img.width * k) / 2, (h - img.height * k) / 2, img.width * k, img.height * k);
+        await api().update(sel, { cover: cv.toDataURL('image/jpeg', 0.85) }); URL.revokeObjectURL(img.src); refresh();
+      };
+      img.src = URL.createObjectURL(f); file.value = '';
+    };
+    refresh();
+    clearInterval(timer);
+    timer = setInterval(() => {
+      if (!L.querySelector('.gm-grid')) return clearInterval(timer);
+      if (document.hidden) return;
+      if (document.activeElement && R.contains(document.activeElement) && /INPUT/.test(document.activeElement.tagName)) return; // don't disturb typing
+      if (panel === 'detail') refresh();
+    }, 10000);
+    loadPcs().then(() => { if (remote()) loadRemote(true); });
+  }
+
+  window.MenuSix = { left, right, mount };
+})();

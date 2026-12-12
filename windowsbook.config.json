@@ -1,0 +1,12 @@
+{
+  "_help_paypal": "Your PayPal donate link, e.g. https://www.paypal.com/paypalme/YourName, https://www.paypal.com/donate/?hosted_button_id=XXXX or https://www.paypal.com/ncp/payment/XXXX",
+  "paypal": "https://www.paypal.com/ncp/payment/JMUCB64Q46HXQ",
+  "_help_revolut": "Your Revolut link, e.g. https://revolut.me/YourName",
+  "revolut": "https://revolut.me/hawkzy",
+  "_help_crypto": "Your crypto wallet address (0x... Ethereum-style address). Shown with a Copy button.",
+  "crypto": "0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf",
+  "_help_cryptoNote": "Short line shown under the address: which wallet / network to send on.",
+  "cryptoNote": "Kraken Wallet · Ethereum (ERC-20) network",
+  "_help_updateRepo": "Where new versions are published as GitHub releases, e.g. YourName/the-windows-book. Leave empty until you publish.",
+  "updateRepo": "Hawkzie313/The-Windows-Book"
+}

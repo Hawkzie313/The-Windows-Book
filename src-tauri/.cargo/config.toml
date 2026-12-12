@@ -1,0 +1,7 @@
+[build]
+# keep the PC responsive while compiling
+jobs = 12
+
+[env]
+# the optimizer needs a bigger stack for Tauri in release builds (else rustc crashes with STATUS_STACK_BUFFER_OVERRUN)
+RUST_MIN_STACK = "268435456"

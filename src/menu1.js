@@ -1,0 +1,430 @@
+/* =========================================================
+   MENU ONE — Clock · Calendar · Events · Things to do
+   Data is saved on this PC (localStorage).
+   ========================================================= */
+(function () {
+  const ROMAN = ['XII','I','II','III','IV','V','VI','VII','VIII','IX','X','XI'];
+  const pad = (n) => String(n).padStart(2, '0');
+  const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const load = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch { return def; } };
+  const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // ---- state (kept while you flip around the book) ----
+  const today = new Date();
+  let viewY = today.getFullYear(), viewM = today.getMonth();
+  let selected = iso(today);
+  let evMode = 'day';
+  let events = load('hawkzy-events', []);
+  let todos = load('hawkzy-todos', []);
+
+  function isoWeek(d) {
+    const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    const day = t.getUTCDay() || 7;
+    t.setUTCDate(t.getUTCDate() + 4 - day);
+    const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+    return Math.ceil(((t - y0) / 864e5 + 1) / 7);
+  }
+
+  // ---------- Clock face ----------
+  function clockSVG() {
+    let ticks = '', nums = '';
+    for (let i = 0; i < 60; i++) {
+      const big = i % 5 === 0;
+      ticks += `<line x1="100" y1="${big ? 22 : 24}" x2="100" y2="${big ? 32 : 28}" stroke-width="${big ? 2 : .8}" transform="rotate(${i * 6} 100 100)"/>`;
+    }
+    for (let i = 0; i < 12; i++) {
+      const a = (i * 30 - 90) * Math.PI / 180, r = 58;
+      nums += `<text x="${100 + r * Math.cos(a)}" y="${100 + r * Math.sin(a)}">${ROMAN[i]}</text>`;
+    }
+    return `
+    <svg class="clock" viewBox="0 0 200 200">
+      <defs>
+        <radialGradient id="faceG" cx="50%" cy="45%" r="60%">
+          <stop offset="0" style="stop-color:var(--purple-hi)"/><stop offset=".6" style="stop-color:var(--plum)"/><stop offset="1" style="stop-color:var(--night)"/>
+        </radialGradient>
+      </defs>
+      <circle cx="100" cy="100" r="97" fill="url(#faceG)" stroke="url(#gold)" stroke-width="2.5"/>
+      <circle cx="100" cy="100" r="90" fill="none" stroke="url(#gold)" stroke-width=".7"/>
+      <circle cx="100" cy="100" r="40" fill="none" stroke="url(#gold)" stroke-width=".6" stroke-dasharray="1.5 3"/>
+      <g fill="url(#gold)">${[0,90,180,270].map(r => `<path d="M100 5 l4 6 l-4 6 l-4 -6z" transform="rotate(${r} 100 100)"/>`).join('')}</g>
+      <g stroke="url(#gold)" stroke-linecap="round">${ticks}</g>
+      <g class="clock-nums" style="fill:var(--orn1)">${nums}</g>
+      <g class="h-hour"><path d="M100 104 L97 100 L100 52 L103 100 Z" fill="url(#gold)"/><circle cx="100" cy="62" r="3.5" fill="none" stroke="url(#gold)" stroke-width="1.2"/></g>
+      <g class="h-min"><path d="M100 106 L98 100 L100 30 L102 100 Z" fill="url(#gold)"/></g>
+      <g class="h-sec"><line x1="100" y1="116" x2="100" y2="26" style="stroke:var(--accent)" stroke-width="1"/><circle cx="100" cy="116" r="3" style="fill:var(--accent)"/></g>
+      <circle cx="100" cy="100" r="5" fill="url(#gold)"/><circle cx="100" cy="100" r="2" fill="#140a1e"/>
+    </svg>`;
+  }
+
+  // ---------- UTC/GMT converter: pick UTC or GMT and a time, see it in your own time (top-right of the clock) ----------
+  const UC_KEY = 'twb-utc-conv';
+  const ucGet = () => { try { const v = JSON.parse(localStorage.getItem(UC_KEY) || '{}'); return { std: v.std === 'GMT' ? 'GMT' : 'UTC', t: /^\d\d:\d\d$/.test(v.t) ? v.t : '12:00' }; } catch { return { std: 'UTC', t: '12:00' }; } };
+  const ucTimes = () => { const o = []; for (let m = 0; m < 1440; m += 15) o.push(`${pad(Math.floor(m / 60))}:${pad(m % 60)}`); return o; };
+  const myZone = (() => { try { const z = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; return z.split('/').pop().replace(/_/g, ' '); } catch { return ''; } })();
+  function ucHtml() {
+    const c = ucGet();
+    return `<div class="uc" title="UTC and GMT are the same time. Shows what that time is on this PC (summer time included).">
+      <select class="uc-std">${['UTC', 'GMT'].map((x) => `<option ${x === c.std ? 'selected' : ''}>${x}</option>`).join('')}</select>
+      <select class="uc-t">${ucTimes().map((x) => `<option ${x === c.t ? 'selected' : ''}>${x}</option>`).join('')}</select>
+      <span class="uc-eq">=</span><b class="uc-out">--:--</b><small class="uc-note"></small></div>`;
+  }
+  function ucTick(d) {
+    const c = ucGet(), [h, m] = c.t.split(':').map(Number);
+    const at = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), h, m));   // that time today, UTC
+    const dd = Math.round((new Date(at.getFullYear(), at.getMonth(), at.getDate()) - new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())) / 864e5);
+    document.querySelectorAll('.uc-out').forEach((e) => { e.textContent = `${pad(at.getHours())}:${pad(at.getMinutes())}`; });
+    document.querySelectorAll('.uc-note').forEach((e) => { e.textContent = (myZone ? myZone + ' time' : 'your time') + (dd > 0 ? ' · next day' : dd < 0 ? ' · day before' : ''); });
+  }
+
+  function tickClocks() {
+    const d = new Date();
+    ucTick(d);
+    const s = d.getSeconds(), m = d.getMinutes() + s / 60, h = (d.getHours() % 12) + m / 60;
+    document.querySelectorAll('.clock').forEach((c) => {
+      c.querySelector('.h-hour').setAttribute('transform', `rotate(${h * 30} 100 100)`);
+      c.querySelector('.h-min').setAttribute('transform', `rotate(${m * 6} 100 100)`);
+      c.querySelector('.h-sec').setAttribute('transform', `rotate(${s * 6} 100 100)`);
+    });
+    document.querySelectorAll('.clock-digital').forEach((e) => e.textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(s)}`);
+    document.querySelectorAll('.clock-day').forEach((e) => e.textContent = d.toLocaleDateString('en-GB', { weekday: 'long' }));
+    document.querySelectorAll('.clock-date').forEach((e) => e.textContent = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }));
+    document.querySelectorAll('.clock-week').forEach((e) => e.textContent = `Week ${isoWeek(d)}`);
+  }
+  setInterval(() => { if (!document.hidden) tickClocks(); }, 1000);          // nothing to draw while the book is hidden
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) tickClocks(); });
+
+  // ---------- Weather (Open-Meteo through the app core; you type your town) ----------
+  const wxApi = () => window.hawkzy && window.hawkzy.weather;
+  const escH = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // WMO weather codes -> words + which drawing
+  function wxInfo(code) {
+    const c = Number(code);
+    if (c === 0) return ['Clear', 'clear'];
+    if (c === 1) return ['Mostly clear', 'partly'];
+    if (c === 2) return ['Partly cloudy', 'partly'];
+    if (c === 3) return ['Overcast', 'cloudy'];
+    if (c === 45 || c === 48) return ['Fog', 'fog'];
+    if (c >= 51 && c <= 57) return ['Drizzle', 'drizzle'];
+    if (c >= 61 && c <= 67) return [c === 66 || c === 67 ? 'Freezing rain' : c === 65 ? 'Heavy rain' : 'Rain', 'rain'];
+    if (c >= 71 && c <= 77) return [c === 75 ? 'Heavy snow' : 'Snow', 'snow'];
+    if (c >= 80 && c <= 82) return ['Rain showers', 'rain'];
+    if (c === 85 || c === 86) return ['Snow showers', 'snow'];
+    if (c >= 95) return ['Thunderstorm', 'thunder'];
+    return ['—', 'cloudy'];
+  }
+  // gold line drawings (solid colours: gradients vanish on straight lines)
+  function wxIcon(code, day = true, cls = '') {
+    const k = wxInfo(code)[1];
+    const G = 'var(--orn1)', P = 'var(--accent)';
+    const cloud = (dx = 0, dy = 0) => `<path transform="translate(${dx} ${dy})" d="M7.5 18.5h9.2a3.8 3.8 0 0 0 .4-7.6 5.6 5.6 0 0 0-10.8 1.3A3.2 3.2 0 0 0 7.5 18.5z" style="fill:rgba(var(--deep-rgb),.85);stroke:${G}"/>`;
+    const sun = (cx, cy, r) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" style="stroke:${G}"/>` +
+      [0, 45, 90, 135, 180, 225, 270, 315].map((a) => { const t = a * Math.PI / 180, r1 = r + 1.8, r2 = r + 3.6;
+        return `<line x1="${(cx + r1 * Math.cos(t)).toFixed(2)}" y1="${(cy + r1 * Math.sin(t)).toFixed(2)}" x2="${(cx + r2 * Math.cos(t)).toFixed(2)}" y2="${(cy + r2 * Math.sin(t)).toFixed(2)}" style="stroke:${G}"/>`; }).join('');
+    const moon = (cx, cy, r) => `<path d="M${cx + r * .35} ${cy - r}a${r} ${r} 0 1 0 ${r * .65} ${r * 1.55}A${r * .8} ${r * .8} 0 0 1 ${cx + r * .35} ${cy - r}z" fill="none" style="stroke:${G}"/>`;
+    const sky = (x, y, r) => (day ? sun(x, y, r) : moon(x, y, r));
+    const drops = (n, col) => Array.from({ length: n }, (_, i) => `<line x1="${9 + i * 3.2}" y1="20.5" x2="${8 + i * 3.2}" y2="23" stroke="${col}"/>`).join('');
+    const flakes = Array.from({ length: 3 }, (_, i) => `<circle cx="${9 + i * 3.4}" cy="${21.6 + (i % 2) * .9}" r=".75" style="fill:${G}"/>`).join('');
+    const body = {
+      clear: sky(12, 12, day ? 4.2 : 5.5),
+      partly: sky(8.5, 8, 3.2) + cloud(1.5, 0),
+      cloudy: cloud(-1.5, -2) + cloud(1, 0),
+      fog: cloud(0, -3) + `<line x1="4" y1="18.5" x2="20" y2="18.5" style="stroke:${G}"/><line x1="6" y1="21" x2="18" y2="21" style="stroke:${G}"/>`,
+      drizzle: cloud(0, -2.5) + drops(3, P),
+      rain: cloud(0, -2.5) + drops(4, P),
+      snow: cloud(0, -2.5) + flakes,
+      thunder: cloud(0, -2.5) + `<path d="M12.6 17.4l-2 3.2h2.6l-1.6 3" fill="none" style="stroke:${P}"/>`
+    }[k];
+    return `<svg class="wx-ic ${cls}" viewBox="0 0 24 24" fill="none" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+  }
+  let wx = null, wxEdit = false, wxFound = [], wxMsg = '', wxTimer = null;
+  const deg = (t, u) => (t == null ? '–' : Math.round(u === 'F' ? t * 9 / 5 + 32 : t) + '°');
+  const dayName = (iso, i) => (i === 0 ? 'Today' : new Date(iso + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short' }));
+  function renderWx(box) {
+    if (!box) return;
+    if (!wxApi()) { box.innerHTML = ''; return; }
+    if (!wx || wxEdit || !wx.place) {
+      const u = (wx && wx.unit) || 'C';
+      box.innerHTML = `
+        <div class="wx-edit">
+          <div class="wx-lab">${wx && wx.place ? 'Change town' : 'Weather — type your town'}</div>
+          <form class="wx-form"><input class="wx-q" placeholder="e.g. Bergen" maxlength="80" autocomplete="off"><button class="chip">Search</button></form>
+          <div class="wx-found">${wxFound.map((p, i) => `<button class="wx-pick" data-i="${i}"><b>${escH(p.name)}</b><small>${escH([p.region, p.country].filter(Boolean).join(', '))}</small></button>`).join('')}</div>
+          <div class="wx-row"><span class="wx-msg">${escH(wxMsg)}</span>
+            <span class="wx-units"><button class="chip wx-u ${u === 'C' ? 'on' : ''}" data-u="C">°C</button><button class="chip wx-u ${u === 'F' ? 'on' : ''}" data-u="F">°F</button>
+            ${wx && wx.place ? '<button class="chip wx-cancel">Cancel</button>' : ''}</span></div>
+        </div>`;
+      return;
+    }
+    const d = wx.data, u = wx.unit;
+    if (!d) { box.innerHTML = `<div class="wx-head"><span class="wx-place">${escH(wx.place.name)}</span><button class="wx-gear" title="Change town">⚙</button></div><div class="wx-msg">${escH(wx.error || 'Loading the weather…')}</div>`; return; }
+    const [txt] = wxInfo(d.now.code), today = d.days[0] || {};
+    box.innerHTML = `
+      <div class="wx-head"><span class="wx-place" title="${escH([wx.place.name, wx.place.region, wx.place.country].filter(Boolean).join(', '))}">${escH(wx.place.name)}</span>
+        <button class="wx-gear" title="Change town">⚙</button></div>
+      <div class="wx-now">
+        ${wxIcon(d.now.code, d.now.day, 'big')}
+        <div class="wx-temp">${deg(d.now.t, u)}</div>
+        <div class="wx-desc"><b>${escH(txt)}</b>
+          <span>Feels ${deg(d.now.feels, u)}</span>
+          <span>H ${deg(today.hi, u)} · L ${deg(today.lo, u)}</span>
+          <span class="wx-more">Wind ${d.now.wind == null ? '–' : Math.round(d.now.wind)} m/s${today.rain != null ? ` · Rain ${today.rain}%` : ''}</span></div>
+      </div>
+      <div class="wx-days">${d.days.slice(1, 5).map((x, i) => `<div class="wx-day" title="${escH(wxInfo(x.code)[0])}${x.rain != null ? ` · rain ${x.rain}%` : ''}">
+        <small>${dayName(x.date, i + 1)}</small>${wxIcon(x.code, true)}<span>${deg(x.hi, u)}<i>${deg(x.lo, u)}</i></span></div>`).join('')}</div>
+      ${wx.offline ? `<div class="wx-msg">Offline — showing weather from ${new Date(d.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</div>` : ''}`;
+  }
+  async function loadWx(box, force) {
+    if (!wxApi()) return renderWx(box);
+    try { wx = await wxApi().get(force); } catch { wx = wx || { place: null, unit: 'C' }; }
+    renderWx(box);
+  }
+  function mountWx(L) {
+    const box = L.querySelector('.wx'); if (!box) return;
+    box.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const q = box.querySelector('.wx-q').value.trim(); if (!q) return;
+      wxMsg = 'Searching…'; renderWx(box); box.querySelector('.wx-q').value = q;
+      const r = await wxApi().search(q).catch(() => ({ error: 'Could not search right now' }));
+      wxFound = Array.isArray(r) ? r : []; wxMsg = r.error || (wxFound.length ? 'Pick your town:' : 'No town found with that name');
+      renderWx(box); box.querySelector('.wx-q').value = q;
+    });
+    box.addEventListener('click', async (e) => {
+      const t = e.target;
+      if (t.closest('.wx-gear')) { wxEdit = true; wxFound = []; wxMsg = ''; renderWx(box); const q = box.querySelector('.wx-q'); if (q) q.focus(); return; }
+      if (t.closest('.wx-cancel')) { wxEdit = false; return renderWx(box); }
+      const u = t.closest('.wx-u');
+      if (u) { e.preventDefault(); const r = await wxApi().set(null, u.dataset.u); wx = { ...(wx || {}), ...r }; return renderWx(box); }
+      const p = t.closest('.wx-pick');
+      if (p) {
+        const r = await wxApi().set(wxFound[+p.dataset.i]);
+        wx = { ...(wx || {}), ...r, data: null }; wxEdit = false; wxFound = []; wxMsg = '';
+        renderWx(box); loadWx(box, true);
+      }
+    });
+    loadWx(box);
+    clearInterval(wxTimer);
+    wxTimer = setInterval(() => { const b = document.querySelector('.wx'); if (b && !document.hidden && !wxEdit) loadWx(b); }, 10 * 60000);   // the core asks Open-Meteo at most every 30 min
+  }
+
+  // ---------- page HTML ----------
+  const splitter = (key) => `<div class="splitter" data-key="${key}"><svg><use href="#divider"/></svg></div>`;
+
+  function left(i) {
+    return `
+    <div class="planner">
+      <div class="pl-head"><span class="chap-num">Chapter I</span><h2 class="chap-title small">Main</h2></div>
+      <div class="panes" data-split="left">
+        <section class="pane">
+          <div class="pane-head"><h3>Clock</h3>${ucHtml()}</div>
+          <div class="pane-body clock-body">
+            ${clockSVG()}
+            <div class="clock-side">
+              <div class="clock-text">
+                <div class="clock-digital">--:--:--</div>
+                <div class="clock-day"></div>
+                <div class="clock-date"></div>
+                <div class="clock-week"></div>
+              </div>
+              <div class="wx"></div>
+            </div>
+          </div>
+        </section>
+        ${splitter('left')}
+        <section class="pane">
+          <div class="pane-head">
+            <button class="ico cal-prev" title="Previous month">‹</button>
+            <h3 class="cal-title"></h3>
+            <button class="ico cal-next" title="Next month">›</button>
+            <button class="chip cal-today">Today</button>
+          </div>
+          <div class="pane-body"><div class="cal-grid"></div></div>
+        </section>
+      </div>
+    </div>`;
+  }
+
+  function right(i) {
+    return `
+    <div class="planner">
+      <div class="panes" data-split="right">
+        <section class="pane">
+          <div class="pane-head">
+            <h3>Events</h3>
+            <div class="tabs"><button class="chip ev-tab" data-m="day">Day</button><button class="chip ev-tab" data-m="up">Upcoming</button></div>
+          </div>
+          <div class="pane-sub ev-sub"></div>
+          <div class="pane-body"><ul class="list ev-list"></ul></div>
+          <form class="add-row ev-form">
+            <input class="ev-title" placeholder="New event…" required>
+            <input class="ev-date" type="date">
+            <input class="ev-time" type="time">
+            <button class="add" title="Add">+</button>
+          </form>
+        </section>
+        ${splitter('right')}
+        <section class="pane">
+          <div class="pane-head">
+            <h3>Things to do</h3>
+            <span class="todo-count"></span>
+            <button class="chip todo-clear">Clear done</button>
+          </div>
+          <div class="pane-body"><ul class="list todo-list"></ul></div>
+          <form class="add-row todo-form">
+            <input class="todo-text" placeholder="Something to do…" required>
+            <button class="add" title="Add">+</button>
+          </form>
+        </section>
+      </div>
+    </div>`;
+  }
+
+  // ---------- behaviour (runs on the real pages) ----------
+  function mount(L, R) {
+    tickClocks();
+    L.querySelector('.uc').addEventListener('change', () => {
+      const u = L.querySelector('.uc');
+      localStorage.setItem(UC_KEY, JSON.stringify({ std: u.querySelector('.uc-std').value, t: u.querySelector('.uc-t').value }));
+      ucTick(new Date());
+    });
+    mountWx(L);
+    initSplit(L.querySelector('.panes'));
+    initSplit(R.querySelector('.panes'));
+
+    // calendar
+    const grid = L.querySelector('.cal-grid'), title = L.querySelector('.cal-title');
+    function renderCal() {
+      const first = new Date(viewY, viewM, 1);
+      title.textContent = first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+      const start = new Date(viewY, viewM, 1 - ((first.getDay() + 6) % 7)); // Monday first
+      const has = new Set(events.map((e) => e.date));
+      let html = ['Mo','Tu','We','Th','Fr','Sa','Su'].map((d) => `<div class="cal-dow">${d}</div>`).join('');
+      for (let n = 0; n < 42; n++) {
+        const d = new Date(start); d.setDate(start.getDate() + n);
+        const k = iso(d);
+        const cls = ['cal-day',
+          d.getMonth() !== viewM && 'out',
+          k === iso(new Date()) && 'today',
+          k === selected && 'sel',
+          has.has(k) && 'has'].filter(Boolean).join(' ');
+        html += `<button class="${cls}" data-d="${k}">${d.getDate()}</button>`;
+      }
+      grid.innerHTML = html;
+    }
+    grid.addEventListener('click', (e) => {
+      const b = e.target.closest('.cal-day'); if (!b) return;
+      selected = b.dataset.d;
+      const d = new Date(selected);
+      viewY = d.getFullYear(); viewM = d.getMonth();
+      evMode = 'day';
+      renderCal(); renderEvents();
+    });
+    L.querySelector('.cal-prev').onclick = () => { viewM--; if (viewM < 0) { viewM = 11; viewY--; } renderCal(); };
+    L.querySelector('.cal-next').onclick = () => { viewM++; if (viewM > 11) { viewM = 0; viewY++; } renderCal(); };
+    L.querySelector('.cal-today').onclick = () => {
+      const t = new Date(); viewY = t.getFullYear(); viewM = t.getMonth(); selected = iso(t);
+      renderCal(); renderEvents();
+    };
+
+    // events
+    const evList = R.querySelector('.ev-list'), evSub = R.querySelector('.ev-sub');
+    const evDate = R.querySelector('.ev-date');
+    function renderEvents() {
+      R.querySelectorAll('.ev-tab').forEach((t) => t.classList.toggle('on', t.dataset.m === evMode));
+      evDate.value = selected;
+      const sorted = [...events].sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+      let list;
+      if (evMode === 'day') {
+        list = sorted.filter((e) => e.date === selected);
+        evSub.textContent = new Date(selected).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+      } else {
+        list = sorted.filter((e) => e.date >= iso(new Date())).slice(0, 30);
+        evSub.textContent = 'Coming up';
+      }
+      evList.innerHTML = list.length ? list.map((e) => `
+        <li data-id="${e.id}">
+          <span class="badge">${e.time || 'All day'}</span>
+          <span class="txt">${esc(e.title)}${evMode === 'up' ? `<small>${new Date(e.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</small>` : ''}</span>
+          <button class="del" title="Delete">×</button>
+        </li>`).join('')
+        : `<li class="empty">No events ${evMode === 'day' ? 'this day' : 'coming up'}</li>`;
+    }
+    R.querySelectorAll('.ev-tab').forEach((t) => t.onclick = () => { evMode = t.dataset.m; renderEvents(); });
+    evList.addEventListener('click', (e) => {
+      if (!e.target.classList.contains('del')) return;
+      const id = e.target.closest('li').dataset.id;
+      events = events.filter((x) => x.id !== id); save('hawkzy-events', events);
+      renderEvents(); renderCal();
+    });
+    R.querySelector('.ev-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const t = R.querySelector('.ev-title');
+      events.push({ id: uid(), title: t.value.trim(), date: evDate.value || selected, time: R.querySelector('.ev-time').value });
+      save('hawkzy-events', events);
+      selected = evDate.value || selected;
+      t.value = ''; R.querySelector('.ev-time').value = '';
+      renderEvents(); renderCal();
+    });
+
+    // todos
+    const tdList = R.querySelector('.todo-list');
+    function renderTodos() {
+      tdList.innerHTML = todos.length ? todos.map((t) => `
+        <li data-id="${t.id}" class="${t.done ? 'done' : ''}">
+          <button class="check" title="Done"><span>${t.done ? '✓' : ''}</span></button>
+          <span class="txt">${esc(t.text)}</span>
+          <button class="del" title="Delete">×</button>
+        </li>`).join('') : `<li class="empty">Nothing to do — enjoy</li>`;
+      const left = todos.filter((t) => !t.done).length;
+      R.querySelector('.todo-count').textContent = `${left} left`;
+    }
+    tdList.addEventListener('click', (e) => {
+      const li = e.target.closest('li[data-id]'); if (!li) return;
+      const t = todos.find((x) => x.id === li.dataset.id);
+      if (e.target.classList.contains('check')) t.done = !t.done;
+      else if (e.target.classList.contains('del')) todos = todos.filter((x) => x !== t);
+      else return;
+      save('hawkzy-todos', todos); renderTodos();
+    });
+    R.querySelector('.todo-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const inp = R.querySelector('.todo-text');
+      todos.push({ id: uid(), text: inp.value.trim(), done: false });
+      save('hawkzy-todos', todos); inp.value = ''; renderTodos();
+    });
+    R.querySelector('.todo-clear').onclick = () => { todos = todos.filter((t) => !t.done); save('hawkzy-todos', todos); renderTodos(); };
+
+    renderCal(); renderEvents(); renderTodos();
+  }
+
+  // ---------- resizable bars ----------
+  function initSplit(panes, def = 48) {
+    if (!panes) return;
+    const key = 'hawkzy-split-' + panes.dataset.split;
+    const top = panes.children[0], bar = panes.children[1];
+    const apply = (pct) => { top.style.flex = `0 0 ${pct}%`; };
+    apply(load(key, def));
+    bar.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      const box = panes.getBoundingClientRect();
+      document.body.style.cursor = 'ns-resize';
+      bar.classList.add('drag');
+      const move = (ev) => {
+        const pct = Math.max(18, Math.min(82, ((ev.clientY - box.top) / box.height) * 100));
+        apply(pct); save(key, pct);
+      };
+      const up = () => {
+        document.removeEventListener('mousemove', move);
+        document.removeEventListener('mouseup', up);
+        document.body.style.cursor = ''; bar.classList.remove('drag');
+      };
+      document.addEventListener('mousemove', move);
+      document.addEventListener('mouseup', up);
+    });
+    bar.addEventListener('dblclick', () => { apply(50); save(key, 50); });
+  }
+
+  window.MenuOne = { left, right, mount };
+  window.HawkzySplit = initSplit;
+})();

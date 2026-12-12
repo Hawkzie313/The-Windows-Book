@@ -1,0 +1,561 @@
+//! Chapter X — AI: ChatGPT, Copilot, Claude and Gemini, each on its own website in a window of the book.
+//! You use whatever your account gives you: the free version, or everything your paid plan includes once you sign in.
+//! The sites run in their own WebView2 profile (folder "ai-web"), apart from the book's own page,
+//! and they can never call the app core (no capability, and lib.rs' trusted() only lets the book's own page in).
+//! Pictures, music and videos you download from them are saved in Downloads\The Windows Book AI.
+
+use crate::util;
+use once_cell::sync::Lazy;
+use serde_json::{json, Value};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::Mutex;
+use std::time::Duration;
+use tauri::webview::{DownloadEvent, NewWindowFeatures, NewWindowResponse};
+use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri_plugin_opener::OpenerExt;
+
+const PREFIX: &str = "twb-ai-";
+static POPUPS: AtomicU32 = AtomicU32::new(0);
+/// the last few things saved from the sites (shown in the chapter until it lists the folder itself)
+static LAST: Lazy<Mutex<Option<String>>> = Lazy::new(|| Mutex::new(None));
+
+struct Service {
+    id: &'static str,
+    name: &'static str,
+    home: &'static str,
+    /// address that opens a new chat with a question already typed in ({q})
+    ask: Option<&'static str>,
+}
+const SERVICES: [Service; 4] = [
+    Service { id: "chatgpt", name: "ChatGPT", home: "https://chatgpt.com/", ask: Some("https://chatgpt.com/?q={q}") },
+    Service { id: "copilot", name: "Copilot", home: "https://copilot.microsoft.com/", ask: Some("https://copilot.microsoft.com/?q={q}") },
+    Service { id: "claude", name: "Claude", home: "https://claude.ai/new", ask: Some("https://claude.ai/new?q={q}") },
+    Service { id: "gemini", name: "Gemini", home: "https://gemini.google.com/app", ask: None },
+];
+fn service(id: &str) -> Option<&'static Service> {
+    SERVICES.iter().find(|s| s.id == id)
+}
+
+/// the sites' own profile (sign-ins, cookies) — kept apart from the book's page
+fn profile_dir() -> PathBuf {
+    // tests never touch your real sign-ins
+    if cfg!(test) { return std::env::temp_dir().join("twb-ai-web-test"); }
+    dirs::data_local_dir().unwrap_or_else(util::data_dir).join("the-windows-book").join("ai-web")
+}
+fn forget_marker() -> PathBuf {
+    util::data_file("ai-web.forget")
+}
+pub fn save_dir() -> PathBuf {
+    let d = dirs::download_dir().unwrap_or_else(util::data_dir).join("The Windows Book AI");
+    let _ = std::fs::create_dir_all(&d);
+    d
+}
+
+fn emit_main(app: &AppHandle) {
+    let _ = app.emit_to("main", "ai:changed", json!({}));
+}
+
+/// only web pages over https (or a blank page a site opens itself) — no file://, no app links
+fn nav_ok(u: &url::Url) -> bool {
+    (u.scheme() == "https" && u.username().is_empty() && u.password().is_none()) || u.as_str() == "about:blank"
+}
+
+/// a file from the sites goes to Downloads\The Windows Book AI, never over an existing file
+fn on_download(app: &AppHandle, e: DownloadEvent<'_>) -> bool {
+    match e {
+        DownloadEvent::Requested { destination, .. } => {
+            let name = destination.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+            let name = crate::videocut::clean_name(&name);
+            let name = if name.is_empty() { "download".to_string() } else { name };
+            *destination = unique(&save_dir(), &name);
+            true
+        }
+        DownloadEvent::Finished { path, success, .. } => {
+            if success {
+                if let Some(p) = path { *LAST.lock().unwrap() = Some(p.display().to_string()); }
+            }
+            emit_main(app);
+            true
+        }
+        _ => true,
+    }
+}
+fn unique(dir: &Path, name: &str) -> PathBuf {
+    let p = dir.join(name);
+    if !p.exists() { return p; }
+    let (stem, ext) = match name.rfind('.') { Some(i) if i > 0 => (&name[..i], &name[i..]), _ => (name, "") };
+    (2..1000).map(|n| dir.join(format!("{stem} ({n}){ext}"))).find(|p| !p.exists()).unwrap_or(p)
+}
+
+/// a sign-in page calls window.close() when it is done, but WebView2 leaves a window it was given open (a blank
+/// "Sign In - Google Accounts" box). So close() goes to this made-up address instead, and the app closes the window.
+const CLOSE_JS: &str = r#"(() => { const c = () => { try { location.replace('https://close.twb.invalid/'); } catch (e) {} };
+  try { Object.defineProperty(window, 'close', { value: c, configurable: true, writable: true }); } catch (e) { window.close = c; } })();"#;
+fn is_close(u: &url::Url) -> bool { u.host_str() == Some("close.twb.invalid") }
+
+/// a sign-in box (Google, Microsoft, Apple…) a site opens: a small window in the same profile
+fn popup(app: &AppHandle, url: url::Url, features: NewWindowFeatures) -> NewWindowResponse<tauri::Wry> {
+    if !nav_ok(&url) || is_close(&url) { return NewWindowResponse::Deny; }
+    let label = format!("{PREFIX}pop-{}", POPUPS.fetch_add(1, Ordering::Relaxed));
+    let (a1, a2, a3, a4) = (app.clone(), app.clone(), app.clone(), app.clone());
+    let l2 = label.clone();
+    let mut b = WebviewWindowBuilder::new(app, label, WebviewUrl::External("about:blank".parse().unwrap()))
+        .window_features(features)
+        .title("Sign in — The Windows Book")
+        .theme(Some(tauri::Theme::Dark))
+        .initialization_script(CLOSE_JS)
+        .on_navigation(move |u| {
+            if is_close(u) {
+                // finished: close this sign-in window (later, not inside WebView2's own callback)
+                let (a, l) = (a3.clone(), l2.clone());
+                tauri::async_runtime::spawn(async move {
+                    tokio::time::sleep(Duration::from_millis(150)).await;
+                    if let Some(w) = a.get_webview_window(&l) { let _ = w.destroy(); }
+                    emit_main(&a);
+                });
+                return false;
+            }
+            nav_ok(u)
+        })
+        .on_page_load(move |_, p| if matches!(p.event(), tauri::webview::PageLoadEvent::Finished) { emit_main(&a4); })
+        .on_new_window(move |u, f| popup(&a1, u, f))
+        .on_download(move |_, e| on_download(&a2, e))
+        .on_document_title_changed(|w, t| { let _ = w.set_title(&format!("{} — The Windows Book", t.chars().take(80).collect::<String>())); });
+    if let Some(icon) = app.default_window_icon() {
+        b = match b.icon(icon.clone()) { Ok(x) => x, Err(_) => return NewWindowResponse::Deny };
+    }
+    match b.build() {
+        Ok(window) => NewWindowResponse::Create { window },
+        Err(_) => NewWindowResponse::Deny,
+    }
+}
+
+fn open_window(app: &AppHandle, s: &'static Service, url: &str) -> Result<(), String> {
+    let label = format!("{PREFIX}{}", s.id);
+    let u: url::Url = url.parse().map_err(|_| "Bad address".to_string())?;
+    if let Some(w) = app.get_webview_window(&label) {
+        if url != s.home { let _ = w.navigate(u); }
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+        return Ok(());
+    }
+    let (a1, a2, a3, a4) = (app.clone(), app.clone(), app.clone(), app.clone());
+    let mut b = WebviewWindowBuilder::new(app, &label, WebviewUrl::External(u))
+        .title(format!("{} — The Windows Book", s.name))
+        .inner_size(1240.0, 860.0)
+        .min_inner_size(420.0, 400.0)
+        .center()
+        .theme(Some(tauri::Theme::Dark))
+        .background_color(tauri::window::Color(20, 14, 28, 255))
+        .data_directory(profile_dir())
+        .on_navigation(nav_ok)
+        .on_new_window(move |u, f| popup(&a1, u, f))
+        .on_download(move |_, e| on_download(&a2, e))
+        .on_page_load(move |_, p| if matches!(p.event(), tauri::webview::PageLoadEvent::Finished) { emit_main(&a4); });
+    if let Some(icon) = app.default_window_icon() { b = b.icon(icon.clone()).map_err(|e| e.to_string())?; }
+    let w = b.build().map_err(|e| e.to_string())?;
+    w.on_window_event(move |e| if let tauri::WindowEvent::Destroyed = e { emit_main(&a3); });
+    emit_main(app);
+    Ok(())
+}
+
+fn ai_windows(app: &AppHandle) -> Vec<tauri::WebviewWindow> {
+    app.webview_windows().into_iter().filter(|(l, _)| l.starts_with(PREFIX)).map(|(_, w)| w).collect()
+}
+
+/// files saved from the sites, newest first
+fn files() -> Vec<Value> {
+    let Ok(rd) = std::fs::read_dir(save_dir()) else { return vec![] };
+    let mut v: Vec<(u64, Value)> = rd.flatten().filter_map(|e| {
+        let m = e.metadata().ok()?;
+        if !m.is_file() { return None; }
+        let name = e.file_name().to_string_lossy().to_string();
+        if name.ends_with(".crdownload") || name.ends_with(".tmp") { return None; }
+        let t = m.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_millis() as u64;
+        Some((t, json!({ "name": name, "bytes": m.len(), "time": t, "kind": kind(&name), "opens": opens(&name) })))
+    }).collect();
+    v.sort_by(|a, b| b.0.cmp(&a.0));
+    v.into_iter().take(40).map(|x| x.1).collect()
+}
+fn ext(name: &str) -> String {
+    Path::new(name).extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
+}
+fn kind(name: &str) -> &'static str {
+    match ext(name).as_str() {
+        "png" | "jpg" | "jpeg" | "webp" | "gif" | "bmp" | "avif" | "svg" => "image",
+        "mp3" | "wav" | "m4a" | "ogg" | "flac" | "aac" | "opus" => "audio",
+        "mp4" | "webm" | "mov" | "mkv" => "video",
+        _ => "file",
+    }
+}
+/// only pictures, sound, video and documents open with a click; anything else (a program…) is only shown in its folder
+fn opens(name: &str) -> bool {
+    kind(name) != "file" || matches!(ext(name).as_str(), "pdf" | "txt" | "md" | "csv" | "docx" | "xlsx" | "pptx" | "json")
+}
+/// a name from the list → its path, only inside the save folder
+fn in_folder(name: &str) -> Option<PathBuf> {
+    if name.is_empty() || name.contains(['/', '\\', ':']) || name.starts_with('.') { return None; }
+    let p = save_dir().join(name);
+    p.is_file().then_some(p)
+}
+
+/* =================== commands =================== */
+/// which of the four you are signed in to, read from each site's own sign-in cookie (async: WebView2 cookie calls
+/// deadlock in a main-thread command). Needs one of the sites open; otherwise the last answer is kept.
+static SIGNED: Lazy<Mutex<Value>> = Lazy::new(|| Mutex::new(json!({})));
+/// (service, address to read cookies for, cookie names that mean "signed in")
+const SIGN_COOKIES: [(&str, &str, &[&str]); 4] = [
+    ("chatgpt", "https://chatgpt.com/", &["__Secure-next-auth.session-token", "__Secure-next-auth.session-token.0"]),
+    ("claude", "https://claude.ai/", &["sessionKey"]),
+    ("gemini", "https://gemini.google.com/", &["__Secure-1PSID", "SID"]),
+    ("copilot", "https://login.live.com/", &["__Host-MSAAUTH", "__Host-MSAAUTHP", "MSPAuth"]),
+];
+/// the sites whose cookies "Sign out" clears for each service
+fn sign_sites(id: &str) -> &'static [&'static str] {
+    match id {
+        "chatgpt" => &["https://chatgpt.com/", "https://auth.openai.com/", "https://openai.com/"],
+        "claude" => &["https://claude.ai/", "https://www.anthropic.com/"],
+        "gemini" => &["https://gemini.google.com/", "https://accounts.google.com/", "https://www.google.com/", "https://google.com/"],
+        "copilot" => &["https://copilot.microsoft.com/", "https://login.live.com/", "https://login.microsoftonline.com/", "https://www.bing.com/", "https://account.microsoft.com/"],
+        _ => &[],
+    }
+}
+fn any_site_view(app: &AppHandle) -> Option<tauri::Webview> {
+    views(app).into_iter().next().or_else(|| ai_windows(app).into_iter().next().map(|w| w.as_ref().clone()))
+}
+fn read_signed(app: &AppHandle) -> Value {
+    if !profile_dir().exists() || forget_marker().exists() { *SIGNED.lock().unwrap() = json!({}); return json!({}); }
+    let Some(v) = any_site_view(app) else { return SIGNED.lock().unwrap().clone() };
+    let mut out = serde_json::Map::new();
+    for (id, url, names) in SIGN_COOKIES {
+        let Ok(list) = v.cookies_for_url(url.parse().unwrap()) else { return SIGNED.lock().unwrap().clone() };
+        out.insert(id.into(), json!(list.iter().any(|c| names.contains(&c.name()) && !c.value().is_empty())));
+    }
+    let out = Value::Object(out);
+    *SIGNED.lock().unwrap() = out.clone();
+    out
+}
+
+#[tauri::command]
+pub async fn ai_state(app: AppHandle) -> Value {
+    let open: Vec<&str> = SERVICES.iter().filter(|s| app.get_webview_window(&format!("{PREFIX}{}", s.id)).is_some()).map(|s| s.id).collect();
+    let signed = read_signed(&app);
+    json!({
+        "open": open,
+        "files": files(),
+        "folder": save_dir().display().to_string(),
+        "signedIn": profile_dir().exists() && !forget_marker().exists(),
+        "signed": signed,
+        "last": LAST.lock().ok().and_then(|l| l.clone()),
+    })
+}
+
+/// open a service; with a question, start a new chat with it typed in (where the site allows that)
+/// async on purpose: a window built inside a plain (main-thread) command never gets its page on Windows — it stays blank
+#[tauri::command]
+pub async fn ai_open(app: AppHandle, id: String, q: Option<String>) -> Result<Value, String> {
+    let s = service(&id).ok_or("Unknown service")?;
+    let q = q.unwrap_or_default().trim().chars().take(4000).collect::<String>();
+    let (url, filled) = match (s.ask, q.is_empty()) {
+        (Some(a), false) => (a.replace("{q}", &urlencoding(&q)), true),
+        _ => (s.home.to_string(), false),
+    };
+    open_window(&app, s, &url)?;
+    Ok(json!({ "filled": filled }))
+}
+fn urlencoding(s: &str) -> String {
+    url::form_urlencoded::byte_serialize(s.as_bytes()).collect::<String>().replace('+', "%20")
+}
+
+/// the same service in your own web browser instead
+#[tauri::command]
+pub fn ai_browser(app: AppHandle, id: String) -> bool {
+    match service(&id) { Some(s) => app.opener().open_url(s.home, None::<&str>).is_ok(), None => false }
+}
+#[tauri::command]
+pub fn ai_close(app: AppHandle, id: String) {
+    if let Some(w) = app.get_webview_window(&format!("{PREFIX}{id}")) { let _ = w.destroy(); }
+}
+#[tauri::command]
+pub fn ai_file(app: AppHandle, name: String, how: String) -> bool {
+    match (in_folder(&name), how.as_str()) {
+        (Some(p), "open") if opens(&name) => app.opener().open_path(p.display().to_string(), None::<&str>).is_ok(),
+        (Some(p), _) => app.opener().reveal_item_in_dir(p).is_ok(),
+        (None, _) => app.opener().open_path(save_dir().display().to_string(), None::<&str>).is_ok(),
+    }
+}
+
+/// sign out of one: delete that site's cookies (its sign-in) and reload it. Gemini signs out of Google in the book.
+#[tauri::command]
+pub async fn ai_signout(app: AppHandle, id: String) -> Result<Value, String> {
+    let s = service(&id).ok_or("Unknown service")?;
+    let v = any_site_view(&app).ok_or("Open the AI first")?;
+    let mut n = 0;
+    for site in sign_sites(s.id) {
+        for c in v.cookies_for_url(site.parse().unwrap()).map_err(|e| e.to_string())? {
+            if v.delete_cookie(c).is_ok() { n += 1; }
+        }
+    }
+    // reload whatever shows this AI so it notices
+    if let Some(x) = app.get_webview(&format!("{VIEW}{}", s.id)) { let _ = x.navigate(s.home.parse().unwrap()); }
+    if let Some(w) = app.get_webview_window(&format!("{PREFIX}{}", s.id)) { let _ = w.navigate(s.home.parse().unwrap()); }
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let signed = read_signed(&app);
+    emit_main(&app);
+    Ok(json!({ "removed": n, "signed": signed }))
+}
+
+/// sign out of all four at once: close their windows and delete the sites' profile (sign-ins, cookies, history)
+#[tauri::command]
+pub async fn ai_forget(app: AppHandle) -> Value {
+    for w in ai_windows(&app) { let _ = w.destroy(); }
+    close_views(&app);
+    *SIGNED.lock().unwrap() = json!({});
+    let _ = std::fs::write(forget_marker(), b"1");
+    let done = tauri::async_runtime::spawn_blocking(|| {
+        // the sites' browser processes take a moment to let go of the folder
+        for _ in 0..40 {
+            if wipe() { return true; }
+            std::thread::sleep(Duration::from_millis(250));
+        }
+        false
+    }).await.unwrap_or(false);
+    emit_main(&app);
+    json!({ "done": done })
+}
+fn wipe() -> bool {
+    let d = profile_dir();
+    let ok = !d.exists() || std::fs::remove_dir_all(&d).is_ok();
+    if ok { let _ = std::fs::remove_file(forget_marker()); }
+    ok
+}
+
+
+/* =================== the AI inside the book's right page =================== */
+/// the sites shown inside the book: child views of the main window (labels twb-aiv-<id>).
+/// Careful: they live in the "main" window, so only ever use them as Webview — never as a WebviewWindow
+/// (closing that would close the book itself).
+const VIEW: &str = "twb-aiv-";
+static SHOWN: Lazy<Mutex<Option<String>>> = Lazy::new(|| Mutex::new(None));
+
+fn signin_url(id: &str) -> &'static str {
+    match id {
+        "chatgpt" => "https://chatgpt.com/auth/login",
+        "claude" => "https://claude.ai/login",
+        "gemini" => "https://accounts.google.com/AccountChooser?continue=https%3A%2F%2Fgemini.google.com%2Fapp&service=bard",
+        // Copilot signs in from its own page (the Sign in button at the top)
+        _ => "https://copilot.microsoft.com/",
+    }
+}
+fn views(app: &AppHandle) -> Vec<tauri::Webview> {
+    app.webviews().into_iter().filter(|(l, _)| l.starts_with(VIEW)).map(|(_, w)| w).collect()
+}
+pub(crate) fn rect(x: f64, y: f64, w: f64, h: f64) -> Result<(tauri::PhysicalPosition<i32>, tauri::PhysicalSize<u32>), String> {
+    if !(x.is_finite() && y.is_finite() && w.is_finite() && h.is_finite()) || w < 40.0 || h < 40.0 || w > 20000.0 || h > 20000.0 {
+        return Err("Bad size".into());
+    }
+    Ok((tauri::PhysicalPosition::new(x.round() as i32, y.round() as i32), tauri::PhysicalSize::new(w.round() as u32, h.round() as u32)))
+}
+
+/// show one AI in the book at this spot (physical pixels of the book's window); `go`: "home" / "signin" / "back" / "reload"
+#[tauri::command]
+pub async fn ai_view(app: AppHandle, id: String, x: f64, y: f64, w: f64, h: f64, go: Option<String>) -> Result<Value, String> {
+    let s = service(&id).ok_or("Unknown service")?;
+    let (pos, size) = rect(x, y, w, h)?;
+    let label = format!("{VIEW}{}", s.id);
+    // hide the others
+    for v in views(&app) { if v.label() != label { let _ = v.hide(); } }
+    let view = match app.get_webview(&label) {
+        Some(v) => {
+            let _ = v.set_position(pos);
+            let _ = v.set_size(size);
+            let _ = v.show();
+            match go.as_deref() {
+                Some("home") => { let _ = v.navigate(s.home.parse().unwrap()); }
+                Some("signin") => { let _ = v.navigate(signin_url(s.id).parse().unwrap()); }
+                Some("back") => { let _ = v.eval("history.back()"); }
+                Some("reload") => { let _ = v.reload(); }
+                _ => {}
+            }
+            v
+        }
+        None => {
+            let main = app.get_window("main").ok_or("No book window")?;
+            let start = if go.as_deref() == Some("signin") { signin_url(s.id) } else { s.home };
+            let (a1, a2, a3) = (app.clone(), app.clone(), app.clone());
+            let b = tauri::webview::WebviewBuilder::new(&label, WebviewUrl::External(start.parse().unwrap()))
+                .background_color(tauri::window::Color(20, 14, 28, 255))
+                .data_directory(profile_dir())
+                .on_navigation(nav_ok)
+                .on_new_window(move |u, f| popup(&a1, u, f))
+                .on_download(move |_, e| on_download(&a2, e))
+                .on_page_load(move |_, p| if matches!(p.event(), tauri::webview::PageLoadEvent::Finished) { emit_main(&a3); });
+            let v = main.add_child(b, pos, size).map_err(|e| e.to_string())?;
+            let _ = v.set_auto_resize(false);
+            v
+        }
+    };
+    if go.is_some() { let _ = view.set_focus(); }
+    *SHOWN.lock().unwrap() = Some(s.id.to_string());
+    Ok(json!({ "shown": s.id }))
+}
+/// move the AI that is showing (the page was resized or scrolled)
+#[tauri::command]
+pub async fn ai_view_move(app: AppHandle, x: f64, y: f64, w: f64, h: f64) -> Result<(), String> {
+    let (pos, size) = rect(x, y, w, h)?;
+    let id = SHOWN.lock().unwrap().clone().ok_or("Nothing showing")?;
+    let v = app.get_webview(&format!("{VIEW}{id}")).ok_or("Nothing showing")?;
+    let _ = v.set_position(pos);
+    let _ = v.set_size(size);
+    Ok(())
+}
+/// hide it (another chapter, a menu over the page, the book closed)
+#[tauri::command]
+pub async fn ai_view_hide(app: AppHandle) {
+    for v in views(&app) { let _ = v.hide(); }
+    *SHOWN.lock().unwrap() = None;
+}
+fn close_views(app: &AppHandle) {
+    for v in views(app) { let _ = v.close(); }
+    *SHOWN.lock().unwrap() = None;
+}
+
+/// at start: finish a "sign out of all" that could not delete everything last time
+pub fn setup() {
+    if forget_marker().exists() { wipe(); }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn files_and_links() {
+        assert!(in_folder("../x.png").is_none());
+        assert!(in_folder("a\\b.png").is_none());
+        assert!(in_folder("C:x").is_none());
+        assert!(opens("song.mp3") && opens("pic.PNG") && opens("notes.pdf"));
+        assert!(!opens("setup.exe") && !opens("run.bat") && !opens("x.lnk"));
+        assert!(nav_ok(&"https://chatgpt.com/".parse().unwrap()));
+        assert!(!nav_ok(&"http://chatgpt.com/".parse().unwrap()));
+        assert!(!nav_ok(&"file:///C:/Windows".parse().unwrap()));
+        assert!(!nav_ok(&"ms-settings:".parse().unwrap()));
+        assert_eq!(urlencoding("a b&c?"), "a%20b%26c%3F");
+        assert_eq!(unique(Path::new("Z:\\nope"), "a.png"), Path::new("Z:\\nope").join("a.png"));
+    }
+
+    /// opens the four sites for real, a pop-up and a download; prints what happened (cargo test live_ai -- --ignored --nocapture)
+    #[test]
+    #[ignore]
+    fn live_ai() {
+        let app = tauri::Builder::default()
+            .plugin(tauri_plugin_opener::init())
+            .any_thread()
+            .build(tauri::generate_context!())
+            .unwrap();
+        let h = app.handle().clone();
+        std::thread::spawn(move || {
+            for s in SERVICES.iter() { open_window(&h, s, s.home).unwrap(); std::thread::sleep(Duration::from_millis(400)); }
+            std::thread::sleep(Duration::from_secs(14));
+            let w = h.get_webview_window("twb-ai-gemini").unwrap();
+            let _ = w.eval("window.open('https://accounts.google.com/', 'login', 'width=480,height=640')");
+            let _ = w.eval("const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['hello'],{type:'text/plain'}));a.download='twb-live-test.txt';document.body.appendChild(a);a.click();");
+            std::thread::sleep(Duration::from_secs(10));
+            for (l, w) in h.webview_windows() { println!("WINDOW {l} -> {}", w.url().map(|u| u.to_string()).unwrap_or_default()); }
+            println!("FILES {}", serde_json::to_string(&files()).unwrap());
+            println!("LAST {:?}", LAST.lock().unwrap());
+            std::thread::sleep(Duration::from_secs(8));
+            h.exit(0);
+        });
+        app.run(|_, _| {});
+    }
+
+    /// a sign-in pop-up that calls window.close() really closes; the sign-in state reads (cargo test live_popup_close -- --ignored --nocapture)
+    #[test]
+    #[ignore]
+    fn live_popup_close() {
+        let app = tauri::Builder::default().plugin(tauri_plugin_opener::init()).any_thread().build(tauri::generate_context!()).unwrap();
+        let h = app.handle().clone();
+        std::thread::spawn(move || {
+            open_window(&h, service("claude").unwrap(), "https://example.com/").unwrap();
+            std::thread::sleep(Duration::from_secs(5));
+            let w = h.get_webview_window("twb-ai-claude").unwrap();
+            let _ = w.eval("window.__p = window.open('https://example.org/', 'login', 'width=480,height=640')");
+            std::thread::sleep(Duration::from_secs(5));
+            let pops = || h.webview_windows().keys().filter(|l| l.contains("pop-")).cloned().collect::<Vec<_>>();
+            println!("POPUPS OPEN {:?}", pops());
+            for (l, p) in h.webview_windows() { if l.contains("pop-") { let _ = p.eval("window.close()"); } }
+            std::thread::sleep(Duration::from_secs(2));
+            println!("POPUPS AFTER CLOSE {:?}", pops());
+            println!("STATE {}", tauri::async_runtime::block_on(ai_state(h.clone()))["signed"]);
+            h.exit(0);
+        });
+        app.run(|_, _| {});
+    }
+
+    /// the AI inside a book window: create, move, switch, hide, sign-out — the book window must survive it all
+    #[test]
+    #[ignore]
+    fn live_view() {
+        let app = tauri::Builder::default()
+            .plugin(tauri_plugin_opener::init())
+            .any_thread()
+            .build(tauri::generate_context!())
+            .unwrap();
+        let h = app.handle().clone();
+        WebviewWindowBuilder::new(&h, "main", WebviewUrl::External("about:blank".parse().unwrap())).inner_size(1200.0, 800.0).build().unwrap();
+        std::thread::spawn(move || {
+            let r = tauri::async_runtime::block_on(ai_view(h.clone(), "chatgpt".into(), 600.0, 60.0, 560.0, 700.0, None));
+            println!("VIEW chatgpt {r:?}");
+            std::thread::sleep(Duration::from_secs(8));
+            let v = h.get_webview("twb-aiv-chatgpt").unwrap();
+            println!("URL {:?} POS {:?} SIZE {:?}", v.url().map(|u| u.to_string()), v.position(), v.size());
+            tauri::async_runtime::block_on(ai_view_move(h.clone(), 500.0, 80.0, 600.0, 650.0)).unwrap();
+            std::thread::sleep(Duration::from_millis(500));
+            println!("MOVED POS {:?} SIZE {:?}", v.position(), v.size());
+            println!("SIGNIN {:?}", tauri::async_runtime::block_on(ai_view(h.clone(), "gemini".into(), 500.0, 80.0, 600.0, 650.0, Some("signin".into()))));
+            std::thread::sleep(Duration::from_secs(6));
+            println!("GEMINI URL {:?}", h.get_webview("twb-aiv-gemini").and_then(|v| v.url().ok()).map(|u| u.to_string()));
+            tauri::async_runtime::block_on(ai_view_hide(h.clone()));
+            for v in views(&h) { let _ = v.close(); }
+            std::thread::sleep(Duration::from_secs(1));
+            println!("MAIN ALIVE {} VIEWS LEFT {}", h.get_webview_window("main").is_some(), views(&h).len());
+            println!("MAIN EVAL {:?}", h.get_webview_window("main").map(|w| w.eval("1")));
+            h.exit(0);
+        });
+        app.run(|_, _| {});
+    }
+
+    /// the window buttons after the AI view went into the book window (bug in 0.5.8: they stopped working)
+    #[test]
+    #[ignore]
+    fn live_window_buttons() {
+        let app = tauri::Builder::default().any_thread().build(tauri::generate_context!()).unwrap();
+        let h = app.handle().clone();
+        WebviewWindowBuilder::new(&h, "main", WebviewUrl::External("about:blank".parse().unwrap())).inner_size(1000.0, 700.0).build().unwrap();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(2));
+            println!("BEFORE: webview window {} window {}", h.get_webview_window("main").is_some(), h.get_window("main").is_some());
+            let r = tauri::async_runtime::block_on(ai_view(h.clone(), "chatgpt".into(), 500.0, 60.0, 450.0, 600.0, None));
+            println!("VIEW {}", r.is_ok());
+            std::thread::sleep(Duration::from_secs(2));
+            println!("AFTER: webview window {} (old code used this) window {}", h.get_webview_window("main").is_some(), h.get_window("main").is_some());
+            let w = crate::shell::main_window(&h).expect("main window");
+            crate::shell::win_minimize(w.clone());
+            std::thread::sleep(Duration::from_millis(800));
+            println!("MINIMIZED {:?}", w.is_minimized());
+            crate::shell::show_book(&h);
+            std::thread::sleep(Duration::from_millis(800));
+            println!("RESTORED minimized={:?} visible={:?}", w.is_minimized(), w.is_visible());
+            crate::shell::win_maximize(w.clone());
+            std::thread::sleep(Duration::from_millis(800));
+            println!("MAXIMIZED {:?}", w.is_maximized());
+            crate::shell::win_maximize(w.clone());
+            std::thread::sleep(Duration::from_millis(800));
+            println!("UNMAXIMIZED {:?}", w.is_maximized().map(|m| !m));
+            h.exit(0);
+        });
+        app.run(|_, _| {});
+    }
+}

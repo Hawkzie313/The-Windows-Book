@@ -1,0 +1,4 @@
+$pf = @(RG 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management' 'PagingFiles' @())
+$use = @(); try { $use = @(Get-CimInstance Win32_PageFileUsage -ErrorAction Stop | ForEach-Object { @{ name = [string]$_.Name; mb = [int]$_.AllocatedBaseSize; used = [int]$_.CurrentUsage; peak = [int]$_.PeakUsage } }) } catch {}
+$d = @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | ForEach-Object { @{ d = ([string]$_.DeviceID).TrimEnd(':'); label = [string]$_.VolumeName; free = [double]$_.FreeSpace; size = [double]$_.Size } })
+@{ files = @($pf | ForEach-Object { [string]$_ }); use = $use; drives = $d; ram = [double](Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory; sys = ([string]$env:SystemDrive).TrimEnd(':') } | ConvertTo-Json -Depth 6 -Compress | Out-File -Encoding utf8 '__OUT__'

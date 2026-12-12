@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://twbimg.localhost https://www.google.com https://*.gstatic.com https://*.steamstatic.com https://steamcdn-a.akamaihd.net; font-src 'self' data:; connect-src ipc: http://ipc.localhost; media-src http://twbvideo.localhost; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'">
+<title>The Windows Book</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Reusable gold ornaments -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" style="stop-color:var(--orn1)"/>
+      <stop offset=".45" style="stop-color:var(--orn2)"/>
+      <stop offset=".7" style="stop-color:var(--orn3)"/>
+      <stop offset="1" style="stop-color:var(--orn4)"/>
+    </linearGradient>
+    <symbol id="corner" viewBox="0 0 120 120">
+      <g fill="none" stroke="url(#gold)" stroke-linecap="round">
+        <path d="M4 116 V30 Q4 4 30 4 H116" stroke-width="2.2"/>
+        <path d="M12 116 V36 Q12 12 36 12 H116" stroke-width="1"/>
+        <path d="M20 70 C20 40 40 20 70 20" stroke-width="1.6"/>
+        <path d="M70 20 c10 0 14 8 8 13 c-5 4 -11 0 -8 -5" stroke-width="1.4"/>
+        <path d="M20 70 c0 10 8 14 13 8 c4 -5 0 -11 -5 -8" stroke-width="1.4"/>
+        <path d="M30 30 c8 6 14 14 16 24" stroke-width="1.2"/>
+        <path d="M30 30 c6 8 14 14 24 16" stroke-width="1.2"/>
+        <path d="M46 54 c4 2 6 6 3 9 c-3 3 -7 0 -5 -3" stroke-width="1.1"/>
+        <path d="M54 46 c2 4 6 6 9 3 c3 -3 0 -7 -3 -5" stroke-width="1.1"/>
+        <path d="M88 12 c6 -6 14 -6 18 0" stroke-width="1"/>
+        <path d="M12 88 c-6 6 -6 14 0 18" stroke-width="1"/>
+      </g>
+      <path d="M22 22 l6 -4 l6 4 l-6 4 z M22 22 l-4 6 l4 6 l4 -6 z" fill="url(#gold)" transform="translate(2 2)"/>
+      <circle cx="96" cy="20" r="2" fill="url(#gold)"/>
+      <circle cx="20" cy="96" r="2" fill="url(#gold)"/>
+    </symbol>
+    <symbol id="divider" viewBox="0 0 300 24">
+      <g fill="none" stroke="url(#gold)" stroke-linecap="round">
+        <path d="M10 12 H118" stroke-width="1"/>
+        <path d="M182 12 H290" stroke-width="1"/>
+        <path d="M118 12 c8 -10 18 -10 22 -2 c3 6 -4 10 -8 6" stroke-width="1.4"/>
+        <path d="M182 12 c-8 -10 -18 -10 -22 -2 c-3 6 4 10 8 6" stroke-width="1.4"/>
+        <path d="M118 12 c8 10 18 10 22 2" stroke-width="1"/>
+        <path d="M182 12 c-8 10 -18 10 -22 2" stroke-width="1"/>
+      </g>
+      <path d="M150 3 l7 9 l-7 9 l-7 -9 z" fill="url(#gold)"/>
+      <circle cx="10" cy="12" r="2" fill="url(#gold)"/>
+      <circle cx="290" cy="12" r="2" fill="url(#gold)"/>
+    </symbol>
+    <symbol id="emblem" viewBox="0 0 200 200">
+      <g fill="none" stroke="url(#gold)">
+        <circle cx="100" cy="100" r="92" stroke-width="2"/>
+        <circle cx="100" cy="100" r="84" stroke-width=".8"/>
+        <circle cx="100" cy="100" r="60" stroke-width="1.2" stroke-dasharray="2 5"/>
+        <path d="M100 8 L108 30 L100 40 L92 30 Z M100 192 L108 170 L100 160 L92 170 Z M8 100 L30 92 L40 100 L30 108 Z M192 100 L170 92 L160 100 L170 108 Z" stroke-width="1.2"/>
+      </g>
+      <!-- stylised hawk -->
+      <path fill="url(#gold)" d="M100 62 c6 0 10 5 10 10 l10 -4 c18 -6 34 -2 46 8 c-16 -2 -28 2 -38 8 c10 0 20 2 28 8 c-14 0 -26 2 -34 8 l-8 26 l6 18 l-12 -8 l-8 0 l-12 8 l6 -18 l-8 -26 c-8 -6 -20 -8 -34 -8 c8 -6 18 -8 28 -8 c-10 -6 -22 -10 -38 -8 c12 -10 28 -14 46 -8 l10 4 c0 -5 4 -10 10 -10 z"/>
+      <circle cx="96" cy="70" r="1.6" fill="#140a1e"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="app" id="app">
+
+  <!-- ===== TITLE BAR ===== -->
+  <header class="titlebar">
+    <div class="tb-left">
+      <svg class="tb-logo"><use href="#emblem"/></svg>
+      <span class="tb-title">The Windows Book</span>
+    </div>
+    <svg class="tb-divider"><use href="#divider"/></svg>
+    <div class="tb-controls">
+      <button class="wc gear" id="btnSettings" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/><circle cx="12" cy="12" r="6.5"/></svg></button>
+      <span class="tb-sep"></span>
+      <button class="wc" id="btnMin" title="Minimize"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></button>
+      <button class="wc" id="btnMax" title="Maximize"><svg viewBox="0 0 12 12"><rect x="2" y="2" width="8" height="8" rx="1.5"/></svg></button>
+      <button class="wc close" id="btnClose" title="Close"><svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>
+    </div>
+  </header>
+
+  <div class="body">
+
+    <!-- ===== MENU (stays put) ===== -->
+    <nav class="sidebar" id="sidebar">
+      <svg class="corner tl"><use href="#corner"/></svg>
+      <svg class="corner bl"><use href="#corner"/></svg>
+      <div class="sb-head">
+        <svg class="sb-emblem"><use href="#emblem"/></svg>
+        <div class="sb-name"><small>The</small>Windows Book</div>
+        <svg class="sb-div"><use href="#divider"/></svg>
+      </div>
+      <ul class="menu" id="menu"></ul>
+      <div class="sb-foot">
+        <button class="close-book" id="closeBook" title="Close the book">Close book</button>
+      </div>
+      <div class="sb-resizer" id="sbResizer" title="Drag to resize"></div>
+    </nav>
+
+    <!-- ===== BOOK STAGE ===== -->
+    <main class="stage" id="stage">
+      <div class="glow"></div>
+      <div class="book-wrap">
+        <div class="book closed" id="book">
+          <!-- left page -->
+          <section class="page left" id="pageLeft">
+            <svg class="corner tl"><use href="#corner"/></svg>
+            <svg class="corner bl"><use href="#corner"/></svg>
+            <div class="page-inner" id="leftInner"></div>
+          </section>
+          <!-- right page -->
+          <section class="page right" id="pageRight">
+            <svg class="corner tr"><use href="#corner"/></svg>
+            <svg class="corner br"><use href="#corner"/></svg>
+            <div class="page-inner" id="rightInner"></div>
+          </section>
+          <div class="spine"></div>
+
+          <!-- front cover -->
+          <div class="cover" id="cover">
+            <div class="cover-front">
+              <svg class="corner tl"><use href="#corner"/></svg>
+              <svg class="corner tr"><use href="#corner"/></svg>
+              <svg class="corner bl"><use href="#corner"/></svg>
+              <svg class="corner br"><use href="#corner"/></svg>
+              <div class="cover-frame"></div>
+              <div class="cover-content">
+                <svg class="cover-emblem"><use href="#emblem"/></svg>
+                <h1><small>The</small>Windows Book</h1>
+                <svg class="cover-div"><use href="#divider"/></svg>
+                <p>Choose a chapter to open the book</p>
+              </div>
+            </div>
+            <div class="cover-back page left">
+              <svg class="corner tl"><use href="#corner"/></svg>
+              <svg class="corner bl"><use href="#corner"/></svg>
+              <div class="page-inner" id="coverBackInner"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script src="bridge.js"></script>
+<script src="appsettings.js"></script>
+<script src="fx.js"></script>
+<script src="menu1.js"></script>
+<script src="menu3.js"></script>
+<script src="settings.js"></script>
+<script src="menu4-calc.js"></script>
+<script src="menu4-tools.js"></script>
+<script src="menu4-video.js"></script>
+<script src="menu4-rec.js"></script>
+<script src="menu4.js"></script>
+<script src="menu5.js"></script>
+<script src="menu6.js"></script>
+<script src="menu7.js"></script>
+<script src="tweaks-def.js"></script>
+<script src="menu8-cleaner.js"></script>
+<script src="menu8-router.js"></script>
+<script src="menu8-startup.js"></script>
+<script src="menu8.js"></script>
+<script src="menu-remote.js"></script>
+<script src="menu-ai.js"></script>
+<script src="menu-keys.js"></script>
+<script src="menu9.js"></script>
+<script src="menu10.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

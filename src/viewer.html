@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src ipc: http://ipc.localhost; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Remote — The Windows Book</title>
+<link rel="stylesheet" href="viewer.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="screen"></canvas>
+  <div id="wait"><div class="emblem">✦</div><b id="waitT">Connecting…</b><small id="waitS"></small></div>
+</div>
+<div id="bar">
+  <span class="mark">✦</span><b id="host">—</b>
+  <span class="sep"></span>
+  <label>Screen <select id="scr"></select></label>
+  <label>Quality <select id="q">
+    <option value="auto">Auto</option>
+    <option value="best">Best (35 Mbit)</option>
+    <option value="1080">1080p (15 Mbit)</option>
+    <option value="720">720p (6 Mbit)</option>
+    <option value="low">Low (2.5 Mbit)</option>
+  </select></label>
+  <label>Frames <select id="fps"><option value="60">60</option><option value="30">30</option><option value="120">120</option></select></label>
+  <button id="snd" class="chip on" title="Sound from the other PC">♪ Sound</button>
+  <button id="lock" class="chip" title="Game mode: the mouse is caught inside the window (Esc lets go)">⌖ Game mouse</button>
+  <span class="grow"></span>
+  <span id="stat" class="stat"></span>
+  <button id="full" class="chip" title="Full screen (F11)">⛶</button>
+  <button id="bye" class="chip bye" title="Disconnect (Ctrl+Alt+Q)">Disconnect</button>
+</div>
+<div id="note" hidden></div>
+<script src="viewer.js"></script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+$plans = @(powercfg.exe /list | ForEach-Object { if ($_ -match '([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\s+\((.+)\)\s*(\*)?') { @{ guid = $Matches[1]; name = $Matches[2]; active = [bool]$Matches[3] } } })
+function Q($sub, $set) { $t = (powercfg.exe /query SCHEME_CURRENT $sub $set) -join "`n"; $m = [regex]::Matches($t, '0x([0-9a-fA-F]{8})\s*$', 'Multiline'); if ($m.Count -ge 2) { @([Convert]::ToInt64($m[$m.Count - 2].Groups[1].Value, 16), [Convert]::ToInt64($m[$m.Count - 1].Groups[1].Value, 16)) } else { @(-1, -1) } }
+$bat = Get-CimInstance Win32_Battery | Select-Object -First 1
+@{ plans = $plans; screen = (Q 'SUB_VIDEO' 'VIDEOIDLE'); sleep = (Q 'SUB_SLEEP' 'STANDBYIDLE'); disk = (Q 'SUB_DISK' 'DISKIDLE'); battery = $(if ($bat) { [int]$bat.EstimatedChargeRemaining } else { $null }) } | ConvertTo-Json -Depth 6 -Compress | Out-File -Encoding utf8 '__OUT__'
