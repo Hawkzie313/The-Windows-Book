@@ -1826,6 +1826,11 @@ input[type="text"]:focus, input[type="number"]:focus, input[type="search"]:focus
 .aps-vol { display: flex; align-items: center; gap: 10px; }
 .aps-vol input { flex: 1; accent-color: var(--gold); }
 .aps-vol output { width: 44px; font-size: 12.5px; color: var(--muted); }
+.bk-pick { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border: 1px solid rgba(var(--gold-rgb),.4); border-radius: 10px; background: rgba(var(--gold-rgb),.06); }
+.bk-pick b { font-family: var(--serif); font-weight: 400; color: var(--gold-hi); letter-spacing: .04em; }
+.bk-pick small { color: var(--muted); font-size: 12.5px; }
+.bk-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.aps-sec .tool-note + .gold-btn, .aps-sec .tool-note + .chip { margin-top: 2px; }
 
 /* Settings 0.4.6: sub-headings, mixer mute, list search, install folders */
 .ws-sub { margin: 10px 2px 2px; font-family: var(--serif); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--gold-hi); font-weight: 600; }

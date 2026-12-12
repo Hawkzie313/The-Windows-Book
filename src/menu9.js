@@ -159,6 +159,7 @@
       const ok = item.kind === 'msg' ? showMsg(item) : showUpd(item);
       const visible = L && L.querySelector('.nt-feed') && pref.tab === (item.kind === 'msg' ? 'msgs' : 'updates');
       if (ok && !visible) popup(item);
+      if (ok && window.HawkzyFx && window.HawkzyFx.chime) window.HawkzyFx.chime();
       if (visible) markSeen();
       badge(); renderAll();
     });

@@ -24,10 +24,12 @@ pub struct AppCfg {
     pub start_with_windows: bool,
     pub start_hidden: bool,
     pub tray_hint_shown: bool,
+    /// a Windows notification when a new version is out (the book always shows it inside itself)
+    pub update_toast: bool,
 }
 impl Default for AppCfg {
     fn default() -> Self {
-        Self { keep_in_tray: true, start_with_windows: false, start_hidden: true, tray_hint_shown: false }
+        Self { keep_in_tray: true, start_with_windows: false, start_hidden: true, tray_hint_shown: false, update_toast: false }
     }
 }
 
@@ -103,13 +105,14 @@ fn login_item_on() -> bool {
 
 fn app_settings_json() -> Value {
     let c = cfg();
-    json!({ "keepInTray": c.keep_in_tray, "startWithWindows": login_item_on(), "startHidden": c.start_hidden, "canAutostart": util::PACKAGED })
+    json!({ "keepInTray": c.keep_in_tray, "startWithWindows": login_item_on(), "startHidden": c.start_hidden, "updateToast": c.update_toast, "canAutostart": util::PACKAGED })
 }
 fn set_app_cfg(app: &AppHandle, p: &Value) -> Value {
     if let Ok(mut c) = SHELL.cfg.lock() {
         if let Some(b) = p.get("keepInTray").and_then(Value::as_bool) { c.keep_in_tray = b; }
         if let Some(b) = p.get("startWithWindows").and_then(Value::as_bool) { c.start_with_windows = b; }
         if let Some(b) = p.get("startHidden").and_then(Value::as_bool) { c.start_hidden = b; }
+        if let Some(b) = p.get("updateToast").and_then(Value::as_bool) { c.update_toast = b; }
     }
     save_cfg();
     apply_login_item();

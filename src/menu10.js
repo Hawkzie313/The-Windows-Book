@@ -15,6 +15,14 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.6.1', date: '2026-12-12', title: 'Backups, new themes and text size', items: [
+      '⚙ Settings › Backup: export the whole book to one file and import it again, e.g. after a new Windows',
+      'Three new themes: Gunmetal (steel & copper), Blossom (lilac & pearl pink) and Walnut (warm brown & brass)',
+      'Size is now UI Scale, and the new Text Scale makes only the text bigger or smaller (10–200 %)',
+      'Notification sound: a soft chime for new messages, patch notes and book updates, with its own on/off and volume',
+      'New versions are shown inside the book; a Windows notification only if you turn it on in ⚙ Settings › Background & startup',
+      'About: the “Update from an installer” box is gone — updates come from GitHub by themselves'
+    ] },
     { v: '0.6.0', date: '2026-12-12', title: 'First public release', items: [
       'The Windows Book is now on GitHub: github.com/Hawkzie313/The-Windows-Book',
       'New versions arrive by themselves: About shows “New” and Update now installs them',
@@ -408,7 +416,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV'];
   const api = () => (window.hawkzy && window.hawkzy.about) || {
-    info: async () => ({ version: '0.6.0', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
+    info: async () => ({ version: '0.6.1', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
     installUpdate: async () => ({ error: 'dev' }),
     security: async () => null,
     checkUpdate: async () => ({ state: 'preview' }), open: async () => {}
@@ -481,7 +489,6 @@
         <section class="pane">
           <div class="pane-head"><h3>Updates</h3><span class="muted-s ab-upd-sub"></span></div>
           <div class="pane-body">
-            <div class="ab-zip"></div>
             <div class="ab-upd"></div>
             ${CHANGELOG.map((c) => `
               <div class="ab-rel">
@@ -497,7 +504,7 @@
   function badge() {
     const li = document.querySelector('#menu li[data-chapter="About"]'); if (!li) return;
     let b = li.querySelector('.menu-badge');
-    if ((upd && upd.state === 'available') || (loc && loc.found)) { if (!b) { b = document.createElement('span'); b.className = 'menu-badge'; li.appendChild(b); } b.textContent = 'New'; }
+    if (upd && upd.state === 'available') { if (!b) { b = document.createElement('span'); b.className = 'menu-badge'; li.appendChild(b); } b.textContent = 'New'; }
     else if (b) b.remove();
   }
   function renderStatus() {
@@ -567,56 +574,25 @@
     });
   }
 
-  /* ---- update from an installer on this PC (downloaded, or built in builds\<version>\) ---- */
-  let loc = null, locBusy = false, lstate = {};
-  function renderLocal() {
-    const box = R && R.querySelector('.ab-zip'); if (!box) return;
-    const z = loc || {};
-    if (z.windows === false) { box.innerHTML = ''; return; }
-    const f = z.found, st = lstate;
-    const where = f ? (f.fromDownloads ? 'from your Downloads' : (f.folder ? `from your “${esc(f.folder)}” folder` : '')) : '';
-    box.innerHTML = `
-      <div class="ab-zip-card ${f ? 'has' : ''}">
-        <div class="ab-zip-top">
-          <span class="ab-zip-ico">⇩</span>
-          <div class="ab-zip-txt">${f
-            ? `<b>Version ${esc(f.version || '?')} is ready to install</b><small>${esc(f.name)}${f.mb ? ` · ${esc(String(f.mb))} MB` : ''}${where ? ' · ' + where : ''}</small>`
-            : `<b>Update from an installer</b><small>Save the new The Windows Book_…_x64-setup.exe and its .sig in Downloads${z.lastFolder ? ` or “${esc(z.lastFolder)}”` : ''}. It shows up here by itself. Or choose it yourself.</small>`}</div>
-        </div>
-        ${f && f.signed === false ? `<div class="ab-zip-warn">This installer has no signature inside it. It is an older one, so its signature file (${esc(f.name)}.sig) must be in the same folder.</div>` : ''}
-        <div class="ab-upbtns">
-          ${f ? `<button class="gold-btn ab-zip-go" ${locBusy || f.signed === false ? 'disabled' : ''}>Install ${esc(f.version || '')}</button>` : ''}
-          <button class="chip ab-zip-pick" ${locBusy ? 'disabled' : ''}>Choose installer…</button>
-        </div>
-        <div class="ab-zip-where"><span>Looks in: <b>${esc(z.lastFolder || 'Downloads')}</b>${z.lastFolder ? ' (and its folders) and Downloads' : ''}</span>
-          <button class="chip ab-zip-folder" ${locBusy ? 'disabled' : ''} title="The folder you save updates to">Choose folder…</button></div>
-        <div class="ab-prog ab-zip-prog ${st.error ? 'bad' : ''}" ${st.msg || st.error ? '' : 'hidden'}><i style="width:${st.error ? 100 : Math.round(((st.step || 0) / 2) * 100)}%"></i><span>${esc(st.error || st.msg || '')}</span></div>
-        <small class="ab-hint">The book checks that the installer is signed by its maker and newer than yours, installs it and opens again. If anything is wrong, nothing is installed. Your games, hours and settings are kept.</small>
-      </div>`;
-    const go = box.querySelector('.ab-zip-go'); if (go) go.onclick = () => localInstall(f.token);
-    box.querySelector('.ab-zip-pick').onclick = async () => {
-      const r = await api().localPick().catch(() => null); if (!r) return;
-      lstate = {}; loc = { ...(loc || {}), found: r, picked: true };
-      renderLocal();
-    };
-    box.querySelector('.ab-zip-folder').onclick = async () => { const r = await api().localPickFolder().catch(() => null); if (r && r.ok) { lstate = {}; scanLocal(true); } };
+  /* ---- a new version: told inside the book (Windows notification only if chosen in ⚙ Settings) ---- */
+  function tellUpdate(u) {
+    if (!u || u.state !== 'available' || !u.latest) return;
+    let told = ''; try { told = localStorage.getItem('twb-upd-told') || ''; } catch {}
+    if (told === u.latest) return;
+    try { localStorage.setItem('twb-upd-told', u.latest); } catch {}
+    const box = document.getElementById('app'); if (!box) return;
+    let wrap = box.querySelector('.hz-toasts');
+    if (!wrap) { wrap = document.createElement('div'); wrap.className = 'hz-toasts'; box.appendChild(wrap); }
+    const el = document.createElement('div');
+    el.className = 'hz-toast hi';
+    el.innerHTML = `<span class="nt-ico" style="--c:#d4a640">♛</span><div><small>The Windows Book</small><b>Version ${esc(u.latest)} is out</b><span>Open About and press Update now</span></div>`;
+    el.onclick = () => { const i = (window.HawkzyMenus || []).findIndex((m) => m.name === 'About'); if (i >= 0 && window.HawkzyGo) window.HawkzyGo(i); el.remove(); };
+    wrap.appendChild(el);
+    if (window.HawkzyFx && window.HawkzyFx.chime) window.HawkzyFx.chime();
+    setTimeout(() => el.classList.add('out'), 12000); setTimeout(() => el.remove(), 12600);
   }
-  async function localInstall(token) {
-    if (locBusy) return;
-    locBusy = true; lstate = { step: 0.5, msg: 'Starting…' }; renderLocal();
-    let r; try { r = await api().localInstall(token); } catch (e) { r = { error: String(e.message || e) }; }
-    if (r && r.error) { locBusy = false; lstate = { error: r.error }; renderLocal(); }
-  }
-  async function scanLocal(force) {
-    if (loc && loc.picked && !force) return renderLocal();              // keep an installer you chose by hand
-    try { loc = await api().localScan(); } catch { loc = null; }
-    badge();
-    if (!locBusy) renderLocal();
-  }
-  if (window.hawkzy && window.hawkzy.about && window.hawkzy.about.onLocalProgress) {
-    window.hawkzy.about.onLocalProgress((p) => { lstate = { step: p.step, msg: p.msg }; renderLocal(); });
-    window.hawkzy.about.onLocalFound(() => { if (!locBusy) scanLocal(); });
-    window.hawkzy.about.onUpdateFound((u) => { if (u && u.state === 'available') { upd = u; renderStatus(); } });
+  if (window.hawkzy && window.hawkzy.about && window.hawkzy.about.onUpdateFound) {
+    window.hawkzy.about.onUpdateFound((u) => { if (u && u.state === 'available') { upd = u; renderStatus(); tellUpdate(u); } });
   }
 
   async function check() {
@@ -691,14 +667,13 @@
     L.querySelector('.ab-data').onclick = () => api().open('data');
     renderStatus();
     if (!info) api().info().then((i) => { info = i; renderStatus(); });
-    if (api().localScan) { if (locBusy) renderLocal(); else scanLocal(); }
   }
 
   // quiet update check shortly after start, so the menu can show "New"
   setTimeout(async () => {
     try { info = await api().info(); if (info.updateRepo) { upd = await api().checkUpdate(); } } catch {}
-    if (api().localScan) { try { loc = await api().localScan(); } catch {} }
     renderStatus();
+    tellUpdate(upd);
   }, 5000);
 
   window.MenuTen = { left, right, mount };

@@ -75,16 +75,6 @@ Get-FileHash "The Windows Book_x.x.x_x64-setup.exe" -Algorithm SHA256
 
 **0.6.0** is the first public version. The book is still young, so things may change, and feedback and bug reports are very welcome in [Issues](https://github.com/Hawkzie313/The-Windows-Book/issues).
 
-## Support the book
-
-The Windows Book is free. If it helps you and you'd like to support it:
-
-- [Revolut](https://revolut.me/hawkzy)
-- [PayPal](https://www.paypal.com/ncp/payment/JMUCB64Q46HXQ)
-- Crypto: `0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf` (Kraken Wallet)
-
-Thank you ♥
-
 ---
 
 <div align="center">Made by <b>Hawkzy</b></div>

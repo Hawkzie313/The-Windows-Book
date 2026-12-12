@@ -1,20 +1,22 @@
 /* =========================================================
    THE WINDOWS BOOK — little things that make the book feel alive
    - Soft sounds (made here with Web Audio, no sound files): a paper
-     rustle when a page turns, a quiet tick on clicks. Turned on/off
-     and made louder/softer in ⚙ → Look.
+     rustle when a page turns, a quiet tick on clicks, and a soft
+     two-note chime for notifications. Each is turned on/off and made
+     louder/softer in ⚙ → Look.
    - A small gold ripple where you press a button.
    ========================================================= */
 (() => {
-  let ctx = null, noise = null, master = null;
-  const pref = { on: true, vol: 0.5 };
+  let ctx = null, noise = null, master = null, bell = null;
+  const pref = { on: true, vol: 0.5, nOn: true, nVol: 0.6 };
 
-  function audio() {
-    if (!pref.on || pref.vol <= 0) return null;
+  function audio(forBell) {
+    if (forBell ? (!pref.nOn || pref.nVol <= 0) : (!pref.on || pref.vol <= 0)) return null;
     try {
       if (!ctx) {
         ctx = new (window.AudioContext || window.webkitAudioContext)();
         master = ctx.createGain(); master.connect(ctx.destination);
+        bell = ctx.createGain(); bell.connect(ctx.destination);
         // one second of soft "pink-ish" noise for the paper sounds
         noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
         const d = noise.getChannelData(0); let b = 0;
@@ -22,6 +24,7 @@
       }
       if (ctx.state === 'suspended') ctx.resume();
       master.gain.value = pref.vol * 0.9;
+      bell.gain.value = pref.nVol;
       return ctx;
     } catch { return null; }
   }
@@ -68,6 +71,19 @@
     o.connect(lp).connect(g).connect(master); o.start(t); o.stop(t + 0.09);
   }
 
+  // notifications: two soft bell notes going up (a fifth), each with a quiet overtone
+  function chime() {
+    const c = audio(true); if (!c) return;
+    const t = c.currentTime;
+    [[784, 0], [1175, 0.13]].forEach(([f, at]) => {
+      [[f, 0.16], [f * 2.01, 0.035]].forEach(([fr, peak]) => {
+        const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = fr;
+        const g = c.createGain(); env(g, t + at, peak, 0.008, 0.9);
+        o.connect(g).connect(bell); o.start(t + at); o.stop(t + at + 1);
+      });
+    });
+  }
+
   /* ---------- where clicks happen ---------- */
   const TARGET = 'button, .menu li, label.sw, .chip, a[href], select, summary, [role="button"], [role="tab"], .ck, .aps-theme, .aps-font';
   document.addEventListener('pointerdown', (e) => {
@@ -99,8 +115,11 @@
   function set(p) {
     if (typeof p.on === 'boolean') pref.on = p.on;
     if (typeof p.vol === 'number') pref.vol = Math.max(0, Math.min(1, p.vol));
+    if (typeof p.nOn === 'boolean') pref.nOn = p.nOn;
+    if (typeof p.nVol === 'number') pref.nVol = Math.max(0, Math.min(1, p.nVol));
     if (master) master.gain.value = pref.vol * 0.9;
+    if (bell) bell.gain.value = pref.nVol;
   }
-  window.HawkzyFx = Object.freeze({ page, land, click, set, test: () => { click(); setTimeout(() => page(700), 180); } });
-  try { const L = window.HawkzyApp && window.HawkzyApp.look(); if (L) set({ on: L.sound !== false, vol: L.vol ?? 0.5 }); } catch {}
+  window.HawkzyFx = Object.freeze({ page, land, click, chime, set, test: () => { click(); setTimeout(() => page(700), 180); } });
+  try { const L = window.HawkzyApp && window.HawkzyApp.look(); if (L) set({ on: L.sound !== false, vol: L.vol ?? 0.5, nOn: L.nsound !== false, nVol: L.nvol ?? 0.6 }); } catch {}
 })();

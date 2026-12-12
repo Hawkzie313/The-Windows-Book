@@ -417,26 +417,14 @@ pub fn start_background(app: &AppHandle) {
         tokio::time::sleep(Duration::from_secs(60)).await;
         let mut n: u32 = 0;
         loop {
-            // an installer waiting on this PC (every 30 min)
-            if let Some(f) = scan(&app) {
-                let v = f["version"].as_str().unwrap_or("").to_string();
-                if prefs().get("notified").and_then(Value::as_str) != Some(v.as_str()) {
-                    let where_ = if f["fromDownloads"].as_bool() == Some(true) {
-                        "your Downloads".to_string()
-                    } else {
-                        format!("your “{}” folder", f["folder"].as_str().unwrap_or(""))
-                    };
-                    shell::notify(&app, &format!("The Windows Book {v} is ready"), &format!("Found in {where_}. Open About and press Install."));
-                    set_pref("notified", json!(v));
-                }
-                let _ = app.emit("upd:found", f);
-            }
             // GitHub (installed app only, every 6 h)
             if util::PACKAGED && n % 12 == 0 && !about::read_config(&app).update_repo.is_empty() {
                 let r = check_github(&app).await;
                 if r["state"] == "available" {
                     let v = r["latest"].as_str().unwrap_or("").to_string();
-                    if prefs().get("notifiedOnline").and_then(Value::as_str) != Some(v.as_str()) {
+                    // the book always shows it inside itself; a Windows notification only if chosen in ⚙ Settings
+                    let toast = shell::SHELL.cfg.lock().map(|c| c.update_toast).unwrap_or(false);
+                    if toast && prefs().get("notifiedOnline").and_then(Value::as_str) != Some(v.as_str()) {
                         shell::notify(&app, &format!("The Windows Book {v} is out"), "Open About and press Update now — it installs by itself.");
                         set_pref("notifiedOnline", json!(v));
                     }

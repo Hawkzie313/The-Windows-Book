@@ -24,6 +24,9 @@
     sapphire: { name: 'Sapphire', note: 'Midnight blue & silver', ...SILVER, black: '#04060c', night: '#080d1a', plum: '#0f1830', purple: '#1a2d5c', violet: '#2f56a8', purpleHi: '#213a72', glow1: '#13234a', glow2: '#0b1630', text: '#e3e8f0', muted: '#98a6bf', accent: '#7fb2ff' },
     obsidian: { name: 'Obsidian', note: 'Black & silver', ...SILVER, black: '#050505', night: '#0d0d0f', plum: '#17171b', purple: '#2a2a31', violet: '#4c4c58', purpleHi: '#34343c', glow1: '#1e1e24', glow2: '#141418', text: '#e8e8ea', muted: '#9d9da6', accent: '#a9b4c8' },
     rose:     { name: 'Rose',     note: 'Plum & rose gold', gold: '#e0a88c', goldHi: '#f8dccb', goldLo: '#9a6450', orn: ['#f8dccb', '#e0a88c', '#a86a55', '#f0c2ac'], black: '#0a0507', night: '#170a10', plum: '#2a1220', purple: '#522540', violet: '#8e406b', purpleHi: '#6a2f52', glow1: '#3a1830', glow2: '#241020', text: '#f0e2dc', muted: '#c0a0b2', accent: '#f09cc4' },
+    gunmetal: { name: 'Gunmetal', note: 'Steel grey & copper', gold: '#c98a52', goldHi: '#f0c8a0', goldLo: '#7d4c26', orn: ['#f0c8a0', '#c98a52', '#85532c', '#e2ac7c'], black: '#050607', night: '#0b0e11', plum: '#151a1f', purple: '#262e37', violet: '#4a5a6b', purpleHi: '#323d49', glow1: '#1a2129', glow2: '#11161b', text: '#e3e6e9', muted: '#9ba5af', accent: '#e8955a' },
+    blossom:  { name: 'Blossom',  note: 'Lilac & pearl pink', gold: '#f0b4cf', goldHi: '#fde3ef', goldLo: '#a86f8a', orn: ['#fde3ef', '#f0b4cf', '#b07890', '#f7cde0'], black: '#0b060b', night: '#170c18', plum: '#271529', purple: '#4a2a52', violet: '#9560a6', purpleHi: '#683d75', glow1: '#381d40', glow2: '#231226', text: '#f5e8f1', muted: '#c9a9c6', accent: '#ff9fd0' },
+    walnut:   { name: 'Walnut',   note: 'Warm brown & brass', ...GOLD, black: '#080604', night: '#120e0a', plum: '#1f1912', purple: '#3b2f22', violet: '#6e5b42', purpleHi: '#4b3e2e', glow1: '#2a2219', glow2: '#1a150f', text: '#ede5d7', muted: '#b2a48f', accent: '#dcb879' },
     ocean:    { name: 'Ocean',    note: 'Deep teal & sand', gold: '#e0c08a', goldHi: '#f6e6c2', goldLo: '#9a7c48', orn: ['#f6e6c2', '#e0c08a', '#9a7c48', '#ecd4a6'], black: '#030809', night: '#071316', plum: '#0c2226', purple: '#12434a', violet: '#1d7c86', purpleHi: '#175a62', glow1: '#0e3338', glow2: '#092226', text: '#e8e2d4', muted: '#9fbcbf', accent: '#6fd4dc' }
   };
   const FONTS = {
@@ -44,7 +47,25 @@
   };
   if (!hasFont('Choco cooky') && !hasFont('ChocoCooky')) FONTS.choco.note = 'Rounded & playful — Choco Cooky isn’t installed on this PC, so this uses Segoe Print';
   const sizeOf = (v) => Math.min(200, Math.max(10, Math.round(+v / 5) * 5 || 100));   // Size: 10–200 %
-  const DEF_LOOK = { theme: 'royal', mode: 'dark', font: 'classic', size: 100, motion: true, sound: true, vol: 0.5 };
+  const DEF_LOOK = { theme: 'royal', mode: 'dark', font: 'classic', size: 100, text: 100, motion: true, sound: true, vol: 0.5, nsound: true, nvol: 0.6 };
+
+  /* ---------- Text Scale: every font size in the style sheets is multiplied by --ts ----------
+     Done once: each rule's font-size (px, clamp(), calc() with px) becomes calc(<size> * var(--ts, 1)).
+     Sizes in em / % follow their parent by themselves, so they are left alone. */
+  let textReady = false;
+  function prepText() {
+    if (textReady) return; textReady = true;
+    const walk = (rules) => {
+      for (const r of rules || []) {
+        if (r.cssRules && !(r instanceof CSSStyleRule)) { walk(r.cssRules); continue; }
+        if (!r.style) continue;
+        const fs = r.style.getPropertyValue('font-size');
+        if (fs && /px/.test(fs) && !/--ts/.test(fs)) r.style.setProperty('font-size', `calc(${fs} * var(--ts, 1))`, r.style.getPropertyPriority('font-size'));
+        if (r.cssRules && r.cssRules.length) walk(r.cssRules);
+      }
+    };
+    for (const sh of document.styleSheets) { try { walk(sh.cssRules); } catch {} }
+  }
 
   /* ---------- colour maths for light mode ---------- */
   const hex = (h) => { h = h.replace('#', ''); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); };
@@ -94,7 +115,9 @@
     r.style.zoom = k !== 1 ? String(k) : '';
     r.style.width = k !== 1 ? `calc(100vw / ${k})` : '';
     r.style.height = k !== 1 ? `calc(100vh / ${k})` : '';
-    if (window.HawkzyFx) window.HawkzyFx.set({ on: look.sound !== false, vol: +look.vol });
+    const ts = sizeOf(look.text) / 100;
+    if (ts !== 1 || textReady) { prepText(); r.style.setProperty('--ts', String(ts)); }
+    if (window.HawkzyFx) window.HawkzyFx.set({ on: look.sound !== false, vol: +look.vol, nOn: look.nsound !== false, nVol: +look.nvol });
   }
 
   /* ---------- profiles ---------- */
@@ -112,7 +135,7 @@
     if (!s.profiles.some((p) => p.id === s.active)) s.active = s.profiles[0].id;
     return s;
   })();
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { msg('Could not save — the picture may be too big', true); } pushTray(); };
+  const save = () => { if (window.__twbRestoring) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { msg('Could not save — the picture may be too big', true); } pushTray(); };
   // the tray icon lists the profiles too (right-click → Profiles ▸)
   let traySent = '';
   function pushTray() {
@@ -255,12 +278,20 @@
         <div class="aps-fonts">${Object.entries(FONTS).map(([k, f]) => `
           <button class="aps-font ${L.font === k ? 'on' : ''}" data-font="${k}"><b style="font-family:${esc(f.serif)}">The Windows Book</b><span style="font-family:${esc(f.body)}">${esc(f.name)} · ${esc(f.note)}</span></button>`).join('')}</div></div>
       <div class="aps-sec aps-two">
-        <div><h4>Size</h4><div class="aps-vol"><input type="range" class="aps-sizer" min="10" max="200" step="5" value="${sizeOf(L.size)}" title="Ctrl + 0 puts it back to 100 %"><output>${sizeOf(L.size)} %</output><button class="chip aps-size100" ${sizeOf(L.size) === 100 ? 'disabled' : ''}>100 %</button></div></div>
+        <div><h4>UI Scale</h4><div class="aps-vol"><input type="range" class="aps-sizer" min="10" max="200" step="5" value="${sizeOf(L.size)}" title="The whole book: pages, buttons and text. Ctrl + 0 puts it back to 100 %"><output>${sizeOf(L.size)} %</output><button class="chip aps-size100" ${sizeOf(L.size) === 100 ? 'disabled' : ''}>100 %</button></div></div>
+        <div><h4>Text Scale</h4><div class="aps-vol"><input type="range" class="aps-texter" min="10" max="200" step="5" value="${sizeOf(L.text)}" title="Only the text, everything else stays the same size"><output>${sizeOf(L.text)} %</output><button class="chip aps-text100" ${sizeOf(L.text) === 100 ? 'disabled' : ''}>100 %</button></div></div>
+      </div>
+      <div class="aps-sec aps-two">
         <div><h4>Animations</h4><label class="tg-row aps-tg"><span>Page turns, glows and button effects</span>${sw('aps-motion', L.motion)}</label></div>
+        <div></div>
       </div>
       <div class="aps-sec aps-two">
         <div><h4>Sounds</h4><label class="tg-row aps-tg"><span>Soft page and click sounds</span>${sw('aps-sound', L.sound !== false)}</label></div>
         <div><h4>Volume</h4><div class="aps-vol"><input type="range" class="aps-volr" min="0" max="100" step="5" value="${Math.round((L.vol ?? .5) * 100)}" ${L.sound === false ? 'disabled' : ''}><output>${Math.round((L.vol ?? .5) * 100)} %</output><button class="chip aps-test" ${L.sound === false ? 'disabled' : ''}>Test</button></div></div>
+      </div>
+      <div class="aps-sec aps-two">
+        <div><h4>Notification sound</h4><label class="tg-row aps-tg"><span>A soft chime for new messages, patch notes and book updates</span>${sw('aps-nsound', L.nsound !== false)}</label></div>
+        <div><h4>Volume</h4><div class="aps-vol"><input type="range" class="aps-nvolr" min="0" max="100" step="5" value="${Math.round((L.nvol ?? .6) * 100)}" ${L.nsound === false ? 'disabled' : ''}><output>${Math.round((L.nvol ?? .6) * 100)} %</output><button class="chip aps-ntest" ${L.nsound === false ? 'disabled' : ''}>Test</button></div></div>
       </div>
       <p class="tool-note">The look belongs to the profile you are using, “${esc(active().name)}”.</p>`;
   }
@@ -271,9 +302,65 @@
       <div class="aps-sec">
         <label class="tg-row"><span><b>Keep running in the background</b><small>Closing the book only hides it to the small icon by the clock, so game hours keep being counted. Right-click the icon → Quit to really close it. Turn off to close the book completely with ✕.</small></span>${sw('st-tray', st.keepInTray)}</label>
         <label class="tg-row"><span><b>Start with Windows</b><small>${st.canAutostart ? 'Opens the book when you sign in to Windows, so hours are counted from the start.' : 'Works in the installed app (from the Setup .exe).'}</small></span>${sw('st-auto', st.startWithWindows, !st.canAutostart)}</label>
+        <label class="tg-row"><span><b>Windows notification for new versions</b><small>The book always tells you inside itself (About gets “New” and a small note pops up). Turn this on to also get a notification from Windows when the book is hidden.</small></span>${sw('st-updtoast', !!st.updateToast)}</label>
         <label class="tg-row"><span><b>Start quietly in the tray</b><small>When it starts with Windows, don't open the window, just the tray icon.</small></span>${sw('st-hidden', st.startHidden, !st.canAutostart || !st.startWithWindows || !st.keepInTray)}</label>
       </div>
       <p class="tool-note">The book looks for the game's own programs every 30 seconds; the exact start and end times come from Windows, so no minutes are lost. These switches are for the whole PC, not per profile.</p>`;
+  }
+
+  /* ---------- Backup: the whole book in one file (export / import) ---------- */
+  let picked = null, bkBusy = false;
+  const BK_SKIP = /^(__|twb-app-open$|twb-app-ask$)/;   // one-off notes and test helpers are not part of a backup
+  function backupHtml() {
+    const own = !!(hz().backup);
+    const p = picked;
+    return `
+      <div class="aps-sec"><h4>Save a backup</h4>
+        <p class="tool-note">One file with everything in the book: profiles and their look, games and hours played, the planner, notes,
+          notifications, tools and page settings. Keep it somewhere safe (a USB stick or cloud folder), for example before you reinstall Windows.</p>
+        <button class="gold-btn bk-export" ${!own || bkBusy ? 'disabled' : ''}>Export backup…</button></div>
+      <div class="aps-sec"><h4>Restore from a backup</h4>
+        <p class="tool-note">Puts the book back exactly as it was when the backup was made. Everything in the book now is replaced, then the book starts again.</p>
+        ${p ? `<div class="bk-pick"><b>Backup from ${esc(new Date(p.created).toLocaleString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}</b>
+            <small>Made with version ${esc(p.version)}${p.pc ? ' on ' + esc(p.pc) : ''} · ${p.files} files · ${p.keys} saved choices</small>
+            <div class="bk-btns"><button class="gold-btn bk-restore" ${bkBusy ? 'disabled' : ''}>Restore and restart</button><button class="chip bk-cancel">Cancel</button></div></div>`
+          : `<button class="chip bk-import" ${!own || bkBusy ? 'disabled' : ''}>Choose backup file…</button>`}
+        <p class="tool-note">Saved passwords and AI keys are locked to your Windows account, so after a new Windows you type them in once more.</p></div>
+      ${own ? '' : '<p class="tool-note">Backups work in the Windows app.</p>'}`;
+  }
+  async function backupExport() {
+    const b = hz().backup; if (!b || bkBusy) return;
+    captureKeys(active()); save();
+    const storage = {};
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && !BK_SKIP.test(k)) storage[k] = localStorage.getItem(k); }
+    bkBusy = true; paint(); msg('Saving the backup…');
+    try {
+      const r = await b.export(storage);
+      if (r && r.ok) msg(`Backup saved: ${r.path} (${(r.bytes / 1048576).toFixed(1)} MB)`);
+      else msg('');
+    } catch (e) { msg(errText(e), true); }
+    bkBusy = false; paint();
+  }
+  async function backupPick() {
+    const b = hz().backup; if (!b || bkBusy) return;
+    try { const r = await b.pick(); if (r && !r.cancelled) { picked = r; msg('Check the date, then press Restore and restart'); } }
+    catch (e) { picked = null; msg(errText(e), true); }
+    paint();
+  }
+  async function backupRestore() {
+    const b = hz().backup; if (!b || !picked || bkBusy) return;
+    bkBusy = true; paint(); msg('Restoring…');
+    try {
+      const r = await b.restore();
+      const keep = {};
+      for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && BK_SKIP.test(k)) keep[k] = localStorage.getItem(k); }
+      localStorage.clear();
+      Object.entries(keep).forEach(([k, v]) => writeLS(k, v));
+      Object.entries((r && r.storage) || {}).forEach(([k, v]) => { if (typeof v === 'string' && !BK_SKIP.test(k)) writeLS(k, v); });
+      window.__twbRestoring = true;   // nothing may save over the restored choices before the restart
+      msg('Restored — starting the book again…');
+      setTimeout(() => b.restart(), 400);
+    } catch (e) { bkBusy = false; picked = null; msg(errText(e), true); paint(); }
   }
 
   const when = (t) => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -357,7 +444,7 @@
     if (!root) return;
     const L = active().look;
     root.querySelectorAll('.aps-nav button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
-    root.querySelector('.aps-body').innerHTML = tab === 'look' ? lookHtml(L) : tab === 'start' ? startHtml() : profilesHtml();
+    root.querySelector('.aps-body').innerHTML = tab === 'look' ? lookHtml(L) : tab === 'start' ? startHtml() : tab === 'backup' ? backupHtml() : profilesHtml();
     root.querySelector('.aps-who').innerHTML = `${avatar(active(), 34)}<span>${esc(active().name)}</span>`;
     msg(note.text, note.bad);
   }
@@ -372,6 +459,12 @@
     const md = t.closest('[data-mode]'); if (md) return setLook('mode', md.dataset.mode);
     const fo = t.closest('[data-font]'); if (fo) return setLook('font', fo.dataset.font);
     if (t.closest('.aps-size100')) return setLook('size', 100);
+    if (t.closest('.aps-text100')) return setLook('text', 100);
+    if (t.closest('.aps-ntest')) return window.HawkzyFx && window.HawkzyFx.chime();
+    if (t.closest('.bk-export')) return backupExport();
+    if (t.closest('.bk-import')) return backupPick();
+    if (t.closest('.bk-restore')) return backupRestore();
+    if (t.closest('.bk-cancel')) { picked = null; return paint(); }
     const swb = t.closest('[data-switch]'); if (swb) return switchTo(swb.dataset.switch);
     if (t.closest('.pf-add')) {
       if (S.profiles.length >= MAX_PROFILES) return;
@@ -406,12 +499,15 @@
     if (t.classList.contains('aps-motion')) return setLook('motion', t.checked);
     if (t.classList.contains('aps-sound')) return setLook('sound', t.checked);
     if (t.classList.contains('aps-sizer')) return setLook('size', sizeOf(t.value));
+    if (t.classList.contains('aps-texter')) return setLook('text', sizeOf(t.value));
+    if (t.classList.contains('aps-nsound')) return setLook('nsound', t.checked);
+    if (t.classList.contains('aps-nvolr')) { setLook('nvol', +t.value / 100); return window.HawkzyFx && window.HawkzyFx.chime(); }
     if (t.classList.contains('aps-volr')) { setLook('vol', +t.value / 100); return window.HawkzyFx && window.HawkzyFx.page(700); }
     if (t.classList.contains('pf-k-ntf')) { p.keep.ntf = t.checked; if (t.checked) captureKeys(p); save(); return paint(); }
     if (t.classList.contains('pf-k-page')) { p.keep.set = p.keep.adv = t.checked; if (t.checked) captureKeys(p); save(); return paint(); }
     if (t.classList.contains('pf-o-apply')) { p.opts.applyOnSwitch = t.checked; save(); return paint(); }
     if (t.classList.contains('pf-tray')) { p.opts.tray = t.value; save(); return msg(t.value ? `Double-clicking the tray icon now opens ${t.selectedOptions[0].textContent}` : 'Double-clicking the tray icon just opens the book'); }
-    const map = { 'st-tray': 'keepInTray', 'st-auto': 'startWithWindows', 'st-hidden': 'startHidden' };
+    const map = { 'st-tray': 'keepInTray', 'st-auto': 'startWithWindows', 'st-hidden': 'startHidden', 'st-updtoast': 'updateToast' };
     const k = Object.keys(map).find((c) => t.classList.contains(c));
     if (k) {
       const a = hz().app;
@@ -420,7 +516,7 @@
     }
   }
   function onInput(e) {
-    if (e.target.classList.contains('aps-volr') || e.target.classList.contains('aps-sizer')) { e.target.nextElementSibling.textContent = e.target.value + ' %'; return; }
+    if (['aps-volr', 'aps-sizer', 'aps-texter', 'aps-nvolr'].some((c) => e.target.classList.contains(c))) { e.target.nextElementSibling.textContent = e.target.value + ' %'; return; }
     if (!e.target.classList.contains('pf-in')) return;
     const p = active(); p.name = e.target.value.trim().slice(0, 24) || 'Profile'; save();
     const c = root.querySelector(`.pf-card[data-id="${p.id}"] .pf-name b`); if (c) c.textContent = p.name;
@@ -442,7 +538,7 @@
           <div class="aps-head"><div><span class="chap-num">The Windows Book</span><h2 class="chap-title small">Settings</h2></div>
             <div class="aps-who"></div><button class="wc aps-close" title="Close (Esc)"><svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button></div>
           <div class="aps-main">
-            <nav class="aps-nav"><button data-tab="look"><span>✦</span> Look</button><button data-tab="start"><span>⏻</span> Background & startup</button><button data-tab="profiles"><span>☺</span> Profiles</button></nav>
+            <nav class="aps-nav"><button data-tab="look"><span>✦</span> Look</button><button data-tab="start"><span>⏻</span> Background & startup</button><button data-tab="profiles"><span>☺</span> Profiles</button><button data-tab="backup"><span>⇅</span> Backup</button></nav>
             <div class="aps-page"><div class="aps-body"></div><div class="aps-msg"></div></div>
           </div>
         </div>`;

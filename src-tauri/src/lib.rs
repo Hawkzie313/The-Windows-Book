@@ -13,6 +13,7 @@
    ========================================================= */
 
 mod about;
+mod backup;
 mod ai;
 mod keybinds;
 mod gamekeys;
@@ -47,6 +48,7 @@ use tauri::ipc::{Invoke, InvokeBody};
 use tauri::{RunEvent, Wry};
 
 const MAX_ARG: usize = 3 * 1024 * 1024; // 3 MB (a cover picture fits)
+const MAX_BACKUP_ARG: usize = 24 * 1024 * 1024; // Settings › Backup sends all the page's saved choices at once
 static RATE: Lazy<Mutex<HashMap<String, VecDeque<Instant>>>> = Lazy::new(|| Mutex::new(HashMap::new()));
 
 /// >120 calls in 10 s on one command (mouse/keyboard/controller from the remote viewer: 4000)
@@ -81,7 +83,7 @@ fn trusted(invoke: &Invoke<Wry>) -> bool {
         InvokeBody::Json(v) => serde_json::to_string(v).map(|s| s.len()).unwrap_or(usize::MAX),
         InvokeBody::Raw(b) => b.len(),
     };
-    own_page && size <= MAX_ARG && !too_fast(invoke.message.command())
+    own_page && size <= if cmd == "backup_export" { MAX_BACKUP_ARG } else { MAX_ARG } && !too_fast(invoke.message.command())
 }
 
 /// twbimg://steam/<appid> → that game's cover from Steam's own library cache (nothing else)
@@ -116,6 +118,8 @@ fn check_debug_flags() {
 
 pub fn run() {
     check_debug_flags();
+    // a backup chosen in Settings › Backup goes into place before anything is read
+    backup::apply_pending();
 
     let handler: fn(Invoke<Wry>) -> bool = tauri::generate_handler![
         shell::app_ready,
@@ -276,6 +280,10 @@ pub fn run() {
         update::upd_pick_folder,
         update::upd_install,
         update::app_install_update,
+        backup::backup_export,
+        backup::backup_pick,
+        backup::backup_restore,
+        backup::backup_restart,
     ];
 
     let app = tauri::Builder::default()

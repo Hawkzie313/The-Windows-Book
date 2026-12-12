@@ -118,6 +118,13 @@
       onTrayManage:  on('tray:profiles'),
       onTrayDouble:  on('tray:dbl')
     },
+    // ⚙ Settings › Backup: the whole book in one file
+    backup: {
+      export:  (storage) => call('backup_export', { storage }),
+      pick:    () => call('backup_pick'),
+      restore: () => call('backup_restore'),
+      restart: () => fire('backup_restart')
+    },
     about: {
       info:          () => call('app_info'),
       checkUpdate:   () => call('app_check_update'),
