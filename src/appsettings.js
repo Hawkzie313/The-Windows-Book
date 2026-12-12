@@ -22,21 +22,21 @@
     emerald:  { name: 'Emerald',  note: 'Forest green & gold', ...GOLD, black: '#030806', night: '#08140f', plum: '#0e2219', purple: '#16422e', violet: '#227a54', purpleHi: '#1c5a3f', glow1: '#0f3324', glow2: '#0a2118', text: '#e6e2cc', muted: '#9cb8a8', accent: '#6fd6a2' },
     crimson:  { name: 'Crimson',  note: 'Deep red & gold', ...GOLD, black: '#0a0405', night: '#160709', plum: '#2a0d12', purple: '#5a1622', violet: '#9e2a3c', purpleHi: '#74202e', glow1: '#3a0f18', glow2: '#240a10', text: '#efe0d6', muted: '#c09aa2', accent: '#f07a8c' },
     sapphire: { name: 'Sapphire', note: 'Midnight blue & silver', ...SILVER, black: '#04060c', night: '#080d1a', plum: '#0f1830', purple: '#1a2d5c', violet: '#2f56a8', purpleHi: '#213a72', glow1: '#13234a', glow2: '#0b1630', text: '#e3e8f0', muted: '#98a6bf', accent: '#7fb2ff' },
-    obsidian: { name: 'Obsidian', note: 'Black & silver', ...SILVER, black: '#050505', night: '#0d0d0f', plum: '#17171b', purple: '#2a2a31', violet: '#4c4c58', purpleHi: '#34343c', glow1: '#1e1e24', glow2: '#141418', text: '#e8e8ea', muted: '#9d9da6', accent: '#a9b4c8' },
+    cyberpunk: { name: 'Cyberpunk', note: 'Black, neon yellow & cyan', gold: '#f3e600', goldHi: '#fff78a', goldLo: '#8f8700', orn: ['#fff78a', '#f3e600', '#00e5ff', '#fcee4a'], black: '#040405', night: '#0a0b0e', plum: '#121419', purple: '#1d2129', violet: '#00a6bd', purpleHi: '#16323a', glow1: '#0d2a30', glow2: '#0b1216', text: '#e9f3f5', muted: '#8fa6ab', accent: '#00e5ff' },
     rose:     { name: 'Rose',     note: 'Plum & rose gold', gold: '#e0a88c', goldHi: '#f8dccb', goldLo: '#9a6450', orn: ['#f8dccb', '#e0a88c', '#a86a55', '#f0c2ac'], black: '#0a0507', night: '#170a10', plum: '#2a1220', purple: '#522540', violet: '#8e406b', purpleHi: '#6a2f52', glow1: '#3a1830', glow2: '#241020', text: '#f0e2dc', muted: '#c0a0b2', accent: '#f09cc4' },
     gunmetal: { name: 'Gunmetal', note: 'Steel grey & copper', gold: '#c98a52', goldHi: '#f0c8a0', goldLo: '#7d4c26', orn: ['#f0c8a0', '#c98a52', '#85532c', '#e2ac7c'], black: '#050607', night: '#0b0e11', plum: '#151a1f', purple: '#262e37', violet: '#4a5a6b', purpleHi: '#323d49', glow1: '#1a2129', glow2: '#11161b', text: '#e3e6e9', muted: '#9ba5af', accent: '#e8955a' },
     blossom:  { name: 'Blossom',  note: 'Lilac & pearl pink', gold: '#f0b4cf', goldHi: '#fde3ef', goldLo: '#a86f8a', orn: ['#fde3ef', '#f0b4cf', '#b07890', '#f7cde0'], black: '#0b060b', night: '#170c18', plum: '#271529', purple: '#4a2a52', violet: '#9560a6', purpleHi: '#683d75', glow1: '#381d40', glow2: '#231226', text: '#f5e8f1', muted: '#c9a9c6', accent: '#ff9fd0' },
-    walnut:   { name: 'Walnut',   note: 'Warm brown & brass', ...GOLD, black: '#080604', night: '#120e0a', plum: '#1f1912', purple: '#3b2f22', violet: '#6e5b42', purpleHi: '#4b3e2e', glow1: '#2a2219', glow2: '#1a150f', text: '#ede5d7', muted: '#b2a48f', accent: '#dcb879' },
+    synthwave: { name: 'Synthwave ’84', note: 'Deep purple, hot pink & cyan', gold: '#ff7edb', goldHi: '#ffd1f3', goldLo: '#a0407f', orn: ['#ffd1f3', '#ff7edb', '#36f9f6', '#fede5d'], black: '#0d0618', night: '#170d29', plum: '#241b2f', purple: '#34294f', violet: '#7a3fd0', purpleHi: '#4a2f78', glow1: '#3a1c5c', glow2: '#1f1233', text: '#f5ecff', muted: '#b6a2d6', accent: '#36f9f6' },
     ocean:    { name: 'Ocean',    note: 'Deep teal & sand', gold: '#e0c08a', goldHi: '#f6e6c2', goldLo: '#9a7c48', orn: ['#f6e6c2', '#e0c08a', '#9a7c48', '#ecd4a6'], black: '#030809', night: '#071316', plum: '#0c2226', purple: '#12434a', violet: '#1d7c86', purpleHi: '#175a62', glow1: '#0e3338', glow2: '#092226', text: '#e8e2d4', muted: '#9fbcbf', accent: '#6fd4dc' }
   };
   const FONTS = {
     classic: { name: 'Classic', note: 'Engraved titles, book text', serif: '"Cinzel", "Trajan Pro", "Palatino Linotype", "Book Antiqua", Georgia, serif', body: '"Cormorant Garamond", "Palatino Linotype", "Book Antiqua", Georgia, serif' },
-    palatino: { name: 'Palatino', note: 'Old-style book', serif: '"Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif', body: '"Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif' },
-    georgia: { name: 'Storybook', note: 'Georgia, very readable', serif: 'Georgia, "Times New Roman", serif', body: 'Georgia, "Times New Roman", serif' },
+    synthwave: { name: 'Synthwave ’84', note: 'Audiowide titles, Saira text', serif: '"TWB Audiowide", "Segoe UI", sans-serif', body: '"TWB Saira", "Segoe UI", sans-serif' },
+    scifi: { name: 'Sci-fi', note: 'Oxanium Bold titles, Exo 2 text', serif: '"TWB Oxanium Bold", "Segoe UI Semibold", sans-serif', body: '"TWB Exo 2", "Segoe UI", sans-serif' },
     modern: { name: 'Modern', note: 'Segoe UI, like Windows', serif: '"Segoe UI Semibold", "Segoe UI", system-ui, sans-serif', body: '"Segoe UI", system-ui, sans-serif' },
-    clean: { name: 'Clean', note: 'Bahnschrift titles, Segoe text', serif: 'Bahnschrift, "Segoe UI", system-ui, sans-serif', body: '"Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif' },
+    cyberpunk: { name: 'Cyberpunk', note: 'Orbitron titles, Rajdhani text', serif: '"TWB Orbitron", "Segoe UI Semibold", sans-serif', body: '"TWB Rajdhani", "Segoe UI", sans-serif' },
     // Samsung's Choco Cooky when it is installed on this PC (it can't be shipped with the book); otherwise Windows' own handwritten Segoe Print
-    choco: { name: 'Choco Cooky', note: 'Rounded & playful', serif: '"Choco cooky", "ChocoCooky", "Segoe Print", "Comic Sans MS", cursive', body: '"Choco cooky", "ChocoCooky", "Segoe Print", "Comic Sans MS", cursive' }
+    choco: { name: 'Choco Cooky', note: 'Rounded & Playful', serif: '"Choco cooky", "ChocoCooky", "Segoe Print", "Comic Sans MS", cursive', body: '"Choco cooky", "ChocoCooky", "Segoe Print", "Comic Sans MS", cursive' }
   };
   // is a font really on this PC? (measure it against a fallback)
   const hasFont = (fam) => {
@@ -45,7 +45,7 @@
       return ['monospace', 'serif'].some((b) => { c.font = `40px ${b}`; const w0 = c.measureText(t).width; c.font = `40px "${fam}", ${b}`; return c.measureText(t).width !== w0; });
     } catch { return false; }
   };
-  if (!hasFont('Choco cooky') && !hasFont('ChocoCooky')) FONTS.choco.note = 'Rounded & playful — Choco Cooky isn’t installed on this PC, so this uses Segoe Print';
+  if (!hasFont('Choco cooky') && !hasFont('ChocoCooky')) FONTS.choco.title = 'Choco Cooky isn’t installed on this PC, so this uses Segoe Print';
   const sizeOf = (v) => Math.min(200, Math.max(10, Math.round(+v / 5) * 5 || 100));   // Size: 10–200 %
   const DEF_LOOK = { theme: 'royal', mode: 'dark', font: 'classic', size: 100, text: 100, motion: true, sound: true, vol: 0.5, nsound: true, nvol: 0.6 };
 
@@ -131,6 +131,9 @@
       s = { profiles: [blankProfile('Profile 1')], active: '' };
       s.active = s.profiles[0].id;
     }
+    // 0.6.2: Obsidian became Cyberpunk, Walnut became Synthwave ’84; Storybook, Clean and Palatino became Sci-fi, Cyberpunk and Synthwave ’84
+    const OLD_THEME = { obsidian: 'cyberpunk', walnut: 'synthwave' }, OLD_FONT = { georgia: 'scifi', clean: 'cyberpunk', palatino: 'synthwave' };
+    s.profiles.forEach((p) => { if (p.look) { p.look.theme = OLD_THEME[p.look.theme] || p.look.theme; p.look.font = OLD_FONT[p.look.font] || p.look.font; } });
     s.profiles = s.profiles.slice(0, MAX_PROFILES).map((p) => ({ ...blankProfile(p.name || 'Profile'), ...p, look: { ...DEF_LOOK, ...(p.look || {}) }, keep: { ntf: true, set: true, adv: true, ...(p.keep || {}) }, opts: { applyOnSwitch: false, tray: '', ...(p.opts || {}) }, data: p.data || {}, snap: p.snap || {} }));
     if (!s.profiles.some((p) => p.id === s.active)) s.active = s.profiles[0].id;
     return s;
@@ -162,7 +165,8 @@
 
   /* ---------- avatar ---------- */
   const initials = (n) => (String(n || '?').trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2) || '?').toUpperCase();
-  const avatar = (p, size, cls = '') => `<span class="pf-av ${cls}" style="--s:${size}px">${p.pic ? `<img src="${esc(p.pic)}" alt="">` : `<b>${esc(initials(p.name))}</b>`}</span>`;
+  const themeVars = (p) => { const t = THEMES[(p.look || {}).theme] || THEMES.royal; return `--gold:${t.gold};--gold-hi:${t.goldHi};--gold-rgb:${rgb(t.gold)};--violet:${t.violet};--purple:${t.purple};--night:${t.night}`; };
+  const avatar = (p, size, cls = '') => `<span class="pf-av ${cls}" style="--s:${size}px;${themeVars(p)}">${p.pic ? `<img src="${esc(p.pic)}" alt="">` : `<b>${esc(initials(p.name))}</b>`}</span>`;
   function pickPicture(p) {
     const inp = document.createElement('input');
     inp.type = 'file'; inp.accept = 'image/png,image/jpeg,image/webp,image/gif,image/bmp';
@@ -276,7 +280,7 @@
         <div class="aps-chips">${[['dark', '☾ Dark'], ['light', '☀ Light'], ['auto', '◐ Like Windows']].map(([k, n]) => `<button class="chip ${L.mode === k ? 'on' : ''}" data-mode="${k}">${n}</button>`).join('')}</div></div>
       <div class="aps-sec"><h4>Font</h4>
         <div class="aps-fonts">${Object.entries(FONTS).map(([k, f]) => `
-          <button class="aps-font ${L.font === k ? 'on' : ''}" data-font="${k}"><b style="font-family:${esc(f.serif)}">The Windows Book</b><span style="font-family:${esc(f.body)}">${esc(f.name)} · ${esc(f.note)}</span></button>`).join('')}</div></div>
+          <button class="aps-font ${L.font === k ? 'on' : ''}" data-font="${k}" ${f.title ? `title="${esc(f.title)}"` : ''}><b style="font-family:${esc(f.serif)}">The Windows Book</b><span style="font-family:${esc(f.body)}">${esc(f.name)} · ${esc(f.note)}</span></button>`).join('')}</div></div>
       <div class="aps-sec aps-two">
         <div><h4>UI Scale</h4><div class="aps-vol"><input type="range" class="aps-sizer" min="10" max="200" step="5" value="${sizeOf(L.size)}" title="The whole book: pages, buttons and text. Ctrl + 0 puts it back to 100 %"><output>${sizeOf(L.size)} %</output><button class="chip aps-size100" ${sizeOf(L.size) === 100 ? 'disabled' : ''}>100 %</button></div></div>
         <div><h4>Text Scale</h4><div class="aps-vol"><input type="range" class="aps-texter" min="10" max="200" step="5" value="${sizeOf(L.text)}" title="Only the text, everything else stays the same size"><output>${sizeOf(L.text)} %</output><button class="chip aps-text100" ${sizeOf(L.text) === 100 ? 'disabled' : ''}>100 %</button></div></div>
@@ -408,7 +412,7 @@
     };
     return `
       <div class="pf-list">${S.profiles.map((q) => `
-        <div class="pf-card ${q.id === p.id ? 'on' : ''}" data-id="${q.id}">
+        <div class="pf-card ${q.id === p.id ? 'on' : ''}" data-id="${q.id}" style="${themeVars(q)}">
           ${avatar(q, 58)}
           <div class="pf-name"><b>${esc(q.name)}</b><small>${q.id === p.id ? 'In use' : esc((THEMES[q.look.theme] || THEMES.royal).name) + ' · ' + (q.look.mode === 'light' ? 'Light' : q.look.mode === 'auto' ? 'Like Windows' : 'Dark')}</small></div>
           ${q.id === p.id ? '<span class="pf-use">✓</span>' : `<button class="chip pf-switch" data-switch="${q.id}">Use</button>`}

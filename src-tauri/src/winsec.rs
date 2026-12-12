@@ -141,6 +141,26 @@ fn security_rows(d: &Value, s: &mut Vec<Value>) {
         None => st_items.push(json!(["unk", "Microsoft Defender is not the antivirus on this PC (another antivirus is in charge)"])),
     }
     let defender = m.is_some() && st(m.unwrap(), "mode") != "Passive Mode";
+
+    // one switch for everything: Defender's protections, the firewall and SmartScreen
+    let rt = m.is_some_and(|m| m["rt"].as_bool() == Some(true));
+    let fw_on = d["fwOn"].as_i64().unwrap_or(-1);
+    let ss_on = st(d, "ss") != "Off";
+    let all_on = rt && fw_on == 3 && ss_on;
+    let all_off = !rt && fw_on == 0 && !ss_on;
+    s.push(json!({ "title": "All protection", "rows": [
+        { "k": "status", "items": [
+            [if rt { "ok" } else { "bad" }, format!("Virus protection: {}", if rt { "on" } else if m.is_none() { "another antivirus" } else { "OFF" })],
+            [if fw_on == 3 { "ok" } else if fw_on < 0 { "unk" } else { "bad" }, if fw_on < 0 { "Firewall: unknown".to_string() } else { format!("Firewall: {} of 3 networks", fw_on) }],
+            [if ss_on { "ok" } else { "bad" }, format!("SmartScreen: {}", if ss_on { "on" } else { "OFF" })]
+        ] },
+        { "k": "action", "id": "allon", "label": if all_on { "Everything is on" } else { "Turn all protection on" },
+          "desc": "Virus, behaviour, download and script scanning, cloud protection, the firewall on every network, and SmartScreen.", "button": "All on", "admin": true },
+        { "k": "action", "id": "alloff", "label": if all_off { "Everything is off" } else { "Turn all protection off" },
+          "desc": "Turns all of the above off, for example to install or test something the antivirus blocks. Your PC is unprotected until you turn it back on, and Windows turns virus protection back on by itself after a while or a restart. If Tamper protection is on, Windows keeps virus protection on — switch Tamper protection off in Windows Security first.",
+          "button": "All off", "danger": true, "admin": true }
+    ] }));
+
     s.push(json!({ "title": "Virus & threat protection", "rows": [
         { "k": "status", "items": st_items },
         { "k": "action", "id": "quickscan", "label": "Quick scan now", "desc": "Checks the places viruses usually hide. Takes a few minutes; Windows Security shows the progress.", "button": "Scan" },
@@ -660,6 +680,35 @@ pub async fn act(app: &AppHandle, cat: &str, id: &str) -> Option<Value> {
             let _ = tauri_plugin_opener::OpenerExt::opener(app).open_url("windowsdefender://threat/", None::<&str>);
             let r = run(t("Start-MpScan -ScanType QuickScan -AsJob | Out-Null".into()), "Quick scan started — progress shows in Windows Security").await;
             if r["ok"].as_bool() == Some(true) { r } else { run(ta("Start-MpScan -ScanType QuickScan -AsJob | Out-Null; Start-Sleep -Seconds 2".into()), "Quick scan started — progress shows in Windows Security").await }
+        }
+        ("security", "allon" | "alloff") => {
+            let on = kind == "allon";
+            let v = if on { "$false" } else { "$true" };
+            let script = format!(r#"{}$r = @{{ ok = $true }}
+try {{ Set-MpPreference -DisableRealtimeMonitoring {v} -DisableBehaviorMonitoring {v} -DisableIOAVProtection {v} -DisableScriptScanning {v} -MAPSReporting {maps} -SubmitSamplesConsent {sub} -ErrorAction Stop }} catch {{ $r.mp = $_.Exception.Message }}
+try {{ Set-NetFirewallProfile -Profile Domain,Private,Public -Enabled {fw} -ErrorAction Stop }} catch {{ $r.fwErr = $_.Exception.Message }}
+try {{ RS 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer' 'SmartScreenEnabled' String '{ss}' }} catch {{ $r.ssErr = $_.Exception.Message }}
+Start-Sleep -Milliseconds 800
+try {{ $st = Get-MpComputerStatus -ErrorAction Stop; $r.rt = [bool]$st.RealTimeProtectionEnabled; $r.tamper = [bool]$st.IsTamperProtected }} catch {{ $r.rt = $null }}
+try {{ $r.fw = @(Get-NetFirewallProfile -ErrorAction Stop | Where-Object {{ $_.Enabled }}).Count }} catch {{ $r.fw = -1 }}
+$r {OUT}"#, crate::winset::PRE_PS, maps = if on { 2 } else { 0 }, sub = if on { 1 } else { 2 }, fw = if on { "True" } else { "False" }, ss = if on { "Warn" } else { "Off" });
+            match ps::run_ps(&script, true).await {
+                Err(e) => bad(&e),
+                Ok(r) => {
+                    let rt = r["rt"].as_bool();
+                    let fw = r["fw"].as_i64().unwrap_or(-1);
+                    let tamper = r["tamper"].as_bool() == Some(true);
+                    if on {
+                        if rt == Some(false) { bad("Firewall and SmartScreen are on, but Windows kept virus protection off — another antivirus may be in charge") }
+                        else if fw != 3 { bad("Virus protection is on, but the firewall could not be turned on everywhere") }
+                        else { ok("All protection is on") }
+                    } else if rt == Some(true) {
+                        if tamper { let _ = tauri_plugin_opener::OpenerExt::opener(app).open_url("windowsdefender://threatsettings/", None::<&str>); }
+                        bad(if tamper { "Firewall and SmartScreen are off, but Tamper protection kept virus protection on. Windows Security is open: switch Tamper protection off, then press All off again." } else { "Firewall and SmartScreen are off, but Windows kept virus protection on" })
+                    } else if fw != 0 { bad("Virus protection is off, but the firewall could not be turned off everywhere") }
+                    else { ok("All protection is off — press All on when you’re done") }
+                }
+            }
         }
         ("security", "removeall") => run(ta("Remove-MpThreat -ErrorAction Stop".into()), "Done").await,
         ("security", "threat") => {

@@ -515,6 +515,44 @@ mod bt {
     }
 }
 
+/* =================== app icons (tray icons, startup apps, installed apps) =================== */
+/// the program file in a command line or a DisplayIcon value ("C:\x\app.exe",0 · C:\x\app.exe -arg)
+pub fn icon_path(s: &str) -> Option<String> {
+    let s = s.trim();
+    let raw = if let Some(r) = s.strip_prefix('"') { r.split('"').next()?.to_string() } else {
+        let l = s.to_lowercase();
+        [".exe", ".ico", ".dll"].iter().filter_map(|e| l.find(e).map(|i| i + e.len())).min().map(|i| s[..i].to_string())?
+    };
+    let raw = std::env::var("SystemRoot").map(|w| raw.replace("%SystemRoot%", &w).replace("%windir%", &w)).unwrap_or(raw);
+    let p = PathBuf::from(raw.trim());
+    let ext = p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    (p.is_absolute() && ["exe", "ico", "dll"].contains(&ext.as_str()) && p.is_file()).then(|| p.display().to_string())
+}
+static ICONS: Lazy<std::sync::Mutex<std::collections::HashMap<String, String>>> = Lazy::new(Default::default);
+/// small PNG icons for program files, as data URLs ("" when a file has none); cached while the book runs
+#[tauri::command]
+pub async fn ws_icons(paths: Vec<String>) -> Value {
+    let mut want: Vec<String> = vec![];
+    let mut out = serde_json::Map::new();
+    for p in paths.into_iter().take(400) {
+        if let Some(v) = ICONS.lock().ok().and_then(|c| c.get(&p).cloned()) { out.insert(p, json!(v)); continue; }
+        if icon_path(&format!("\"{p}\"")).as_deref() == Some(p.as_str()) && !want.contains(&p) { want.push(p); }
+    }
+    for chunk in want.chunks(80) {
+        let script = format!("{}Add-Type -AssemblyName System.Drawing; $o = @{{}}
+foreach ($p in $A.p) {{ try {{ $i = [System.Drawing.Icon]::ExtractAssociatedIcon($p); $b = $i.ToBitmap(); $m = New-Object IO.MemoryStream; $b.Save($m, [System.Drawing.Imaging.ImageFormat]::Png); $o[$p] = [Convert]::ToBase64String($m.ToArray()); $b.Dispose(); $i.Dispose() }} catch {{ $o[$p] = '' }} }}
+$o | ConvertTo-Json -Compress | Out-File -Encoding utf8 '__OUT__'", crate::ps::arg(json!({ "p": chunk })));
+        let got = crate::ps::run_ps(&script, false).await.unwrap_or(Value::Null);
+        for p in chunk {
+            let b = got[p.as_str()].as_str().unwrap_or("");
+            let url = if !b.is_empty() && b.len() < 200_000 && b.bytes().all(|c| c.is_ascii_alphanumeric() || b"+/=".contains(&c)) { format!("data:image/png;base64,{b}") } else { String::new() };
+            if let Ok(mut c) = ICONS.lock() { c.insert(p.clone(), url.clone()); }
+            out.insert(p.clone(), json!(url));
+        }
+    }
+    Value::Object(out)
+}
+
 /* =================== installed apps =================== */
 fn dir_of_cmd(s: &str) -> Option<PathBuf> {
     let s = s.trim();
@@ -546,7 +584,8 @@ fn win32_apps() -> Vec<Value> {
             let kb = sk.get_value::<u32, _>("EstimatedSize").unwrap_or(0);
             let id = short_id(&format!("{hn}|{path}|{name}"));
             if out.iter().any(|x| x["name"] == json!(dn) && x["ver"] == json!(s("DisplayVersion"))) { continue; }
-            out.push(json!({ "id": id, "name": dn, "ver": s("DisplayVersion"), "pub": s("Publisher"), "loc": loc.map(|p| p.display().to_string()).unwrap_or_default(),
+            let icon = icon_path(&s("DisplayIcon")).or_else(|| icon_path(&un).filter(|p| !p.to_lowercase().contains("unins") && !p.to_lowercase().ends_with("msiexec.exe")));
+            out.push(json!({ "id": id, "name": dn, "ver": s("DisplayVersion"), "pub": s("Publisher"), "loc": loc.map(|p| p.display().to_string()).unwrap_or_default(), "icon": icon.unwrap_or_default(),
                 "mb": (kb as f64 / 1024.0).round(), "date": s("InstallDate"), "un": un, "quiet": s("QuietUninstallString"), "store": false }));
         }
     }

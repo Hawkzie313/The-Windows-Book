@@ -55,7 +55,7 @@
     const m = S.msgs[x.id];
     const where = x.store ? 'Store app' : x.tag === 'all users' ? 'For all users' : 'Your account';
     return `<div class="sa-row ${x.value ? 'on' : ''}" data-id="${esc(x.id)}">
-      <div class="rt-main"><b>${esc(x.title)}</b>${x.admin ? '<span class="tw-b">Admin</span>' : ''}${x.disabled ? '<span class="tw-b neg">Set by your organisation</span>' : ''}
+      ${window.HawkzyIcon ? window.HawkzyIcon(x.icon, x.title) : ''}<div class="rt-main"><b>${esc(x.title)}</b>${x.admin ? '<span class="tw-b">Admin</span>' : ''}${x.disabled ? '<span class="tw-b neg">Set by your organisation</span>' : ''}
         <small>${esc([x.pub || (x.store ? '' : 'Publisher unknown'), where].filter(Boolean).join(' · '))}</small>
         <small class="sa-cmd" title="${esc(x.sub)}">${esc(x.sub)}</small>
         ${m ? `<small class="sa-msg ${m.ok ? 'ok' : 'bad'}">${m.ok ? '✓' : '✕'} ${esc(m.msg)}</small>` : ''}</div>

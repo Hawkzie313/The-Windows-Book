@@ -119,7 +119,7 @@
       const interactive = sw || btn;
       const loc = x.loc ? `<button class="ws-loc" data-act="${esc(x.locId)}" title="Open this folder">▸ ${esc(x.loc)}</button>` : (x.locId ? '<small class="ws-noloc">Install folder not known to Windows</small>' : '');
       const q = `${x.title} ${x.sub || ''} ${x.loc || ''}`.toLowerCase();
-      return `<div class="ws-row ws-li" data-id="${esc(x.id)}" data-q="${esc(q)}"><span class="ws-lab"><b>${esc(x.title)}</b>${x.tag ? `<span class="tw-b">${esc(x.tag)}</span>` : ''}${interactive ? edB(x.ed) : ''}${x.admin ? '<span class="tw-b">Admin</span>' : ''}${proLock(x) ? '<span class="tw-b neg">Not on Home</span>' : ''}${x.sub ? `<small title="${esc(x.sub)}">${esc(x.sub)}</small>` : ''}${loc}</span>${sw}${btn}</div>${msgHtml(x.id)}${x.btnId ? msgHtml(x.btnId) : ''}${x.locId ? msgHtml(x.locId) : ''}`;
+      return `<div class="ws-row ws-li${x.icon !== undefined ? ' has-ico' : ''}" data-id="${esc(x.id)}" data-q="${esc(q)}">${x.icon !== undefined && window.HawkzyIcon ? window.HawkzyIcon(x.icon, x.title) : ''}<span class="ws-lab"><b>${esc(x.title)}</b>${x.tag ? `<span class="tw-b">${esc(x.tag)}</span>` : ''}${interactive ? edB(x.ed) : ''}${x.admin ? '<span class="tw-b">Admin</span>' : ''}${proLock(x) ? '<span class="tw-b neg">Not on Home</span>' : ''}${x.sub ? `<small title="${esc(x.sub)}">${esc(x.sub)}</small>` : ''}${loc}</span>${sw}${btn}</div>${msgHtml(x.id)}${x.btnId ? msgHtml(x.btnId) : ''}${x.locId ? msgHtml(x.locId) : ''}`;
     }
     let findText = '';
     function applyFind() {

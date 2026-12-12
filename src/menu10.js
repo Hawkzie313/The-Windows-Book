@@ -15,6 +15,16 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.6.2', date: '2026-12-12', title: 'Game stats, app icons and two neon themes', items: [
+      'Gaming › Stats now shows the stats each game keeps on your PC, found by itself when you add a game: Steam achievements and counters, Star Citizen kills, ship losses, K/D, missions, aUEC and ships flown, and your WoW characters',
+      'The Gaming page no longer flickers when it refreshes or when you pick a game; covers stay put',
+      'Every program has its icon in Personalisation › Other system tray icons, Startup apps and Installed apps',
+      'Windows Security: one switch turns all protection on or off — virus protection, firewall and SmartScreen',
+      'New themes: Cyberpunk (black, neon yellow & cyan) replaces Obsidian, Synthwave ’84 (purple, hot pink & cyan) replaces Walnut',
+      'New fonts built into the book: Sci-fi (Oxanium Bold + Exo 2), Cyberpunk (Orbitron + Rajdhani) and Synthwave ’84 (Audiowide + Saira)',
+      'Each profile badge shows that profile’s own theme colours',
+      'The Settings window is bigger'
+    ] },
     { v: '0.6.1', date: '2026-12-12', title: 'Backups, new themes and text size', items: [
       '⚙ Settings › Backup: export the whole book to one file and import it again, e.g. after a new Windows',
       'Three new themes: Gunmetal (steel & copper), Blossom (lilac & pearl pink) and Walnut (warm brown & brass)',
@@ -416,7 +426,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV'];
   const api = () => (window.hawkzy && window.hawkzy.about) || {
-    info: async () => ({ version: '0.6.1', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
+    info: async () => ({ version: '0.6.2', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
     installUpdate: async () => ({ error: 'dev' }),
     security: async () => null,
     checkUpdate: async () => ({ state: 'preview' }), open: async () => {}

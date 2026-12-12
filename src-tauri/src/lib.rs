@@ -14,6 +14,8 @@
 
 mod about;
 mod backup;
+mod scstats;
+mod gamestats;
 mod ai;
 mod keybinds;
 mod gamekeys;
@@ -147,6 +149,7 @@ pub fn run() {
         winset::ws_set,
         winset::ws_act,
         winset::ws_open,
+        winx::ws_icons,
         tweaks::tw_state,
         tweaks::tw_apply,
         tweaks::tw_run,
@@ -168,6 +171,7 @@ pub fn run() {
         games::games_reorder,
         games::games_launch,
         games::games_stats,
+        games::games_extra,
         games::games_open_folder,
         remote::rm_state,
         remote::rm_host_set,

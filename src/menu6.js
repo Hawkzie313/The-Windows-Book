@@ -63,9 +63,37 @@
     // try the local cover, then Steam's online cover, then the placeholder
     return `<img class="gm-img" src="${esc(src)}" data-alt="${esc(g.cover && g.coverWeb ? g.coverWeb : '')}" alt="">${ph}`;
   }
+  /* ---------- update the page in place: only what changed is touched, so covers don't reload or flicker ---------- */
+  function morph(el, html) {
+    const t = document.createElement(el.tagName === 'UL' ? 'ul' : 'div');
+    t.innerHTML = html;
+    patchKids(el, t);
+  }
+  const sameNode = (x, y) => x.nodeType === y.nodeType && (x.nodeType !== 1 || (x.tagName === y.tagName && (x.dataset.id || '') === (y.dataset.id || '')));
+  function patchKids(a, b) {
+    const an = [...a.childNodes], bn = [...b.childNodes];
+    bn.forEach((y, i) => {
+      const x = an[i];
+      if (!x) a.appendChild(y);
+      else if (sameNode(x, y)) patchNode(x, y);
+      else a.replaceChild(y, x);
+    });
+    for (let i = bn.length; i < an.length; i++) an[i].remove();
+  }
+  function patchNode(x, y) {
+    if (x.nodeType !== 1) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; return; }
+    if (x.isEqualNode(y)) return;
+    if (x.tagName === 'IMG' && (x.dataset.orig || x.getAttribute('src')) === y.getAttribute('src')) return;   // a cover stays as it is (also after falling back)
+    for (const at of [...x.attributes]) if (!y.hasAttribute(at.name)) x.removeAttribute(at.name);
+    for (const at of [...y.attributes]) if (x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value);
+    if (x.tagName === 'INPUT') { if (document.activeElement !== x) x.value = y.getAttribute('value') || ''; return; }
+    if (x.dataset.keep && x.dataset.keep === y.dataset.keep) return;                           // filled in by itself (stats)
+    patchKids(x, y);
+  }
   function wireImgs(root) {
     root.querySelectorAll('img.gm-img').forEach((img) => {
-      img.onerror = () => { if (img.dataset.alt) { img.src = img.dataset.alt; img.dataset.alt = ''; } else img.remove(); };
+      if (!img.dataset.orig) img.dataset.orig = img.getAttribute('src');
+      img.onerror = () => { if (img.dataset.alt) { img.src = img.dataset.alt; img.dataset.alt = ''; } else img.hidden = true; };
       img.onload = () => img.classList.add('ok');
     });
   }
@@ -135,20 +163,20 @@
     const total = data.games.reduce((a, g) => a + g.hours, 0);
     const playing = data.games.filter((g) => g.running);
     const top = [...data.games].sort((a, b) => b.hours - a.hours)[0];
-    L.querySelector('.gm-sum').innerHTML = `
+    morph(L.querySelector('.gm-sum'), `
       <div class="stat"><label>Total played</label><b class="gold">${hrs(total)}</b></div>
       <div class="stat"><label>Games</label><b>${data.games.length}</b></div>
-      <div class="stat"><label>${playing.length ? 'Playing now' : 'Most played'}</label><b class="${playing.length ? 'live' : ''}">${esc(playing.length ? playing.map((g) => g.name).join(', ') : top ? top.name : '—')}</b></div>`;
+      <div class="stat"><label>${playing.length ? 'Playing now' : 'Most played'}</label><b class="${playing.length ? 'live' : ''}">${esc(playing.length ? playing.map((g) => g.name).join(', ') : top ? top.name : '—')}</b></div>`);
     L.querySelector('.gm-note').textContent = api().demo ? 'Demo games — your own show in the app' : '';
     L.querySelector('.gm-sort').value = sortBy;
     const grid = L.querySelector('.gm-grid');
-    grid.innerHTML = sorted().map((g) => `
+    morph(grid, sorted().map((g) => `
       <button class="gm-box ${g.id === sel && panel === 'detail' ? 'on' : ''} ${g.running ? 'live' : ''}" data-id="${g.id}" draggable="${sortBy === 'mine'}" title="${esc(g.name)}">
         <div class="gm-cover">${coverHTML(g)}</div>
         ${g.running ? '<span class="gm-live">Playing</span>' : ''}
         <div class="gm-cap"><b>${esc(g.name)}</b><span>${hrs(g.hours)}</span></div>
       </button>`).join('') +
-      `<button class="gm-box gm-add ${panel === 'add' ? 'on' : ''}" title="Add a game"><div class="gm-cover"><span class="plus">+</span><small>Add game</small></div></button>`;
+      `<button class="gm-box gm-add ${panel === 'add' ? 'on' : ''}" data-id="__add" title="Add a game"><div class="gm-cover"><span class="plus">+</span><small>Add game</small></div></button>`);
     wireImgs(grid);
   }
 
@@ -267,10 +295,12 @@
     const g = data.games.find((x) => x.id === sel) || data.games[0];
     sel = g.id; save('hawkzy-gm-sel', sel);
     const steam = g.kind === 'steam';
-    box.innerHTML = `
+    // the same game again (the 10-second refresh): change only what changed
+    const again = box.querySelector(`.gd-head[data-id="${CSS.escape(g.id)}"]`);
+    (again ? (h) => morph(box, h) : (h) => { box.innerHTML = h; })(`
       <section class="pane grow">
         <div class="pane-body">
-          <div class="gd-head">
+          <div class="gd-head" data-id="${esc(g.id)}">
             <div class="gd-cover">${coverHTML(g, true)}</div>
             <div class="gd-info">
               <input class="gd-name" value="${esc(g.name)}" title="Click to rename">
@@ -285,7 +315,7 @@
             </div>
           </div>
           <div class="seg gd-tabs"><button class="chip ${tab === 'stats' ? 'on' : ''}" data-tab="stats">Stats</button><button class="chip ${tab === 'details' ? 'on' : ''}" data-tab="details">Hours &amp; settings</button></div>
-          <div class="gd-stats" ${tab === 'stats' ? '' : 'hidden'}><div class="note">Counting…</div></div>
+          <div class="gd-stats" data-keep="${esc(g.id)}" ${tab === 'stats' ? '' : 'hidden'}><div class="note">Counting…</div></div>
           <div class="gd-details" ${tab === 'details' ? '' : 'hidden'}>
           <div class="sub-h">Where the hours come from</div>
           <div class="gd-rows">
@@ -302,7 +332,7 @@
           ${steam && !g.procName ? '<button class="chip gd-exe" title="Also count time when this .exe runs">Track .exe too</button>' : '<span></span>'}
           <button class="chip gd-remove">Remove</button>
         </div>
-      </section>`;
+      </section>`);
     wireImgs(box);
     box.querySelector('.gd-tabs').onclick = (e) => {
       const b = e.target.closest('.chip'); if (!b) return;
@@ -342,10 +372,12 @@
       if (!st || !st.id) { el.innerHTML = '<div class="note">No stats yet</div>'; return; }
     }
     if (!el.isConnected || sel !== g.id) return;
+    if (el.dataset.drawn === g.id + '|' + st.at) return;          // nothing new since it was drawn
+    el.dataset.drawn = g.id + '|' + st.at;
     const ses = st.sessions || {}, any = (st.days || []).some((d) => d.h > 0);
     const tile = (label, val, sub) => `<div class="stat"><label>${label}</label><b>${val}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
     const days = st.days || [];
-    el.innerHTML = `
+    morph(el, `
       <div class="gs-tiles">
         ${tile('This week', hrs(st.week))}
         ${tile('Last 30 days', hrs(st.month))}
@@ -356,6 +388,7 @@
         ${tile('Rank', st.rank ? '#' + st.rank + ' of ' + st.of : '—', st.share ? st.share + '% of all your play' : '')}
         ${tile('First seen', st.firstSession ? when(st.firstSession) : st.added ? when(st.added) : '—', st.firstSession ? 'first counted session' : 'added to the book')}
       </div>
+      <div class="gs-game" data-keep="${esc(g.id)}"></div>
       <div class="sub-h">Last 30 days</div>
       ${any ? bars(days.map((d) => d.h), days.map((d, i) => (i % 5 === 4 || i === days.length - 1 ? new Date(d.d).getDate() + '.' : '')), days.map((d) => `${new Date(d.d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}: ${hrs(d.h)}`), 'month')
         : `<div class="note">${g.kind === 'steam' && !g.procName ? 'Day-by-day play shows up as the book sees you play (Steam only gives totals).' : 'Day-by-day play shows up as the book sees you play.'}</div>`}
@@ -370,11 +403,13 @@
         <div class="gd-row"><span class="gs-path" title="${esc(st.disk.folder)}">${esc(st.disk.folder)}</span><span class="gs-fbtns"><button class="chip gs-folder">Open folder</button>${g.kind !== 'steam' ? '<button class="chip gs-setfolder" title="Not the whole game? Choose its main folder">Change</button>' : ''}</span></div>` : `<div class="gd-row"><span>Game folder</span>${g.kind !== 'steam' ? '<button class="chip gs-setfolder">Choose folder</button>' : '<b>unknown</b>'}</div>`}
         ${st.disk && st.disk.updated ? `<div class="gd-row"><span>Last updated by Steam</span><b>${when(st.disk.updated)}</b></div>` : ''}
         ${st.disk && st.disk.build ? `<div class="gd-row"><span>Build</span><b>${esc(st.disk.build)}</b></div>` : ''}
-      </div>`;
+      </div>`);
+    gameStats(el.querySelector('.gs-game'), g);
     const f = el.querySelector('.gs-folder'); if (f) f.onclick = () => api().openFolder && api().openFolder(g.id);
     const sf = el.querySelector('.gs-setfolder'); if (sf) sf.onclick = async () => { try { if (await api().setFolder(g.id)) { delete statsCache[g.id]; refresh(); } } catch (e) { sf.textContent = String(e.message || e); } };
     // hover: the value of each bar
-    el.querySelectorAll('.gs-bars').forEach((b) => {
+    el.querySelectorAll('.gs-bars:not([data-wired])').forEach((b) => {
+      b.dataset.wired = '1';
       let tip = null;
       b.addEventListener('mousemove', (e) => {
         const c = e.target.closest('.gs-col'); if (!c) { if (tip) tip.hidden = true; return; }
@@ -387,6 +422,35 @@
       b.addEventListener('mouseleave', () => { if (tip) tip.hidden = true; b.querySelectorAll('.gs-col.hl').forEach((x) => x.classList.remove('hl')); });
     });
   }
+  /* ---------- the stats the game itself keeps on this PC (Steam, Star Citizen logs, WoW characters …) ---------- */
+  const extraCache = {};
+  async function gameStats(el, g) {
+    if (!el) return;
+    const draw = (x) => {
+      if (!el.isConnected || sel !== g.id) return;
+      const secs = (x && x.sections) || [];
+      const html = secs.length ? secs.map((sct) => `
+        <div class="sub-h">${esc(sct.title)}</div>
+        ${(sct.tiles || []).length ? `<div class="gs-tiles">${sct.tiles.map((t) => `<div class="stat"><label>${esc(t[0])}</label><b title="${esc(t[1])}">${esc(t[1])}</b>${t[2] ? `<small title="${esc(t[2])}">${esc(t[2])}</small>` : ''}</div>`).join('')}</div>` : ''}
+        ${(sct.lists || []).map((l) => `<div class="gs-lt">${esc(l.title)}</div><ul class="list gs-list">${l.items.map((it) => `<li><span class="txt">${esc(it[0])}</span>${it[1] !== '' && it[1] != null ? `<span class="badge">${esc(typeof it[1] === 'number' ? it[1].toLocaleString('en-GB') : it[1])}</span>` : ''}</li>`).join('')}</ul>`).join('')}
+        ${sct.note ? `<div class="note">${esc(sct.note)}</div>` : ''}`).join('')
+        : `<div class="sub-h">The game’s own stats</div><div class="note">${x ? 'This game keeps no stats on this PC that the book can read (it keeps them on its own servers). The hours above are counted by the book.' : 'Couldn’t read the game’s stats.'}</div>`;
+      morph(el, html);
+    };
+    const c = extraCache[g.id];
+    if (c) draw(c.v);
+    if (c && Date.now() - c.at < 120000) return;
+    if (!c) morph(el, '<div class="sub-h">The game’s own stats</div><div class="note">Looking for the stats this game keeps on this PC… (the first time can take a little while)</div>');
+    let v = null;
+    try { v = api().extra ? await api().extra(g.id) : demoExtra(g); } catch { v = null; }
+    extraCache[g.id] = { v, at: Date.now() };
+    draw(v);
+  }
+  function demoExtra(g) {
+    return { sections: [{ title: 'From Steam', tiles: [['Achievements', '12 of 30', '40%'], ['Latest achievement', 'First steps', '02 Dec 2026']],
+      lists: [{ title: 'The game’s own counters', items: [['Enemies defeated', 1234], ['Distance travelled', 87.5]] }], note: 'Demo numbers — your own show in the app.' }] };
+  }
+
   // a browser preview has no app core: made-up numbers, clearly from the demo games
   function demoStats(g) {
     const r = (n) => Math.abs(Math.sin(n * 9.7 + g.name.length)) ;

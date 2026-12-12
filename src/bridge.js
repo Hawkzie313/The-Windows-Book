@@ -29,7 +29,7 @@
       addSteam: (appid, name) => call('games_add_steam', { appid, name }), addExe: () => call('games_add_exe'),
       setExe: (id) => call('games_set_exe', { id }), addFolder: () => call('games_add_folder'), setFolder: (id) => call('games_set_folder', { id }), update: (id, patch) => call('games_update', { id, patch }),
       remove: (id) => call('games_remove', { id }), reorder: (ids) => call('games_reorder', { ids }), launch: (id) => call('games_launch', { id }),
-      stats: (id) => call('games_stats', { id }), openFolder: (id) => call('games_open_folder', { id })
+      stats: (id) => call('games_stats', { id }), extra: (id) => call('games_extra', { id }), openFolder: (id) => call('games_open_folder', { id })
     },
     remote: {
       state: () => call('rm_state'), hostSet: (p) => call('rm_host_set', { p }), newCode: () => call('rm_new_code'),
@@ -102,7 +102,8 @@
       read: (cat) => call('ws_read', { cat }),
       set:  (cat, id, value) => call('ws_set', { cat, id, value }),
       act:  (cat, id) => call('ws_act', { cat, id }),
-      open: (key) => call('ws_open', { key }), onChanged: on('ws:changed')
+      open: (key) => call('ws_open', { key }), onChanged: on('ws:changed'),
+      icons: (paths) => call('ws_icons', { paths })
     },
     alarm: {
       set:    (at, label) => call('alarm_set', { at, label }),

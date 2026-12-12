@@ -1,3 +1,14 @@
+/* fonts shipped with the book (SIL Open Font License, see fonts/OFL-LICENSES.txt) */
+@font-face { font-family: "TWB Oxanium Bold"; src: url("fonts/oxanium-latin-700-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "TWB Exo 2"; src: url("fonts/exo-2-latin-400-normal.woff2") format("woff2"); font-weight: 100 599; font-display: swap; }
+@font-face { font-family: "TWB Exo 2"; src: url("fonts/exo-2-latin-700-normal.woff2") format("woff2"); font-weight: 600 900; font-display: swap; }
+@font-face { font-family: "TWB Orbitron"; src: url("fonts/orbitron-latin-700-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "TWB Rajdhani"; src: url("fonts/rajdhani-latin-500-normal.woff2") format("woff2"); font-weight: 100 599; font-display: swap; }
+@font-face { font-family: "TWB Rajdhani"; src: url("fonts/rajdhani-latin-700-normal.woff2") format("woff2"); font-weight: 600 900; font-display: swap; }
+@font-face { font-family: "TWB Audiowide"; src: url("fonts/audiowide-latin-400-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "TWB Saira"; src: url("fonts/saira-latin-400-normal.woff2") format("woff2"); font-weight: 100 599; font-display: swap; }
+@font-face { font-family: "TWB Saira"; src: url("fonts/saira-latin-700-normal.woff2") format("woff2"); font-weight: 600 900; font-display: swap; }
+
 /* =========================================================
    THE WINDOWS BOOK — black, purple & gold
    Change the colours here to restyle the whole app.
@@ -1669,7 +1680,7 @@ button.h-row { width: 100%; text-align: left; font: inherit; color: inherit; bac
 .aps-back { position: absolute; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center;
   background: rgba(var(--ink-rgb),.62); backdrop-filter: blur(3px); opacity: 0; transition: opacity .2s; }
 .aps-back.show { opacity: 1; }
-.aps { width: min(980px, calc(100% - 60px)); height: min(680px, calc(100% - 80px)); display: flex; flex-direction: column;
+.aps { width: min(1240px, calc(100% - 48px)); height: min(880px, calc(100% - 56px)); display: flex; flex-direction: column;
   background: radial-gradient(900px 500px at 75% 0%, var(--glow1), transparent 65%), linear-gradient(180deg, var(--plum), var(--night));
   border: 1px solid rgba(var(--gold-rgb),.6); border-radius: 18px; overflow: hidden;
   box-shadow: 0 24px 60px rgba(0,0,0,.55), inset 0 0 0 3px var(--night), inset 0 0 0 4px rgba(var(--gold-rgb),.22);
@@ -1913,6 +1924,9 @@ input[type="text"]:focus, input[type="number"]:focus, input[type="search"]:focus
 .gs-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 6px; }
 @container (max-width: 420px) { .gs-tiles { grid-template-columns: repeat(2, 1fr); } }
 .gs-tiles .stat b { font-size: 16px; }
+.gs-lt { margin: 10px 0 4px; font-family: var(--serif); font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+.gs-list li .txt { white-space: normal; }
+.gs-game .note { margin-top: 6px; }
 .gs-two { display: grid; grid-template-columns: 1fr 1.6fr; gap: 14px; }
 .gs-bars { position: relative; display: flex; align-items: flex-end; gap: 2px; height: 92px; padding: 0 2px 16px; border-bottom: 1px solid rgba(var(--gold-rgb),.25); }
 .gs-bars.week, .gs-bars.hours { height: 74px; }
@@ -2250,3 +2264,17 @@ input[type="text"]:focus, input[type="number"]:focus, input[type="search"]:focus
 .sn-arrow { width: 10px; color: var(--gold); font-size: 11px; }
 .sn-count { margin-left: auto; font-size: 10.5px; color: var(--muted); font-weight: 400; }
 .sn-part.shut { margin: 2px 0 6px; }
+
+/* program icons in lists (tray icons, startup apps, installed apps) */
+.app-ico { flex: none; width: 30px; height: 30px; border-radius: 8px; display: inline-grid; place-items: center; align-self: center;
+  background: rgba(var(--gold-rgb),.08) center / 22px 22px no-repeat; border: 1px solid rgba(var(--gold-rgb),.22); margin-right: 10px; }
+.app-ico b { font-family: var(--serif); font-weight: 400; font-size: 14px; color: var(--gold-hi); }
+.app-ico.has b { display: none; }
+.app-ico.has { background-color: rgba(255,255,255,.04); }
+.ws-li.has-ico { align-items: center; }
+
+/* neon titles for the Cyberpunk and Synthwave ’84 themes (dark mode) */
+[data-twb-mode="dark"][data-twb-theme="synthwave"] .chap-title, [data-twb-mode="dark"][data-twb-theme="synthwave"] .ab-title h1,
+[data-twb-mode="dark"][data-twb-theme="synthwave"] .cover-title { filter: drop-shadow(0 0 6px rgba(255,126,219,.55)) drop-shadow(0 0 16px rgba(54,249,246,.25)); }
+[data-twb-mode="dark"][data-twb-theme="cyberpunk"] .chap-title, [data-twb-mode="dark"][data-twb-theme="cyberpunk"] .ab-title h1,
+[data-twb-mode="dark"][data-twb-theme="cyberpunk"] .cover-title { filter: drop-shadow(0 0 5px rgba(243,230,0,.45)) drop-shadow(2px 0 0 rgba(0,229,255,.35)); }

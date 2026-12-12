@@ -16,4 +16,5 @@ $sc = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios'
   lsa = [int](RG 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' 'RunAsPPL' 0)
   vdb = [int](RG 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Config' 'VulnerableDriverBlocklistEnable' 1)
   running = $dg
+  fwOn = $(try { @(Get-NetFirewallProfile -ErrorAction Stop | Where-Object { $_.Enabled }).Count } catch { -1 })
 } | ConvertTo-Json -Depth 6 -Compress | Out-File -Encoding utf8 '__OUT__'

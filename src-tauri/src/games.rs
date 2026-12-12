@@ -565,6 +565,13 @@ fn tick() {
 
 /// start the 30-second check (called once at start-up)
 pub fn start() {
+    // read every game's own stats once in the background, so the Stats tab opens at once
+    // (Star Citizen's logs can take half a minute the very first time; after that only new logs are read)
+    std::thread::spawn(|| {
+        std::thread::sleep(std::time::Duration::from_secs(90));
+        let games = DB.lock().map(|db| db.games.clone()).unwrap_or_default();
+        for g in games { let _ = crate::gamestats::sections_for(&g); }
+    });
     if let Ok(mut db) = DB.lock() {
         // the PC was switched off mid-game: close that session
         let mut any = false;
@@ -659,6 +666,13 @@ pub async fn games_list() -> Value {
         })
     }).collect();
     json!({ "games": games, "steam": STEAM_ROOT.is_some(), "windows": true })
+}
+
+/// the stats the game itself keeps on this PC (Steam, Star Citizen logs, WoW characters …)
+#[tauri::command]
+pub async fn games_extra(id: String) -> Value {
+    let Some(g) = DB.lock().ok().and_then(|db| db.games.iter().find(|g| s(g, "id") == id).cloned()) else { return Value::Null };
+    tauri::async_runtime::spawn_blocking(move || crate::gamestats::sections_for(&g)).await.unwrap_or(Value::Null)
 }
 
 /// everything the book knows about one game, for its stats page

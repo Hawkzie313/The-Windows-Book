@@ -562,7 +562,7 @@ fn schema(cat: &str, d: &Value) -> Vec<Value> {
             ] }));
             let tray = arr(d.get("tray"));
             s.push(json!({ "title": "Other system tray icons", "rows": if tray.is_empty() { json!([{ "k": "note", "text": "No tray icons found yet. Apps show up here after they have put an icon by the clock once." }]) } else { json!([
-                { "k": "list", "items": tray.iter().map(|x| json!({ "id": format!("tray:{}", st(x, "id")), "title": st(x, "title"), "sub": st(x, "sub"), "value": x["on"].as_bool() == Some(true) })).collect::<Vec<_>>() },
+                { "k": "list", "items": tray.iter().map(|x| json!({ "id": format!("tray:{}", st(x, "id")), "title": st(x, "title"), "sub": st(x, "sub"), "icon": crate::winx::icon_path(&format!("\"{}\"", st(x, "sub"))).unwrap_or_default(), "value": x["on"].as_bool() == Some(true) })).collect::<Vec<_>>() },
                 { "k": "note", "text": "On: the icon always shows on the taskbar by the clock. Off: it moves into the ^ hidden icons menu." }
             ]) } }));
             s.push(json!({ "title": "More", "rows": [{ "k": "opens", "items": [["personal", "Personalization settings"], ["taskbar", "Taskbar settings"]] }] }));
@@ -578,7 +578,7 @@ fn schema(cat: &str, d: &Value) -> Vec<Value> {
             list.sort_by_key(|x| startup_title(x).to_lowercase());
             let rows = if list.is_empty() { json!([{ "k": "note", "text": "No startup apps found." }]) } else {
                 json!([
-                    { "k": "list", "items": list.iter().map(|x| json!({ "id": format!("startup:{}", st(x, "id")), "title": startup_title(x), "sub": st(x, "cmd"),
+                    { "k": "list", "items": list.iter().map(|x| json!({ "id": format!("startup:{}", st(x, "id")), "title": startup_title(x), "sub": st(x, "cmd"), "icon": crate::winx::icon_path(&st(x, "cmd")).unwrap_or_default(),
                         "value": x["on"].as_bool() == Some(true), "admin": st(x, "hive") == "HKEY_LOCAL_MACHINE", "disabled": x["locked"].as_bool() == Some(true),
                         "pub": st(x, "pub"), "store": st(x, "sa") == "appx", "scope": st(x, "scope"),
                         "tag": if x["locked"].as_bool() == Some(true) { "set by your organisation" } else if st(x, "scope") == "all" { "all users" } else { "" } })).collect::<Vec<_>>() },
@@ -598,7 +598,7 @@ fn schema(cat: &str, d: &Value) -> Vec<Value> {
                 let sub = [st(a, "ver"), st(a, "pub"), size, date].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" · ");
                 let id = st(a, "id");
                 json!({ "id": format!("uninstall:{id}"), "title": st(a, "name"), "sub": sub, "tag": if a["store"].as_bool() == Some(true) { "Store" } else { "" },
-                    "loc": st(a, "loc"), "locId": format!("folder:{id}"), "btn": { "text": "Uninstall", "danger": true } })
+                    "loc": st(a, "loc"), "locId": format!("folder:{id}"), "icon": st(a, "icon"), "btn": { "text": "Uninstall", "danger": true } })
             }).collect();
             s.push(json!({ "title": format!("Installed apps ({})", items.len()), "rows": [
                 { "k": "list", "find": "Search installed apps…", "items": items },
