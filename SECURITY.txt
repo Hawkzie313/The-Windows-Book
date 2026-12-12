@@ -1,4 +1,4 @@
-THE WINDOWS BOOK - SECURITY & FAIR PLAY            (version 0.6.8)  
+THE WINDOWS BOOK - SECURITY & FAIR PLAY            (version 0.6.9)  
 ==========================================
 
 HOW IT IS PROTECTED

@@ -484,8 +484,14 @@ pub async fn ai_view(app: AppHandle, id: String, x: f64, y: f64, w: f64, h: f64,
     let signin: url::Url = if s.local { home.clone() } else { signin_url(&s.id).parse().unwrap() };
     let (pos, size) = rect(x, y, w, h)?;
     let label = format!("{VIEW}{}", s.id);
-    // hide the others
-    for v in views(&app) { if v.label() != label { let _ = v.hide(); } }
+    HIDE_GEN.fetch_add(1, Ordering::Relaxed);       // showing again: cancel a pending close
+    // only one AI page at a time: each one is a whole browser page (~200 MB), so the others are closed, not hidden
+    for v in views(&app) { if v.label() != label { let _ = v.close(); } }
+    // "ask:<question>": open the AI with the question typed in (from Hardware's "Ask an AI")
+    let ask: Option<url::Url> = go.as_deref().and_then(|g| g.strip_prefix("ask:")).and_then(|q| {
+        let q: String = q.trim().chars().take(4000).collect();
+        s.ask.as_ref().filter(|_| !q.is_empty()).and_then(|a| a.replace("{q}", &urlencoding(&q)).parse().ok())
+    });
     let view = match app.get_webview(&label) {
         Some(v) => {
             let _ = v.set_position(pos);
@@ -496,13 +502,13 @@ pub async fn ai_view(app: AppHandle, id: String, x: f64, y: f64, w: f64, h: f64,
                 Some("signin") => { let _ = v.navigate(signin.clone()); }
                 Some("back") => { let _ = v.eval("history.back()"); }
                 Some("reload") => { let _ = v.reload(); }
-                _ => {}
+                _ => if let Some(u) = &ask { let _ = v.navigate(u.clone()); }
             }
             v
         }
         None => {
             let main = app.get_window("main").ok_or("No book window")?;
-            let start = if go.as_deref() == Some("signin") { signin.clone() } else { home.clone() };
+            let start = if go.as_deref() == Some("signin") { signin.clone() } else { ask.clone().unwrap_or_else(|| home.clone()) };
             let (a1, a2, a3) = (app.clone(), app.clone(), app.clone());
             let local = s.local;
             let b = tauri::webview::WebviewBuilder::new(&label, WebviewUrl::External(start))
@@ -533,10 +539,19 @@ pub async fn ai_view_move(app: AppHandle, x: f64, y: f64, w: f64, h: f64) -> Res
 }
 /// hide it (another chapter, a menu over the page, the book closed)
 #[tauri::command]
-pub async fn ai_view_hide(app: AppHandle) {
+pub async fn ai_view_hide(app: AppHandle, leave: Option<bool>) {
     for v in views(&app) { let _ = v.hide(); }
     *SHOWN.lock().unwrap() = None;
+    if leave != Some(true) { return; }     // only a menu over the page, or the book minimised: keep it
+    // you left the chapter: if you don't come back within 20 s, close it so its memory is freed
+    let gen = HIDE_GEN.fetch_add(1, Ordering::Relaxed) + 1;
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(20)).await;
+        if HIDE_GEN.load(Ordering::Relaxed) == gen && SHOWN.lock().map(|s| s.is_none()).unwrap_or(false) { close_views(&app); }
+    });
 }
+/// counts show/hide, so a close planned at hide time is skipped when the AI was shown again
+static HIDE_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 fn close_views(app: &AppHandle) {
     for v in views(app) { let _ = v.close(); }
     *SHOWN.lock().unwrap() = None;
@@ -643,7 +658,7 @@ mod tests {
             println!("SIGNIN {:?}", tauri::async_runtime::block_on(ai_view(h.clone(), "gemini".into(), 500.0, 80.0, 600.0, 650.0, Some("signin".into()))));
             std::thread::sleep(Duration::from_secs(6));
             println!("GEMINI URL {:?}", h.get_webview("twb-aiv-gemini").and_then(|v| v.url().ok()).map(|u| u.to_string()));
-            tauri::async_runtime::block_on(ai_view_hide(h.clone()));
+            tauri::async_runtime::block_on(ai_view_hide(h.clone(), None));
             for v in views(&h) { let _ = v.close(); }
             std::thread::sleep(Duration::from_secs(1));
             println!("MAIN ALIVE {} VIEWS LEFT {}", h.get_webview_window("main").is_some(), views(&h).len());

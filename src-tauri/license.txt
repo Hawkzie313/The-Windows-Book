@@ -1,5 +1,5 @@
 THE WINDOWS BOOK  -  made by Hawkzy
-Test version 0.6.8
+Test version 0.6.9
 
 Please read before installing.
 

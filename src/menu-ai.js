@@ -227,7 +227,8 @@
     } catch (e) { say(e.message || String(e), true); shown = null; }
     busy = false;
   }
-  const hideNow = () => { if (shown) { shown = null; api().hide().catch(() => {}); } };
+  // leaving the chapter: hide it now, and the app core frees it if you don't come back within 20 s
+  const hideNow = () => { shown = null; if (!api().demo) api().hide(true).catch(() => {}); };
 
   async function refresh() {
     try { st = await api().state(); } catch { return; }
@@ -317,6 +318,12 @@
       a.onChanged && a.onChanged(() => refresh());
       // leaving the chapter: step aside at once, before the page turns
       document.addEventListener('click', (e) => { if (e.target.closest('#menu, .close-book, .sb-close')) hideNow(); }, true);
+    }
+    // a question sent from another chapter (Hardware's "Ask an AI"): show that AI with the question typed in
+    const ask = window.__twbAiAsk; window.__twbAiAsk = null;
+    if (ask && Date.now() - ask.at < 15000 && SERVICES.some((s) => s.id === ask.id)) {
+      pick = ask.id; localStorage.setItem('twb-ai-pick', pick); wantGo = 'ask:' + ask.q;
+      if (api().demo) say('In the app, ' + (SERVICES.find((s) => s.id === pick) || {}).name + ' opens here with your question typed in.');
     }
     render();
     refresh();

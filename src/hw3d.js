@@ -579,19 +579,23 @@ export function createViewer(host) {
   const ro = new ResizeObserver(() => { renderer.setSize(W0(), H0()); camera.aspect = W0() / H0(); camera.updateProjectionMatrix(); });
   ro.observe(host);
   let alive = true, last = performance.now();
+  // about 30 pictures a second is smooth for turning fans and a slow spin, and half the work of 60
+  let lastDraw = 0;
   (function loop(now) {
     if (!alive) return;
     if (!host.isConnected) { dispose(); return; }
-    const dt = Math.min(0.05, ((now || last) - last) / 1000); last = now || last;
+    requestAnimationFrame(loop);
+    if (now && now - lastDraw < 31) return;
+    lastDraw = now || 0;
+    const dt = Math.min(0.08, ((now || last) - last) / 1000); last = now || last;
     for (const f of spinners) f.rotation.z -= dt * 7;      // the fans turn
     controls.update();
     renderer.render(scene, camera);
-    requestAnimationFrame(loop);
   })();
   function dispose() {
     alive = false; ro.disconnect(); controls.dispose(); clear();
     floor.geometry.dispose(); floorMat.dispose(); envTex.dispose(); pmrem.dispose();
-    renderer.dispose(); renderer.domElement.remove(); tip.remove();
+    renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove(); tip.remove();     // give the graphics memory back
   }
 
   return {

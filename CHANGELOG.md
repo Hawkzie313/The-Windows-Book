@@ -2,6 +2,15 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 0.6.9 — Lighter on memory, AI questions inside the book
+
+*2026-12-12*
+
+- Much less memory: the AI chapter keeps only the AI you are looking at (each one is a whole web page of ~200 MB), and closes it 20 seconds after you leave the chapter
+- Hardware: the 3D view gives its graphics memory back when you leave, and draws 30 pictures a second instead of 60
+- Hardware: the parts lists are let go a minute after you leave the chapter
+- Hardware, Ask an AI: opens the AI inside the book’s AI chapter with your question typed in, instead of a separate window
+
 ## 0.6.8 — Dream desk, AI logos, local prices and fixes
 
 *2026-12-12*

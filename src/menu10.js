@@ -15,6 +15,12 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.6.9', date: '2026-12-12', title: 'Lighter on memory, AI questions inside the book', items: [
+      'Much less memory: the AI chapter keeps only the AI you are looking at (each one is a whole web page of ~200 MB), and closes it 20 seconds after you leave the chapter',
+      'Hardware: the 3D view gives its graphics memory back when you leave, and draws 30 pictures a second instead of 60',
+      'Hardware: the parts lists are let go a minute after you leave the chapter',
+      'Hardware, Ask an AI: opens the AI inside the book’s AI chapter with your question typed in, instead of a separate window'
+    ] },
     { v: '0.6.8', date: '2026-12-12', title: 'Dream desk, AI logos, local prices and fixes', items: [
       'Fixed: after opening a chapter a few times, one click could do things two or three times (Ask ChatGPT opened three windows, a search list opened and closed again at once)',
       'Hardware, My PC: the search lists scroll with the mouse wheel, keep their place, and come into view when opened (fans, mouse, other parts)',
@@ -480,7 +486,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV'];
   const api = () => (window.hawkzy && window.hawkzy.about) || {
-    info: async () => ({ version: '0.6.8', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
+    info: async () => ({ version: '0.6.9', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
     installUpdate: async () => ({ error: 'dev' }),
     security: async () => null,
     checkUpdate: async () => ({ state: 'preview' }), open: async () => {}

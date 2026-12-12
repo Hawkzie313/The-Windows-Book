@@ -742,6 +742,12 @@
       if (dai) return askAi(dai.dataset.ai, `I am planning this PC build:\n${buildText()}\nDoes everything fit and work together? What would you change for better value or speed? Today’s typical prices please.`);
     });
     paint(); needFor();
+    // leaving the chapter: let go of the parts lists (several MB) after a minute away; they load again when needed
+    const away = setInterval(() => {
+      if (L && L.isConnected) return;
+      clearInterval(away);
+      setTimeout(() => { if (!L || !L.isConnected) { S.parts = {}; S.loading = {}; } }, 60000);
+    }, 2000);
   }
   // the list that just opened: scroll its pane so all of it shows
   function showCombo() {
@@ -793,11 +799,13 @@
     const curName = p.cur ? (() => { try { return new Intl.DisplayNames(['en'], { type: 'currency' }).of(p.cur) + ` (${p.cur})`; } catch { return p.cur; } })() : 'my local currency';
     return out + ` I live in ${p.town ? p.town + ', ' : ''}${p.country}. Please give every price in ${curName} and suggest shops that sell to ${p.country} (local stores and online shops that deliver here), with their usual prices there today.`;
   }
+  // the question goes to the book's own AI chapter: it opens there with the question typed in
   async function askAi(id, q) {
     q = await localize(q);
-    const a = window.hawkzy && window.hawkzy.ai;
-    if (!a) { window.alert('In the app this opens the AI with:\n\n' + q); return; }
-    try { await a.open(id, q); } catch (e) { window.alert(String(e.message || e)); }
+    const i = (window.HawkzyMenus || []).findIndex((m) => m.name === 'AI');
+    if (i < 0 || !window.HawkzyGo) { const a = window.hawkzy && window.hawkzy.ai; if (a) a.open(id, q).catch(() => {}); return; }
+    window.__twbAiAsk = { id, q, at: Date.now() };
+    window.HawkzyGo(i);
   }
 
   window.MenuHW = { left, right, mount };
