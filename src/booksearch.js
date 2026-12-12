@@ -42,6 +42,9 @@
     add('Game stats', 'Gaming', 'kills deaths missions achievements characters k/d star citizen steam wow', gm, '.gm-statstab');
     add('Stream from a PC', 'Gaming', 'couch gaming play remote', gm, '.gm-libadd');
     add('Add a game', 'Gaming', 'hours played library', gm, '.gm-add');
+    const hwc = chapter('Hardware');
+    [['pc', 'My PC in 3D', 'case components parts specs hardware computer'], ['up', 'Recommended upgrade', 'upgrade budget gaming office coding graphics card processor memory'],
+      ['dream', 'Dream build', 'build pc parts list compatible cpu gpu motherboard case power supply']].forEach(([k, t, w]) => add(t, 'Hardware', w, hwc, `.hw-tabs [data-tab="${k}"]`));
     const adv = chapter('Advanced');
     const T = window.HawkzyTweaks;
     [window.HawkzyCleaner, window.HawkzyStartup, window.HawkzyRouter].forEach((P) => P && P.SECTIONS.forEach(([k, n, d]) => add(n, 'Advanced', d, adv, `.adv-cat[data-c="${k}"]`)));
@@ -118,6 +121,7 @@
     ['Gaming Tools', 'Profit split, dice, armoury, timers, names and DPS for your gaming sessions.', ['Profit split shares a reward fairly after costs.', 'Timers keep running when you switch chapters.']],
     ['Gaming', 'Your games, hours played and each game’s own stats.', ['Add a game with the + box; the book counts its hours while it runs.', 'The Game stats tab shows kills, missions, achievements and more that the game keeps — checked again each time you close the game.', 'Hours found in a game’s own files count as playtime from before the book.']],
     ['Software', 'Links to official software sites.', ['Every link goes to the maker’s own page.']],
+    ['Hardware', 'Your PC in 3D, upgrades and dream builds.', ['My PC: search for your case — the 3D view uses its real size. Point at a part for its specs.', 'Recommended upgrade: pick what the PC is for and a budget — the best gain per dollar comes first.', 'Dream build: every part from an online database that updates itself once a month; the book checks that the parts fit together.']],
     ['Advanced', 'Debloat, optimise and clean Windows.', ['Make a restore point first — the button is at the top.', 'Each tweak says how safe it is and what it changes; most can be turned back off.', 'Startup apps shows what slows down your PC’s start.']],
     ['Remote', 'Control another PC, or play your games from the couch.', ['Pair two PCs once with a code; after that they find each other.']],
     ['AI', 'ChatGPT, Copilot, Claude, Gemini and Grok side by side.', ['Sign in once per service; the book remembers it.']],

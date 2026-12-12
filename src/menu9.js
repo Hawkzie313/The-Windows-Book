@@ -173,7 +173,7 @@
   function left() {
     return `
     <div class="planner ntf">
-      <div class="pl-head"><span class="chap-num">Chapter XII</span><h2 class="chap-title small">Notifications</h2></div>
+      <div class="pl-head"><span class="chap-num">Chapter XIII</span><h2 class="chap-title small">Notifications</h2></div>
       <div class="tool-tabs nt-tabs">
         <button class="tool-tab" data-t="msgs"><span>✉︎</span> Messages <i class="nt-n"></i></button>
         <button class="tool-tab" data-t="updates"><span>⟳</span> Updates <i class="nt-n"></i></button>

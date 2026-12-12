@@ -38,6 +38,7 @@
       disconnect: () => call('rm_disconnect'), games: (id) => call('rm_games', { id }), play: (id, game) => call('rm_play', { id, game }),
       onHost: on('rm:host'), onClient: on('rm:client')
     },
+    hw: { parts: (kind) => call('hw_parts', { kind }), update: () => call('hw_update'), mine: () => call('hw_mine') },
     ai: {
       state: () => call('ai_state'), open: (id, q) => call('ai_open', { id, q }), close: (id) => call('ai_close', { id }),
       browser: (id) => call('ai_browser', { id }), file: (name, how) => call('ai_file', { name, how }), forget: () => call('ai_forget'), signout: (id) => call('ai_signout', { id }),

@@ -1,4 +1,4 @@
-THE WINDOWS BOOK - SECURITY & FAIR PLAY            (version 0.6.4)  
+THE WINDOWS BOOK - SECURITY & FAIR PLAY            (version 0.6.5)  
 ==========================================
 
 HOW IT IS PROTECTED
@@ -31,7 +31,7 @@ HOW IT IS PROTECTED
 
 FAIR PLAY (NOT A CHEATING BRIDGE)
 - Never injects into games, never reads or writes their memory.
-- Opens no network ports - unless YOU turn on Remote (chapter IX, below).
+- Opens no network ports - unless YOU turn on Remote (chapter X, below).
   With Remote off, nothing can connect to it, so no other program can use it
   to cheat. Remote only connects two copies of The Windows Book that you
   paired yourself with a code; it never touches a game's files or memory.
@@ -63,7 +63,7 @@ Both do nothing until YOU press Start (or their hotkey), and stop with the book.
   picked" back to the app - the overlay can send nothing at all.
 
 TEST IT
-About page (chapter XII) > "Run security check".
+About page (chapter XIV) > "Run security check".
 
 UPDATING FROM A ZIP (About > Install)
 - Nothing happens until you press Install. The page only gets a random
@@ -77,7 +77,7 @@ UPDATING FROM A ZIP (About > Install)
   touched after the build worked. Your windowsbook.config.json is kept.
 - The zip is not signed: only install zips you got from the maker.
 
-REMOTE & COUCH GAMING (chapter IX)
+REMOTE & COUCH GAMING (chapter X)
 - OFF until you switch on "Allow connections". Only then does the book listen
   (TCP 47821, plus UDP 47820 so PCs on the same network can find it). Windows
   asks once to allow it through the firewall, for private/home networks only.
@@ -85,7 +85,7 @@ REMOTE & COUCH GAMING (chapter IX)
   with SPAKE2: a wrong code can't be tested offline and someone listening on
   the network learns nothing. 5 wrong codes lock out new PCs for 5 minutes;
   each code works once. Paired PCs get a long random key, stored encrypted
-  with your Windows account; "Remove" in chapter IX makes it useless.
+  with your Windows account; "Remove" in chapter X makes it useless.
 - Everything sent (picture, sound, mouse, keyboard, controller) is encrypted
   with ChaCha20-Poly1305. No outside server is used.
 - The host gets a Windows notice when someone connects and can stop them at
@@ -95,7 +95,15 @@ REMOTE & COUCH GAMING (chapter IX)
 - The viewer window is sandboxed like the book and may only use its own
   remote commands.
 
-AI (chapter X)
+HARDWARE (chapter VIII)
+- Reads your parts from Windows (the same as PC Monitor). Nothing about your PC is sent anywhere,
+  unless you press an "Ask ..." button - then your parts list is typed into that AI's window for you.
+- Once a month it downloads the public parts database from codeload.github.com (BuildCores OpenDB,
+  https only, max 150 MB), reads only the part files' text and keeps a small index in hw-parts\.
+  Nothing from the download is run or written as a file of its own.
+- The 3D view (three.js, MIT licence) is part of the app; nothing is loaded from the internet.
+
+AI (chapter XI)
 - ChatGPT, Copilot, Claude, Gemini and Grok show their own websites (https only)
   in a separate view laid over the book's right page (or their own window). The book does not talk to them itself, and never sees
   what you type there or your password.

@@ -2,6 +2,19 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 0.6.5 — New chapter VIII: Hardware
+
+*2026-12-12*
+
+- New chapter VIII · Hardware, between Software and Advanced (the chapters after it moved up one number)
+- My PC: every part Windows reports, in a 3D case you can turn, zoom and open — point at a part for its name and main specs
+- My PC: search for your own case — the 3D view uses its real size, side panel and colour
+- Recommended upgrade: pick what the PC is for and a budget from $5 to $9000 — the book finds the upgrades with the most gain for the money, with free tips first and a personal note
+- Recommended upgrade: Ask ChatGPT, Claude, Copilot or Grok — your PC, use and budget are typed in for you
+- Dream build: a searchable list for every part, checked to fit together (socket, memory type, case size, cooler height, power), shown in 3D
+- Parts come from BuildCores OpenDB, a public parts database that adds new parts by itself — the book fetches it once a month (Update now for at once)
+- Prices are estimates (the database has none) — Prices ↗ opens a shop search for today’s price
+
 ## 0.6.4 — Keybinds that open apps, Grok, and a smarter Armoury
 
 *2026-12-12*

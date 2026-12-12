@@ -4730,7 +4730,7 @@ dependencies = [
 
 [[package]]
 name = "the-windows-book"
-version = "0.6.4"
+version = "0.6.5"
 dependencies = [
  "aes",
  "base64 0.23.1",
@@ -4752,6 +4752,7 @@ dependencies = [
  "sha2 0.11.3",
  "spake2",
  "sysinfo",
+ "tar",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",

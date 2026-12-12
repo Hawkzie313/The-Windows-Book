@@ -312,7 +312,7 @@
   function left() {
     return `
     <div class="planner kb">
-      <div class="pl-head"><span class="chap-num">Chapter XI</span><h2 class="chap-title small">Keybinds</h2></div>
+      <div class="pl-head"><span class="chap-num">Chapter XII</span><h2 class="chap-title small">Keybinds</h2></div>
       <p class="rm-lead">Your own keys for the book. They work <b>anywhere</b> — in a game, or while the book sits in the tray.</p>
       <div class="kb-sum"></div>
       <section class="pane grow">

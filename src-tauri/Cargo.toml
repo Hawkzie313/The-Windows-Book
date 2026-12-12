@@ -1,6 +1,6 @@
 [package]
 name = "the-windows-book"
-version = "0.6.4"
+version = "0.6.5"
 description = "The Windows Book - your PC, bound in gold"
 authors = ["Hawkzy"]
 edition = "2021"
@@ -52,6 +52,8 @@ cbc = "0.1"
 ruzstd = "0.8"
 roxmltree = "0.20"
 flate2 = "1"
+# Hardware chapter: the parts database comes as one .tar.gz a month
+tar = "0.4"
 # couch gaming: a virtual Xbox controller on the host (needs the free ViGEmBus driver)
 vigem-client = "0.1"
 

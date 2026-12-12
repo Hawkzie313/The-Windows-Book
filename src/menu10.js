@@ -15,6 +15,16 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.6.5', date: '2026-12-12', title: 'New chapter VIII: Hardware', items: [
+      'New chapter VIII · Hardware, between Software and Advanced (the chapters after it moved up one number)',
+      'My PC: every part Windows reports, in a 3D case you can turn, zoom and open — point at a part for its name and main specs',
+      'My PC: search for your own case — the 3D view uses its real size, side panel and colour',
+      'Recommended upgrade: pick what the PC is for and a budget from $5 to $9000 — the book finds the upgrades with the most gain for the money, with free tips first and a personal note',
+      'Recommended upgrade: Ask ChatGPT, Claude, Copilot or Grok — your PC, use and budget are typed in for you',
+      'Dream build: a searchable list for every part, checked to fit together (socket, memory type, case size, cooler height, power), shown in 3D',
+      'Parts come from BuildCores OpenDB, a public parts database that adds new parts by itself — the book fetches it once a month (Update now for at once)',
+      'Prices are estimates (the database has none) — Prices ↗ opens a shop search for today’s price'
+    ] },
     { v: '0.6.4', date: '2026-12-12', title: 'Keybinds that open apps, Grok, and a smarter Armoury', items: [
       'Fixed: Keybinds › Click to set keys did not catch the keys you pressed — it now catches them every time, also keys the book already uses',
       'Keybinds can open an app or a file: pick from your most used apps, every app in the Start menu, a game from Gaming, or Custom to choose any file',
@@ -440,9 +450,9 @@
   ];
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV'];
+  const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV'];
   const api = () => (window.hawkzy && window.hawkzy.about) || {
-    info: async () => ({ version: '0.6.4', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
+    info: async () => ({ version: '0.6.5', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
     installUpdate: async () => ({ error: 'dev' }),
     security: async () => null,
     checkUpdate: async () => ({ state: 'preview' }), open: async () => {}

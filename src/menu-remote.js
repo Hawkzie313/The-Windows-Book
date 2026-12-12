@@ -40,7 +40,7 @@
   function left() {
     return `
     <div class="planner rm">
-      <div class="pl-head"><span class="chap-num">Chapter IX</span><h2 class="chap-title small">Remote</h2></div>
+      <div class="pl-head"><span class="chap-num">Chapter X</span><h2 class="chap-title small">Remote</h2></div>
       <p class="rm-lead">Two PCs with The Windows Book can connect: one is the <b>host</b> (it is shown and controlled), the other the <b>client</b> (it shows the host and sends mouse, keyboard and controller). Use any PC as either.</p>
       <section class="pane grow">
         <div class="pane-head"><h3>This PC as host</h3><span class="rm-me muted-s"></span></div>

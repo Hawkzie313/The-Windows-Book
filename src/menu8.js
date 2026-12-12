@@ -58,7 +58,7 @@
   function left() {
     return `
     <div class="planner adv">
-      <div class="pl-head"><span class="chap-num">Chapter VIII</span><h2 class="chap-title small">Advanced</h2></div>
+      <div class="pl-head"><span class="chap-num">Chapter IX</span><h2 class="chap-title small">Advanced</h2></div>
       <div class="adv-warn">
         <span class="adv-shield">⛨︎</span>
         <div><b>These change real Windows settings.</b><small>Make a restore point first. Every switch can be turned back off, except removed apps (reinstall from the Store).</small></div>

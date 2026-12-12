@@ -16,6 +16,7 @@ mod about;
 mod backup;
 mod scstats;
 mod gamestats;
+mod hardware;
 mod ai;
 mod keybinds;
 mod gamekeys;
@@ -208,6 +209,9 @@ pub fn run() {
         keybinds::kb_set,
         keybinds::kb_scan,
         keybinds::kb_apps,
+        hardware::hw_parts,
+        hardware::hw_update,
+        hardware::hw_mine,
         keybinds::kb_pick_file,
         keybinds::kb_pause,
         gamekeys::gk_list,

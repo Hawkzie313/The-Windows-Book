@@ -1,7 +1,7 @@
 THE WINDOWS BOOK
 ================
 Your PC, bound in gold - made by Hawkzy
-TEST VERSION 0.6.4 - Keybinds that open apps, Grok, and a smarter Armoury
+TEST VERSION 0.6.5 - New chapter VIII: Hardware
 
 FIRST TIME (one-time setup)
 1. Install Node.js (LTS) from https://nodejs.org
@@ -12,7 +12,7 @@ MAKE ONE INSTALLER (.exe)
 1. Fill in windowsbook.config.json FIRST (PayPal link, update repo) - after building
    it is locked inside the protected app.
 2. Double-click  Build-Installer.bat
-   -> installer\The Windows Book Setup 0.6.4.exe   (this ONE file is all you share)
+   -> installer\The Windows Book Setup 0.6.5.exe   (this ONE file is all you share)
    The installer: choose folder, Desktop + Start menu shortcuts, shows up in
    Windows "Apps" with an uninstaller, no admin needed. People who install it
    do NOT need Node.js - only you need it once, to build.
@@ -110,7 +110,17 @@ SOFTWARE (Menu VII)
 - Search everything, or filter by platform (WIN / MAC / LINUX / ANDROID / iOS / XBOX / PI)
 - "+ Add software" adds your own; hover a card and click the pencil to edit, move or delete
 
-ADVANCED (Menu VIII) - debloat, optimise, clean
+HARDWARE (Menu VIII) - three tabs
+- My PC: every part Windows reports (as in Settings > System) in a 3D case you can turn and zoom.
+  Search for your own case - the 3D view uses its real size and side panel. Point at a part for its specs.
+- Recommended upgrade: pick what the PC is for (gaming, office, coding, designing, multitasking, server)
+  and a budget ($5 - $9000). The book lists the upgrades with the most gain per dollar, free tips first,
+  a personal note - or sends your PC, use and budget to ChatGPT, Claude, Copilot or Grok.
+- Dream build: a list for every part, checked to fit together (socket, memory type, case size, power).
+- Parts come from BuildCores OpenDB (CC BY-NC-SA 4.0), downloaded once a month (~16 MB, kept as a
+  ~5 MB index in %APPDATA%\the-windows-book\hw-parts). Prices are estimates; "Prices" opens a shop search.
+
+ADVANCED (Menu IX) - debloat, optimise, clean
 - 6 sections: Privacy & Ads, Performance, Interface, Memory & Storage, Debloat Apps, Maintenance
 - Every switch shows the REAL current Windows setting. Click ? for what it does / what it affects.
 - Flip the switches you want (purple = waiting), then press Apply. One Windows admin prompt.
@@ -121,7 +131,7 @@ ADVANCED (Menu VIII) - debloat, optimise, clean
 - Settings changed with policies make Windows say "managed by your organization" - that is normal.
 - History of changes: %APPDATA%\The Windows Book\tweaks-log.json, original values: tweaks-backup.json
 
-NOTIFICATIONS (Menu IX)
+NOTIFICATIONS (Menu XIII)
 - Messages: Discord, Messenger, TeamSpeak, WhatsApp... read from Windows' own notification
   centre (read-only, nothing leaves your PC). Pick which apps show, highlight words (your name),
   hide words ("is now playing"). The apps must have Windows notifications turned on.
@@ -130,7 +140,7 @@ NOTIFICATIONS (Menu IX)
   Steam updated a game on your PC. Checked every 3 hours or with Check now.
 - New items show a purple number on the menu and a small pop-up inside the app.
 
-ABOUT (Menu X)
+ABOUT (Menu XIV)
 - About the app, about the maker, version history, Check for updates and Donate.
 - To switch on the two buttons, open windowsbook.config.json (in the app folder) BEFORE building and fill in:
     "paypal":     your PayPal link   e.g. https://www.paypal.com/paypalme/YourName
@@ -178,7 +188,7 @@ COUNTING GAME HOURS IN THE BACKGROUND
 UPDATING (from version 0.3.0-test.3 on)
   1. Save the new The-Windows-Book-x.y.z.zip in your Downloads folder - or in your
      own update folder (About > Updates > "Choose folder...").
-  2. Open the book > About (chapter XII) > press "Install x.y.z".
+  2. Open the book > About (chapter XIV) > press "Install x.y.z".
      (Or "Choose zip..." if it is somewhere else.)
   3. Wait a minute or two - it builds and installs, then opens again.
   Needs Node.js (same as Build-Installer.bat) - this way is for YOU (the builder).

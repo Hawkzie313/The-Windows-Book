@@ -58,7 +58,7 @@
   function left() {
     return `
     <div class="planner ai">
-      <div class="pl-head"><span class="chap-num">Chapter X</span><h2 class="chap-title small">AI</h2></div>
+      <div class="pl-head"><span class="chap-num">Chapter XI</span><h2 class="chap-title small">AI</h2></div>
       <p class="rm-lead">Pick an AI — it opens on the right page. It is <b>that AI’s own website</b>: free, or your paid plan once you sign in.</p>
       <div class="ai-grid"></div>
       <section class="pane grow">
