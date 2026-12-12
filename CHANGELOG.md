@@ -2,6 +2,16 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 0.6.10 — My rig, lock your PC, parts inside the PC
+
+*2026-12-12*
+
+- Hardware: new My rig tab next to My PC — your screens, keyboard, mouse, desk, chair, headset, speakers, webcam and more, with what it is worth and Ask an AI to make it better
+- Chairs: gaming, office, ergonomic and recliners; desks: gaming, office, L-shaped and standing — pick a type, a real model or just “any make”
+- My PC: only the parts in the PC now; Add a part finds sound cards, network cards, capture cards, drives, memory and more, and puts each next to its own kind
+- My PC and My rig: Lock button — the search boxes go away and your picks look like the scanned parts; Unlock to add more later
+- Fixed: the Other parts search showed its results out of sight; searching a type (“sound card”) finds every one; Dream build has a desk too
+
 ## 0.6.9 — Lighter on memory, AI questions inside the book
 
 *2026-12-12*

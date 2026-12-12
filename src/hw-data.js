@@ -217,7 +217,7 @@
     const k = String(kind).split(':')[0];
     const f = { gpu: () => gpuPrice(p.chip), cpu: () => cpuPrice(p), ram: () => ramPrice(p), storage: () => storagePrice(p), board: () => boardPrice(p),
       psu: () => psuPrice(p), cooler: () => coolerPrice(p), case: () => casePrice(p), monitor: () => monitorPrice(p), keyboard: () => keyboardPrice(p), mouse: () => mousePrice(p),
-      fan: () => 15 * (p.q || 1), other: () => p.free ? 0 : (OTHER_PRICE[p.t] || 30) }[k];
+      fan: () => 15 * (p.q || 1), other: () => p.free ? 0 : (p.p || OTHER_PRICE[p.t] || 30) }[k];
     return f ? f() : 0;
   }
 

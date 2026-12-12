@@ -35,7 +35,7 @@ Everything you type stays on your own PC. There are no accounts, no ads and no t
 | V | **Gaming Tools** | Profit split, dice, armoury, timers, name generator and DPS calculator |
 | VI | **Gaming** | Your games and the exact hours you play, counted in the background, with stats, streaks and patch notes |
 | VII | **Software** | Quick links to the official sites of useful software |
-| VIII | **Hardware** | Your PC in realistic 3D (your real case, parts, cooler, power supply and fans), your monitors, keyboard, mouse and any other parts, the best upgrade for your use and budget (gaming, office, coding, design, multitasking, server or AI, from $5 to $9000), and a dream-build planner that checks every part fits (plus monitors, keyboard, mouse, headset, chair…), AI advice in your own currency, from an online parts database that updates itself |
+| VIII | **Hardware** | Your PC in realistic 3D (your real case, parts, cooler, power supply and fans), your whole rig (monitors, keyboard, mouse, desk, chair, headset, speakers, webcam), the best upgrade for your use and budget (gaming, office, coding, design, multitasking, server or AI, from $5 to $9000), and a dream-build planner that checks every part fits (plus monitors, keyboard, mouse, headset, chair…), AI advice in your own currency, from an online parts database that updates itself |
 | IX | **Advanced** | Debloat, optimise and clean Windows, with a restore-point button first and every switch reversible |
 | X | **Remote** | Control another PC on your network or play your games from the couch, with pairing codes and encryption |
 | XI | **AI** | ChatGPT, Copilot, Claude, Gemini and Grok inside the book for chat, pictures, music and video — plus a sixth: your own local AI (Open WebUI, LM Studio, Jan, ComfyUI…) |
@@ -75,7 +75,7 @@ Get-FileHash "The Windows Book_x.x.x_x64-setup.exe" -Algorithm SHA256
 
 ## Status
 
-The latest version is **0.6.9** (see [CHANGELOG.md](CHANGELOG.md) for everything that changed). **0.6.0** was the first public version. The book is still young, so things may change, and feedback and bug reports are very welcome in [Issues](https://github.com/Hawkzie313/The-Windows-Book/issues).
+The latest version is **0.6.10** (see [CHANGELOG.md](CHANGELOG.md) for everything that changed). **0.6.0** was the first public version. The book is still young, so things may change, and feedback and bug reports are very welcome in [Issues](https://github.com/Hawkzie313/The-Windows-Book/issues).
 
 ## Credits
 

@@ -1,7 +1,7 @@
 THE WINDOWS BOOK
 ================
 Your PC, bound in gold - made by Hawkzy
-TEST VERSION 0.6.9 - Lighter on memory, AI questions inside the book
+TEST VERSION 0.6.10 - My rig, lock your PC, parts inside the PC
 
 FIRST TIME (one-time setup)
 1. Install Node.js (LTS) from https://nodejs.org
@@ -12,7 +12,7 @@ MAKE ONE INSTALLER (.exe)
 1. Fill in windowsbook.config.json FIRST (PayPal link, update repo) - after building
    it is locked inside the protected app.
 2. Double-click  Build-Installer.bat
-   -> installer\The Windows Book Setup 0.6.9.exe   (this ONE file is all you share)
+   -> installer\The Windows Book Setup 0.6.10.exe   (this ONE file is all you share)
    The installer: choose folder, Desktop + Start menu shortcuts, shows up in
    Windows "Apps" with an uninstaller, no admin needed. People who install it
    do NOT need Node.js - only you need it once, to build.
@@ -110,19 +110,22 @@ SOFTWARE (Menu VII)
 - Search everything, or filter by platform (WIN / MAC / LINUX / ANDROID / iOS / XBOX / PI)
 - "+ Add software" adds your own; hover a card and click the pencil to edit, move or delete
 
-HARDWARE (Menu VIII) - three tabs
+HARDWARE (Menu VIII) - four tabs
 - My PC: every part Windows reports (as in Settings > System) in a 3D case you can turn and zoom.
   Windows does not report the case, CPU cooler, power supply or fans - choose them from searchable lists
   in the parts list (fans: front, top and rear, with how many). The 3D view uses their real sizes.
-  Other parts: add anything (headset, webcam, an extra drive...) from the database or as you type it.
-  Monitors, keyboard and mouse have their own box; screens Windows sees are matched to their model.
+  Add a part: anything that goes inside (sound card, network card, an extra drive, memory...) from the
+  database or as you type it; a drive goes with the drives. Lock PC hides the search boxes when it is right.
+- My rig: everything at the desk - screens Windows sees (matched to their model), keyboard, mouse, desk,
+  chair, headset, speakers, webcam and anything else. Chairs: gaming, office, ergonomic, recliner;
+  desks: gaming, office, L-shaped, standing. The right page lists it all with a value; ask an AI to improve it.
 - Ask an AI uses the town you set for the weather on the Main page: prices in your currency, shops in your country.
   It opens in the book's AI chapter with the question typed in.
 - Recommended upgrade: pick what the PC is for (gaming, office, coding, designing, multitasking, server, AI)
   and a budget ($5 - $9000). The book lists the upgrades with the most gain per dollar, free tips first,
   small buys (cables, cleaning, comfort) for low budgets, a personal note - or sends your PC, use and budget to ChatGPT, Claude, Copilot or Grok.
 - Dream build: a list for every part, checked to fit together (socket, memory type, case size, power),
-  plus the desk: monitors, keyboard, mouse, headset, speakers, webcam, chair and anything else.
+  plus the desk: monitors, keyboard, mouse, headset, speakers, webcam, chair, desk and anything else.
 - Parts come from BuildCores OpenDB (CC BY-NC-SA 4.0), downloaded once a month (~16 MB, kept as a
   ~5 MB index in %APPDATA%\the-windows-book\hw-parts). Prices are estimates; "Prices" opens a shop search.
 

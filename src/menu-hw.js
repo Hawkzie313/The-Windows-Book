@@ -1,6 +1,7 @@
 /* =========================================================
    CHAPTER VIII — Hardware
-   My PC:               your case (search the parts database) and every part Windows reports, in 3D — turn, zoom, hover a part.
+   My PC:               every part Windows reports plus the ones you pick (case, cooler, fans, sound card…), in 3D — lock it when it is right.
+   My rig:              everything at the desk: screens (found by Windows), keyboard, mouse, desk, chair, headset, speakers, webcam.
    Recommended upgrade: what to buy for your use and budget for the most gain per dollar, a personal tip, or ask an AI.
    Dream build:         a list for every part, from the parts database (new parts arrive by themselves), checked to fit together.
    Parts: BuildCores OpenDB (CC BY-NC-SA 4.0), downloaded once a month by the app core (hardware.rs).
@@ -32,12 +33,12 @@
     update: async () => ({ at: Date.now() })
   };
 
-  const TABS = [['pc', 'My PC'], ['up', 'Recommended upgrade'], ['dream', 'Dream build']];
+  const TABS = [['pc', 'My PC'], ['rig', 'My rig'], ['up', 'Recommended upgrade'], ['dream', 'Dream build']];
   const S = {
     tab: load('twb-hw-tab', 'pc'), mine: null, parts: {}, loading: {}, err: {}, meta: null,
     myCase: load('twb-hw-case', null), caseQ: '', use: load('twb-hw-use', 'gaming'), budget: load('twb-hw-budget', 300),
     dream: load('twb-hw-dream', {}), slot: '', slotQ: '', recentOnly: load('twb-hw-recent', true), fitOnly: load('twb-hw-fit', true),
-    msg: '', updating: false,
+    msg: '', updating: false, sub: '',
     pick: load('twb-hw-mypick', {}), my: '', myQ: ''     // parts Windows can't see (cooler, power supply), chosen by you
   };
   if (!TABS.some(([k]) => k === S.tab)) S.tab = 'pc';
@@ -46,18 +47,55 @@
   S.pick.fanQ = S.pick.fanQ || {};
   S.pick.monitors = Array.isArray(S.pick.monitors) ? S.pick.monitors : [];
   S.pick.other = Array.isArray(S.pick.other) ? S.pick.other : [];
+  S.pick.gear = Array.isArray(S.pick.gear) ? S.pick.gear : [];
   // what each pick in the list searches
   const FANS = [['fanFront', 'front', 'Front fans', 3], ['fanTop', 'top', 'Top fans', 0], ['fanRear', 'rear', 'Rear fan', 1]];
-  const ALL_KINDS = ['case', 'cpu', 'gpu', 'ram', 'storage', 'board', 'psu', 'cooler', 'fan', 'monitor', 'keyboard', 'mouse', 'other'];
+  const PC_KINDS = ['case', 'cpu', 'gpu', 'ram', 'storage', 'board', 'psu', 'cooler', 'fan'];          // "Add a part" in My PC: what goes inside the case
+  const PC_TYPES = ['Sound card', 'Network card', 'Capture card', 'Lighting', 'Thermal paste', 'Accessory'];
+  const GEAR_KINDS = ['monitor', 'keyboard', 'mouse'];                                                   // "Add more" in My rig: what sits on or by the desk
+  const GEAR_TYPES = ['Headphones', 'Speakers', 'Webcam', 'Chair', 'Desk', 'Microphone', 'Mouse pad', 'Stand', 'Wall mount', 'Game console', 'VR headset', 'Lighting', 'Accessory'];
+  const RIG_PICK = { desk: 'other:Desk', chair: 'other:Chair', headset: 'other:Headphones', speaker: 'other:Speakers', webcam: 'other:Webcam' };
+  // desk things added in My PC by an older book belong in My rig now
+  {
+    const isGear = (o) => GEAR_KINDS.includes(o.k) || (o.k === 'other' && GEAR_TYPES.includes(o.t) && !PC_TYPES.includes(o.t));
+    const mv = S.pick.other.filter(isGear);
+    if (mv.length) { S.pick.gear.push(...mv); S.pick.other = S.pick.other.filter((o) => !isGear(o)); save('twb-hw-mypick', S.pick); }
+  }
   const KIND_NAME = { case: 'Case', cpu: 'Processor', gpu: 'Graphics card', ram: 'Memory', storage: 'Drive', board: 'Motherboard', psu: 'Power supply', cooler: 'CPU cooler', fan: 'Case fan', monitor: 'Monitor', keyboard: 'Keyboard', mouse: 'Mouse' };
-  const pickKind = (k) => k.startsWith('fan') ? 'fan' : k.startsWith('monitor') ? 'monitor' : k === 'other' ? 'other' : k;
+  const pickKind = (k) => k.startsWith('fan') ? 'fan' : k.startsWith('monitor') ? 'monitor' : RIG_PICK[k] || k;
   const HINT = { case: 'cases — e.g. Lian Li O11, NZXT H5, Meshify', psu: 'power supplies — e.g. Corsair RM850x', cooler: 'coolers — e.g. Noctua NH-D15, Arctic Liquid Freezer 360',
     fan: 'fans — e.g. Noctua NF-A14, Lian Li Uni Fan, 200 mm', monitor: 'monitors — e.g. Samsung Odyssey G5, LG 27GP850', keyboard: 'keyboards — e.g. Logitech G915, Keychron', mouse: 'mice — e.g. Logitech G502, Razer Viper',
-    other: 'anything — headset, webcam, chair, desk, speakers…' };
-  const getPick = (k) => { const v = k.startsWith('monitor:') ? S.pick.monitors[+k.slice(8)] : k === 'other' ? null : S.pick[k]; return v && !v.none ? v : null; };
+    other: 'parts inside the PC — sound card, network card, drive, memory, fans…', gear: 'anything at the desk — microphone, mouse pad, lights, console…',
+    'other:Desk': 'desks — gaming, office, L-shaped, standing', 'other:Chair': 'chairs — gaming, office, ergonomic, recliner', 'other:Headphones': 'headsets — e.g. HyperX Cloud, SteelSeries Arctis',
+    'other:Speakers': 'speakers — e.g. Logitech Z407, Edifier', 'other:Webcam': 'webcams — e.g. Logitech C920, Razer Kiyo' };
+  // chairs and desks come in types; the database is mostly gaming gear, so every type can also be picked as "any make"
+  const SUBS = {
+    Chair: { def: 'Gaming', list: [['Recliner', /reclin|lounge|sofa|couch|bean ?bag|floor chair|rocker/], ['Ergonomic', /ergonom|mesh|herman|steelcase|aeron|embody|leap|gesture|sihoo|branch|hbada|humanscale/],
+      ['Office', /office|task|executive|ikea|staples|conference|drafting|stool|monobloc/], ['Gaming', /gaming|racing|game/]] },
+    Desk: { def: 'Gaming', list: [['L-shaped', /\bl[- ]?shape|corner|\bl desk|\bl-desk/], ['Standing', /standing|sit[- ]?stand|electric|height|adjustable|flexispot|elevate|uplift|\be[5-9] (pro|frame)?/],
+      ['Office', /office|writing|ikea|computer desk|workstation|study|alex|micke|lagkapten/], ['Gaming', /gaming|game|arozzi|platform|blacklyte|eureka/]] }
+  };
+  const subOf = (x) => { const t = SUBS[x && x.t]; if (!t) return ''; if (x.sub) return x.sub; const n = x._l || String(x.n || '').toLowerCase(); return (t.list.find(([, re]) => re.test(n)) || [t.def])[0]; };
+  const GENERIC = Object.fromEntries(Object.entries({
+    Chair: [['Gaming chair', 'Gaming', 250], ['Office chair', 'Office', 150], ['Ergonomic office chair', 'Ergonomic', 450], ['Recliner', 'Recliner', 400], ['Gaming recliner', 'Recliner', 350], ['Bean bag gaming chair', 'Recliner', 90], ['Stool', 'Office', 50]],
+    Desk: [['Gaming desk', 'Gaming', 220], ['Office desk', 'Office', 150], ['Computer desk', 'Office', 120], ['L-shaped desk', 'L-shaped', 250], ['L-shaped gaming desk', 'L-shaped', 300], ['Corner desk', 'L-shaped', 180],
+      ['Standing desk (electric)', 'Standing', 350], ['L-shaped standing desk', 'L-shaped', 550]]
+  }).map(([t, l]) => [t, l.map(([n, sub, pr]) => ({ n, t, sub, p: pr, generic: true, _l: (n + ' ' + sub).toLowerCase() }))]));
+  // the choices for one kind ("other:Chair" = the database's chairs): "any make" types first, then the database; ref "g:3" or "1234"
+  function typedItems(kind, words, sub, extra) {
+    const bk = kind.split(':')[0], type = kind.split(':')[1] || '', all = S.parts[bk] || [];
+    const ok = (x) => words.every((w) => x._l.includes(w)) && (!sub || subOf(x) === sub);
+    const out = (GENERIC[type] || []).map((x, i) => ['g:' + i, x]).filter(([, x]) => ok(x));
+    for (let i = 0; i < all.length; i++) { const x = all[i]; if ((!type || x.t === type) && ok(x) && (!extra || extra(x))) out.push([String(i), x]); }
+    return out;
+  }
+  const itemOf = (kind, ref) => { const r = String(ref); const x = r.startsWith('g:') ? GENERIC[kind.split(':')[1]][+r.slice(2)] : S.parts[kind.split(':')[0]][+r]; const { _l, ...o } = x; return o; };
+  const subChips = (type) => SUBS[type] ? `<div class="seg hw-subs"><button class="chip ${!S.sub ? 'on' : ''}" data-sub="">All</button>${SUBS[type].list.map(([n]) => n).sort().map((n) => `<button class="chip ${S.sub === n ? 'on' : ''}" data-sub="${n}">${n}</button>`).join('')}</div>` : '';
+  const locked = () => !!(S.tab === 'rig' ? S.pick.rigLocked : S.pick.locked);
+  const getPick = (k) => { const v = k.startsWith('monitor:') ? S.pick.monitors[+k.slice(8)] : k === 'other' || k === 'gear' ? null : S.pick[k]; return v && !v.none ? v : null; };
   function setPick(k, v) {
     if (k.startsWith('monitor:')) { const i = +k.slice(8); if (v) S.pick.monitors[i] = v; else S.pick.monitors.splice(i, 1); }
-    else if (k === 'other') { if (v) S.pick.other.push(v); }
+    else if (k === 'other' || k === 'gear') { if (v) S.pick[k].push(v); }
     else if (v) S.pick[k] = v; else delete S.pick[k];
     save('twb-hw-mypick', S.pick);
   }
@@ -73,7 +111,8 @@
     S.loading[kind] = true; S.err[kind] = ''; paintSrc();
     try {
       const r = await api().parts(kind);
-      S.parts[kind] = (r.items || []).map((p) => (p._l = (p.n || '').toLowerCase(), p));
+      // the type counts too: "sound card" finds every sound card
+      S.parts[kind] = (r.items || []).map((p) => (p._l = ((p.n || '') + (p.t ? ' ' + p.t : '')).toLowerCase(), p));
       S.meta = { at: r.at, counts: r.counts, stale: r.stale, err: r.err };
     } catch (e) { S.err[kind] = String(e.message || e); }
     S.loading[kind] = false;
@@ -331,7 +370,7 @@
     ['gpu', 'gpu', 'Graphics card'], ['storage', 'storage', 'Storage'], ['storage2', 'storage', 'Second drive'], ['psu', 'psu', 'Power supply'],
     // at the desk: the database's own lists, or one type from its "other parts"
     ['monitor', 'monitor', 'Monitor'], ['monitor2', 'monitor', 'Second monitor'], ['keyboard', 'keyboard', 'Keyboard'], ['mouse', 'mouse', 'Mouse'],
-    ['headset', 'other:Headphones', 'Headset'], ['speaker', 'other:Speakers', 'Speakers'], ['webcam', 'other:Webcam', 'Webcam'], ['chair', 'other:Chair', 'Chair'], ['extra', 'other', 'Other']];
+    ['headset', 'other:Headphones', 'Headset'], ['speaker', 'other:Speakers', 'Speakers'], ['webcam', 'other:Webcam', 'Webcam'], ['chair', 'other:Chair', 'Chair'], ['desk', 'other:Desk', 'Desk'], ['extra', 'other', 'Other']];
   const DESK = 'monitor';                                       // the first slot of the desk group
   const kindOf = (slot) => (SLOTS.find((x) => x[0] === slot) || [])[1];
   const baseKind = (kind) => String(kind || '').split(':')[0];
@@ -423,7 +462,7 @@
     const pos = keep ? document.activeElement.selectionStart : 0;
     // keep where each list was scrolled to (redrawing would jump back to the top)
     const scrolls = [...el.querySelectorAll('.pane-body, .hw-opts')].map((x) => [x.closest('section') ? [...el.querySelectorAll('section')].indexOf(x.closest('section')) : -1, x.classList.contains('hw-opts'), x.scrollTop]);
-    el.innerHTML = S.tab === 'pc' ? pcLeft() : S.tab === 'up' ? upLeft() : dreamLeft();
+    el.innerHTML = S.tab === 'pc' ? pcLeft() : S.tab === 'rig' ? rigLeft() : S.tab === 'up' ? upLeft() : dreamLeft();
     const secs = [...el.querySelectorAll('section')];
     for (const [si, opts, top] of scrolls) { const sec = secs[si]; const x = sec && sec.querySelector(opts ? '.hw-opts' : '.pane-body'); if (x && top) x.scrollTop = top; }
     if (keep) { const i = el.querySelector('input.' + keep.split(' ').join('.')); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch {} } }
@@ -436,6 +475,8 @@
       mount3d(el.querySelector('.hw-3d'), myModel(), 'pc');
     } else if (S.tab === 'up') {
       viewerFor = ''; el.innerHTML = upRight();
+    } else if (S.tab === 'rig') {
+      viewerFor = ''; el.innerHTML = rigRight();
     } else {
       if (!el.querySelector('.hw-3d[data-for="dream"]')) el.innerHTML = view3dPane('dream', 'In 3D') + '<section class="pane hw-sum"></section>';
       el.querySelector('.hw-sum').innerHTML = dreamSum();
@@ -452,26 +493,81 @@
   function pcLeft() {
     const model = S.mine ? myModel() : null;
     const row = (id, k, n, sub) => `<li data-part="${esc(id)}"><span class="hw-k">${esc(k)}</span><span class="hw-n"><b>${esc(n)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></li>`;
+    // parts you added sit with their own kind: a second drive under the drives, a sound card at the end
+    let drv = myDisks().length;
+    const added = (test) => S.pick.other.map((o, i) => [o, i]).filter(([o]) => test(o)).map(([o, i]) => addedRow(o, i, 'other', o.k === 'storage' ? 'drive-' + (drv++) : 'other-' + i)).join('');
+    const same = (k) => added((o) => o.k === k);
     const parts = model ? [
-      myPickRow('case', 'Case', 'Choose your case — the 3D view uses its real size'),
-      row('cpu', 'Processor', model.cpu.name, model.cpu.lines.filter(Boolean).slice(0, 2).join(' · ')),
-      row('gpu', 'Graphics card', model.gpu ? model.gpu.name : 'Built-in graphics', model.gpu ? model.gpu.lines.filter(Boolean)[0] : ''),
-      row('ram', 'Memory', model.ram.name, model.ram.lines.filter(Boolean).slice(0, 2).join(' · ')),
-      row('board', 'Motherboard', model.board.name, model.board.ff + ' (guessed from the name)'),
-      ...myDisks().map((d, i) => row('drive-' + i, 'Drive', d.name, [gb(d.size), d.label].join(' · '))),
-      myPickRow('psu', 'Power supply'), myPickRow('cooler', 'CPU cooler'),
-      ...FANS.map(([k, pos, label, def]) => myPickRow(k, label, 'Not reported to Windows — choose yours (or 120 mm)…', pos, def)),
-      ...S.pick.other.map((o, i) => `<li data-part="${o.k === 'storage' ? 'drive-' + (myDisks().length + S.pick.other.slice(0, i).filter((x) => x.k === 'storage').length) : 'other-' + i}" class="hw-myrow"><span class="hw-k">${esc(KIND_NAME[o.k] || o.t || 'Other')}</span>
-        <span class="hw-n"><b>${esc(o.n)}</b>${o.free ? '<small>Added by you</small>' : `<small>${esc(o.k === 'other' ? o.t || '' : specLine(o.k, o))}</small>`}</span>
-        <button class="del show hw-ox" data-i="${i}" title="Remove">×</button></li>`),
-      myPickRow('other', 'Other parts', '+ Add another part — search anything…')
+      myPickRow('case', 'Case', 'Choose your case — the 3D view uses its real size'), same('case'),
+      row('cpu', 'Processor', model.cpu.name, model.cpu.lines.filter(Boolean).slice(0, 2).join(' · ')), same('cpu'),
+      row('gpu', 'Graphics card', model.gpu ? model.gpu.name : 'Built-in graphics', model.gpu ? model.gpu.lines.filter(Boolean)[0] : ''), same('gpu'),
+      row('ram', 'Memory', model.ram.name, model.ram.lines.filter(Boolean).slice(0, 2).join(' · ')), same('ram'),
+      row('board', 'Motherboard', model.board.name, model.board.ff + ' (guessed from the name)'), same('board'),
+      ...myDisks().map((d, i) => row('drive-' + i, 'Drive', d.name, [gb(d.size), d.label].join(' · '))), same('storage'),
+      myPickRow('psu', 'Power supply'), same('psu'), myPickRow('cooler', 'CPU cooler'), same('cooler'),
+      ...FANS.map(([k, pos, label, def]) => myPickRow(k, label, 'Not reported to Windows — choose yours (or 120 mm)…', pos, def)), same('fan'),
+      added((o) => !PC_KINDS.includes(o.k)),
+      myPickRow('other', 'Add a part', '+ Add another part — sound card, network card, drive, memory…')
     ].join('') : '<li class="empty">Reading the parts…</li>';
-    return `<section class="pane grow"><div class="pane-head"><h3>Parts in this PC</h3><span class="muted-s">from Windows + your picks</span></div>
-        <div class="pane-body"><ul class="list hw-plist">${parts}</ul></div></section>
-      <section class="pane hw-perpane"><div class="pane-head"><h3>Monitors, keyboard and mouse</h3></div>
-        <div class="pane-body"><ul class="list hw-plist">${model ? perRows() : '<li class="empty">Reading…</li>'}</ul></div></section>`;
+    return `<section class="pane grow"><div class="pane-head"><h3>Parts in this PC</h3><span class="muted-s">${S.pick.locked ? 'locked' : 'from Windows + your picks'}</span></div>
+        <div class="pane-body"><ul class="list hw-plist">${parts}</ul>${model ? lockBar('pc') : ''}</div></section>`;
   }
-  // screens Windows sees (with their exact model when the database has it), plus any you add; keyboard and mouse
+  // a part you added yourself (in My PC: "other", in My rig: "gear")
+  function addedRow(o, i, list, part) {
+    const lk = list === 'gear' ? S.pick.rigLocked : S.pick.locked;
+    return `<li data-part="${esc(part)}" class="hw-myrow"><span class="hw-k">${esc(KIND_NAME[o.k] || o.t || 'Other')}</span>
+      <span class="hw-n"><b>${esc(o.n)}</b><small>${esc(o.free ? 'Added by you' : specShort(o.k, o))}</small></span>
+      ${lk ? '' : `<button class="del show hw-ox" data-list="${list}" data-i="${i}" title="Remove">×</button>`}</li>`;
+  }
+  const lockBar = (which) => {
+    const lk = which === 'rig' ? S.pick.rigLocked : S.pick.locked;
+    return `<div class="hw-lockbar"><button class="gold-btn sm hw-lock" data-which="${which}">${lk ? 'Unlock' : which === 'rig' ? 'Lock rig' : 'Lock PC'}</button>
+      <small class="muted-s">${lk ? 'Locked — unlock to change something or add a part later.' : 'All right? Lock it: the search boxes go away and the list stays as it is.'}</small></div>`;
+  };
+
+  /* ---- My rig: the desk around the PC ---- */
+  function rigLeft() {
+    const m = S.mine, g = m ? myGpu() : null, ram = m ? myRam() : null;
+    const pcRow = m ? `<li data-tab="pc" class="hw-myrow hw-pcrow" title="Open My PC"><span class="hw-k">Computer</span>
+        <span class="hw-n"><b>${esc(myCpu().name || 'This PC')}</b><small>${esc([g ? g.name : 'built-in graphics', ram.gb ? ram.gb + ' GB memory' : ''].filter(Boolean).join(' · '))}</small></span><span class="chip">My PC ›</span></li>` : '<li class="empty">Reading…</li>';
+    const rows = [
+      pcRow, m ? perRows() : '',
+      myPickRow('keyboard', 'Keyboard', 'Choose your keyboard…'), myPickRow('mouse', 'Mouse', 'Choose your mouse…'),
+      myPickRow('desk', 'Desk', 'Choose your desk — gaming, office, L-shaped, standing…'), myPickRow('chair', 'Chair', 'Choose your chair — gaming, office, ergonomic, recliner…'),
+      myPickRow('headset', 'Headset', 'Choose your headset…'), myPickRow('speaker', 'Speakers', 'Choose your speakers…'), myPickRow('webcam', 'Webcam', 'Choose your webcam…'),
+      S.pick.gear.map((o, i) => addedRow(o, i, 'gear', 'gear-' + i)).join(''),
+      myPickRow('gear', 'Add more', '+ Add more — microphone, mouse pad, lights, console…')
+    ].join('');
+    return `<section class="pane grow"><div class="pane-head"><h3>My rig</h3><span class="muted-s">${S.pick.rigLocked ? 'locked' : 'everything at your desk'}</span></div>
+        <div class="pane-body"><ul class="list hw-plist">${rows}</ul>${m ? lockBar('rig') : ''}</div></section>`;
+  }
+  const RIG_ONE = [['keyboard', 'Keyboard'], ['mouse', 'Mouse'], ['desk', 'Desk'], ['chair', 'Chair'], ['headset', 'Headset'], ['speaker', 'Speakers'], ['webcam', 'Webcam']];
+  function rigItems() {
+    const out = [];
+    S.pick.monitors.forEach((x, i) => { if (x && !x.none) out.push([`Monitor ${i + 1}`, 'monitor', x]); });
+    RIG_ONE.forEach(([id, label]) => { if (S.pick[id]) out.push([label, pickKind(id), S.pick[id]]); });
+    S.pick.gear.forEach((o) => out.push([KIND_NAME[o.k] || o.t || 'Other', o.k === 'free' ? 'other' : o.k, o]));
+    return out;
+  }
+  function rigRight() {
+    const it = rigItems(), d = D(), sum = it.reduce((a, [, k, p]) => a + (d.price(k, p) || 0), 0);
+    const missing = RIG_ONE.filter(([id]) => !S.pick[id]).map(([, n]) => n.toLowerCase());
+    return `<section class="pane grow"><div class="pane-head"><h3>Your rig</h3><span class="hw-total">${it.length ? '≈ ' + money(sum) : ''}</span></div>
+      <div class="pane-body">
+        ${it.length ? `<ul class="hw-recs alt">${it.map(([label, k, p]) => { const pr = d.price(k, p), sp = specShort(k, p);
+          return `<li class="hw-rec"><span class="hw-rn">•</span><span class="hw-rt"><b>${esc(p.n)}</b><small>${esc(label)}${sp && sp !== label ? ' · ' + esc(sp) : ''}</small></span>
+            <span class="hw-rp">${pr ? `<b>≈ ${money(pr)}</b>` : '<small>your own</small>'}${p.generic || p.free ? '' : `<a href="${esc(priceLink(p.n))}" target="_blank" class="chip">Prices ↗</a>`}</span></li>`; }).join('')}</ul>`
+          : '<div class="hw-wait">Choose what is on and around your desk on the left — your screens are found by themselves.</div>'}
+        ${missing.length ? `<p class="muted-s">Not chosen yet: ${esc(missing.join(', '))}.</p>` : ''}
+        ${it.length ? `<h4 class="ws-sub">Ask an AI how to make it better</h4><div class="seg hw-dbtns"><button class="chip hw-rcopy">Copy the list</button>${[['chatgpt', 'ChatGPT'], ['claude', 'Claude'], ['copilot', 'Copilot'], ['grok', 'Grok']].map(([k, nm]) => `<button class="chip hw-rai" data-ai="${k}">Ask ${nm}</button>`).join('')}</div>` : ''}
+        <p class="muted-s hw-fine">Values are typical new prices worked out by the book (the parts database has none) — press Prices ↗ for today’s price in shops.</p>
+      </div></section>`;
+  }
+  const rigText = () => {
+    const c = myCpu(), g = myGpu();
+    return [`Computer: ${c.name || 'PC'}${g ? ', ' + g.name : ''}`, ...rigItems().map(([label, k, p]) => { const pr = D().price(k, p); return `${label}: ${p.n}${pr ? ` (≈ ${money(pr)})` : ''}`; })].join('\n');
+  };
+  // screens Windows sees (with their exact model when the database has it), plus any you add
   function perRows() {
     const seen = (S.mine && S.mine.monitors) || [];
     const n = Math.max(seen.length, S.pick.monitors.length);
@@ -480,10 +576,11 @@
       const w = seen[i], key = 'monitor:' + i;
       if (S.pick.monitors[i] == null && w && S.parts.monitor) { const hit = matchMonitor(w.name); if (hit) S.pick.monitors[i] = { ...hit, auto: true }; }
       const mode = w && w.mode ? `${w.mode.w}×${w.mode.h} at ${w.mode.hz} Hz now${w.mode.primary ? ' · main screen' : ''}` : '';
-      out.push(myPickRow(key, n > 1 ? `Monitor ${i + 1}` : 'Monitor', w ? `${w.name} — choose the exact model…` : 'Choose a monitor…', null, null, mode ? mode + ' (from Windows)' : '', !w));
+      const label = n > 1 ? `Monitor ${i + 1}` : 'Monitor';
+      if (locked() && !getPick(key)) { if (w) out.push(`<li class="hw-myrow"><span class="hw-k">${label}</span><span class="hw-n"><b>${esc(w.name)}</b><small>${esc(mode)}</small></span></li>`); continue; }
+      out.push(myPickRow(key, label, w ? `${w.name} — choose the exact model…` : 'Choose a monitor…', null, null, mode ? mode + ' (from Windows)' : '', !w));
     }
     out.push(myPickRow('monitor:' + n, n ? 'Add monitor' : 'Monitor', '+ Add a monitor…'));
-    out.push(myPickRow('keyboard', 'Keyboard'), myPickRow('mouse', 'Mouse'));
     return out.join('');
   }
   // Windows gives a screen's model code ("LC34G55T"): find it in the database names
@@ -498,31 +595,41 @@
 
   // a part Windows can't see: a button that opens a searchable list from the parts database
   function myPickRow(id, label, empty, fanPos, fanDef, extra, removable) {
-    const kind = pickKind(id), p = getPick(id), open = S.my === id, sock = myCpu().sock;
+    const kind = pickKind(id), p = getPick(id), lk = locked(), open = S.my === id && !lk, sock = myCpu().sock;
+    const qn = fanPos ? (S.pick.fanQ[fanPos] != null ? S.pick.fanQ[fanPos] : fanDef) : 0;
+    const part = id.startsWith('fan') ? 'fans' : id.startsWith('monitor') || id === 'other' || id === 'gear' || RIG_PICK[id] ? '' : id;
+    const sub = [p ? specShort(kind, p) : '', extra, p && p.auto ? 'matched from Windows' : ''].filter(Boolean).join(' · ');
+    // locked: a plain row like the parts Windows reports, and nothing to search
+    if (lk) {
+      if (fanPos && !qn) return '';
+      const name = p ? (fanPos ? `${qn}× ` : '') + p.n : fanPos ? `${qn}× case fan${qn === 1 ? '' : 's'}` : '';
+      if (!name) return '';
+      const small = p ? sub : 'size not chosen';
+      return `<li ${part ? `data-part="${part}"` : ''} class="hw-myrow"><span class="hw-k">${esc(label)}</span><span class="hw-n"><b>${esc(name)}</b>${small ? `<small>${esc(small)}</small>` : ''}</span></li>`;
+    }
     let list = '';
     if (open) {
       const words = S.myQ.trim().toLowerCase().split(/\s+/).filter(Boolean);
-      if (kind === 'other') {
-        // anything: every part type, plus what you type as it is
-        const got = ALL_KINDS.filter((k) => S.parts[k]);
+      if (kind === 'other' || kind === 'gear') {
+        // My PC: parts that go inside; My rig: things at the desk — plus what you type as it is
+        const kinds = kind === 'other' ? PC_KINDS : GEAR_KINDS, types = kind === 'other' ? PC_TYPES : GEAR_TYPES;
+        const got = ['other', ...kinds].filter((k) => S.parts[k]);
         const l = [];
-        if (words.length) for (const k of ['other', ...got.filter((k) => k !== 'other')]) { for (const x of S.parts[k] || []) { if (words.every((w) => x._l.includes(w))) { l.push([k, x]); if (l.length >= 80) break; } } if (l.length >= 80) break; }
-        list = `<div class="hw-combo my"><input class="hw-myq" type="search" placeholder="Search ${HINT.other}" value="${esc(S.myQ)}" spellcheck="false">
+        if (words.length) for (const k of ['other', ...kinds]) { for (const x of S.parts[k] || []) { if ((k !== 'other' || types.includes(x.t)) && words.every((w) => x._l.includes(w))) { l.push([k, x]); if (l.length >= 80) break; } } if (l.length >= 80) break; }
+        list = `<div class="hw-combo my"><input class="hw-myq" type="search" placeholder="Search ${HINT[kind]}" value="${esc(S.myQ)}" spellcheck="false">
           <ul class="list hw-opts">${words.length ? `<li data-myfree="1"><b>Add “${esc(S.myQ.trim())}”</b><small>as you typed it</small></li>` : ''}${l.map(([k, x]) => `<li data-myother="${k}:${S.parts[k].indexOf(x)}"><b>${esc(x.n)}</b><small>${esc(k === 'other' ? x.t : KIND_NAME[k] + ' · ' + specLine(k, x))}</small></li>`).join('')
-            || `<li class="empty">${got.length < ALL_KINDS.length ? 'Getting the lists…' : 'Type to search'}</li>`}</ul></div>`;
+            || `<li class="empty">${got.length < kinds.length + 1 ? 'Getting the lists…' : words.length ? 'Nothing in the lists — add it as you typed it' : 'Type to search'}</li>`}</ul></div>`;
       } else {
-        const all = S.parts[kind];
-        if (!all) list = `<div class="hw-combo my"><small>${S.err[kind] ? esc(S.err[kind]) : 'Getting the list…'}</small></div>`;
+        const bk = kind.split(':')[0], all = S.parts[bk];
+        if (!all) list = `<div class="hw-combo my"><small>${S.err[bk] ? esc(S.err[bk]) : 'Getting the list…'}</small></div>`;
         else {
-          const l = all.filter((x) => words.every((w) => x._l.includes(w)) && (kind !== 'cooler' || !sock || !x.socks || !x.socks.length || x.socks.map(sockKey).includes(sockKey(sock))));
-          list = `<div class="hw-combo my"><input class="hw-myq" type="search" placeholder="Search ${HINT[kind] || kind} (${l.length.toLocaleString('en-US')})" value="${esc(S.myQ)}" spellcheck="false">
-            <ul class="list hw-opts">${l.slice(0, 80).map((x) => `<li data-mypick="${all.indexOf(x)}"><b>${esc(x.n)}</b><small>${esc(specLine(kind, x))}</small></li>`).join('') || '<li class="empty">Nothing matches</li>'}</ul></div>`;
+          const l = typedItems(kind, words, S.sub, (x) => kind !== 'cooler' || !sock || !x.socks || !x.socks.length || x.socks.map(sockKey).includes(sockKey(sock)));
+          list = `<div class="hw-combo my">${subChips(kind.split(':')[1])}<input class="hw-myq" type="search" placeholder="Search ${HINT[kind] || kind} (${l.length.toLocaleString('en-US')})" value="${esc(S.myQ)}" spellcheck="false">
+            <ul class="list hw-opts">${l.slice(0, 80).map(([ref, x]) => `<li data-mypick="${ref}"><b>${esc(x.n)}</b><small>${esc(specShort(kind, x))}</small></li>`).join('') || '<li class="empty">Nothing matches</li>'}</ul></div>`;
         }
       }
     }
-    const sub = [p ? specLine(kind, p) : '', extra, p && p.auto ? 'matched from Windows' : ''].filter(Boolean).join(' · ');
-    const count = fanPos ? `<select class="hw-fanq" data-pos="${fanPos}" title="How many">${[0, 1, 2, 3, 4].map((n) => `<option value="${n}" ${(S.pick.fanQ[fanPos] != null ? S.pick.fanQ[fanPos] : fanDef) === n ? 'selected' : ''}>${n}×</option>`).join('')}</select>` : '';
-    const part = id.startsWith('fan') ? 'fans' : id.startsWith('monitor') || id === 'other' ? '' : id;
+    const count = fanPos ? `<select class="hw-fanq" data-pos="${fanPos}" title="How many">${[0, 1, 2, 3, 4].map((n) => `<option value="${n}" ${qn === n ? 'selected' : ''}>${n}×</option>`).join('')}</select>` : '';
     return `<li ${part ? `data-part="${part}"` : ''} class="hw-myrow"><span class="hw-k">${esc(label)}</span>
       <button class="hw-pick hw-mypick" data-k="${id}">${p ? `<b>${esc(p.n)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}` : `<span class="muted-s">${esc(empty || 'Not reported to Windows — choose yours…')}</span>${extra ? `<small>${esc(extra)}</small>` : ''}`}</button>
       ${count}${p || removable ? `<button class="del show hw-myx" data-k="${id}" title="${p && !removable ? 'Forget' : 'Remove'}">×</button>` : ''}</li>${open ? `<li class="hw-comborow">${list}</li>` : ''}`;
@@ -596,10 +703,10 @@
       if (!all) list = `<div class="hw-combo"><small>${S.err[bk] ? esc(S.err[bk]) : 'Getting the list…'}</small></div>`;
       else {
         const words = S.slotQ.trim().toLowerCase().split(/\s+/).filter(Boolean);
-        const l = all.filter((x) => (!type || x.t === type) && (!S.recentOnly || D().recent(bk, x)) && (!S.fitOnly || fits(bk, x)) && words.every((w) => x._l.includes(w)));
+        const l = typedItems(kind, words, S.sub, (x) => (!S.recentOnly || D().recent(bk, x)) && (!S.fitOnly || fits(bk, x)));
         const free = bk === 'other' && words.length ? `<li data-free="1"><b>Add “${esc(S.slotQ.trim())}”</b><small>as you typed it</small></li>` : '';
-        list = `<div class="hw-combo"><input class="hw-q" type="search" placeholder="Search ${esc(label.toLowerCase())} — ${l.length.toLocaleString('en-US')} to choose from" value="${esc(S.slotQ)}" spellcheck="false">
-          <ul class="list hw-opts">${free}${l.slice(0, 80).map((x) => `<li data-pick="${all.indexOf(x)}"><b>${esc(x.n)}</b><small>${esc([specLine(kind, x), '≈ ' + money(D().price(kind, x))].filter(Boolean).join(' · '))}</small></li>`).join('') || (free ? '' : '<li class="empty">Nothing matches</li>')}
+        list = `<div class="hw-combo">${subChips(type)}<input class="hw-q" type="search" placeholder="Search ${esc(label.toLowerCase())} — ${l.length.toLocaleString('en-US')} to choose from" value="${esc(S.slotQ)}" spellcheck="false">
+          <ul class="list hw-opts">${free}${l.slice(0, 80).map(([ref, x]) => `<li data-pick="${ref}"><b>${esc(x.n)}</b><small>${esc([specLine(kind, x), '≈ ' + money(D().price(kind, x))].filter(Boolean).join(' · '))}</small></li>`).join('') || (free ? '' : '<li class="empty">Nothing matches</li>')}
           ${l.length > 80 ? `<li class="empty">${(l.length - 80).toLocaleString('en-US')} more — type to narrow it down</li>` : ''}</ul></div>`;
       }
     }
@@ -610,6 +717,7 @@
       ${p ? '<button class="del show hw-unpick" title="Remove">×</button>' : ''}
     </div>${list}`;
   }
+  const specShort = (kind, x) => baseKind(kind) === 'other' && !x.free ? [SUBS[x.t] ? subOf(x) : '', x.generic ? 'any make' : ''].filter(Boolean).join(' · ') : specLine(kind, x);
   function specLine(kind, x) {
     const j = (...a) => a.filter(Boolean).join(' · ');
     if (x && x.free) return 'Added by you';
@@ -626,7 +734,7 @@
       case 'monitor': return j(x.in ? x.in + '″' : '', x.res ? x.res.join('×') : '', x.hz ? x.hz + ' Hz' : '', x.panel, x.ms ? x.ms + ' ms' : '');
       case 'keyboard': return j(x.size, x.swt || x.sw, x.conn, x.light);
       case 'mouse': return j(x.conn, x.dpi ? x.dpi.toLocaleString('en-US') + ' DPI' : '', x.g ? x.g + ' g' : '', x.sensor);
-      case 'other': return x.t || '';
+      case 'other': return [x.t, SUBS[x.t] ? subOf(x) : '', x.generic ? 'any make' : ''].filter(Boolean).join(' · ');
     }
     return '';
   }
@@ -648,7 +756,8 @@
   }
   function needFor() {
     loadMine();
-    if (S.tab === 'pc') need('gpu', 'cpu', 'monitor');
+    if (S.tab === 'pc') need('gpu', 'cpu');
+    if (S.tab === 'rig') need('gpu', 'cpu', 'monitor');
     if (S.tab === 'up') need('gpu', 'cpu', 'ram', 'storage', 'board', 'psu');
   }
   function say(t) { S.msg = t; }
@@ -666,8 +775,8 @@
       }
       const mp = t.closest('.hw-mypick');
       if (mp) {
-        const k = mp.dataset.k; S.my = S.my === k ? '' : k; S.myQ = '';
-        if (S.my) { if (pickKind(k) === 'other') ALL_KINDS.forEach((x) => loadParts(x)); else loadParts(pickKind(k)); }
+        const k = mp.dataset.k; S.my = S.my === k ? '' : k; S.myQ = ''; S.sub = '';
+        if (S.my) { const pk = pickKind(k); if (pk === 'other') ['other', ...PC_KINDS].forEach((x) => loadParts(x)); else if (pk === 'gear') ['other', ...GEAR_KINDS].forEach((x) => loadParts(x)); else loadParts(pk.split(':')[0]); }
         paintLeft(); const q = L.querySelector('.hw-myq'); if (q) { q.focus({ preventScroll: true }); showCombo(); } return;
       }
       const mx = t.closest('.hw-myx');
@@ -679,12 +788,16 @@
         paintLeft(); return paintRight();
       }
       const ox = t.closest('.hw-ox');
-      if (ox) { S.pick.other.splice(+ox.dataset.i, 1); save('twb-hw-mypick', S.pick); paintLeft(); return paintRight(); }
+      if (ox) { S.pick[ox.dataset.list === 'gear' ? 'gear' : 'other'].splice(+ox.dataset.i, 1); save('twb-hw-mypick', S.pick); paintLeft(); return paintRight(); }
+      const lock = t.closest('.hw-lock');
+      if (lock) { const f = lock.dataset.which === 'rig' ? 'rigLocked' : 'locked'; S.pick[f] = !S.pick[f]; save('twb-hw-mypick', S.pick); S.my = ''; S.slot = ''; paintLeft(); return paintRight(); }
+      const sb = t.closest('[data-sub]');
+      if (sb && (S.my || S.slot)) { S.sub = sb.dataset.sub; paintLeft(); const q = L.querySelector('.hw-myq, .hw-q'); if (q) q.focus({ preventScroll: true }); return showCombo(); }
       const myp = t.closest('[data-mypick]');
-      if (myp && S.my) { setPick(S.my, S.parts[pickKind(S.my)][+myp.dataset.mypick]); S.my = ''; S.myQ = ''; paintLeft(); return paintRight(); }
+      if (myp && S.my) { setPick(S.my, itemOf(pickKind(S.my), myp.dataset.mypick)); S.my = ''; S.myQ = ''; paintLeft(); return paintRight(); }
       const myo = t.closest('[data-myother]');
-      if (myo && S.my === 'other') { const [k, i] = myo.dataset.myother.split(':'); setPick('other', { ...S.parts[k][+i], k }); S.my = ''; S.myQ = ''; paintLeft(); return paintRight(); }
-      if (t.closest('[data-myfree]') && S.my === 'other' && S.myQ.trim()) { setPick('other', { n: S.myQ.trim().slice(0, 120), k: 'free', free: true }); S.my = ''; S.myQ = ''; paintLeft(); return paintRight(); }
+      if (myo && (S.my === 'other' || S.my === 'gear')) { const [k, i] = myo.dataset.myother.split(':'); const { _l, ...x } = S.parts[k][+i]; setPick(S.my, { ...x, k }); S.my = ''; S.myQ = ''; paintLeft(); return paintRight(); }
+      if (t.closest('[data-myfree]') && (S.my === 'other' || S.my === 'gear') && S.myQ.trim()) { setPick(S.my, { n: S.myQ.trim().slice(0, 120), k: 'free', free: true }); S.my = ''; S.myQ = ''; paintLeft(); return paintRight(); }
       const ai = t.closest('.hw-ai');
       if (ai && S.mine) return askAi(ai.dataset.ai, aiPrompt(recommendSafe()));
       // dream build
@@ -692,7 +805,7 @@
       if (t.closest('.hw-unpick') && slot) { delete dr[slot.dataset.slot]; save('twb-hw-dream', dr); paintLeft(); return paintRight(); }
       if (t.closest('.hw-pick') && slot) {
         const s = slot.dataset.slot;
-        S.slot = S.slot === s ? '' : s; S.slotQ = '';
+        S.slot = S.slot === s ? '' : s; S.slotQ = ''; S.sub = '';
         if (S.slot) loadParts(baseKind(kindOf(s)));
         paintLeft();
         const q = L.querySelector('.hw-q'); if (q) q.focus();
@@ -700,7 +813,7 @@
       }
       const pick = t.closest('[data-pick]');
       if (pick && S.slot) {
-        dr[S.slot] = S.parts[baseKind(kindOf(S.slot))][+pick.dataset.pick]; save('twb-hw-dream', dr);
+        dr[S.slot] = itemOf(kindOf(S.slot), pick.dataset.pick); save('twb-hw-dream', dr);
         S.slot = ''; S.slotQ = ''; paintLeft(); return paintRight();
       }
       if (t.closest('[data-free]') && S.slot && S.slotQ.trim()) { dr[S.slot] = { n: S.slotQ.trim().slice(0, 120), free: true }; save('twb-hw-dream', dr); S.slot = ''; S.slotQ = ''; paintLeft(); return paintRight(); }
@@ -708,7 +821,8 @@
     });
     L.addEventListener('input', (e) => {
       if (e.target.classList.contains('hw-q')) { S.slotQ = e.target.value; return paintLeft(); }
-      if (e.target.classList.contains('hw-myq')) { S.myQ = e.target.value; return paintLeft(); }
+      // the results open under the box: keep them in sight (the add row is often the last in the list)
+      if (e.target.classList.contains('hw-myq')) { S.myQ = e.target.value; paintLeft(); return showCombo(); }
     });
     L.addEventListener('change', (e) => {
       const t = e.target;
@@ -738,13 +852,16 @@
       const go = t.closest('.hw-go');
       if (go) { const i = (window.HawkzyMenus || []).findIndex((m) => m.name === go.dataset.go); if (i >= 0) window.HawkzyGo(i); return; }
       if (t.closest('.hw-copy')) { navigator.clipboard && navigator.clipboard.writeText(buildText()); t.closest('.hw-copy').textContent = 'Copied'; return; }
+      if (t.closest('.hw-rcopy')) { navigator.clipboard && navigator.clipboard.writeText(rigText()); t.closest('.hw-rcopy').textContent = 'Copied'; return; }
+      const rai = t.closest('.hw-rai');
+      if (rai && S.mine) return askAi(rai.dataset.ai, `This is my desk setup for ${USE_TXT[S.use] || 'gaming'}:\n${rigText()}\nWhat would improve it the most — for comfort, for my eyes and posture, and for ${USE_TXT[S.use] || 'gaming'}? Suggest upgrades with today’s typical prices (US dollars), most worthwhile first.`);
       const dai = t.closest('.hw-dai');
       if (dai) return askAi(dai.dataset.ai, `I am planning this PC build:\n${buildText()}\nDoes everything fit and work together? What would you change for better value or speed? Today’s typical prices please.`);
     });
     paint(); needFor();
     // leaving the chapter: let go of the parts lists (several MB) after a minute away; they load again when needed
     const away = setInterval(() => {
-      if (L && L.isConnected) return;
+      if (l.isConnected) return;
       clearInterval(away);
       setTimeout(() => { if (!L || !L.isConnected) { S.parts = {}; S.loading = {}; } }, 60000);
     }, 2000);
