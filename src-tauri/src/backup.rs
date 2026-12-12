@@ -17,7 +17,7 @@ use tauri_plugin_dialog::DialogExt;
 const APP_ID: &str = "the-windows-book";
 const FORMAT: u64 = 1;
 /// downloaded caches and this-PC-only state: not worth carrying to another Windows
-const SKIP: [&str; 4] = ["rates.json", "sc-keys-cache.json", "zip-update.json", "disk-health.json"];
+const SKIP: [&str; 6] = ["rates.json", "sc-keys-cache.json", "zip-update.json", "disk-health.json", "sc-stats.json", "game-stats.json"];
 const MAX_FILE: u64 = 40 * 1024 * 1024;
 const MAX_BACKUP: u64 = 200 * 1024 * 1024;
 

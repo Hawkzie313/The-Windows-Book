@@ -2278,3 +2278,40 @@ input[type="text"]:focus, input[type="number"]:focus, input[type="search"]:focus
 [data-twb-mode="dark"][data-twb-theme="synthwave"] .cover-title { filter: drop-shadow(0 0 6px rgba(255,126,219,.55)) drop-shadow(0 0 16px rgba(54,249,246,.25)); }
 [data-twb-mode="dark"][data-twb-theme="cyberpunk"] .chap-title, [data-twb-mode="dark"][data-twb-theme="cyberpunk"] .ab-title h1,
 [data-twb-mode="dark"][data-twb-theme="cyberpunk"] .cover-title { filter: drop-shadow(0 0 5px rgba(243,230,0,.45)) drop-shadow(2px 0 0 rgba(0,229,255,.35)); }
+
+/* Gaming › Game stats */
+.gx-head { display: flex; gap: 14px; align-items: center; margin-bottom: 4px; }
+.gx-cover { width: 74px; height: 111px; flex: none; border-radius: 8px; overflow: hidden; position: relative; border: 1px solid rgba(var(--gold-rgb),.35); }
+.gx-cover .gm-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
+.gx-cover .gm-ph { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; font-size: 10px; padding: 4px; }
+.gx-cover .gm-ph span { display: none; }
+.gx-info { flex: 1; min-width: 0; }
+.gx-info .sub-h { margin: 0; }
+.gx-name { margin: 2px 0 4px; font-family: var(--serif); font-weight: 400; font-size: 22px; color: var(--gold-hi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gx-hours { font-size: 13px; color: var(--muted); }
+.gx-hours b { color: var(--text); font-size: 16px; font-weight: 400; font-family: var(--serif); }
+.gx-when { margin-top: 4px; font-size: 11.5px; }
+.gx-again { align-self: flex-start; }
+
+/* Main › Search the book + Guide */
+.bs-box { flex: none; margin-bottom: 10px; overflow: visible; position: relative; z-index: 5; }
+.bs-box .pane-head { justify-content: space-between; }
+.bs-field { position: relative; padding: 0 12px 12px; }
+.bs-in { width: 100%; box-sizing: border-box; }
+.bs-out { position: absolute; left: 12px; right: 12px; top: calc(100% - 8px); max-height: 320px; overflow: auto; margin: 0; z-index: 20;
+  background: linear-gradient(180deg, var(--plum), var(--night)); border: 1px solid rgba(var(--gold-rgb),.5); border-radius: 10px; box-shadow: 0 12px 30px rgba(0,0,0,.5); }
+.bs-out li { cursor: pointer; }
+.bs-out li.on, .bs-out li:hover { background: rgba(var(--gold-rgb),.12); }
+.bs-guide-card { width: min(860px, calc(100vw - 80px)); max-height: calc(100vh - 90px); display: flex; flex-direction: column; text-align: left; }
+.bs-guide-head { display: flex; justify-content: space-between; align-items: flex-start; }
+.bs-guide-head h3 { margin: 2px 0 0; }
+.bs-guide-intro { font-size: 13.5px; line-height: 1.5; color: var(--text); }
+.bs-guide-intro p { margin: 8px 0 4px; }
+.bs-guide-intro ul, .bs-guide-ch ul { margin: 4px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.bs-guide-list { overflow: auto; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 12px; padding-right: 4px; }
+.bs-guide-ch { border: 1px solid rgba(var(--gold-rgb),.25); border-radius: 10px; padding: 10px 12px; background: rgba(var(--ink-rgb),.25); }
+.bs-guide-ch p { margin: 4px 0 0; font-size: 13px; color: var(--text); }
+.bs-guide-go { all: unset; cursor: pointer; display: flex; width: 100%; justify-content: space-between; align-items: baseline; }
+.bs-guide-go b { font-family: var(--serif); font-weight: 400; font-size: 16px; color: var(--gold-hi); }
+.bs-guide-go span { font-size: 11.5px; color: var(--muted); }
+.bs-guide-go:hover span { color: var(--gold-hi); }

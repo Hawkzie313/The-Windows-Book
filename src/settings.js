@@ -32,6 +32,7 @@
     ]}
   ];
   const ALL = GROUPS.flatMap((g) => g.items);
+  window.HawkzySettingsList = ALL;   // for Search the book
   let live = null, liveOn = false;
   let selected = (() => { try { return localStorage.getItem('hawkzy-settings-sel') || 'system'; } catch { return 'system'; } })();
 

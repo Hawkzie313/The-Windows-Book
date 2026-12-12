@@ -17,11 +17,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 const CACHE: &str = "sc-stats.json";
-const FORMAT: u32 = 2;
+const FORMAT: u32 = 4;
 const CHANNELS: [&str; 5] = ["LIVE", "PTU", "EPTU", "HOTFIX", "TECH-PREVIEW"];
 
 /// what one log file says
 #[derive(Serialize, Deserialize, Default, Clone, Debug, PartialEq)]
+#[serde(default)]
 pub struct FileStats {
     pub handle: String,
     pub start: i64,
@@ -39,6 +40,23 @@ pub struct FileStats {
     pub crime: u32,
     pub downed: u32,
     pub ships: BTreeMap<String, u32>,
+    // on-foot fights, only in game versions that log <Actor Death>
+    pub actor_lines: u32,
+    pub fps_pve: u32,
+    pub fps_pvp: u32,
+    pub died_player: u32,
+    pub died_npc: u32,
+    pub died_other: u32,
+    pub contracts: BTreeMap<String, u32>,
+    pub places: BTreeMap<String, u32>,
+    pub quantum: BTreeMap<String, u32>,
+    pub spawns: u32,
+    pub owned: u32,
+    pub crashed: bool,
+    pub version: String,
+    pub cpu: String,
+    pub gpu: String,
+    pub display: String,
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -121,16 +139,45 @@ pub fn read_lines<I: Iterator<Item = String>>(lines: I) -> FileStats {
     let mut geid = String::new();
     let mut gone: Vec<Destroyed> = vec![];
     for line in lines {
-        if !line.starts_with("<20") { continue; }
-        if let Some(t) = time_of(&line) { if st.start == 0 { st.start = t; } st.end = t; }
-        if !line.get(26..36).is_some_and(|x| x.contains("[Notice]")) { continue; }
+        if !line.starts_with("<20") { if line.contains("public crash handler taking over") { st.crashed = true; } continue; }
+        if let Some(t) = time_of(&line) { if st.start == 0 { st.start = t; } st.end = st.end.max(t); }
+        if !line.get(26..36).is_some_and(|x| x.contains("[Notice]")) {
+            if let Some(v) = line.split_once("> FileVersion: ").map(|x| x.1.trim()) { st.version = v.to_string(); }
+            else if let Some(v) = line.split_once("> Host CPU: ").map(|x| x.1.trim()) { st.cpu = v.to_string(); }
+            else if let Some(v) = between(&line, "Chosen Vulkan GPU Device (", ")").or_else(|| between(&line, "Chosen DX12 GPU Device (", ")")) { st.gpu = v.to_string(); }
+            else if let Some(v) = line.split_once("> Current display mode is ").map(|x| x.1.trim()) { st.display = v.rsplitn(2, 'x').nth(1).unwrap_or(v).to_string(); }
+            continue;
+        }
         if st.handle.is_empty() {
             if let Some(h) = between(&line, "User Login Success - Handle[", "]") { st.handle = h.to_string(); }
         }
         if geid.is_empty() {
             if let Some(g) = between(&line, "playerGEID=", " ").or_else(|| between(&line, "PlayerId[", "]")) { geid = g.to_string(); }
         }
-        if line.contains("<Vehicle Destroyed>") {
+        if line.contains("<Actor Death>") {
+            st.actor_lines += 1;
+            if let (Some(victim), Some(killer)) = (between(&line, "CActor::Kill: '", "'"), between(&line, "killed by '", "'")) {
+                let dmg = between(&line, "damage type '", "'").unwrap_or("");
+                let npc = |n: &str| is_entity(n) || n.contains("NPC") || n.starts_with("PU_") || n.starts_with("Kopion") || n.contains("_AI_");
+                if !st.handle.is_empty() && victim == st.handle {
+                    if killer == st.handle || killer == "unknown" || matches!(dmg, "Suicide" | "Crash" | "Collision" | "BleedOut" | "Explosion" | "SelfDestruct") && npc(killer) || killer.is_empty() { st.died_other += 1; }
+                    else if npc(killer) { st.died_npc += 1; } else { st.died_player += 1; }
+                } else if !st.handle.is_empty() && killer == st.handle && victim != killer {
+                    if npc(victim) { st.fps_pve += 1; } else { st.fps_pvp += 1; }
+                }
+            }
+        } else if let Some(n) = between(&line, "<RequestLocationInventory> Player[", "]").filter(|n| st.handle.is_empty() || *n == st.handle).and_then(|_| between(&line, "Location[", "]")) {
+            *st.places.entry(n.to_string()).or_insert(0) += 1;
+        } else if let Some(n) = between(&line, "Player has selected point ", " as their destination") {
+            // mission waypoints carry an id ("…_SupportAttackedShip_864890837988"): count them under one name
+            let n = n.trim_start_matches("LOC_");
+            let n = match n.rsplit_once('_') { Some((a, b)) if b.len() >= 9 && b.bytes().all(|c| c.is_ascii_digit()) => a, _ => n };
+            *st.quantum.entry(n.to_string()).or_insert(0) += 1;
+        } else if line.contains("SetVehicleSpawningInformations") {
+            st.spawns += 1;
+        } else if let Some(n) = between(&line, "Retrieved ", " entitlements") {
+            st.owned = st.owned.max(n.trim().parse().unwrap_or(0));
+        } else if line.contains("<Vehicle Destroyed>") {
             if let Some(d) = parse_destroyed(&line) { gone.push(d); }
         } else if line.contains("<EndMission>") {
             match between(&line, "CompletionType[", "]") {
@@ -145,6 +192,7 @@ pub fn read_lines<I: Iterator<Item = String>>(lines: I) -> FileStats {
             else if n.starts_with("CrimeStat Rating Increased") { st.crime += 1; }
             else if n.starts_with("Standby, Local Emergency Services Are En Route") { st.downed += 1; }
             else if n.starts_with("Contract Accepted") { st.accepted += 1; }
+            else if let Some(c) = n.strip_prefix("Contract Complete: ") { *st.contracts.entry(c.trim().trim_end_matches(':').trim().to_string()).or_insert(0) += 1; }
             else if let Some(ch) = n.strip_prefix("You have joined channel '") {
                 // "Gatac Railen : Hawkzy313" — a ship's channel; only your own ships count
                 if let Some((ship, who)) = ch.trim_end_matches(['\'', '.']).rsplit_once(" : ") {
@@ -184,36 +232,85 @@ fn read_file(p: &Path) -> FileStats {
 
 /* ---------- all logs together ---------- */
 
+fn top(m: BTreeMap<String, u32>, n: usize) -> Vec<Value> {
+    let mut v: Vec<(String, u32)> = m.into_iter().collect();
+    v.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+    v.into_iter().take(n).map(|(k, c)| json!([k, c])).collect()
+}
+fn add(into: &mut BTreeMap<String, u32>, from: &BTreeMap<String, u32>) { for (k, v) in from { *into.entry(k.clone()).or_insert(0) += v; } }
+
 fn total(files: &[FileStats]) -> Value {
     let mut t = FileStats::default();
     let mut hours = 0.0;
     let mut sessions = 0;
+    let mut longest = 0i64;
+    let mut crashes = 0;
     let mut handles: BTreeMap<String, u32> = BTreeMap::new();
+    let mut days = HashSet::new();
+    let mut versions = HashSet::new();
+    let mut spans = vec![];
     let (mut first, mut last) = (i64::MAX, 0);
+    let mut newest: Option<&FileStats> = None;
     for f in files {
         if f.start > 0 && f.end > f.start {
             hours += (f.end - f.start) as f64 / 3_600_000.0; sessions += 1;
+            longest = longest.max(f.end - f.start);
             first = first.min(f.start); last = last.max(f.end);
+            spans.push(json!([f.start, f.end]));
+            let mut d = f.start - f.start.rem_euclid(86_400_000);
+            while d <= f.end { days.insert(d); d += 86_400_000; }
+            if newest.is_none_or(|n| f.end > n.end) && !f.cpu.is_empty() { newest = Some(f); }
         }
+        if f.crashed { crashes += 1; }
+        if !f.version.is_empty() { versions.insert(f.version.clone()); }
         if !f.handle.is_empty() { *handles.entry(f.handle.clone()).or_insert(0) += 1; }
         t.pve += f.pve; t.pvp += f.pvp; t.lost_player += f.lost_player; t.lost_npc += f.lost_npc; t.lost_accident += f.lost_accident;
         t.done += f.done; t.abandoned += f.abandoned; t.failed += f.failed; t.accepted += f.accepted;
         t.auec += f.auec; t.crime += f.crime; t.downed += f.downed;
-        for (k, v) in &f.ships { *t.ships.entry(k.clone()).or_insert(0) += v; }
+        t.actor_lines += f.actor_lines; t.fps_pve += f.fps_pve; t.fps_pvp += f.fps_pvp;
+        t.died_player += f.died_player; t.died_npc += f.died_npc; t.died_other += f.died_other;
+        t.spawns += f.spawns; t.owned = t.owned.max(f.owned);
+        add(&mut t.ships, &f.ships); add(&mut t.contracts, &f.contracts); add(&mut t.places, &f.places); add(&mut t.quantum, &f.quantum);
     }
-    let mut ships: Vec<(String, u32)> = t.ships.into_iter().collect();
-    ships.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
-    json!({
+    let r2 = |x: f64| (x * 100.0).round() / 100.0;
+    let pvp_all = t.pvp + t.fps_pvp;
+    let died_pvp = t.lost_player + t.died_player;
+    let sys = newest.cloned().unwrap_or_default();
+    let mut v = json!({
         "kind": "starcitizen",
         "handle": handles.into_iter().max_by_key(|x| x.1).map(|x| x.0).unwrap_or_default(),
         "logs": files.len(), "sessions": sessions, "hours": (hours * 10.0).round() / 10.0,
-        "first": if first == i64::MAX { 0 } else { first }, "last": last,
+        "avgMin": if sessions > 0 { (hours * 60.0 / sessions as f64).round() } else { 0.0 }, "longestMin": longest / 60_000,
+        "days": days.len(), "first": if first == i64::MAX { 0 } else { first }, "last": last, "spans": spans,
         "pve": t.pve, "pvp": t.pvp, "lostPlayer": t.lost_player, "lostNpc": t.lost_npc, "lostAccident": t.lost_accident,
-        "kd": if t.lost_player > 0 { json!(((t.pvp as f64 / t.lost_player as f64) * 100.0).round() / 100.0) } else { Value::Null },
+        "actorLogged": t.actor_lines > 0, "fpsPve": t.fps_pve, "fpsPvp": t.fps_pvp,
+        "diedPlayer": t.died_player, "diedNpc": t.died_npc, "diedOther": t.died_other,
+        "kd": if died_pvp > 0 { json!(r2(pvp_all as f64 / died_pvp as f64)) } else { Value::Null },
+        "killsPerHour": if hours > 0.0 { json!(r2((t.pve + t.pvp + t.fps_pve + t.fps_pvp) as f64 / hours)) } else { Value::Null },
+    });
+    let more = json!({
         "done": t.done, "abandoned": t.abandoned, "failed": t.failed, "accepted": t.accepted,
-        "auec": t.auec, "crime": t.crime, "downed": t.downed,
-        "ships": ships.into_iter().take(12).map(|(n, c)| json!([n, c])).collect::<Vec<_>>()
-    })
+        "auec": t.auec, "crime": t.crime, "downed": t.downed, "spawns": t.spawns, "owned": t.owned,
+        "crashes": crashes, "versions": versions.len(), "version": sys.version,
+        "cpu": sys.cpu, "gpu": sys.gpu, "display": sys.display,
+        "ships": top(t.ships, 12), "contracts": top(t.contracts, 10), "places": top(t.places, 10), "quantum": top(t.quantum, 10),
+        "placesN": 0, "contractsN": 0
+    });
+    if let (Some(a), Some(b)) = (v.as_object_mut(), more.as_object()) { for (k, x) in b { a.insert(k.clone(), x.clone()); } }
+    v
+}
+
+/// your settings in the game's USER folder: key rebinds and saved characters
+fn user_folder(root: &Path) -> (u32, u32) {
+    let (mut rebinds, mut chars) = (0, 0);
+    for c in CHANNELS {
+        let u = root.join(c).join("user").join("client").join("0");
+        if let Ok(t) = std::fs::read_to_string(u.join("Profiles").join("default").join("actionmaps.xml")) { rebinds = rebinds.max(t.matches("<rebind ").count() as u32); }
+        if let Ok(rd) = std::fs::read_dir(u.join("customcharacters")) {
+            chars = chars.max(rd.flatten().filter(|e| e.path().extension().is_some_and(|x| x.eq_ignore_ascii_case("chf"))).count() as u32);
+        }
+    }
+    (rebinds, chars)
 }
 
 pub fn stats_for(root: &Path) -> Value {
@@ -248,6 +345,14 @@ pub fn stats_for(root: &Path) -> Value {
     }
     let mut v = total(&out);
     v["folder"] = json!(root.display().to_string());
+    let (rebinds, chars) = user_folder(root);
+    v["rebinds"] = json!(rebinds);
+    v["characters"] = json!(chars);
+    // how many different places / contracts in all (not only the top ten)
+    let (mut pl, mut co) = (HashSet::new(), HashSet::new());
+    for f in &out { pl.extend(f.places.keys().cloned()); co.extend(f.contracts.keys().cloned()); }
+    v["placesN"] = json!(pl.len());
+    v["contractsN"] = json!(co.len());
     v
 }
 
@@ -279,6 +384,12 @@ mod tests {
             "<2026-11-12T18:44:00.000Z> [Notice] <SHUDEvent_OnNotification> Added notification \"You have joined channel 'Gatac Railen : Me313'.",
             "<2026-11-12T18:45:00.000Z> [Notice] <SHUDEvent_OnNotification> Added notification \"You have joined channel 'Anvil Carrack : Friend'.\" [1] to queue. [Team_CoreGameplayFeatures]",
             "<2026-11-12T20:00:00.000Z> [Notice] <SHUDEvent_OnNotification> Added notification \"Standby, Local Emergency Services Are En Route: \" [1] to queue. [Team_CoreGameplayFeatures]",
+            "<2026-11-12T18:50:00.000Z> [Notice] <Actor Death> CActor::Kill: 'PU_Human_Enemy_GroundCombat_NPC_900000000123' [900000000123] in zone 'x' killed by 'Me313' [204000000001] using 'gun' [Class unknown] with damage type 'Bullet' from direction x: 0 [Team_ActorTech][Actor]",
+            "<2026-11-12T18:51:00.000Z> [Notice] <Actor Death> CActor::Kill: 'Me313' [204000000001] in zone 'x' killed by 'Some_Pilot' [204000000777] using 'gun' [Class unknown] with damage type 'Bullet' from direction x: 0 [Team_ActorTech][Actor]",
+            "<2026-11-12T18:52:00.000Z> [Notice] <SHUDEvent_OnNotification> Added notification \"Contract Complete: Master Hauler Needed for Large Shipment: \" [45] to queue. [Team_CoreGameplayFeatures]",
+            "<2026-11-12T18:53:00.000Z> [Notice] <RequestLocationInventory> Player[Me313] requested inventory for Location[RR_MIC_LEO] [Team_CoreGameplayFeatures][Inventory]",
+            "<2026-11-12T18:54:00.000Z> FileVersion: 4.10.201.48085",
+            "Cloud Imperium Games public crash handler taking over...",
         ]);
         assert_eq!(st.handle, "Me313");
         assert_eq!((st.pve, st.pvp), (1, 1));
@@ -289,8 +400,13 @@ mod tests {
         assert_eq!(st.ships.get("Gatac Railen"), Some(&1));
         assert!(!st.ships.contains_key("Anvil Carrack"));
         assert_eq!(st.end - st.start, 2 * 3_600_000);
+        assert_eq!((st.fps_pve, st.died_player), (1, 1));
+        assert_eq!(st.contracts.get("Master Hauler Needed for Large Shipment"), Some(&1));
+        assert_eq!(st.places.get("RR_MIC_LEO"), Some(&1));
+        assert_eq!(st.version, "4.10.201.48085");
+        assert!(st.crashed);
         let t = total(&[st]);
-        assert_eq!(t["kd"], json!(1.0));
+        assert_eq!(t["kd"], json!(0.5)); // 1 player kill ÷ (1 ship lost + 1 death) to players
         assert_eq!(t["hours"], json!(2.0));
     }
 

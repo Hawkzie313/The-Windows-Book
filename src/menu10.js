@@ -15,6 +15,13 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.6.3', date: '2026-12-12', title: 'Game stats tab, Search the book and a Guide', items: [
+      'Gaming has a new Game stats tab: everything each game keeps about you, read from its files on this PC and its servers, and checked again a minute after you close the game',
+      'Star Citizen: active days, sessions, crashes, contracts by name, places and quantum destinations, ships owned and called, your setup, on-foot kills and deaths where the game logs them, and your RSI citizen record',
+      'Hours found in a game’s own logs (or Steam, for Steam games added as a program) count as playtime from before the book',
+      'Main: Search the book finds any chapter, setting, tweak or tool and opens it',
+      'Main: the Guide button explains how the book works, with tips for every chapter'
+    ] },
     { v: '0.6.2', date: '2026-12-12', title: 'Game stats, app icons and two neon themes', items: [
       'Gaming › Stats now shows the stats each game keeps on your PC, found by itself when you add a game: Steam achievements and counters, Star Citizen kills, ship losses, K/D, missions, aUEC and ships flown, and your WoW characters',
       'The Gaming page no longer flickers when it refreshes or when you pick a game; covers stay put',
@@ -426,7 +433,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV'];
   const api = () => (window.hawkzy && window.hawkzy.about) || {
-    info: async () => ({ version: '0.6.2', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
+    info: async () => ({ version: '0.6.3', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
     installUpdate: async () => ({ error: 'dev' }),
     security: async () => null,
     checkUpdate: async () => ({ state: 'preview' }), open: async () => {}

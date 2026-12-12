@@ -248,6 +248,16 @@
   function right(i) {
     return `
     <div class="planner">
+      <section class="pane bs-box">
+        <div class="pane-head">
+          <h3>Search the book</h3>
+          <button class="chip bs-guide-btn" title="How the book works, with tips for every chapter">Guide</button>
+        </div>
+        <div class="bs-field">
+          <input class="bs-in" type="search" placeholder="What are you looking for? e.g. wifi, antivirus, uninstall, kills…" aria-label="Search the book" autocomplete="off" spellcheck="false">
+          <ul class="list bs-out" hidden></ul>
+        </div>
+      </section>
       <div class="panes" data-split="right">
         <section class="pane">
           <div class="pane-head">
@@ -283,6 +293,11 @@
   // ---------- behaviour (runs on the real pages) ----------
   function mount(L, R) {
     tickClocks();
+    const bs = R.querySelector('.bs-box');
+    if (bs && window.HawkzyBookSearch) {
+      window.HawkzyBookSearch.mountSearch(bs);
+      bs.querySelector('.bs-guide-btn').onclick = () => window.HawkzyBookSearch.guide();
+    }
     L.querySelector('.uc').addEventListener('change', () => {
       const u = L.querySelector('.uc');
       localStorage.setItem(UC_KEY, JSON.stringify({ std: u.querySelector('.uc-std').value, t: u.querySelector('.uc-t').value }));

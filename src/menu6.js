@@ -137,10 +137,11 @@
   }
   function renderLibs() {
     const el = L && L.querySelector('.gm-libs'); if (!el) return;
-    el.hidden = !rapi();
-    el.innerHTML = `<button class="chip ${lib === 'local' ? 'on' : ''}" data-lib="local">This PC</button>` +
-      pcs.map((p) => `<button class="chip ${lib === p.id ? 'on' : ''}" data-lib="${esc(p.id)}" title="Play ${esc(p.name)}'s games on this screen">⇢ ${esc(p.name)}</button>`).join('') +
-      `<button class="chip gm-libadd ${panel === 'pair' ? 'on' : ''}" title="Play the games of another PC with the book on this screen">+ Stream from a PC</button>`;
+    el.hidden = false;
+    el.innerHTML = `<button class="chip ${lib === 'local' && panel !== 'gstats' ? 'on' : ''}" data-lib="local">This PC</button>` +
+      `<button class="chip gm-statstab ${panel === 'gstats' ? 'on' : ''}" title="Everything each game keeps about you: kills, missions, achievements, characters …">Game stats</button>` +
+      (rapi() ? pcs.map((p) => `<button class="chip ${lib === p.id && panel !== 'gstats' ? 'on' : ''}" data-lib="${esc(p.id)}" title="Play ${esc(p.name)}'s games on this screen">⇢ ${esc(p.name)}</button>`).join('') +
+      `<button class="chip gm-libadd ${panel === 'pair' ? 'on' : ''}" title="Play the games of another PC with the book on this screen">+ Stream from a PC</button>` : '');
   }
   async function loadRemote(force) {
     const r = rapi(); if (!r || lib === 'local') return;
@@ -171,7 +172,7 @@
     L.querySelector('.gm-sort').value = sortBy;
     const grid = L.querySelector('.gm-grid');
     morph(grid, sorted().map((g) => `
-      <button class="gm-box ${g.id === sel && panel === 'detail' ? 'on' : ''} ${g.running ? 'live' : ''}" data-id="${g.id}" draggable="${sortBy === 'mine'}" title="${esc(g.name)}">
+      <button class="gm-box ${g.id === sel && (panel === 'detail' || panel === 'gstats') ? 'on' : ''} ${g.running ? 'live' : ''}" data-id="${g.id}" draggable="${sortBy === 'mine'}" title="${esc(g.name)}">
         <div class="gm-cover">${coverHTML(g)}</div>
         ${g.running ? '<span class="gm-live">Playing</span>' : ''}
         <div class="gm-cap"><b>${esc(g.name)}</b><span>${hrs(g.hours)}</span></div>
@@ -290,6 +291,7 @@
     if (!R || !R.querySelector('.gm-right')) return;
     const box = R.querySelector('.gm-right');
     if (panel === 'pair') return renderPair(box);
+    if (panel === 'gstats' && !remote()) return renderGameStats(box);
     if (remote()) return renderRemoteRight(box);
     if (panel === 'add' || !data.games.length) return renderAdd(box);
     const g = data.games.find((x) => x.id === sel) || data.games[0];
@@ -321,6 +323,7 @@
           <div class="gd-rows">
             ${steam ? `<div class="gd-row"><span>Steam playtime</span><b>${hrs(g.steamHours)}</b></div>` : ''}
             ${!steam || g.procName ? `<div class="gd-row"><span>Counted by The Windows Book${g.procName ? ` <small>(${esc(g.procName)})</small>` : ''}</span><b>${hrs(g.trackedHours)}</b></div>` : ''}
+            ${g.preBookHours > 0 ? `<div class="gd-row"><span>Before the book <small>(found in ${esc(g.preBookFrom || 'the game’s own files')})</small></span><b>${hrs(g.preBookHours)}</b></div>` : ''}
             <div class="gd-row"><span>Hours from before <small>(type your own)</small></span><input class="gd-manual" inputmode="decimal" value="${g.manualHours || ''}" placeholder="0"></div>
           </div>
           <div class="note">${steam ? 'Steam hours are read from Steam on this PC and update after you quit the game.' : 'The Windows Book counts time while this program runs — it needs to be open (minimised is fine).'}</div>
@@ -388,7 +391,6 @@
         ${tile('Rank', st.rank ? '#' + st.rank + ' of ' + st.of : '—', st.share ? st.share + '% of all your play' : '')}
         ${tile('First seen', st.firstSession ? when(st.firstSession) : st.added ? when(st.added) : '—', st.firstSession ? 'first counted session' : 'added to the book')}
       </div>
-      <div class="gs-game" data-keep="${esc(g.id)}"></div>
       <div class="sub-h">Last 30 days</div>
       ${any ? bars(days.map((d) => d.h), days.map((d, i) => (i % 5 === 4 || i === days.length - 1 ? new Date(d.d).getDate() + '.' : '')), days.map((d) => `${new Date(d.d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}: ${hrs(d.h)}`), 'month')
         : `<div class="note">${g.kind === 'steam' && !g.procName ? 'Day-by-day play shows up as the book sees you play (Steam only gives totals).' : 'Day-by-day play shows up as the book sees you play.'}</div>`}
@@ -404,7 +406,6 @@
         ${st.disk && st.disk.updated ? `<div class="gd-row"><span>Last updated by Steam</span><b>${when(st.disk.updated)}</b></div>` : ''}
         ${st.disk && st.disk.build ? `<div class="gd-row"><span>Build</span><b>${esc(st.disk.build)}</b></div>` : ''}
       </div>`);
-    gameStats(el.querySelector('.gs-game'), g);
     const f = el.querySelector('.gs-folder'); if (f) f.onclick = () => api().openFolder && api().openFolder(g.id);
     const sf = el.querySelector('.gs-setfolder'); if (sf) sf.onclick = async () => { try { if (await api().setFolder(g.id)) { delete statsCache[g.id]; refresh(); } } catch (e) { sf.textContent = String(e.message || e); } };
     // hover: the value of each bar
@@ -424,8 +425,10 @@
   }
   /* ---------- the stats the game itself keeps on this PC (Steam, Star Citizen logs, WoW characters …) ---------- */
   const extraCache = {};
-  async function gameStats(el, g) {
+  async function gameStats(el, g, fresh) {
     if (!el) return;
+    const page = el.closest('.gx-page');
+    const info = (x) => { const w = page && page.querySelector('.gx-when'); if (w) w.textContent = x; };
     const draw = (x) => {
       if (!el.isConnected || sel !== g.id) return;
       const secs = (x && x.sections) || [];
@@ -434,20 +437,49 @@
         ${(sct.tiles || []).length ? `<div class="gs-tiles">${sct.tiles.map((t) => `<div class="stat"><label>${esc(t[0])}</label><b title="${esc(t[1])}">${esc(t[1])}</b>${t[2] ? `<small title="${esc(t[2])}">${esc(t[2])}</small>` : ''}</div>`).join('')}</div>` : ''}
         ${(sct.lists || []).map((l) => `<div class="gs-lt">${esc(l.title)}</div><ul class="list gs-list">${l.items.map((it) => `<li><span class="txt">${esc(it[0])}</span>${it[1] !== '' && it[1] != null ? `<span class="badge">${esc(typeof it[1] === 'number' ? it[1].toLocaleString('en-GB') : it[1])}</span>` : ''}</li>`).join('')}</ul>`).join('')}
         ${sct.note ? `<div class="note">${esc(sct.note)}</div>` : ''}`).join('')
-        : `<div class="sub-h">The game’s own stats</div><div class="note">${x ? 'This game keeps no stats on this PC that the book can read (it keeps them on its own servers). The hours above are counted by the book.' : 'Couldn’t read the game’s stats.'}</div>`;
+        : `<div class="note">${x ? 'This game keeps no stats on this PC, and its servers don’t share them without a sign-in. The hours are counted by the book.' : 'Couldn’t read the game’s stats.'}</div>`;
       morph(el, html);
+      if (x && x.at) info(`Checked ${when(x.at)}${x.source ? ' · from ' + x.source : ''}${x.online ? ' and its servers' : ''} · checked again each time you close the game`);
     };
     const c = extraCache[g.id];
+    const stale = !c || fresh || (g.statsAt && c.v && c.v.at && g.statsAt > c.v.at);
     if (c) draw(c.v);
-    if (c && Date.now() - c.at < 120000) return;
-    if (!c) morph(el, '<div class="sub-h">The game’s own stats</div><div class="note">Looking for the stats this game keeps on this PC… (the first time can take a little while)</div>');
+    if (!stale) return;
+    if (!c) morph(el, '<div class="note">Looking for this game’s stats on this PC and its servers… (the first time can take a little while)</div>');
+    info(fresh ? 'Checking again…' : 'Checking…');
     let v = null;
-    try { v = api().extra ? await api().extra(g.id) : demoExtra(g); } catch { v = null; }
+    try { v = api().extra ? await api().extra(g.id, !!fresh) : demoExtra(g); } catch { v = null; }
     extraCache[g.id] = { v, at: Date.now() };
     draw(v);
   }
+  function renderGameStats(box) {
+    if (!data.games.length) { box.innerHTML = '<section class="pane grow"><div class="pane-body"><div class="note">Add a game on the This PC tab first — its stats show up here by themselves.</div></div></section>'; return; }
+    const g = data.games.find((x) => x.id === sel) || data.games[0];
+    sel = g.id;
+    const html = `
+      <section class="pane grow gx-page" data-id="${esc(g.id)}">
+        <div class="pane-body">
+          <div class="gx-head">
+            <div class="gx-cover">${coverHTML(g)}</div>
+            <div class="gx-info">
+              <div class="sub-h">Game stats</div>
+              <h3 class="gx-name">${esc(g.name)}</h3>
+              <div class="gx-hours"><b>${hrs(g.hours)}</b> played${g.preBookHours > 0 ? ` · ${hrs(g.preBookHours)} of it before the book` : ''}</div>
+              <div class="muted-s gx-when"></div>
+            </div>
+            <button class="chip gx-again" title="Read the game’s files and servers again now">Check again</button>
+          </div>
+          <div class="gs-game" data-keep="${esc(g.id)}"></div>
+        </div>
+      </section>`;
+    if (box.querySelector(`.gx-page[data-id="${CSS.escape(g.id)}"]`)) morph(box, html); else box.innerHTML = html;
+    wireImgs(box);
+    const el = box.querySelector('.gs-game');
+    box.querySelector('.gx-again').onclick = () => gameStats(el, g, true);
+    gameStats(el, g, false);
+  }
   function demoExtra(g) {
-    return { sections: [{ title: 'From Steam', tiles: [['Achievements', '12 of 30', '40%'], ['Latest achievement', 'First steps', '02 Dec 2026']],
+    return { at: Date.now(), source: 'Steam (demo)', sections: [{ title: 'From Steam', tiles: [['Achievements', '12 of 30', '40%'], ['Latest achievement', 'First steps', '02 Dec 2026']],
       lists: [{ title: 'The game’s own counters', items: [['Enemies defeated', 1234], ['Distance travelled', 87.5]] }], note: 'Demo numbers — your own show in the app.' }] };
   }
 
@@ -508,7 +540,7 @@
     try { data = await api().list(); } catch { return; }
     if (!keepPanel && panel === 'add' && data.games.length) panel = 'detail';
     renderLeft();
-    if (panel === 'detail' || !R.querySelector('.ga-steam')) renderRight();
+    if (panel === 'detail' || panel === 'gstats' || !R.querySelector('.ga-steam')) renderRight();
     else if (keepPanel) renderSteam(R.querySelector('.gm-right'));
   }
 
@@ -520,6 +552,11 @@
     L.querySelector('.gm-libs').addEventListener('click', (e) => {
       const b = e.target.closest('.chip'); if (!b) return;
       if (b.classList.contains('gm-libadd')) { panel = 'pair'; renderLibs(); renderRight(); return; }
+      if (b.classList.contains('gm-statstab')) {
+        panel = 'gstats';
+        if (lib !== 'local') { lib = 'local'; save('hawkzy-gm-lib', lib); sel = load('hawkzy-gm-sel', null); refresh(true); return; }
+        renderLeft(); renderRight(); return;
+      }
       lib = b.dataset.lib; save('hawkzy-gm-lib', lib); panel = 'detail';
       if (lib === 'local') { sel = load('hawkzy-gm-sel', null); refresh(); } else { remoteData = null; loadRemote(true); }
     });
@@ -529,7 +566,7 @@
       const b = e.target.closest('.gm-box'); if (!b) return;
       if (remote()) { sel = b.dataset.id; renderLeft(); renderRight(); return; }
       if (b.classList.contains('gm-add')) { panel = 'add'; steamList = null; }
-      else { panel = 'detail'; sel = b.dataset.id; save('hawkzy-gm-sel', sel); }
+      else { if (panel !== 'gstats') panel = 'detail'; sel = b.dataset.id; save('hawkzy-gm-sel', sel); }
       renderLeft(); renderRight();
     });
     // drag boxes to change "My order"
@@ -562,7 +599,7 @@
       if (!L.querySelector('.gm-grid')) return clearInterval(timer);
       if (document.hidden) return;
       if (document.activeElement && R.contains(document.activeElement) && /INPUT/.test(document.activeElement.tagName)) return; // don't disturb typing
-      if (panel === 'detail') refresh();
+      if (panel === 'detail' || panel === 'gstats') refresh();
     }, 10000);
     loadPcs().then(() => { if (remote()) loadRemote(true); });
   }

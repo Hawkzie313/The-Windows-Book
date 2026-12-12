@@ -390,7 +390,10 @@ fn start_session(g: &mut Value, at: f64) {
     let start = n.min(at.max(last_end(g)).max(n - 7.0 * 24.0 * 3600.0 * 1000.0));
     g["session"] = json!(start); g["credited"] = json!(start); g["running"] = json!(true);
 }
+/// games closed lately (id, when) → their own stats are read again a minute later
+static CLOSED: Lazy<Mutex<Vec<(String, f64)>>> = Lazy::new(|| Mutex::new(vec![]));
 fn close_session(g: &mut Value, end: f64) {
+    if let Ok(mut c) = CLOSED.lock() { let id = s(g, "id").to_string(); c.retain(|x| x.0 != id); c.push((id, now())); }
     let mut ss = g["sessions"].as_array().cloned().unwrap_or_default();
     ss.insert(0, json!({ "start": g["session"], "end": end }));
     ss.truncate(1000); // a long history for the stats page
@@ -567,10 +570,21 @@ fn tick() {
 pub fn start() {
     // read every game's own stats once in the background, so the Stats tab opens at once
     // (Star Citizen's logs can take half a minute the very first time; after that only new logs are read)
+    // and again a minute after a game is closed, so new kills, missions and achievements show up
     std::thread::spawn(|| {
         std::thread::sleep(std::time::Duration::from_secs(90));
-        let games = DB.lock().map(|db| db.games.clone()).unwrap_or_default();
-        for g in games { let _ = crate::gamestats::sections_for(&g); }
+        let ids: Vec<String> = DB.lock().map(|db| db.games.iter().map(|g| s(g, "id").to_string()).collect()).unwrap_or_default();
+        for id in ids { let _ = tauri::async_runtime::block_on(refresh_stats(&id)); }
+        loop {
+            std::thread::sleep(std::time::Duration::from_secs(30));
+            let due: Vec<String> = CLOSED.lock().map(|mut c| {
+                let n = now();
+                let (go, wait): (Vec<_>, Vec<_>) = c.drain(..).partition(|x| n - x.1 > 60_000.0);
+                *c = wait;
+                go.into_iter().map(|x| x.0).collect()
+            }).unwrap_or_default();
+            for id in due { let _ = tauri::async_runtime::block_on(refresh_stats(&id)); }
+        }
     });
     if let Ok(mut db) = DB.lock() {
         // the PC was switched off mid-game: close that session
@@ -660,7 +674,8 @@ pub async fn games_list() -> Value {
             "coverWeb": if steam { format!("https://cdn.cloudflare.steamstatic.com/steam/apps/{}/library_600x900.jpg", s(g, "appid")) } else { String::new() },
             "icon": s(g, "icon"), "running": g["running"].as_bool() == Some(true), "manualHours": f(g, "manualHours"),
             "steamHours": steam_h, "trackedHours": tracked_h,
-            "hours": f(g, "manualHours") + if steam { steam_h } else { tracked_h },
+            "hours": f(g, "manualHours") + if steam { steam_h } else { tracked_h + f(g, "preBook") },
+            "preBookHours": if steam { 0.0 } else { f(g, "preBook") }, "preBookFrom": g["preBookFrom"], "statsAt": g["statsAt"],
             "lastPlayed": f(g, "lastPlayed").max(p.map(|x| x.1 * 1000.0).unwrap_or(0.0)),
             "sessions": g["sessions"].as_array().map(|a| a.iter().take(30).cloned().collect::<Vec<_>>()).unwrap_or_default(), "added": g["added"]
         })
@@ -668,11 +683,53 @@ pub async fn games_list() -> Value {
     json!({ "games": games, "steam": STEAM_ROOT.is_some(), "windows": true })
 }
 
-/// the stats the game itself keeps on this PC (Steam, Star Citizen logs, WoW characters …)
-#[tauri::command]
-pub async fn games_extra(id: String) -> Value {
+/* ---------- the game's own stats (its files on this PC + its servers), kept in game-stats.json ---------- */
+static GSTATS: Lazy<Mutex<serde_json::Map<String, Value>>> = Lazy::new(|| {
+    Mutex::new(std::fs::read_to_string(util::data_file("game-stats.json")).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok())
+        .and_then(|v| v.as_object().cloned()).unwrap_or_default())
+});
+/// when the book started counting a game (its first session, else when it was added)
+fn book_start(g: &Value) -> i64 {
+    let first = g["sessions"].as_array().into_iter().flatten().map(|x| f(x, "start")).filter(|x| *x > 0.0).fold(f64::MAX, f64::min);
+    (if first < f64::MAX { first } else if f(g, "added") > 0.0 { f(g, "added") } else { now() }) as i64
+}
+async fn refresh_stats(id: &str) -> Value {
     let Some(g) = DB.lock().ok().and_then(|db| db.games.iter().find(|g| s(g, "id") == id).cloned()) else { return Value::Null };
-    tauri::async_runtime::spawn_blocking(move || crate::gamestats::sections_for(&g)).await.unwrap_or(Value::Null)
+    let v = crate::gamestats::full_for(g.clone(), book_start(&g)).await;
+    // hours played before the book counted them: from the game's logs, or Steam's total for a Steam game added as a program
+    let mut pre = v["preBook"].as_f64().map(|h| (h, "the game’s logs"));
+    if pre.is_none() && s(&g, "kind") != "steam" {
+        if let Some(appid) = v["appid"].as_str().filter(|a| !a.is_empty()) {
+            let pt = tauri::async_runtime::spawn_blocking(steam_playtime).await.unwrap_or_default();
+            if let Some(p) = pt.get(appid) { pre = Some((((p.0 / 60.0 - f(&g, "tracked") / 3600.0).max(0.0) * 10.0).round() / 10.0, "Steam")); }
+        }
+    }
+    if let Ok(mut db) = DB.lock() {
+        if let Some(x) = db.games.iter_mut().find(|x| s(x, "id") == id) {
+            x["statsAt"] = v["at"].clone();
+            match pre { Some((h, from)) => { x["preBook"] = json!(h); x["preBookFrom"] = json!(from); } None => { x["preBook"] = json!(0); x["preBookFrom"] = Value::Null; } }
+        }
+        save(&mut db);
+    }
+    if let Ok(mut c) = GSTATS.lock() {
+        c.insert(id.to_string(), v.clone());
+        let ids: HashSet<String> = DB.lock().map(|db| db.games.iter().map(|g| s(g, "id").to_string()).collect()).unwrap_or_default();
+        c.retain(|k, _| ids.contains(k));
+        let _ = util::write_atomic(&util::data_file("game-stats.json"), Value::Object(c.clone()).to_string().as_bytes());
+    }
+    v
+}
+
+/// the stats the game itself keeps (Steam, Star Citizen logs + RSI, WoW characters …).
+/// Quick from the saved copy; read again when asked (`fresh`), when older than 6 hours, or never read.
+#[tauri::command]
+pub async fn games_extra(id: String, fresh: Option<bool>) -> Value {
+    if fresh != Some(true) {
+        if let Some(v) = GSTATS.lock().ok().and_then(|c| c.get(&id).cloned()) {
+            if now() - v["at"].as_f64().unwrap_or(0.0) < 6.0 * 3600.0 * 1000.0 { return v; }
+        }
+    }
+    refresh_stats(&id).await
 }
 
 /// everything the book knows about one game, for its stats page
@@ -692,7 +749,7 @@ fn stats(id: &str) -> Value {
     let hours_of = |x: &Value| -> f64 {
         let st = s(x, "kind") == "steam";
         let p = if st { pt.get(s(x, "appid")).copied() } else { None };
-        f(x, "manualHours") + if st { p.map(|p| p.0 / 60.0).unwrap_or(0.0) + f(x, "outside") / 3600.0 } else { f(x, "tracked") / 3600.0 }
+        f(x, "manualHours") + if st { p.map(|p| p.0 / 60.0).unwrap_or(0.0) + f(x, "outside") / 3600.0 } else { f(x, "tracked") / 3600.0 + f(x, "preBook") }
     };
     let hours = hours_of(&g);
     let total_all: f64 = all.iter().map(hours_of).sum();

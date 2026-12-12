@@ -1,0 +1,155 @@
+/* =========================================================
+   THE WINDOWS BOOK — Search the book + the Guide
+   Search: every chapter, Settings section, Advanced tweak and tool,
+   found by name, description or everyday words ("wifi", "antivirus").
+   Picking a result turns to that chapter and opens the exact spot.
+   Guide: a short tour of each chapter, only when the Guide button is pressed.
+   ========================================================= */
+(() => {
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const chapter = (name) => (window.HawkzyMenus || []).findIndex((m) => m.name === name);
+
+  // everyday words people type, per spot
+  const EXTRA = {
+    network: 'wifi wi-fi internet ethernet ip dns lan', security: 'antivirus defender virus malware protection smartscreen',
+    firewall: 'ports port open block', display: 'screen monitor resolution hdr refresh rate hz night light',
+    sound: 'audio speakers headset microphone mic volume', power: 'battery sleep plan', devices: 'bluetooth mouse keyboard usb printer',
+    personal: 'wallpaper theme tray icons taskbar dark mode', startup: 'boot autostart programs start with windows',
+    apps: 'uninstall programs remove software', update: 'windows update patch', privacy: 'camera location permissions',
+    system: 'cpu gpu ram motherboard specs pc info', boot: 'bios uefi safe mode recovery f8', pagefile: 'page file swap ram',
+    features: 'wsl hyper-v sandbox .net', ctxmenu: 'context menu right click', bitlocker: 'encrypt encryption drive'
+  };
+
+  function index() {
+    const items = [];
+    const add = (title, where, words, ch, click) => items.push({ title, where, words: (title + ' ' + where + ' ' + (words || '')).toLowerCase(), ch, click });
+    (window.HawkzyMenus || []).forEach((m, i) => add(m.name, 'Chapter ' + (i + 1), m.intro, i, null));
+    const main = chapter('Main');
+    add('Clock', 'Main', 'time world clocks', main); add('Calendar', 'Main', 'date month', main);
+    add('Events', 'Main', 'appointments reminders', main); add('Things to do', 'Main', 'todo tasks list', main);
+    const set = chapter('Settings');
+    (window.HawkzySettingsList || []).forEach((it) => add(it.name, 'Settings', it.desc + ' ' + (EXTRA[it.id] || ''), set, `.set-item[data-id="${it.id}"]`));
+    const ht = chapter('Handy Tools');
+    [['units', 'Units', 'convert length weight temperature'], ['data', 'Data', 'bytes megabytes gigabytes'], ['cur', 'Currency', 'money exchange rates nok usd eur'],
+      ['calc', 'Calculator', 'math'], ['dl', 'Download time', 'speed mbps'], ['rec', 'Recorder', 'record screen video capture'],
+      ['cut', 'Video cutter', 'trim clip video'], ['ocr', 'OCR translator', 'read text from screen translate'], ['clk', 'Autoclicker', 'auto click mouse']]
+      .forEach(([k, t, w]) => add(t, 'Handy Tools', w, ht, `.tool-tab[data-t="${k}"]`));
+    const gt = chapter('Gaming Tools');
+    [['profit', 'Profit split', 'share money players'], ['dice', 'Dice', 'roll random'], ['armoury', 'Armoury', 'weapons armor loadout'],
+      ['timer', 'Timer', 'countdown stopwatch'], ['names', 'Names', 'name generator'], ['dps', 'DPS', 'damage per second']]
+      .forEach(([k, t, w]) => add(t, 'Gaming Tools', w, gt, `.tool-tab[data-t="${k}"]`));
+    const gm = chapter('Gaming');
+    add('Game stats', 'Gaming', 'kills deaths missions achievements characters k/d star citizen steam wow', gm, '.gm-statstab');
+    add('Stream from a PC', 'Gaming', 'couch gaming play remote', gm, '.gm-libadd');
+    add('Add a game', 'Gaming', 'hours played library', gm, '.gm-add');
+    const adv = chapter('Advanced');
+    const T = window.HawkzyTweaks;
+    [window.HawkzyCleaner, window.HawkzyStartup, window.HawkzyRouter].forEach((P) => P && P.SECTIONS.forEach(([k, n, d]) => add(n, 'Advanced', d, adv, `.adv-cat[data-c="${k}"]`)));
+    if (T) {
+      T.CATS.forEach(([k, n, d]) => add(n, 'Advanced', d, adv, `.adv-cat[data-c="${k}"]`));
+      T.TWEAKS.forEach((t) => add(t.name, 'Advanced › ' + ((T.CATS.find((c) => c[0] === t.cat) || [])[1] || ''), t.desc, adv, `.adv-cat[data-c="${t.cat}"]`));
+    }
+    const look = (t, w, tab) => items.push({ title: t, where: 'Book settings', words: (t + ' book settings ' + w).toLowerCase(), book: tab });
+    look('Themes & colours', 'theme colour color dark light cyberpunk synthwave', 'look'); look('Fonts', 'font text style', 'look');
+    look('UI Scale & Text Scale', 'size bigger smaller zoom', 'look'); look('Notification sound', 'chime volume', 'look');
+    look('Profiles', 'profile picture user', 'profiles'); look('Backup & restore', 'export import move new pc', 'backup');
+    look('Start with Windows', 'background tray startup update notification', 'start');
+    return items;
+  }
+
+  function find(q) {
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return [];
+    return index().map((it) => {
+      let score = 0;
+      for (const w of words) {
+        if (!it.words.includes(w)) return null;
+        if (it.title.toLowerCase().startsWith(w)) score += 5; else if (it.title.toLowerCase().includes(w)) score += 3; else score += 1;
+      }
+      return { it, score };
+    }).filter(Boolean).sort((a, b) => b.score - a.score).slice(0, 12).map((x) => x.it);
+  }
+
+  /** turn to the chapter, then open the spot when it is there */
+  function open(it) {
+    if (it.book) { window.HawkzyApp && window.HawkzyApp.open(it.book); return; }
+    const here = (window.HawkzyMenus || [])[it.ch] && document.querySelector('.chap-title') && [...document.querySelectorAll('.chap-title')].some((h) => h.textContent.trim() === window.HawkzyMenus[it.ch].name);
+    if (window.HawkzyGo) window.HawkzyGo(it.ch);
+    if (!it.click) return;
+    // wait until the page has turned and is live (during the turn a picture of it is shown)
+    const t0 = Date.now() + (here ? 0 : 1100);
+    const tick = () => {
+      const el = document.querySelector(it.click);
+      if (el) { el.click(); el.scrollIntoView && el.scrollIntoView({ block: 'nearest' }); return; }
+      if (Date.now() - t0 < 4000) setTimeout(tick, 120);
+    };
+    setTimeout(tick, here ? 0 : 1100);
+  }
+
+  /** the search box on the Main page */
+  function mountSearch(box) {
+    const inp = box.querySelector('.bs-in'), out = box.querySelector('.bs-out');
+    let hits = [], pos = 0;
+    const draw = () => {
+      const q = inp.value.trim();
+      hits = q ? find(q) : [];
+      pos = 0;
+      out.hidden = !q;
+      out.innerHTML = hits.length ? hits.map((h, i) => `<li class="bs-hit ${i === pos ? 'on' : ''}" data-i="${i}"><span class="txt">${esc(h.title)}</span><span class="badge">${esc(h.where)}</span></li>`).join('')
+        : `<li class="empty">Nothing found for “${esc(q)}”</li>`;
+    };
+    const mark = () => out.querySelectorAll('.bs-hit').forEach((li, i) => li.classList.toggle('on', i === pos));
+    inp.addEventListener('input', draw);
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' && hits.length) { pos = (pos + 1) % hits.length; mark(); e.preventDefault(); }
+      else if (e.key === 'ArrowUp' && hits.length) { pos = (pos - 1 + hits.length) % hits.length; mark(); e.preventDefault(); }
+      else if (e.key === 'Enter' && hits[pos]) { e.preventDefault(); open(hits[pos]); }
+      else if (e.key === 'Escape') { inp.value = ''; draw(); }
+    });
+    out.addEventListener('click', (e) => { const li = e.target.closest('.bs-hit'); if (li) open(hits[+li.dataset.i]); });
+  }
+
+  /* ---------- the Guide ---------- */
+  const GUIDE = [
+    ['Main', 'Your home page: clocks, a calendar, events and things to do.', ['Click a day in the calendar to see its events; add one at the bottom of Events.', 'Use Search the book to jump straight to any setting, tool or tweak.', 'Drag the line between two boxes to make one bigger.']],
+    ['Settings', 'The Windows settings people actually use, in one place — and they really change your PC.', ['Pick a section on the left; the right page shows its switches.', 'Anything marked admin asks Windows for permission first.', 'Windows Security has one switch that turns all protection on or off.']],
+    ['PC Monitor', 'Live temperatures, usage, memory and drives.', ['Watch temperatures while gaming to spot overheating.', 'Drive health warns you before a disk fails.']],
+    ['Handy Tools', 'Everyday helpers: units, currency, calculator, recorder, video cutter, OCR and more.', ['Tabs at the top switch tools.', 'The recorder and video cutter work together: record, then trim.']],
+    ['Gaming Tools', 'Profit split, dice, armoury, timers, names and DPS for your gaming sessions.', ['Profit split shares a reward fairly after costs.', 'Timers keep running when you switch chapters.']],
+    ['Gaming', 'Your games, hours played and each game’s own stats.', ['Add a game with the + box; the book counts its hours while it runs.', 'The Game stats tab shows kills, missions, achievements and more that the game keeps — checked again each time you close the game.', 'Hours found in a game’s own files count as playtime from before the book.']],
+    ['Software', 'Links to official software sites.', ['Every link goes to the maker’s own page.']],
+    ['Advanced', 'Debloat, optimise and clean Windows.', ['Make a restore point first — the button is at the top.', 'Each tweak says how safe it is and what it changes; most can be turned back off.', 'Startup apps shows what slows down your PC’s start.']],
+    ['Remote', 'Control another PC, or play your games from the couch.', ['Pair two PCs once with a code; after that they find each other.']],
+    ['AI', 'ChatGPT, Copilot, Claude and Gemini side by side.', ['Sign in once per service; the book remembers it.']],
+    ['Keybinds', 'Every shortcut on your PC — what is taken and what is free.', ['Search a key to see which program uses it.']],
+    ['Notifications', 'Messages and patch notes for your games and apps.', ['A soft chime plays for new items; turn it off in the book’s settings.']],
+    ['About', 'The app, updates and support.', ['New versions arrive by themselves; About shows when one is ready.']],
+  ];
+  function guide() {
+    const el = document.createElement('div');
+    el.className = 'twb-ask bs-guide';
+    el.innerHTML = `<div class="twb-ask-card bs-guide-card" role="dialog" aria-modal="true" aria-label="Guide">
+      <div class="bs-guide-head"><div><span class="chap-num">The Windows Book</span><h3>Guide</h3></div><button class="wc bs-guide-x" title="Close (Esc)"><svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button></div>
+      <div class="bs-guide-intro">
+        <p><b>How the book works.</b> The chapters are on the left: click one and the book turns to it. The left page usually has the choices, the right page shows what you picked. Everything here changes your real PC, not only the app.</p>
+        <ul><li>The ⚙ gear in the title bar holds the book’s own settings: themes, fonts, size, profiles and backup.</li>
+        <li>Your profile picture switches between profiles — each has its own look.</li>
+        <li>Lost? Type in <b>Search the book</b> on the Main page.</li></ul>
+      </div>
+      <div class="bs-guide-list">${GUIDE.map(([n, what, tips]) => `
+        <section class="bs-guide-ch"><button class="bs-guide-go" data-ch="${esc(n)}"><b>${esc(n)}</b><span>Open ›</span></button>
+          <p>${esc(what)}</p><ul>${tips.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></section>`).join('')}</div>
+    </div>`;
+    const close = () => { document.removeEventListener('keydown', key, true); el.remove(); };
+    const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); close(); } };
+    el.addEventListener('click', (e) => {
+      if (e.target === el || e.target.closest('.bs-guide-x')) return close();
+      const go = e.target.closest('.bs-guide-go'); if (go) { close(); const i = chapter(go.dataset.ch); if (i >= 0 && window.HawkzyGo) window.HawkzyGo(i); }
+    });
+    document.addEventListener('keydown', key, true);
+    document.body.appendChild(el);
+    el.querySelector('.bs-guide-x').focus();
+  }
+
+  window.HawkzyBookSearch = Object.freeze({ find, open, mountSearch, guide });
+})();
