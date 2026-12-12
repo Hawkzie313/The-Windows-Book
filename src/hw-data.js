@@ -202,9 +202,23 @@
   const psuPrice = (p) => Math.round((p.w || 650) * (/titanium|platinum/i.test(p.eff || '') ? 0.22 : /gold/i.test(p.eff || '') ? 0.15 : 0.11) / 5) * 5;
   const coolerPrice = (c) => c.water ? Math.round(((c.rad || 240) / 120) * 40 + 20) : (c.h >= 150 ? 45 : 25);
   const casePrice = (c) => (c.glass ? 95 : 75) + (/full/i.test(c.ff || '') ? 60 : 0);
+  // desk gear: the database has no prices — typical ones from size, speed and features
+  function monitorPrice(p) {
+    const px = p.res ? p.res[0] * p.res[1] : 2073600, hz = p.hz || 60, inch = p.in || 24;
+    let v = 90 + (px / 2073600 - 1) * 110 + Math.max(0, hz - 75) * 0.9 + Math.max(0, inch - 24) * 14;
+    if (/oled/i.test(p.panel || p.n)) v = v * 1.9 + 150;
+    return Math.round(Math.max(70, Math.min(2000, v)) / 5) * 5;
+  }
+  const keyboardPrice = (p) => Math.round((/wireless|bluetooth|2\.4/i.test(p.conn || p.n) ? 80 : 50) + (/mechanical|optical|magnetic|hall/i.test([p.swt, p.sw, p.n].join(' ')) ? 30 : 0) + (/rgb/i.test(p.light || '') ? 10 : 0));
+  const mousePrice = (p) => Math.round((/wireless|bluetooth|2\.4/i.test(p.conn || p.n) ? 70 : 35) + ((p.dpi || 0) >= 25000 ? 30 : 0) + ((p.g && p.g < 65) ? 20 : 0));
+  const OTHER_PRICE = { Chair: 250, Desk: 220, Headphones: 90, Speakers: 80, Webcam: 70, Microphone: 90, 'Mouse pad': 20, Lighting: 30, 'Capture card': 150, 'Sound card': 90,
+    'Network card': 45, Stand: 40, 'Thermal paste': 9, 'VR headset': 450, 'Game console': 450, 'Wall mount': 35, Accessory: 25 };
   function price(kind, p) {
-    return { gpu: () => gpuPrice(p.chip), cpu: () => cpuPrice(p), ram: () => ramPrice(p), storage: () => storagePrice(p), board: () => boardPrice(p),
-      psu: () => psuPrice(p), cooler: () => coolerPrice(p), case: () => casePrice(p) }[kind]();
+    const k = String(kind).split(':')[0];
+    const f = { gpu: () => gpuPrice(p.chip), cpu: () => cpuPrice(p), ram: () => ramPrice(p), storage: () => storagePrice(p), board: () => boardPrice(p),
+      psu: () => psuPrice(p), cooler: () => coolerPrice(p), case: () => casePrice(p), monitor: () => monitorPrice(p), keyboard: () => keyboardPrice(p), mouse: () => mousePrice(p),
+      fan: () => 15 * (p.q || 1), other: () => p.free ? 0 : (OTHER_PRICE[p.t] || 30) }[k];
+    return f ? f() : 0;
   }
 
   window.HawkzyHWData = { gpuScore, gpuKey, ARCH, guessArch, cpuGame, cpuWork, USES, NEED, BUDGETS, psuFor, accessories, recent, PRO_GPU, price, norm, cpuSpec };

@@ -2,6 +2,16 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 0.6.8 — Dream desk, AI logos, local prices and fixes
+
+*2026-12-12*
+
+- Fixed: after opening a chapter a few times, one click could do things two or three times (Ask ChatGPT opened three windows, a search list opened and closed again at once)
+- Hardware, My PC: the search lists scroll with the mouse wheel, keep their place, and come into view when opened (fans, mouse, other parts)
+- Hardware, Dream build: new “At the desk” group — monitor, second monitor, keyboard, mouse, headset, speakers, webcam, chair and anything else (search or type it)
+- Hardware, Ask an AI: uses the town you set for the weather on the Main page — prices in your own currency (today’s exchange rate) and shops in your country
+- AI: each AI shows its own logo; your local AI can have a logo you choose
+
 ## 0.6.7 — Your fans, monitors, other parts and your own local AI
 
 *2026-12-12*

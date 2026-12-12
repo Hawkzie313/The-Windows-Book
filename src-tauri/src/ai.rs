@@ -86,7 +86,8 @@ pub fn ai_local_set(app: AppHandle, name: String, url: String, exe: String) -> R
         if !local_ok(&u) { return Err("Only an address on this PC or your home network (localhost, 127.0.0.1, 192.168.x.x…)".into()); }
     }
     if !exe.is_empty() && !exe_ok(&exe) { return Err("Choose the AI program (.exe or shortcut)".into()); }
-    let v = json!({ "name": if name.is_empty() { "Local AI".to_string() } else { name }, "url": url, "exe": exe });
+    let logo = local_get()["logo"].clone();
+    let v = json!({ "name": if name.is_empty() { "Local AI".to_string() } else { name }, "url": url, "exe": exe, "logo": logo });
     util::write_atomic(&util::data_file("local-ai.json"), v.to_string().as_bytes()).map_err(|e| e.to_string())?;
     // an open view still shows the old address
     if let Some(x) = app.get_webview(&format!("{VIEW}local")) { let _ = x.close(); }
@@ -102,6 +103,39 @@ pub async fn ai_local_pick(app: AppHandle) -> Result<Option<String>, String> {
     let d = app.dialog().file().set_title("Choose your local AI program").add_filter("Programs and shortcuts", &["exe", "lnk", "bat", "cmd"]);
     let p = tauri::async_runtime::spawn_blocking(move || d.blocking_pick_file()).await.ok().flatten().and_then(|f| f.into_path().ok());
     Ok(p.map(|p| p.display().to_string()).filter(|p| exe_ok(p)))
+}
+/// a picture is what it says it is: PNG, JPEG, GIF, WebP, BMP or ICO, by its first bytes
+fn image_mime(b: &[u8]) -> Option<&'static str> {
+    if b.starts_with(b"\x89PNG\r\n\x1a\n") { Some("image/png") }
+    else if b.starts_with(&[0xFF, 0xD8, 0xFF]) { Some("image/jpeg") }
+    else if b.starts_with(b"GIF87a") || b.starts_with(b"GIF89a") { Some("image/gif") }
+    else if b.len() > 12 && &b[0..4] == b"RIFF" && &b[8..12] == b"WEBP" { Some("image/webp") }
+    else if b.starts_with(b"BM") { Some("image/bmp") }
+    else if b.starts_with(&[0, 0, 1, 0]) { Some("image/x-icon") }
+    else { None }
+}
+/// your own logo for the local AI: a picture you choose (up to 512 KB), kept in local-ai.json. clear = back to the letter
+#[tauri::command]
+pub async fn ai_local_logo(app: AppHandle, clear: bool) -> Result<Value, String> {
+    let mut v = local_get();
+    if !v.is_object() || (v["url"].as_str().unwrap_or("").is_empty() && v["exe"].as_str().unwrap_or("").is_empty()) { return Err("Add your local AI first".into()); }
+    if clear {
+        v["logo"] = Value::Null;
+    } else {
+        use tauri_plugin_dialog::DialogExt;
+        let _g = util::single("dialog")?;
+        let d = app.dialog().file().set_title("Choose a logo for your local AI").add_filter("Pictures", &["png", "jpg", "jpeg", "gif", "webp", "bmp", "ico"]);
+        let Some(p) = tauri::async_runtime::spawn_blocking(move || d.blocking_pick_file()).await.ok().flatten().and_then(|f| f.into_path().ok()) else { return Ok(v) };
+        let len = std::fs::metadata(&p).map(|m| m.len()).unwrap_or(u64::MAX);
+        if len > 512 * 1024 { return Err("That picture is too big — up to 512 KB".into()); }
+        let b = std::fs::read(&p).map_err(|e| e.to_string())?;
+        let mime = image_mime(&b).ok_or("That file is not a picture (PNG, JPEG, GIF, WebP, BMP or ICO)")?;
+        use base64::Engine;
+        v["logo"] = json!(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(&b)));
+    }
+    util::write_atomic(&util::data_file("local-ai.json"), v.to_string().as_bytes()).map_err(|e| e.to_string())?;
+    emit_main(&app);
+    Ok(v)
 }
 /// start the local AI's program
 #[tauri::command]
@@ -531,6 +565,8 @@ mod tests {
         // the local AI: only this PC or the home network
         for ok in ["http://localhost:3000/", "http://127.0.0.1:7860", "http://192.168.1.20:8080/", "https://ai.local/", "http://[::1]:11434/"] { assert!(local_ok(&ok.parse().unwrap()), "{ok}"); }
         for no in ["http://chatgpt.com/", "http://8.8.8.8/", "file:///C:/x", "http://user:pw@localhost/", "ms-settings:"] { assert!(!local_ok(&no.parse().unwrap()), "{no}"); }
+        assert_eq!(image_mime(b"\x89PNG\r\n\x1a\nrest"), Some("image/png"));
+        assert_eq!(image_mime(b"<svg onload=x>"), None);
         assert!(!exe_ok("notes.txt") && !exe_ok("\\\\server\\x.exe") && !exe_ok("C:\\nope\\missing.exe"));
         assert_eq!(unique(Path::new("Z:\\nope"), "a.png"), Path::new("Z:\\nope").join("a.png"));
     }

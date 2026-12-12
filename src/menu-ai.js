@@ -19,15 +19,15 @@
 
   // what each one can make (free = on the free plan, paid = needs a paid plan for most use)
   const SERVICES = [
-    { id: 'chatgpt', name: 'ChatGPT', by: 'OpenAI', mono: 'G', account: 'Chat works without an account',
+    { id: 'chatgpt', name: 'ChatGPT', by: 'OpenAI', mono: 'G', site: 'chatgpt.com', account: 'Chat works without an account',
       can: [['Chat', 'free'], ['Pictures', 'free', 'a few a day free'], ['Voice', 'free'], ['Video', 'paid', 'Sora, on paid plans']] },
-    { id: 'copilot', name: 'Copilot', by: 'Microsoft', mono: 'Co', account: 'Chat works without an account',
+    { id: 'copilot', name: 'Copilot', by: 'Microsoft', mono: 'Co', site: 'copilot.microsoft.com', account: 'Chat works without an account',
       can: [['Chat', 'free'], ['Pictures', 'free'], ['Voice', 'free']] },
-    { id: 'claude', name: 'Claude', by: 'Anthropic', mono: 'C', account: 'Needs a free account',
+    { id: 'claude', name: 'Claude', by: 'Anthropic', mono: 'C', site: 'claude.ai', account: 'Needs a free account',
       can: [['Chat', 'free'], ['Voice', 'free'], ['Files & code', 'free']] },
-    { id: 'gemini', name: 'Gemini', by: 'Google', mono: 'Ge', account: 'Chat works without an account',
+    { id: 'gemini', name: 'Gemini', by: 'Google', mono: 'Ge', site: 'gemini.google.com', account: 'Chat works without an account',
       can: [['Chat', 'free'], ['Pictures', 'free'], ['Voice', 'free'], ['Music', 'free', 'free: 30-second tracks · paid: up to 3 minutes'], ['Video', 'paid', 'Veo, mostly on paid plans']] },
-    { id: 'grok', name: 'Grok', by: 'xAI', mono: 'Gk', account: 'Needs a free account (xAI or X)',
+    { id: 'grok', name: 'Grok', by: 'xAI', mono: 'Gk', site: 'grok.com', account: 'Needs a free account (xAI or X)',
       can: [['Chat', 'free'], ['Pictures', 'free', 'Grok Imagine, a few a day free'], ['Voice', 'free'], ['Video', 'paid', 'Grok Imagine video, mostly on paid plans']] },
     { id: 'local', name: 'Local AI', by: 'Your own', mono: 'L', account: 'Runs on your PC — nothing leaves it', local: true,
       can: [['Chat', 'free'], ['Private', 'free', 'runs on your own PC or home network'], ['Offline', 'free', 'works without internet once the model is downloaded']] }
@@ -35,6 +35,11 @@
   // well-known local AIs: a web page on this PC, or a program
   const LOCAL_PRESETS = [['Open WebUI (Ollama)', 'http://localhost:3000'], ['text-generation-webui', 'http://127.0.0.1:7860'], ['ComfyUI (pictures)', 'http://127.0.0.1:8188'],
     ['AnythingLLM', 'http://localhost:3001'], ['LocalAI', 'http://localhost:8080']];
+  // each AI's own logo (its site's icon, the same way the Software chapter shows them); the letter if it can't load
+  const logo = (s) => {
+    const src = s.local ? local().logo : s.site ? `https://www.google.com/s2/favicons?domain=${s.site}&sz=128` : '';
+    return src ? `<span class="ai-mono logo"><img class="ai-logo" src="${esc(src)}" alt="" data-mono="${esc(s.mono)}"></span>` : `<span class="ai-mono">${esc(s.mono)}</span>`;
+  };
   const KIND = { image: '🖼', audio: '🎵', video: '🎬', file: '📄' };
 
   /* ---------- demo data in a browser ---------- */
@@ -47,6 +52,7 @@
     return {
       demo: true, state: async () => j(), open: async () => ({}), browser: async () => true, file: async () => true,
       view: async () => ({}), move: async () => {}, hide: async () => {},
+      localLogo: async (clear) => { st.local = { ...st.local, logo: clear ? null : 'https://www.google.com/s2/favicons?domain=openwebui.com&sz=128' }; return st.local; },
       localSet: async (name, url, exe) => { st.local = url || exe ? { name: name || 'Local AI', url, exe } : {}; return st.local; }, localPick: async () => 'C:\\Program Files\\LM Studio\\LM Studio.exe', localRun: async () => {},
       forget: async () => { st.signedIn = false; st.signed = {}; return { done: true }; }, onChanged: () => {},
       signout: async (id) => { st.signed = { ...st.signed, [id]: false }; return { signed: st.signed }; }
@@ -94,7 +100,7 @@
   function renderCards() {
     const el = L && L.querySelector('.ai-grid'); if (!el) return;
     el.innerHTML = SERVICES.map((s) => s.local ? localCard(s) : `<div class="ai-card ${s.id === pick ? 'open' : ''}" data-id="${s.id}" tabindex="0" title="Show ${esc(s.name)} on the right page">
-        <span class="ai-mono">${esc(s.mono)}</span>
+        ${logo(s)}
         <div class="ai-mid">
           <div class="ai-name">${esc(s.name)}${s.id === pick ? '<span class="ai-live"><i></i>showing</span>' : ''}${signedTo(s.id) ? '<span class="ai-in" title="You are signed in to this AI in the book">✓ signed in</span>' : ''}<small>${esc(s.by)} · ${esc(s.account)}</small></div>
           <ul class="ai-can">${s.can.map(([what, plan, tip]) => `<li title="${esc(tip || '')}">${esc(what)}<i class="ai-tag ${plan}">${plan}</i></li>`).join('')}</ul>
@@ -111,7 +117,7 @@
   function localCard(s) {
     const l = local(), e = editLocal;
     if (e) return `<div class="ai-card ai-localform open" data-id="local">
-        <span class="ai-mono">${esc(s.mono)}</span>
+        ${logo(s)}
         <div class="ai-mid">
           <div class="ai-name">Your local AI<small>An AI that runs on this PC or your home network — Ollama with Open WebUI, LM Studio, Jan, ComfyUI…</small></div>
           <div class="frm two ai-lf">
@@ -124,6 +130,7 @@
         <div class="ai-btns">
           <button class="gold-btn sm ai-l-save">Save</button>
           <button class="chip ai-l-pick">Choose program…</button>
+          ${localSet() ? `<button class="chip ai-l-logo" title="A picture for its card (PNG, JPEG, GIF, WebP, BMP or ICO, up to 512 KB)">${l.logo ? 'Change logo…' : 'Choose logo…'}</button>${l.logo ? '<button class="chip ai-l-nologo">No logo</button>' : ''}` : ''}
           ${e.exe ? '<button class="chip ai-l-noexe">No program</button>' : ''}
           ${localSet() ? '<button class="chip ai-l-del">Remove</button>' : ''}
           <button class="chip ai-l-cancel">Cancel</button>
@@ -136,7 +143,7 @@
       </div>`;
     const where = l.url ? l.url : 'Program: ' + (l.exe || '').split('\\').pop();
     return `<div class="ai-card ${pick === 'local' ? 'open' : ''}" data-id="local" tabindex="0" title="${l.url ? 'Show it on the right page' : 'Start it'}">
-        <span class="ai-mono">${esc(s.mono)}</span>
+        ${logo(s)}
         <div class="ai-mid">
           <div class="ai-name">${esc(l.name || 'Local AI')}${pick === 'local' && l.url ? '<span class="ai-live"><i></i>showing</span>' : ''}<small>${esc(where)}</small></div>
           <ul class="ai-can">${s.can.map(([what, plan, tip]) => `<li title="${esc(tip || '')}">${esc(what)}<i class="ai-tag ${plan}">${plan === 'free' ? 'yours' : plan}</i></li>`).join('')}</ul>
@@ -250,6 +257,11 @@
       if (b && b.classList.contains('ai-l-cancel')) { editLocal = null; renderCards(); return sync(); }
       if (b && b.classList.contains('ai-l-pre')) { readForm(); editLocal.url = b.dataset.u; if (!editLocal.name) editLocal.name = b.dataset.n.replace(/ \(.*\)$/, ''); return renderCards(); }
       if (b && b.classList.contains('ai-l-pick')) { readForm(); const f = await a.localPick().catch(() => null); if (f) { editLocal.exe = f; if (!editLocal.name) editLocal.name = f.split('\\').pop().replace(/\.(exe|lnk|bat|cmd)$/i, ''); } return renderCards(); }
+      if (b && (b.classList.contains('ai-l-logo') || b.classList.contains('ai-l-nologo'))) {
+        readForm();
+        try { const r2 = await a.localLogo(b.classList.contains('ai-l-nologo')); if (r2) st = { ...st, local: r2 }; } catch (err) { say(err.message || String(err), true); }
+        return renderCards();
+      }
       if (b && b.classList.contains('ai-l-noexe')) { readForm(); editLocal.exe = ''; return renderCards(); }
       if (b && (b.classList.contains('ai-l-save') || b.classList.contains('ai-l-del'))) {
         if (b.classList.contains('ai-l-save')) readForm(); else editLocal = { name: '', url: '', exe: '' };
@@ -290,6 +302,8 @@
       const card = e.target.closest('.ai-card');
       if (card && !b && !e.target.closest('input') && card.dataset.id !== 'local-add' && !card.classList.contains('ai-localform')) choose(card.dataset.id);
     });
+    // a logo that can't load (offline): the letter instead
+    L.addEventListener('error', (e) => { const i = e.target; if (i && i.classList && i.classList.contains('ai-logo')) { const m = i.parentElement; m.classList.remove('logo'); m.textContent = i.dataset.mono || ''; } }, true);
     L.addEventListener('keydown', (e) => { if (e.target.matches('input')) { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') e.stopPropagation(); if (e.key === 'Enter') L.querySelector('.ai-l-save')?.click(); return; } const c = e.target.closest('.ai-card'); if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); choose(c.dataset.id); } });
     R.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;

@@ -208,6 +208,7 @@ pub fn run() {
         ai::ai_local_set,
         ai::ai_local_pick,
         ai::ai_local_run,
+        ai::ai_local_logo,
         keybinds::kb_state,
         keybinds::kb_set,
         keybinds::kb_scan,

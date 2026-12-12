@@ -78,6 +78,7 @@
     } catch (e) { S.err[kind] = String(e.message || e); }
     S.loading[kind] = false;
     paint();
+    if (S.my) showCombo();
     return S.parts[kind];
   }
   const need = (...kinds) => kinds.forEach((k) => loadParts(k));
@@ -327,8 +328,14 @@
 
   /* ---------- dream build ---------- */
   const SLOTS = [['case', 'case', 'Case'], ['cpu', 'cpu', 'Processor (CPU)'], ['cooler', 'cooler', 'CPU cooler'], ['board', 'board', 'Motherboard'], ['ram', 'ram', 'Memory (RAM)'],
-    ['gpu', 'gpu', 'Graphics card'], ['storage', 'storage', 'Storage'], ['storage2', 'storage', 'Second drive'], ['psu', 'psu', 'Power supply']];
+    ['gpu', 'gpu', 'Graphics card'], ['storage', 'storage', 'Storage'], ['storage2', 'storage', 'Second drive'], ['psu', 'psu', 'Power supply'],
+    // at the desk: the database's own lists, or one type from its "other parts"
+    ['monitor', 'monitor', 'Monitor'], ['monitor2', 'monitor', 'Second monitor'], ['keyboard', 'keyboard', 'Keyboard'], ['mouse', 'mouse', 'Mouse'],
+    ['headset', 'other:Headphones', 'Headset'], ['speaker', 'other:Speakers', 'Speakers'], ['webcam', 'other:Webcam', 'Webcam'], ['chair', 'other:Chair', 'Chair'], ['extra', 'other', 'Other']];
+  const DESK = 'monitor';                                       // the first slot of the desk group
   const kindOf = (slot) => (SLOTS.find((x) => x[0] === slot) || [])[1];
+  const baseKind = (kind) => String(kind || '').split(':')[0];
+  const typeOf = (kind) => String(kind || '').split(':')[1] || '';
   const dr = S.dream;
   function fits(kind, p) {
     const cpu = dr.cpu, board = dr.board, cs = dr.case, ram = dr.ram;
@@ -414,7 +421,11 @@
     const el = L && L.querySelector('.hw-left'); if (!el) return;
     const keep = document.activeElement && el.contains(document.activeElement) && document.activeElement.matches('input') ? document.activeElement.className : '';
     const pos = keep ? document.activeElement.selectionStart : 0;
+    // keep where each list was scrolled to (redrawing would jump back to the top)
+    const scrolls = [...el.querySelectorAll('.pane-body, .hw-opts')].map((x) => [x.closest('section') ? [...el.querySelectorAll('section')].indexOf(x.closest('section')) : -1, x.classList.contains('hw-opts'), x.scrollTop]);
     el.innerHTML = S.tab === 'pc' ? pcLeft() : S.tab === 'up' ? upLeft() : dreamLeft();
+    const secs = [...el.querySelectorAll('section')];
+    for (const [si, opts, top] of scrolls) { const sec = secs[si]; const x = sec && sec.querySelector(opts ? '.hw-opts' : '.pane-body'); if (x && top) x.scrollTop = top; }
     if (keep) { const i = el.querySelector('input.' + keep.split(' ').join('.')); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch {} } }
   }
   function paintRight() {
@@ -574,33 +585,35 @@
     return `<section class="pane grow"><div class="pane-head"><h3>Pick your parts</h3><button class="chip hw-dclear">Clear all</button></div>
       <div class="hw-filt"><label class="tg-row"><input type="checkbox" class="hw-recent" ${S.recentOnly ? 'checked' : ''}> Last 5 years only</label>
         <label class="tg-row"><input type="checkbox" class="hw-fit" ${S.fitOnly ? 'checked' : ''}> Only parts that fit</label></div>
-      <div class="pane-body hw-slots">${SLOTS.map(([slot, kind, label]) => slotHtml(slot, kind, label)).join('')}</div></section>`;
+      <div class="pane-body hw-slots">${SLOTS.map(([slot, kind, label]) => (slot === DESK ? '<h4 class="ws-sub hw-deskh">At the desk</h4>' : '') + slotHtml(slot, kind, label)).join('')}</div></section>`;
   }
   function slotHtml(slot, kind, label) {
     const p = dr[slot], open = S.slot === slot;
     const price = p ? D().price(kind, p) : null;
     let list = '';
     if (open) {
-      const all = S.parts[kind];
-      if (!all) list = `<div class="hw-combo"><small>${S.err[kind] ? esc(S.err[kind]) : 'Getting the list…'}</small></div>`;
+      const bk = baseKind(kind), type = typeOf(kind), all = S.parts[bk];
+      if (!all) list = `<div class="hw-combo"><small>${S.err[bk] ? esc(S.err[bk]) : 'Getting the list…'}</small></div>`;
       else {
         const words = S.slotQ.trim().toLowerCase().split(/\s+/).filter(Boolean);
-        const l = all.filter((x) => (!S.recentOnly || D().recent(kind, x)) && (!S.fitOnly || fits(kind, x)) && words.every((w) => x._l.includes(w)));
+        const l = all.filter((x) => (!type || x.t === type) && (!S.recentOnly || D().recent(bk, x)) && (!S.fitOnly || fits(bk, x)) && words.every((w) => x._l.includes(w)));
+        const free = bk === 'other' && words.length ? `<li data-free="1"><b>Add “${esc(S.slotQ.trim())}”</b><small>as you typed it</small></li>` : '';
         list = `<div class="hw-combo"><input class="hw-q" type="search" placeholder="Search ${esc(label.toLowerCase())} — ${l.length.toLocaleString('en-US')} to choose from" value="${esc(S.slotQ)}" spellcheck="false">
-          <ul class="list hw-opts">${l.slice(0, 80).map((x) => `<li data-pick="${all.indexOf(x)}"><b>${esc(x.n)}</b><small>${esc(specLine(kind, x))} · ≈ ${money(D().price(kind, x))}</small></li>`).join('') || '<li class="empty">Nothing matches</li>'}
+          <ul class="list hw-opts">${free}${l.slice(0, 80).map((x) => `<li data-pick="${all.indexOf(x)}"><b>${esc(x.n)}</b><small>${esc([specLine(kind, x), '≈ ' + money(D().price(kind, x))].filter(Boolean).join(' · '))}</small></li>`).join('') || (free ? '' : '<li class="empty">Nothing matches</li>')}
           ${l.length > 80 ? `<li class="empty">${(l.length - 80).toLocaleString('en-US')} more — type to narrow it down</li>` : ''}</ul></div>`;
       }
     }
     return `<div class="hw-slot ${open ? 'open' : ''}" data-slot="${slot}">
       <span class="hw-sl">${esc(label)}</span>
       <button class="hw-pick" title="${p ? esc(p.n) : 'Choose'}">${p ? `<b>${esc(p.n)}</b><small>${esc(specLine(kind, p))}</small>` : '<span class="muted-s">Choose…</span>'}</button>
-      <span class="hw-pr">${price ? '≈ ' + money(price) : ''}</span>
+      <span class="hw-pr">${price ? '≈ ' + money(price) : p && p.free ? 'your own' : ''}</span>
       ${p ? '<button class="del show hw-unpick" title="Remove">×</button>' : ''}
     </div>${list}`;
   }
   function specLine(kind, x) {
     const j = (...a) => a.filter(Boolean).join(' · ');
-    switch (kind) {
+    if (x && x.free) return 'Added by you';
+    switch (baseKind(kind)) {
       case 'case': return j(x.ff, x.glass ? 'glass side' : x.panel, x.gpuMax ? `GPU ≤ ${x.gpuMax} mm` : '', x.vol ? Math.round(x.vol) + ' L' : '');
       case 'cpu': return j(x.sock, x.c ? x.c + ' cores' : '', x.boost ? x.boost + ' GHz' : '', x.tdp ? x.tdp + ' W' : '', x.yr);
       case 'gpu': return j(x.chip, x.mem ? x.mem + ' GB' : '', x.len ? x.len + ' mm' : '', x.tdp ? x.tdp + ' W' : '');
@@ -624,7 +637,7 @@
       ${n ? `<div class="seg hw-dbtns"><button class="chip hw-copy">Copy the list</button>${[['chatgpt', 'ChatGPT'], ['claude', 'Claude'], ['grok', 'Grok']].map(([k, nm]) => `<button class="chip hw-dai" data-ai="${k}">Ask ${nm} about it</button>`).join('')}</div>` : ''}
       <small class="muted-s">Prices are estimates — the parts database has none.</small></div>`;
   }
-  const buildText = () => SLOTS.filter(([s]) => dr[s]).map(([s, k, label]) => `${label}: ${dr[s].n} (≈ ${money(D().price(k, dr[s]))})`).join('\n') + `\nTotal ≈ ${money(total())}`;
+  const buildText = () => SLOTS.filter(([s]) => dr[s]).map(([s, k, label]) => { const p = D().price(k, dr[s]); return `${label}: ${dr[s].n}${p ? ` (≈ ${money(p)})` : ''}`; }).join('\n') + `\nTotal ≈ ${money(total())}`;
 
   /* ---------- events ---------- */
   function setTab(t) {
@@ -655,7 +668,7 @@
       if (mp) {
         const k = mp.dataset.k; S.my = S.my === k ? '' : k; S.myQ = '';
         if (S.my) { if (pickKind(k) === 'other') ALL_KINDS.forEach((x) => loadParts(x)); else loadParts(pickKind(k)); }
-        paintLeft(); const q = L.querySelector('.hw-myq'); if (q) q.focus(); return;
+        paintLeft(); const q = L.querySelector('.hw-myq'); if (q) { q.focus({ preventScroll: true }); showCombo(); } return;
       }
       const mx = t.closest('.hw-myx');
       if (mx) {
@@ -680,16 +693,17 @@
       if (t.closest('.hw-pick') && slot) {
         const s = slot.dataset.slot;
         S.slot = S.slot === s ? '' : s; S.slotQ = '';
-        if (S.slot) loadParts(kindOf(s));
+        if (S.slot) loadParts(baseKind(kindOf(s)));
         paintLeft();
         const q = L.querySelector('.hw-q'); if (q) q.focus();
         return;
       }
       const pick = t.closest('[data-pick]');
       if (pick && S.slot) {
-        dr[S.slot] = S.parts[kindOf(S.slot)][+pick.dataset.pick]; save('twb-hw-dream', dr);
+        dr[S.slot] = S.parts[baseKind(kindOf(S.slot))][+pick.dataset.pick]; save('twb-hw-dream', dr);
         S.slot = ''; S.slotQ = ''; paintLeft(); return paintRight();
       }
+      if (t.closest('[data-free]') && S.slot && S.slotQ.trim()) { dr[S.slot] = { n: S.slotQ.trim().slice(0, 120), free: true }; save('twb-hw-dream', dr); S.slot = ''; S.slotQ = ''; paintLeft(); return paintRight(); }
       if (t.closest('.hw-dclear')) { SLOTS.forEach(([s]) => delete dr[s]); save('twb-hw-dream', dr); paintLeft(); return paintRight(); }
     });
     L.addEventListener('input', (e) => {
@@ -708,7 +722,7 @@
     L.addEventListener('keydown', (e) => {
       if (!e.target.matches('input')) return;
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') e.stopPropagation();
-      if (e.key === 'Enter' && e.target.classList.contains('hw-q')) { const f = L.querySelector('.hw-opts [data-pick]'); if (f) f.click(); }
+      if (e.key === 'Enter' && e.target.classList.contains('hw-q')) { const f = L.querySelector('.hw-opts [data-pick]') || L.querySelector('.hw-opts [data-free]'); if (f) f.click(); }
       if (e.key === 'Enter' && e.target.classList.contains('hw-myq')) { const f = L.querySelector('[data-mypick], [data-myother], [data-myfree]'); if (f) f.click(); }
       if (e.key === 'Escape' && (S.slot || S.my)) { e.stopPropagation(); S.slot = ''; S.my = ''; paintLeft(); }
     });
@@ -729,8 +743,58 @@
     });
     paint(); needFor();
   }
+  // the list that just opened: scroll its pane so all of it shows
+  function showCombo() {
+    const row = L && L.querySelector('.hw-comborow'), box = row && row.closest('.pane-body');
+    if (!row || !box) return;
+    const r = row.getBoundingClientRect(), b = box.getBoundingClientRect(), head = row.previousElementSibling ? row.previousElementSibling.offsetHeight : 0;
+    if (r.bottom > b.bottom) box.scrollTop += Math.min(r.bottom - b.bottom + 6, r.top - b.top - head);
+    else if (r.top - head < b.top) box.scrollTop -= b.top - (r.top - head);
+  }
   function recommendSafe() { try { return recommend(); } catch { return { cpu: myCpu(), g: myGpu(), ram: myRam() }; } }
+  /* ---------- the AI question in your own country: its currency and its shops ---------- */
+  const EURO = 'AT BE CY EE FI FR DE GR IE IT LV LT LU MT NL PT SK SI ES HR'.split(' ');
+  const CUR = Object.assign(Object.fromEntries(EURO.map((c) => [c, 'EUR'])), {
+    US: 'USD', GB: 'GBP', NO: 'NOK', SE: 'SEK', DK: 'DKK', IS: 'ISK', CH: 'CHF', PL: 'PLN', CZ: 'CZK', HU: 'HUF', RO: 'RON', BG: 'BGN', RS: 'RSD', UA: 'UAH', TR: 'TRY',
+    CA: 'CAD', MX: 'MXN', BR: 'BRL', AR: 'ARS', CL: 'CLP', CO: 'COP', PE: 'PEN', AU: 'AUD', NZ: 'NZD', JP: 'JPY', CN: 'CNY', HK: 'HKD', TW: 'TWD', KR: 'KRW', SG: 'SGD',
+    MY: 'MYR', TH: 'THB', ID: 'IDR', PH: 'PHP', VN: 'VND', IN: 'INR', PK: 'PKR', BD: 'BDT', LK: 'LKR', AE: 'AED', SA: 'SAR', QA: 'QAR', KW: 'KWD', IL: 'ILS', EG: 'EGP',
+    ZA: 'ZAR', NG: 'NGN', KE: 'KES', MA: 'MAD', RU: 'RUB', BA: 'BAM', MK: 'MKD', AL: 'ALL', GE: 'GEL', KZ: 'KZT'
+  });
+  // "Norway" (as the weather search names it) → NO
+  function countryCode(name) {
+    try {
+      const dn = new Intl.DisplayNames(['en'], { type: 'region' }), n = String(name || '').toLowerCase();
+      return Object.keys(CUR).find((c) => (dn.of(c) || '').toLowerCase() === n) || '';
+    } catch { return ''; }
+  }
+  // where you are: the town set for the weather on the Main chapter, else Windows' region
+  async function myPlace() {
+    let place = null;
+    try { const w = window.hawkzy && window.hawkzy.weather && await window.hawkzy.weather.get(false); place = w && w.place; } catch {}
+    let code = place ? countryCode(place.country) : '';
+    if (!place) { const m = /-([A-Z]{2})\b/.exec(navigator.language || ''); code = m ? m[1] : ''; }
+    let country = place ? place.country : '';
+    if (!country && code) { try { country = new Intl.DisplayNames(['en'], { type: 'region' }).of(code); } catch {} }
+    return { town: place ? [place.name, place.region].filter(Boolean).join(', ') : '', country, code, cur: CUR[code] || '' };
+  }
+  async function localize(q) {
+    const p = await myPlace();
+    if (!p.country) return q;
+    let out = q;
+    if (p.cur && p.cur !== 'USD') {
+      let rate = 0;
+      try { const r = window.hawkzy && window.hawkzy.rates && await window.hawkzy.rates(false); const x = r && r.rates; if (x && x[p.cur] && x.USD) rate = x[p.cur] / x.USD; } catch {}
+      const fmt = (n) => { try { return new Intl.NumberFormat('en', { style: 'currency', currency: p.cur, maximumFractionDigits: 0 }).format(n); } catch { return Math.round(n) + ' ' + p.cur; } };
+      if (rate) {
+        out = out.replace(/\$(\d[\d,]*(?:\.\d+)?)/g, (_, n) => fmt(+n.replace(/,/g, '') * rate));
+      }
+    }
+    out = out.replace(/\s*\(US dollars\)/g, '');
+    const curName = p.cur ? (() => { try { return new Intl.DisplayNames(['en'], { type: 'currency' }).of(p.cur) + ` (${p.cur})`; } catch { return p.cur; } })() : 'my local currency';
+    return out + ` I live in ${p.town ? p.town + ', ' : ''}${p.country}. Please give every price in ${curName} and suggest shops that sell to ${p.country} (local stores and online shops that deliver here), with their usual prices there today.`;
+  }
   async function askAi(id, q) {
+    q = await localize(q);
     const a = window.hawkzy && window.hawkzy.ai;
     if (!a) { window.alert('In the app this opens the AI with:\n\n' + q); return; }
     try { await a.open(id, q); } catch (e) { window.alert(String(e.message || e)); }

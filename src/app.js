@@ -53,7 +53,7 @@ function rightPageHTML(i) {
 /* ---------- elements ---------- */
 const $ = (id) => document.getElementById(id);
 const book = $('book'), cover = $('cover');
-const leftInner = $('leftInner'), rightInner = $('rightInner');
+let leftInner = $('leftInner'), rightInner = $('rightInner');
 const coverBackInner = $('coverBackInner');
 const menuEl = $('menu'), closeBtn = $('closeBook');
 
@@ -75,8 +75,12 @@ function setActive(i) {
 }
 
 /* ---------- open / turn / close ---------- */
+// the two pages are reused for every chapter: give each chapter clean copies, so the clicks a chapter
+// listened for on an earlier visit (or another chapter's) don't fire again — one click, one action
+function freshPage(el) { const c = el.cloneNode(true); el.replaceWith(c); return c; }
 function mountMenu(i) {
   const m = PAGES[i];
+  leftInner = freshPage(leftInner); rightInner = freshPage(rightInner);
   if (m.mount) m.mount(leftInner, rightInner);
 }
 
@@ -328,7 +332,7 @@ function localStorageSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
 /* ---------- "TEST VERSION" label in the title bar ---------- */
 (async () => {
   try {
-    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.6.7' };
+    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.6.8' };
     if (/test|beta|alpha/i.test(i.version)) {
       const b = document.createElement('span'); b.className = 'tb-test'; b.textContent = 'Test version ' + i.version; b.title = 'This is a test build — please report anything strange';
       document.querySelector('.tb-left').appendChild(b);
