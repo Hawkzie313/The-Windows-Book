@@ -15,6 +15,14 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.6.16', date: '2026-12-13', title: 'Game folders, free game details and colourful calendar marks', items: [
+      'Gaming › This PC: Game folders on each launcher tab — add the folders where a launcher keeps games the book didn’t find (another drive, a moved library); Steam, Epic, GOG and Battle.net games are recognised by their own files',
+      'Gaming › This PC: a sort menu for each launcher (A–Z, Z–A, most played, recently played, favorites first) and right-click a game for Play / Add to Favorites',
+      'Gaming › This PC: no more doubles — a Steam library Windows lists twice (k:\\steam and K:\\Steam) is read once, and Favorites added twice are joined into one with all their hours',
+      'Gaming › Free games: Get it in the Steam app opens that game’s own page in Steam (found by name, also for keys from other sites, with Get the key and how to activate it); Epic and Microsoft Store open the game’s page in their app',
+      'Gaming › Free games: click a game for its genre, Steam review score, Metacritic, a trailer that plays in the book and screenshots you can open big; titles lose tags like “(Steam) Key”',
+      'Main › Calendar: bigger marks, one per event in its own colour (up to four, then +N), and the same colour by each event in the list'
+    ] },
     { v: '0.6.15', date: '2026-12-13', title: 'Game launchers, sale reminders and a world clock', items: [
       'Gaming › This PC: tabs under the totals — Favorites first (your games), then Steam, Epic Games Store, Battle.net, GOG Galaxy and Legacy Games with every game each has installed; Play starts it through its launcher, Add to Favorites counts its hours',
       'Gaming › Major sales: Add to my calendar — the sale shows in Main › Events with a reminder (when it starts up to 1 week before) and an alarm sound; alarm sound, on/off and volume in the gear › Look',
@@ -529,7 +537,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV'];
   const api = () => (window.hawkzy && window.hawkzy.about) || {
-    info: async () => ({ version: '0.6.15', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
+    info: async () => ({ version: '0.6.16', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
     installUpdate: async () => ({ error: 'dev' }),
     security: async () => null,
     checkUpdate: async () => ({ state: 'preview' }), open: async () => {}

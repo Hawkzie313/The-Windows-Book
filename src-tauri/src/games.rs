@@ -33,9 +33,40 @@ struct Db {
 }
 static DB: Lazy<Mutex<Db>> = Lazy::new(|| {
     let v: Value = std::fs::read_to_string(util::data_file("games.json")).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or(json!({}));
-    let games = v["games"].as_array().cloned().unwrap_or_default().into_iter().filter(|g| g.is_object()).collect();
-    Mutex::new(Db { games, dirty: false })
+    let games: Vec<Value> = v["games"].as_array().cloned().unwrap_or_default().into_iter().filter(|g| g.is_object()).collect();
+    let (games, merged) = merge_dupes(games);
+    let mut db = Db { games, dirty: false };
+    if merged { save(&mut db); }
+    Mutex::new(db)
 });
+/// what makes two library entries the same game: the Steam app, or the same program
+fn game_key(g: &Value) -> String {
+    if s(g, "kind") == "steam" { return format!("steam:{}", s(g, "appid")); }
+    let exe = s(g, "exe").replace('/', "\\").to_lowercase();
+    if exe.is_empty() { format!("id:{}", s(g, "id")) } else { format!("exe:{exe}") }
+}
+fn merge_dupes(games: Vec<Value>) -> (Vec<Value>, bool) {
+    let mut out: Vec<Value> = vec![];
+    let mut merged = false;
+    for g in games {
+        let k = game_key(&g);
+        if let Some(first) = out.iter_mut().find(|x| game_key(x) == k) {
+            // keep the first one; add the other's counted time and sessions to it
+            first["tracked"] = json!(f(first, "tracked") + f(&g, "tracked"));
+            first["outside"] = json!(f(first, "outside") + f(&g, "outside"));
+            first["manualHours"] = json!(f(first, "manualHours").max(f(&g, "manualHours")));
+            first["lastPlayed"] = json!(f(first, "lastPlayed").max(f(&g, "lastPlayed")));
+            let mut ses = first["sessions"].as_array().cloned().unwrap_or_default();
+            ses.extend(g["sessions"].as_array().cloned().unwrap_or_default());
+            ses.sort_by(|a, b| f(b, "start").partial_cmp(&f(a, "start")).unwrap_or(std::cmp::Ordering::Equal));
+            ses.dedup_by(|a, b| f(a, "start") == f(b, "start"));
+            first["sessions"] = json!(ses.into_iter().take(500).collect::<Vec<_>>());
+            for key in ["plat", "platId", "folder", "icon", "cover"] { if s(first, key).is_empty() && !s(&g, key).is_empty() { first[key] = g[key].clone(); } }
+            merged = true;
+        } else { out.push(g); }
+    }
+    (out, merged)
+}
 fn save(db: &mut Db) {
     let body = json!({ "games": db.games }).to_string();
     if util::write_atomic(&util::data_file("games.json"), body.as_bytes()).is_ok() { db.dirty = false; }
@@ -125,6 +156,11 @@ static STEAM_ROOT: Lazy<Option<PathBuf>> = Lazy::new(|| {
     [reg.map(|p| PathBuf::from(p.replace('/', "\\"))), Some(PathBuf::from(r"C:\Program Files (x86)\Steam")), Some(PathBuf::from(r"C:\Program Files\Steam")), home]
         .into_iter().flatten().find(|g| g.join("steamapps").is_dir())
 });
+/// the same folder, however it is written (Windows ignores upper/lower case and / vs \)
+fn same_dir(a: &Path, b: &Path) -> bool {
+    let n = |p: &Path| p.display().to_string().replace('/', "\\").trim_end_matches('\\').to_lowercase();
+    n(a) == n(b)
+}
 fn steam_libraries() -> Vec<PathBuf> {
     let Some(root) = STEAM_ROOT.clone() else { return vec![] };
     let mut libs = vec![root.clone()];
@@ -133,7 +169,7 @@ fn steam_libraries() -> Vec<PathBuf> {
         if let Some(o) = lf.as_object() {
             for val in o.values() {
                 let p = match val { Value::String(x) if x.contains(['\\', '/']) => Some(x.clone()), Value::Object(_) => val["path"].as_str().map(String::from), _ => None };
-                if let Some(p) = p { let p = PathBuf::from(p); if !libs.contains(&p) { libs.push(p); } }
+                if let Some(p) = p { let p = PathBuf::from(p); if !libs.iter().any(|l| same_dir(l, &p)) { libs.push(p); } }
             }
         }
     }
@@ -161,6 +197,8 @@ fn steam_installed() -> Vec<(String, String)> {
     let mut v: Vec<(String, String)> = manifests().iter()
         .filter(|s| !s["appid"].is_null() && !s["name"].is_null() && !NOT_GAMES.is_match(s["name"].as_str().unwrap_or("")))
         .map(|s| (cut(&s["appid"], 12), cut(&s["name"], 200))).collect();
+    let mut seen = HashSet::new();
+    v.retain(|x| seen.insert(x.0.clone()));      // one game once, even if two libraries list it
     v.sort_by_key(|x| x.1.to_lowercase());
     v
 }
@@ -646,6 +684,11 @@ async fn exe_icon(exe: &str) -> String {
         Err(_) => String::new(),
     }
 }
+/// the library entry that already has this program, if any
+fn has_exe(exe: &Path) -> Option<String> {
+    let k = format!("exe:{}", exe.display().to_string().replace('/', "\\").to_lowercase());
+    DB.lock().ok()?.games.iter().find(|g| game_key(g) == k).map(|g| s(g, "id").to_string())
+}
 async fn pick_exe(app: &AppHandle) -> Option<PathBuf> {
     let d = app.dialog().file().set_title("Choose the game program").add_filter("Programs", &["exe"]);
     let p = tauri::async_runtime::spawn_blocking(move || d.blocking_pick_file()).await.ok()??.into_path().ok()?;
@@ -889,6 +932,7 @@ pub async fn games_add_exe(app: AppHandle) -> Result<Value, String> {
     let _g = util::single("dialog")?;
     let Some(exe) = pick_exe(&app).await else { return Ok(Value::Null) };
     let (base, pretty) = pretty_exe(&exe);
+    if let Some(id) = has_exe(&exe) { return Ok(json!(id)); }
     let icon = exe_icon(&exe.display().to_string()).await;
     let mut db = DB.lock().map_err(|_| "Busy")?;
     if db.games.len() >= 500 { return Err("Library is full".into()); }
@@ -909,6 +953,7 @@ pub async fn games_add_folder(app: AppHandle) -> Result<Value, String> {
     let exe = tauri::async_runtime::spawn_blocking(move || best_exe(&d2)).await.ok().flatten()
         .ok_or("No game program (.exe) found in that folder — choose the folder the game is installed in")?;
     let name = dir.file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default();
+    if let Some(id) = has_exe(&exe) { return Ok(json!(id)); }
     let icon = exe_icon(&exe.display().to_string()).await;
     let mut db = DB.lock().map_err(|_| "Busy")?;
     if db.games.len() >= 500 { return Err("Library is full".into()); }
@@ -1176,7 +1221,167 @@ fn plat_games() -> Vec<PlatGame> {
     v.extend(bnet_games(&apps));
     v.extend(gog_games());
     v.extend(legacy_games(&apps));
+    // + the folders you chose for each launcher
+    let dirs = plat_dirs();
+    for (plat, list) in dirs.iter() {
+        if plat == "steam" { continue; }
+        for d in list.as_array().into_iter().flatten().filter_map(|d| d.as_str()) { v.extend(scan_plat_dir(plat, Path::new(d))); }
+    }
+    // one game once: the same launcher id, the same program or the same name on a launcher
+    let mut seen = HashSet::new();
+    v.retain(|g| {
+        let exe = g.exe.as_ref().map(|e| e.display().to_string().to_lowercase()).unwrap_or_default();
+        let a = seen.insert(format!("{}:{}", g.plat, g.id.to_lowercase()));
+        let b = exe.is_empty() || seen.insert(format!("exe:{exe}"));
+        let c = seen.insert(format!("{}:name:{}", g.plat, g.name.to_lowercase()));
+        a && b && c
+    });
     v
+}
+
+/* the folders you chose for each launcher (game-folders.json) */
+const PLATS: [&str; 5] = ["steam", "epic", "bnet", "gog", "legacy"];
+fn plat_dirs() -> serde_json::Map<String, Value> {
+    std::fs::read_to_string(util::data_file("game-folders.json")).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok())
+        .and_then(|v| v.as_object().cloned()).unwrap_or_default()
+        .into_iter().filter(|(k, _)| PLATS.contains(&k.as_str())).map(|(k, v)| {
+            let l: Vec<Value> = v.as_array().cloned().unwrap_or_default().into_iter().filter(|d| d.as_str().is_some_and(|d| Path::new(d).is_absolute())).take(20).collect();
+            (k, json!(l))
+        }).collect()
+}
+fn plat_dirs_list(plat: &str) -> Vec<String> {
+    plat_dirs().get(plat).and_then(|v| v.as_array().cloned()).unwrap_or_default().into_iter().filter_map(|d| d.as_str().map(String::from)).collect()
+}
+fn short_hash(x: &str) -> String {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in x.to_lowercase().bytes() { h ^= b as u64; h = h.wrapping_mul(0x100000001b3); }
+    format!("{:x}", h)
+}
+/// a game's folder: its name for showing (the folder name, made readable)
+fn dir_name(d: &Path) -> String {
+    d.file_name().map(|x| x.to_string_lossy().replace(['_', '.'], " ")).unwrap_or_default().trim().chars().take(120).collect()
+}
+/// games inside a folder you chose, the way that launcher lays them out
+fn scan_plat_dir(plat: &str, root: &Path) -> Vec<PlatGame> {
+    let mut out = vec![];
+    if !root.is_dir() { return out; }
+    // the folder may itself be one game, or hold one game per sub-folder
+    let mut dirs = vec![root.to_path_buf()];
+    if let Ok(rd) = std::fs::read_dir(root) { dirs.extend(rd.flatten().filter(|e| e.path().is_dir()).map(|e| e.path()).take(400)); }
+    for d in dirs {
+        let is_root = d == root;
+        let g = match plat {
+            "epic" => epic_dir(&d),
+            "gog" => gog_dir(&d),
+            "bnet" => bnet_dir(&d),
+            _ => None,
+        };
+        if let Some(g) = g { out.push(g); continue; }
+        // a plain game folder (Legacy Games, or a launcher's game without its own marker file)
+        if is_root || is_broad_dir(&d) || SKIP_DIR.is_match(&d.file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default()) { continue; }
+        if let Some(exe) = best_exe(&d) {
+            out.push(PlatGame { plat: plat_static(plat), id: format!("dir:{}", short_hash(&d.display().to_string())), name: dir_name(&d), exe: Some(exe.clone()), dir: Some(d.clone()), start: Start::Exe(exe, vec![]) });
+        }
+    }
+    out
+}
+fn plat_static(p: &str) -> &'static str { PLATS.iter().find(|x| **x == p).copied().unwrap_or("legacy") }
+/// Epic: <game>\.egstore\*.mancpn says which game it is
+fn epic_dir(d: &Path) -> Option<PlatGame> {
+    let eg = d.join(".egstore");
+    let m = std::fs::read_dir(&eg).ok()?.flatten().find(|e| e.file_name().to_string_lossy().to_lowercase().ends_with(".mancpn"))?;
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(m.path()).ok()?).ok()?;
+    let ok = |x: &str| !x.is_empty() && x.len() <= 100 && x.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.');
+    let (app, ns, cid) = (s(&v, "AppName"), s(&v, "CatalogNamespace"), s(&v, "CatalogItemId"));
+    if !ok(app) || !ok(ns) || !ok(cid) { return None; }
+    Some(PlatGame { plat: "epic", id: app.to_string(), name: dir_name(d), exe: best_exe(d), dir: Some(d.to_path_buf()),
+        start: Start::Url(format!("com.epicgames.launcher://apps/{ns}%3A{cid}%3A{app}?action=launch&silent=true")) })
+}
+/// GOG: <game>\goggame-<id>.info has its id, name and the program to start
+fn gog_dir(d: &Path) -> Option<PlatGame> {
+    let f = std::fs::read_dir(d).ok()?.flatten().find(|e| { let n = e.file_name().to_string_lossy().to_lowercase(); n.starts_with("goggame-") && n.ends_with(".info") })?;
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(f.path()).ok()?).ok()?;
+    let id = match &v["gameId"] { Value::String(x) => x.clone(), Value::Number(n) => n.to_string(), _ => return None };
+    if id.is_empty() || !id.chars().all(|c| c.is_ascii_digit()) { return None; }
+    if !s(&v, "rootGameId").is_empty() && s(&v, "rootGameId") != id { return None; }   // a DLC
+    let task = v["playTasks"].as_array().and_then(|a| a.iter().find(|t| t["isPrimary"].as_bool() == Some(true)).or(a.first()).cloned());
+    let exe = task.as_ref().and_then(|t| t["path"].as_str()).map(|p| d.join(p)).filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("exe")) && p.is_file()).or_else(|| best_exe(d))?;
+    let name = Some(cut(&v["name"], 120)).filter(|n| !n.is_empty()).unwrap_or_else(|| dir_name(d));
+    Some(PlatGame { plat: "gog", id, name, exe: Some(exe.clone()), dir: Some(d.to_path_buf()), start: Start::Exe(exe, vec![]) })
+}
+/// Battle.net: a game folder has .build.info; started through Battle.net when the book knows its code
+fn bnet_dir(d: &Path) -> Option<PlatGame> {
+    if !d.join(".build.info").is_file() { return None; }
+    let name = dir_name(d);
+    const BY_NAME: [(&str, &str, &str); 10] = [("world of warcraft", "wow", "WoW"), ("diablo iv", "fenris", "Fen"), ("diablo iii", "diablo3", "D3"), ("hearthstone", "hs_beta", "WTCG"),
+        ("overwatch", "prometheus", "Pro"), ("starcraft ii", "s2", "S2"), ("heroes of the storm", "heroes", "Hero"), ("warcraft iii", "w3", "W3"), ("diablo ii resurrected", "osi", "OSI"), ("starcraft", "s1", "S1")];
+    let low = name.to_lowercase();
+    let hit = BY_NAME.iter().find(|(n, _, _)| low == *n);
+    let exe = best_exe(d);
+    let bnet = crate::winx::win32_apps().iter().find(|a| a["un"].as_str().unwrap_or("").contains("--uid=battle.net")).and_then(|a| a["icon"].as_str().map(PathBuf::from)).filter(|p| p.is_file());
+    let start = match (hit, bnet, exe.clone()) {
+        (Some((_, _, code)), Some(b), _) => Start::Exe(b, vec![format!("--exec=launch {code}")]),
+        (_, _, Some(e)) => Start::Exe(e, vec![]),
+        _ => return None,
+    };
+    Some(PlatGame { plat: "bnet", id: hit.map(|h| h.1.to_string()).unwrap_or_else(|| format!("dir:{}", short_hash(&d.display().to_string()))), name, exe, dir: Some(d.to_path_buf()), start })
+}
+/// Steam games in the folders you chose for Steam (a library with steamapps\appmanifest_*.acf)
+fn steam_extra() -> Vec<(String, String)> {
+    let mut out = vec![];
+    for d in plat_dirs_list("steam") {
+        let p = PathBuf::from(&d);
+        let apps = if p.join("steamapps").is_dir() { p.join("steamapps") } else if p.file_name().is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case("steamapps")) { p } else { continue };
+        let Ok(rd) = std::fs::read_dir(&apps) else { continue };
+        for e in rd.flatten().take(2000) {
+            let n = e.file_name().to_string_lossy().to_string();
+            if !(n.starts_with("appmanifest_") && n.ends_with(".acf")) { continue; }
+            if let Some(a) = read_vdf(&e.path()) {
+                let st = &a["appstate"];
+                let (id, name) = (cut(&st["appid"], 12), cut(&st["name"], 200));
+                if !id.is_empty() && id.chars().all(|c| c.is_ascii_digit()) && !name.is_empty() && !NOT_GAMES.is_match(&name) { out.push((id, name)); }
+            }
+        }
+    }
+    out
+}
+/// every Steam game: Steam's own libraries and the folders you chose, each once
+fn steam_all() -> Vec<(String, String)> {
+    let mut v = steam_installed();
+    v.extend(steam_extra());
+    let mut seen = HashSet::new();
+    v.retain(|x| seen.insert(x.0.clone()));
+    v.sort_by_key(|x| x.1.to_lowercase());
+    v
+}
+
+/// the folders chosen for each launcher
+#[tauri::command]
+pub fn games_plat_folders() -> Value { Value::Object(plat_dirs()) }
+/// Add folder: choose a folder where a launcher keeps its games; the book looks for games in it
+#[tauri::command]
+pub async fn games_plat_folder_add(app: AppHandle, plat: String) -> Result<Value, String> {
+    if !PLATS.contains(&plat.as_str()) { return Err("Unknown launcher".into()); }
+    let _g = util::single("dialog")?;
+    let d = app.dialog().file().set_title("Choose the folder where this launcher keeps its games");
+    let Some(p) = tauri::async_runtime::spawn_blocking(move || d.blocking_pick_folder()).await.ok().flatten().and_then(|f| f.into_path().ok()) else { return Ok(Value::Null) };
+    if !p.is_absolute() || !p.is_dir() { return Ok(Value::Null); }
+    let mut all = plat_dirs();
+    let mut l: Vec<String> = all.get(&plat).and_then(|v| v.as_array().cloned()).unwrap_or_default().into_iter().filter_map(|d| d.as_str().map(String::from)).collect();
+    if !l.iter().any(|d| same_dir(Path::new(d), &p)) { l.push(p.display().to_string()); }
+    all.insert(plat.clone(), json!(l.into_iter().take(20).collect::<Vec<_>>()));
+    let _ = util::write_atomic(&util::data_file("game-folders.json"), Value::Object(all.clone()).to_string().as_bytes());
+    Ok(Value::Object(all))
+}
+#[tauri::command]
+pub fn games_plat_folder_remove(plat: String, path: String) -> Value {
+    let mut all = plat_dirs();
+    if let Some(v) = all.get_mut(&plat) {
+        let l: Vec<Value> = v.as_array().cloned().unwrap_or_default().into_iter().filter(|d| !d.as_str().is_some_and(|d| same_dir(Path::new(d), Path::new(&path)))).collect();
+        *v = json!(l);
+    }
+    let _ = util::write_atomic(&util::data_file("game-folders.json"), Value::Object(all.clone()).to_string().as_bytes());
+    Value::Object(all)
 }
 static ICONS: Lazy<Mutex<HashMap<String, String>>> = Lazy::new(|| Mutex::new(HashMap::new()));
 /// the programs' icons, all in one go (kept while the book runs)
@@ -1198,7 +1403,7 @@ $o | ConvertTo-Json -Compress | Out-File -Encoding utf8 '__OUT__'", crate::ps::a
 /// every launcher's installed games, and which launchers are on this PC
 #[tauri::command]
 pub async fn games_platforms() -> Value {
-    let (steam, pt, other) = tauri::async_runtime::spawn_blocking(|| (steam_installed(), steam_playtime(), plat_games())).await.unwrap_or_default();
+    let (steam, pt, other) = tauri::async_runtime::spawn_blocking(|| (steam_all(), steam_playtime(), plat_games())).await.unwrap_or_default();
     icons_for(other.iter().filter_map(|g| g.exe.as_ref().map(|e| e.display().to_string())).collect()).await;
     let icons = ICONS.lock().map(|c| c.clone()).unwrap_or_default();
     let (favs, fav_ids): (HashSet<String>, HashSet<String>) = DB.lock().map(|db| (
@@ -1219,7 +1424,7 @@ pub async fn games_platforms() -> Value {
     let apps_have = |re: &str| { let r = regex::Regex::new(re).unwrap(); crate::winx::win32_apps().iter().any(|a| r.is_match(a["name"].as_str().unwrap_or(""))) };
     let launchers = json!({ "steam": STEAM_ROOT.is_some(), "epic": have("epic") || apps_have(r"(?i)^Epic Games Launcher"), "bnet": have("bnet") || apps_have(r"(?i)^Battle\.net$"),
         "gog": have("gog") || apps_have(r"(?i)^GOG GALAXY"), "legacy": have("legacy") || apps_have(r"(?i)^Legacy Games Launcher") });
-    json!({ "games": list, "launchers": launchers })
+    json!({ "games": list, "launchers": launchers, "folders": plat_dirs() })
 }
 fn find_plat(plat: &str, id: &str) -> Option<PlatGame> {
     plat_games().into_iter().find(|g| g.plat == plat && g.id == id)
@@ -1251,12 +1456,20 @@ pub async fn games_plat_play(app: AppHandle, plat: String, id: String) -> bool {
 #[tauri::command]
 pub async fn games_plat_fav(plat: String, id: String) -> Result<Value, String> {
     if plat == "steam" {
-        let name = tauri::async_runtime::spawn_blocking(steam_installed).await.unwrap_or_default().into_iter().find(|(a, _)| *a == id).map(|(_, n)| n).ok_or("Not installed")?;
+        let name = tauri::async_runtime::spawn_blocking(steam_all).await.unwrap_or_default().into_iter().find(|(a, _)| *a == id).map(|(_, n)| n).ok_or("Not installed")?;
         return games_add_steam(json!(id), json!(name));
     }
     let (p2, i2) = (plat.clone(), id.clone());
     let g = tauri::async_runtime::spawn_blocking(move || find_plat(&p2, &i2)).await.ok().flatten().ok_or("Not installed")?;
     let exe = g.exe.clone().ok_or("The book can't find this game's program")?;
+    if let Some(found) = has_exe(&exe) {
+        // already a favourite as a program: remember which launcher it belongs to
+        if let Ok(mut db) = DB.lock() {
+            if let Some(x) = db.games.iter_mut().find(|x| s(x, "id") == found) { x["plat"] = json!(plat); x["platId"] = json!(id); }
+            save(&mut db);
+        }
+        return Ok(json!(found));
+    }
     let icon = exe_icon(&exe.display().to_string()).await;
     let mut db = DB.lock().map_err(|_| "Busy")?;
     if db.games.iter().any(|x| s(x, "plat") == plat && s(x, "platId") == id) { return Ok(Value::Null); }
@@ -1274,6 +1487,9 @@ mod plat_tests {
     #[test]
     #[ignore]
     fn list_launcher_games() {
+        println!("libs: {:?}", super::steam_libraries());
+        let st = super::steam_installed();
+        println!("steam: {} games, {} unique ids", st.len(), st.iter().map(|x| &x.0).collect::<std::collections::HashSet<_>>().len());
         for g in super::plat_games() {
             let st = match &g.start { super::Start::Url(u) => u.clone(), super::Start::Exe(e, a) => format!("{} {:?}", e.display(), a) };
             println!("{} | {} | {} | exe={:?} | {}", g.plat, g.id, g.name, g.exe, st);

@@ -124,8 +124,31 @@
     'Battle.net': ['Battle.net', 'Get it opens the Battle.net app. Find the game in the Shop and press “Get” (signed in to your Blizzard account).']
   };
   const WEB_THEN_APP = { 'GOG': 'GOG Galaxy', 'EA app': 'the EA app', 'Ubisoft Connect': 'Ubisoft Connect' };
+  // more about a game (genre, reviews, screenshots, trailer — from Steam), loaded when it is opened
+  const infos = {};
+  const DEMO_INFO = {
+    appid: '1086940', keySite: '', genres: ['Adventure', 'RPG', 'Strategy'], tags: ['Single-player', 'Online Co-op'], released: 'Aug 3, 2023', dev: 'Larian Studios', pub: 'Larian Studios', metacritic: 96,
+    about: 'Gather your party and return to the Forgotten Realms in a tale of fellowship and betrayal, sacrifice and survival, and the lure of absolute power.',
+    reviews: { desc: 'Overwhelmingly Positive', pct: 96, pos: 640000, total: 667000 },
+    shots: ['ss_c73bc54415178c07fef85f54ee26621728c77504'].map((h) => ({ t: `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1086940/${h}.600x338.jpg`, f: `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1086940/${h}.1920x1080.jpg` })),
+    trailer: { name: 'Accolades Trailer', thumb: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/256987424/movie.293x165.jpg',
+      hls: 'https://video.akamai.steamstatic.com/store_trailers/1086940/637951/59ca25b847b0e471638d1e2474acf71b068d57f0/1750615003/hls_264_master.m3u8' }
+  };
+  function infoOf(g) {
+    if (infos[g.id]) return infos[g.id];
+    infos[g.id] = { loading: true };
+    const a = api();
+    (a && a.info ? a.info(g.id) : new Promise((r) => setTimeout(() => r(DEMO_INFO), 400)))
+      .then((v) => { infos[g.id] = v || {}; }).catch((e) => { infos[g.id] = { err: String((e && e.message) || e) }; })
+      .finally(() => subs.forEach((f) => f({ info: g.id })));
+    return infos[g.id];
+  }
   function howTo(g) {
-    const has = storeApps && storeApps.includes(g.store);
+    const has = storeApps && storeApps.includes(g.store), inf = infos[g.id] || {};
+    // a key handed out on another site: get the key there, then activate it in the app
+    if (inf.keySite) return { app: has && IN_APP[g.store] ? IN_APP[g.store][0] : '', key: inf.keySite,
+      text: g.store === 'Steam' ? `This is a free Steam key handed out on ${inf.keySite}. Press Get the key, sign in there and copy your key — then in Steam choose Games › Activate a Product on Steam and paste it.${has ? ' Get it in the Steam app shows the game’s page.' : ''}`
+        : `This is a free key handed out on ${inf.keySite}. Press Get the key, sign in there and copy your key — then add it in ${g.store}.` };
     if (has && IN_APP[g.store]) return { app: IN_APP[g.store][0], text: IN_APP[g.store][1] };
     if (has && WEB_THEN_APP[g.store]) return { app: '', text: `${g.store} gives these away on its website: Get it opens the page in your browser — sign in and claim it there. It then shows up in ${WEB_THEN_APP[g.store]} on this PC.` };
     return { app: '', text: '' };
@@ -137,7 +160,9 @@
     openSale: (x) => { const a = api(); if (a && a.openSale && x.url) a.openSale(x.url); },
     markSeen, check, badge,
     state: () => ({ err, busy, checked }), on: (f) => { subs.add(f); return () => subs.delete(f); },
-    storeApps: () => storeApps || [], howTo,
+    storeApps: () => storeApps || [], howTo, infoOf,
+    steamPage: (g) => { const a = api(); return a && a.steamPage ? a.steamPage(g.id) : Promise.resolve(false); },
+    keySite: (g) => { const a = api(); return a && a.keySite ? a.keySite(g.id) : Promise.resolve(false); },
     // Get it: in the store's own app when it is on this PC, else the browser; returns how it was opened
     claim: async (g) => { const a = api(); if (!a) return { how: IN_APP[g.store] ? 'app' : 'web', store: g.store }; return a.claim ? a.claim(g.id) : (a.open(g.id, false), { how: 'web' }); },
     open: (g, page) => {

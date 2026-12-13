@@ -44,7 +44,7 @@
     add('Stream from a PC', 'Gaming', 'couch gaming play remote', gm, '.gm-libadd');
     add('Add a game', 'Gaming', 'hours played library', gm, '.gm-add');
     add('Free games', 'Gaming', 'free game giveaway epic steam gog keep forever free to play freestuff', gm, '.gm-freetab');
-    add('Game launchers', 'Gaming', 'steam epic games store battle.net blizzard gog galaxy legacy games launcher library favorites installed games', gm, '.gm-plats');
+    add('Game launchers', 'Gaming', 'steam epic games store battle.net blizzard gog galaxy legacy games launcher library favorites installed games game folders scan folder sort right click duplicates trailer screenshots review score genre', gm, '.gm-plats');
     add('Major sales', 'Gaming', 'steam sale summer winter spring autumn black friday epic mega sale gog discount when next sale calendar reminder alarm', gm, '.gm-salestab');
     const hwc = chapter('Hardware');
     add('Drivers', 'Hardware', 'driver update nvidia geforce amd intel chipset windows update realtek audio network bluetooth g hub icue synapse armoury crate', hwc, '.hw-tabs [data-tab="drv"]');

@@ -19,6 +19,10 @@
   let events = load('hawkzy-events', []);
   let todos = load('hawkzy-todos', []);
   let repaintEvents = null;          // set while Main is open
+  // each event on a day gets its own colour (the marks on the calendar and in the list match)
+  const EV_COLORS = ['#e8c26a', '#6ad3ff', '#ff7ab6', '#7ee0a8', '#b48cff', '#ffb86b'];
+  const dayEvents = (k) => events.filter((e) => e.date === k).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+  const evColor = (e) => { const i = dayEvents(e.date).findIndex((x) => x.id === e.id); return EV_COLORS[Math.max(0, i) % EV_COLORS.length]; };
 
   /* ---------- the calendar for other chapters (Major sales → Add to my calendar) ----------
      An event can carry a reminder: `remind` minutes before it starts, with the alarm sound (`alarm`). */
@@ -408,6 +412,7 @@
       title.textContent = first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
       const start = new Date(viewY, viewM, 1 - ((first.getDay() + 6) % 7)); // Monday first
       const has = new Set(events.map((e) => e.date));
+      const marks = (k) => { const l = dayEvents(k); return `<span class="cal-marks" title="${l.length} event${l.length === 1 ? '' : 's'}">${l.slice(0, 4).map((e, i) => `<i style="--c:${EV_COLORS[i % EV_COLORS.length]}"></i>`).join('')}${l.length > 4 ? `<b>+${l.length - 4}</b>` : ''}</span>`; };
       let html = ['Mo','Tu','We','Th','Fr','Sa','Su'].map((d) => `<div class="cal-dow">${d}</div>`).join('');
       for (let n = 0; n < 42; n++) {
         const d = new Date(start); d.setDate(start.getDate() + n);
@@ -417,7 +422,7 @@
           k === iso(new Date()) && 'today',
           k === selected && 'sel',
           has.has(k) && 'has'].filter(Boolean).join(' ');
-        html += `<button class="${cls}" data-d="${k}">${d.getDate()}</button>`;
+        html += `<button class="${cls}" data-d="${k}">${d.getDate()}${has.has(k) ? marks(k) : ''}</button>`;
       }
       grid.innerHTML = html;
     }
@@ -485,7 +490,7 @@
       }
       evList.innerHTML = list.length ? list.map((e) => `
         <li data-id="${e.id}">
-          <span class="badge">${e.time || 'All day'}</span>
+          <i class="ev-mark" style="--c:${evColor(e)}"></i><span class="badge">${e.time || 'All day'}</span>
           <span class="txt ${evMode === 'past' ? 'ev-go' : ''}" ${evMode === 'past' ? `data-d="${e.date}" title="Open this day"` : ''}>${e.remind != null ? `<i class="ev-bell" title="Reminder ${REM_LABEL(e.remind)}${e.alarm !== false ? ', with the alarm sound' : ''}">⏰</i>` : ''}${esc(e.title)}${evMode !== 'day' ? `<small>${new Date(e.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', ...(evMode === 'past' ? { year: 'numeric' } : {}) })}</small>` : ''}</span>
           <button class="del" title="Delete">×</button>
         </li>`).join('')

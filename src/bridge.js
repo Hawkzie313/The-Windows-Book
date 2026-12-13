@@ -30,7 +30,8 @@
       setExe: (id) => call('games_set_exe', { id }), addFolder: () => call('games_add_folder'), setFolder: (id) => call('games_set_folder', { id }), update: (id, patch) => call('games_update', { id, patch }),
       remove: (id) => call('games_remove', { id }), reorder: (ids) => call('games_reorder', { ids }), launch: (id) => call('games_launch', { id }),
       stats: (id) => call('games_stats', { id }), extra: (id, fresh) => call('games_extra', { id, fresh: !!fresh }), openFolder: (id) => call('games_open_folder', { id }),
-      platforms: () => call('games_platforms'), platPlay: (plat, id) => call('games_plat_play', { plat, id }), platFav: (plat, id) => call('games_plat_fav', { plat, id })
+      platforms: () => call('games_platforms'), platPlay: (plat, id) => call('games_plat_play', { plat, id }), platFav: (plat, id) => call('games_plat_fav', { plat, id }),
+      platFolders: () => call('games_plat_folders'), platFolderAdd: (plat) => call('games_plat_folder_add', { plat }), platFolderRemove: (plat, path) => call('games_plat_folder_remove', { plat, path })
     },
     remote: {
       state: () => call('rm_state'), hostSet: (p) => call('rm_host_set', { p }), newCode: () => call('rm_new_code'),
@@ -107,6 +108,7 @@
       locate: (name) => call('drv_locate', { name }), run: (path) => call('drv_run', { path }), upgrade: (id) => call('notify_upgrade', { id }) },
     freeGames: { list: (force) => call('fg_list', { force: !!force }), open: (id, page) => call('fg_open', { id, page: !!page }),
       apps: () => call('fg_apps'), claim: (id) => call('fg_claim', { id }),
+      info: (id) => call('fg_info', { id }), steamPage: (id) => call('fg_steam_page', { id }), keySite: (id) => call('fg_key_site', { id }),
       sales: () => call('sales_list'), openSale: (url) => call('sales_open', { url }) },
     // My files (chapter X)
     files: {

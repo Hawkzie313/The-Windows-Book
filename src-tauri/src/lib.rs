@@ -152,7 +152,7 @@ pub fn run() {
         winset::ws_read,
         winset::ws_set,
         winset::ws_batch,
-        freegames::fg_list, freegames::fg_open, freegames::sales_list, freegames::sales_open, freegames::fg_apps, freegames::fg_claim, games::games_platforms, games::games_plat_play, games::games_plat_fav,
+        freegames::fg_list, freegames::fg_open, freegames::sales_list, freegames::sales_open, freegames::fg_apps, freegames::fg_claim, freegames::fg_info, freegames::fg_steam_page, freegames::fg_key_site, games::games_platforms, games::games_plat_play, games::games_plat_fav, games::games_plat_folders, games::games_plat_folder_add, games::games_plat_folder_remove,
         drivers::drv_devices, drivers::drv_wu, drivers::drv_wu_install, drivers::drv_nvidia, drivers::drv_apps, drivers::drv_open, drivers::drv_locate, drivers::drv_run,
         files::fx_places,
         files::fx_quick,

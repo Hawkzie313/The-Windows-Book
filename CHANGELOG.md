@@ -2,6 +2,17 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 0.6.16 — Game folders, free game details and colourful calendar marks
+
+*2026-12-13*
+
+- Gaming › This PC: Game folders on each launcher tab — add the folders where a launcher keeps games the book didn’t find (another drive, a moved library); Steam, Epic, GOG and Battle.net games are recognised by their own files
+- Gaming › This PC: a sort menu for each launcher (A–Z, Z–A, most played, recently played, favorites first) and right-click a game for Play / Add to Favorites
+- Gaming › This PC: no more doubles — a Steam library Windows lists twice (k:\steam and K:\Steam) is read once, and Favorites added twice are joined into one with all their hours
+- Gaming › Free games: Get it in the Steam app opens that game’s own page in Steam (found by name, also for keys from other sites, with Get the key and how to activate it); Epic and Microsoft Store open the game’s page in their app
+- Gaming › Free games: click a game for its genre, Steam review score, Metacritic, a trailer that plays in the book and screenshots you can open big; titles lose tags like “(Steam) Key”
+- Main › Calendar: bigger marks, one per event in its own colour (up to four, then +N), and the same colour by each event in the list
+
 ## 0.6.15 — Game launchers, sale reminders and a world clock
 
 *2026-12-13*

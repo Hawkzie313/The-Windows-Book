@@ -1,7 +1,7 @@
 THE WINDOWS BOOK
 ================
 Your PC, bound in gold - made by Hawkzy
-TEST VERSION 0.6.15 - Game launchers, sale reminders and a world clock
+TEST VERSION 0.6.16 - Game folders, free game details and colourful calendar marks
 
 FIRST TIME (one-time setup)
 1. Install Node.js (LTS) from https://nodejs.org
@@ -12,7 +12,7 @@ MAKE ONE INSTALLER (.exe)
 1. Fill in windowsbook.config.json FIRST (PayPal link, update repo) - after building
    it is locked inside the protected app.
 2. Double-click  Build-Installer.bat
-   -> installer\The Windows Book Setup 0.6.15.exe   (this ONE file is all you share)
+   -> installer\The Windows Book Setup 0.6.16.exe   (this ONE file is all you share)
    The installer: choose folder, Desktop + Start menu shortcuts, shows up in
    Windows "Apps" with an uninstaller, no admin needed. People who install it
    do NOT need Node.js - only you need it once, to build.
@@ -109,6 +109,8 @@ HANDY TOOLS (Menu IV)
 MAIN (Menu I) - WORLD CLOCK & REMINDERS
 - Clock: left of the UTC/GMT box, pick a city (over 80 big cities in the world) to see its time now, and how
   far ahead or behind you it is.
+- Calendar: a coloured mark for each event on a day (up to four, then +N); the same colour shows by the event
+  in the Events list.
 - Events can carry a reminder (Major sales > Add to my calendar): the book pops up a note, a Windows notice and
   rings the alarm sound. Alarm sound (Bells, Digital or Harp), on/off and volume: gear > Look.
 
@@ -136,11 +138,19 @@ GAMING (Menu VI)
 - Tabs under the totals: Favorites (the games you added, first) and every launcher on the PC - Steam, Epic Games
   Store, Battle.net, GOG Galaxy and Legacy Games - with the games each has installed. Play starts a game through
   its launcher; Add to Favorites puts it with your games and the book counts its hours from then on.
+  Right-click a game for Play / Add to Favorites. Each launcher has its own sort (A-Z, Z-A, most played,
+  recently played, favorites first) and Game folders: add the folders where that launcher keeps games the book
+  doesn't find by itself (another drive, a moved library) - Steam libraries, Epic, GOG and Battle.net games
+  are recognised by their own files, other game folders by their program. Each game is listed once, even when
+  Windows lists a library twice.
 - Free games: games you can get for free right now on the big PC stores only (Steam, Epic Games Store, GOG,
   EA app, Battle.net, Ubisoft Connect and Microsoft Store), marked "Free to keep"
   or "Free to play"; picture, normal price, until when and how to get it. Get it opens the game in the store's
   own app when it is on this PC (Steam, Epic Games Launcher, Microsoft Store, Battle.net) and How to get it says
-  what to press there; GOG, EA and Ubisoft give theirs away on their websites (it then shows in their app). The book checks every 30 minutes in the
+  what to press there - for Steam it opens that game's own page in Steam, also for keys handed out on other
+  sites (then Get the key opens that site and How to get it explains Activate a Product on Steam). Click a game
+  for its genre, Steam review score, Metacritic score, trailer (plays in the book) and screenshots (click one
+  to see it big, arrows for the next) - from the same game on Steam. GOG, EA and Ubisoft give theirs away on their websites (it then shows in their app). The book checks every 30 minutes in the
   background; new ones show as a number on the Gaming button and pop up a note. List by GamerPower.com.
 - Major sales: when the next big sales start on Steam, Epic, GOG, Humble, Ubisoft and EA, with a countdown.
   "Confirmed" dates come from the store; "Expected" is when that sale usually runs. When a sale starts the

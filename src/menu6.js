@@ -64,6 +64,16 @@
   const PLATS = [['fav', 'Favorites'], ['steam', 'Steam'], ['epic', 'Epic Games Store'], ['bnet', 'Battle.net'], ['gog', 'GOG Galaxy'], ['legacy', 'Legacy Games']];
   const PLAT_NAME = Object.fromEntries(PLATS);
   let plat = load('hawkzy-gm-plat', 'fav'), platData = null, platAt = 0, platBusy = false, platSel = {}, platMsg = '';
+  let pSort = load('hawkzy-gm-psort', {}), foldOpen = false;
+  function platSorted(list) {
+    const k = pSort[plat] || 'az', l = [...list], az = (a, b) => a.name.localeCompare(b.name);
+    if (k === 'za') l.sort((a, b) => az(b, a));
+    else if (k === 'hours') l.sort((a, b) => (b.hours || 0) - (a.hours || 0) || az(a, b));
+    else if (k === 'recent') l.sort((a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0) || az(a, b));
+    else if (k === 'fav') l.sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || az(a, b));
+    else l.sort(az);
+    return l;
+  }
   let L = null, R = null, timer = null, unsubFree = null;
 
   /* ---------- pieces ---------- */
@@ -127,6 +137,10 @@
       <div class="gm-plats seg"></div>
       <div class="gm-bar">
         <span class="muted-s gm-note"></span>
+        <select class="gm-psort" hidden title="Sort this launcher's games">
+          <option value="az">A–Z</option><option value="za">Z–A</option><option value="hours">Most played</option>
+          <option value="recent">Recently played</option><option value="fav">Favorites first</option>
+        </select>
         <select class="gm-sort">
           <option value="mine">My order</option><option value="hours">Most played</option>
           <option value="recent">Recently played</option><option value="az">A–Z</option>
@@ -181,6 +195,7 @@
     L.querySelector('.planner').classList.toggle('gm-sales-on', panel === 'sales');
     L.querySelector('.gm-sort').hidden = panel === 'free' || panel === 'sales';
     L.querySelector('.gm-plats').hidden = remote() || ['gstats', 'free', 'sales', 'pair'].includes(panel);
+    L.querySelector('.gm-psort').hidden = true;
     if (panel === 'free') return renderFreeLeft();
     if (panel === 'sales') return renderSalesLeft();
     if (remote()) return renderLeftRemote();
@@ -329,9 +344,14 @@
   }
   function renderPlatLeft() {
     if (!platData) loadPlats();
-    L.querySelector('.gm-note').textContent = platBusy ? 'Reading this launcher’s games…' : '';
+    // the folders this launcher's games are looked for in (+ choose more)
+    const dirs = ((platData && platData.folders) || {})[plat] || [];
+    L.querySelector('.gm-note').innerHTML = `<span class="gm-pfold-w"><button class="chip gm-pfold ${foldOpen ? 'on' : ''}" title="Choose the folders where ${esc(PLAT_NAME[plat])} keeps its games — the book looks in them too">📁 Game folders${dirs.length ? ` <small>${dirs.length}</small>` : ''} ▾</button>
+      ${foldOpen ? `<div class="fx-drop gm-pfdrop">${dirs.map((d) => `<div class="gm-pfrow"><span title="${esc(d)}">${esc(d)}</span><button class="gm-pfx" data-pfx="${esc(d)}" title="Stop looking in this folder">×</button></div>`).join('') || `<p class="muted-s">The book finds ${esc(PLAT_NAME[plat])}’s own games by itself. Games somewhere else? Add their folder.</p>`}
+        <hr><button class="gm-pfadd">+ Add a folder…</button></div>` : ''}</span>${platBusy ? ' <span class="muted-s">Reading games…</span>' : ''}`;
     L.querySelector('.gm-sort').hidden = true;
-    const list = platGames(plat), grid = L.querySelector('.gm-grid'), ln = platData && platData.launchers || {};
+    const ps = L.querySelector('.gm-psort'); ps.hidden = false; ps.value = pSort[plat] || 'az';
+    const list = platSorted(platGames(plat)), grid = L.querySelector('.gm-grid'), ln = platData && platData.launchers || {};
     if (!list.length) {
       grid.innerHTML = `<p class="muted-s gm-fgempty">${!platData ? 'Reading your games…' : ln[plat] ? `${PLAT_NAME[plat]} is on this PC, but it has no games installed.` : `${PLAT_NAME[plat]} isn’t installed on this PC (or the book can’t find its games).`}</p>`;
       return;
@@ -343,6 +363,40 @@
         <div class="gm-cap"><b>${esc(g.name)}</b><span>${g.plat === 'steam' ? hrs(g.hours) : PLAT_NAME[g.plat]}</span></div>
       </button>`).join(''));
     wireImgs(grid);
+  }
+  async function platPlay(g) {
+    const ok = await (api().platPlay ? api().platPlay(g.plat, g.id) : true);
+    platMsg = ok ? `Starting ${g.name}…` : `Couldn’t start it — open ${PLAT_NAME[g.plat]} yourself`; renderRight(); setTimeout(() => { platMsg = ''; }, 6000);
+  }
+  async function platAddFav(g) {
+    try { await api().platFav(g.plat, g.id); g.fav = true; platMsg = `${g.name} is in your Favorites`; await refresh(true); }
+    catch (err) { platMsg = String((err && err.message) || err); }
+    renderLeft(); renderRight();
+  }
+  function platOpenFav(g) {
+    const f = g.plat === 'steam' ? data.games.find((x) => x.kind === 'steam' && String(x.appid) === String(g.id)) : data.games.find((x) => x.name === g.name);
+    plat = 'fav'; save('hawkzy-gm-plat', plat); panel = 'detail'; if (f) { sel = f.id; save('hawkzy-gm-sel', sel); }
+    renderLeft(); renderRight();
+  }
+  // right-click a game on a launcher's tab
+  function platMenu(e, g) {
+    e.preventDefault();
+    document.querySelectorAll('.gm-ctx').forEach((m) => m.remove());
+    const m = document.createElement('div');
+    m.className = 'fx-menu gm-ctx';
+    m.innerHTML = `<button data-a="play">▶ Play</button>${g.fav ? '<button data-a="open">★ Open in Favorites</button>' : '<button data-a="fav">☆ Add to Favorites</button>'}`;
+    document.body.appendChild(m);
+    const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1, r = m.getBoundingClientRect();
+    m.style.left = Math.min(e.clientX / z, innerWidth / z - r.width / z - 8) + 'px';
+    m.style.top = Math.min(e.clientY / z, innerHeight / z - r.height / z - 8) + 'px';
+    const off = (ev) => { if (!m.contains(ev.target) || ev.type === 'keydown') { m.remove(); document.removeEventListener('pointerdown', off, true); document.removeEventListener('keydown', off, true); } };
+    setTimeout(() => { document.addEventListener('pointerdown', off, true); document.addEventListener('keydown', off, true); });
+    m.onclick = (ev) => {
+      const a = ev.target.closest('[data-a]'); if (!a) return;
+      m.remove();
+      platSel[plat] = g.id; panel = 'plat'; platMsg = '';
+      if (a.dataset.a === 'play') platPlay(g); else if (a.dataset.a === 'fav') platAddFav(g); else platOpenFav(g);
+    };
   }
   function renderPlatRight(box) {
     const g = platGames(plat).find((x) => x.id === platSel[plat]);
@@ -645,6 +699,47 @@
           ${fgNewIds && fgNewIds.has(g.id) ? '<i class="gm-fgnew">New</i>' : ''}<i class="gm-fgkind ${g.kind}">${g.kind === 'timed' ? 'Free to play' : 'Free to keep'}</i></div>
         <b>${esc(g.title)}</b><small>${esc(g.store)}${g.worth && g.worth !== 'N/A' ? ' · <s>' + esc(g.worth) + '</s>' : ''}</small></button>`).join(''));
   }
+  // genre, reviews, trailer and screenshots (from the same game on Steam)
+  function fgInfoHtml(g) {
+    if (!FG().infoOf) return '';
+    const i = FG().infoOf(g);
+    if (i.loading) return '<p class="muted-s gm-fginfo-wait">Looking up the game…</p>';
+    if (!i.appid || i.err) return '';
+    const rv = i.reviews, good = rv && rv.pct >= 70 ? 'good' : rv && rv.pct >= 40 ? 'mixed' : 'bad';
+    const tr = i.trailer && (i.trailer.hls || i.trailer.mp4 || i.trailer.webm) ? i.trailer : null;
+    return `<div class="gm-fginfo">
+      <div class="gm-fgtags">${(i.genres || []).map((x) => `<span class="gm-fgtag">${esc(x)}</span>`).join('')}${(i.tags || []).map((x) => `<span class="gm-fgtag soft">${esc(x)}</span>`).join('')}</div>
+      <div class="gm-fgscore">${rv ? `<span class="gm-rv ${good}" title="${rv.pos.toLocaleString()} of ${rv.total.toLocaleString()} Steam reviews are positive"><b>${esc(rv.desc)}</b><small>${rv.pct}% of ${rv.total.toLocaleString()} Steam reviews</small></span>` : ''}
+        ${i.metacritic ? `<span class="gm-mc" title="Metacritic score">${i.metacritic}<small>Metacritic</small></span>` : ''}</div>
+      ${tr ? `<div class="gm-trailer" data-hls="${esc(tr.hls || '')}" data-mp4="${esc(tr.mp4 || tr.webm || '')}">${tr.thumb ? `<img src="${esc(tr.thumb)}" alt="" draggable="false">` : ''}<button class="gm-play" title="Play the trailer">▶</button><span>${esc(tr.name || 'Trailer')}</span></div>` : ''}
+      ${(i.shots || []).length ? `<div class="gm-shots">${i.shots.map((x, n) => `<img src="${esc(x.t)}" data-shot="${n}" alt="" loading="lazy" draggable="false">`).join('')}</div>` : ''}
+      <dl class="gm-fgdl">${i.released ? `<dt>Released</dt><dd>${esc(i.released)}</dd>` : ''}${i.dev ? `<dt>Made by</dt><dd>${esc(i.dev)}${i.pub && i.pub !== i.dev ? ` · ${esc(i.pub)}` : ''}</dd>` : ''}</dl>
+      ${i.about ? `<p class="gm-fgdesc">${esc(i.about)}</p>` : ''}
+      <p class="muted-s gm-fgcredit">Genre, reviews, pictures and trailer from the Steam store · <button class="linkish gm-fgsteam">See it on Steam ↗</button></p></div>`;
+  }
+  // a screenshot big, on top of the book (← → to go through them, Esc or a click to close)
+  function shotView(shots, n) {
+    const el = document.createElement('div');
+    el.className = 'gm-shotview';
+    const show = () => { el.innerHTML = `<img src="${esc(shots[n].f)}" alt=""><span>${n + 1} / ${shots.length}</span>`; };
+    const key = (e) => { if (e.key === 'Escape') close(); if (e.key === 'ArrowRight') { n = (n + 1) % shots.length; show(); } if (e.key === 'ArrowLeft') { n = (n - 1 + shots.length) % shots.length; show(); } e.stopPropagation(); e.preventDefault(); };
+    const close = () => { el.remove(); document.removeEventListener('keydown', key, true); };
+    el.onclick = (e) => { if (e.target.tagName === 'IMG' && shots.length > 1) { n = (n + 1) % shots.length; show(); } else close(); };
+    document.addEventListener('keydown', key, true);
+    show(); document.body.appendChild(el);
+  }
+  // the trailer plays right there (Steam streams it as HLS); if this PC can't play it, it opens on Steam
+  function playTrailer(box, g) {
+    const t = box.querySelector('.gm-trailer'); if (!t) return;
+    const v = document.createElement('video');
+    v.controls = true; v.autoplay = true; v.playsInline = true; v.className = 'gm-trvid';
+    const src = t.dataset.hls && v.canPlayType('application/vnd.apple.mpegurl') ? t.dataset.hls : t.dataset.mp4;
+    if (!src) { FG().steamPage(g); return; }
+    v.src = src;
+    v.onerror = () => { t.innerHTML = '<p class="muted-s">This trailer can’t play here — <button class="linkish gm-fgsteam">watch it on Steam ↗</button></p>'; };
+    t.replaceChildren(v);
+    t.classList.add('on');
+  }
   function renderFreeRight(box) {
     const st = FG() ? FG().state() : {};
     const g = fgList().find((x) => x.id === fgSel);
@@ -661,9 +756,10 @@
           <dt>Normal price</dt><dd>${g.worth && g.worth !== 'N/A' ? `<s>${esc(g.worth)}</s> → <b class="gold">Free</b>` : '<b class="gold">Free</b>'}</dd>
           <dt>Until</dt><dd>${t ? new Date(t).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' · ' + fgLeft(g) : 'No end date given'}</dd>
           ${g.users ? `<dt>Claimed</dt><dd>${g.users.toLocaleString()} people</dd>` : ''}</dl>
+        ${fgInfoHtml(g)}
         <p class="gm-fgdesc">${esc(g.desc)}</p>
         ${(() => { const h = FG().howTo ? FG().howTo(g) : { text: '' }; const txt = h.text || g.how; return txt ? `<h4 class="ws-sub">How to get it</h4><p class="gm-fghow">${esc(txt).replace(/\n/g, '<br>')}</p>${h.app ? `<p class="muted-s gm-fgapp">✓ ${esc(h.app)} is on this PC</p>` : ''}` : ''; })()}
-        <div class="gm-fgbtns"><button class="gold-btn gm-fgget">${FG().howTo && FG().howTo(g).app ? `Get it in ${esc(FG().howTo(g).app.replace(/^the /, ''))}` : 'Get it ↗'}</button><button class="chip gm-fgweb" title="Open the giveaway in your browser instead">In the browser ↗</button><button class="chip gm-fgpage">More about it ↗</button></div>
+        <div class="gm-fgbtns">${FG().howTo && FG().howTo(g).key ? `<button class="gold-btn gm-fgkey" title="${esc(FG().howTo(g).key)}">Get the key ↗</button>` : ''}<button class="gold-btn gm-fgget">${FG().howTo && FG().howTo(g).app ? `${FG().howTo(g).key ? 'Show it' : 'Get it'} in ${esc(FG().howTo(g).app.replace(/^the /, ''))}` : 'Get it ↗'}</button>${FG().howTo && FG().howTo(g).key ? '' : '<button class="chip gm-fgweb" title="Open the giveaway in your browser instead">In the browser ↗</button>'}<button class="chip gm-fgpage">More about it ↗</button></div>
         ${fgMsg ? `<p class="muted-s gm-fgmsg">${esc(fgMsg)}</p>` : ''}
       </div></section>${foot}`;
   }
@@ -789,6 +885,11 @@
         return;
       }
       if (e.target.closest('.gm-fgweb') && g) return FG().open(g, false);
+      if (e.target.closest('.gm-fgkey') && g) { FG().keySite(g); return; }
+      if (e.target.closest('.gm-fgsteam') && g) { FG().steamPage(g); return; }
+      if (e.target.closest('.gm-play') && g) return playTrailer(R, g);
+      const shot = e.target.closest('[data-shot]');
+      if (shot && g) { const i = FG().infoOf(g); if (i.shots) shotView(i.shots, +shot.dataset.shot); return; }
       if (e.target.closest('.gm-fgpage') && g) return FG().open(g, true);
       if (e.target.closest('.gm-fgcheck')) { FG().check(true); renderRight(); }
     });
@@ -803,7 +904,10 @@
     if (unsubFree) unsubFree();
     unsubFree = FG() ? FG().on(() => {
       if (!L || !L.isConnected) return;
-      if (panel === 'free') { FG().list().filter((g) => FG().isNew(g.id)).forEach((g) => fgNewIds && fgNewIds.add(g.id)); FG().markSeen(); renderLeft(); renderRight(); }
+      if (panel === 'free') {
+        FG().list().filter((g) => FG().isNew(g.id)).forEach((g) => fgNewIds && fgNewIds.add(g.id)); FG().markSeen(); renderLeft();
+        if (!R.querySelector('.gm-trailer.on')) renderRight();      // a trailer that is playing is left alone
+      }
       else if (panel === 'sales') { FG().markSalesSeen(); renderLeft(); renderRight(); }
       else renderLibs();
     }) : null;
@@ -824,6 +928,26 @@
       lib = b.dataset.lib; save('hawkzy-gm-lib', lib); panel = 'detail';
       if (lib === 'local') { sel = load('hawkzy-gm-sel', null); refresh(); } else { remoteData = null; loadRemote(true); }
     });
+    L.querySelector('.gm-psort').onchange = (e) => { pSort[plat] = e.target.value; save('hawkzy-gm-psort', pSort); renderLeft(); };
+    L.querySelector('.gm-note').addEventListener('click', async (e) => {
+      if (plat === 'fav' || panel === 'free' || panel === 'sales') return;
+      if (e.target.closest('.gm-pfold')) { foldOpen = !foldOpen; renderLeft(); return; }
+      const x = e.target.closest('[data-pfx]');
+      if (x) { if (api().platFolderRemove) { await api().platFolderRemove(plat, x.dataset.pfx); } await loadPlats(true); return; }
+      if (e.target.closest('.gm-pfadd')) {
+        if (!api().platFolderAdd) { platMsg = 'Choosing a folder works in the app'; renderRight(); return; }
+        try { const r = await api().platFolderAdd(plat); if (r) { foldOpen = true; await loadPlats(true); } }
+        catch (err) { platMsg = String((err && err.message) || err); renderRight(); }
+      }
+    });
+    if (!window.__gmFoldOff) {   // once: a click anywhere else closes the folders list
+      window.__gmFoldOff = true;
+      document.addEventListener('pointerdown', (e) => { if (foldOpen && L && L.isConnected && !e.target.closest('.gm-pfold-w')) { foldOpen = false; renderLeft(); } });
+    }
+    grid.addEventListener('contextmenu', (e) => {
+      const pg = e.target.closest('[data-pg]'); if (!pg) return;
+      const g = platGames(plat).find((x) => x.id === pg.dataset.pg); if (g) platMenu(e, g);
+    });
     L.querySelector('.gm-plats').addEventListener('click', (e) => {
       const b = e.target.closest('[data-plat]'); if (!b) return;
       plat = b.dataset.plat; save('hawkzy-gm-plat', plat); platMsg = '';
@@ -835,20 +959,9 @@
       const g = platGames(plat).find((x) => x.id === platSel[plat]); if (!g) return;
       // decide before waiting: the page is redrawn in place meanwhile (the same button can become another)
       const act = e.target.closest('.gm-pgplay') ? 'play' : e.target.closest('.gm-pgfav') ? 'fav' : e.target.closest('.gm-pgopen') ? 'open' : '';
-      if (act === 'play') {
-        const ok = await (api().platPlay ? api().platPlay(g.plat, g.id) : true);
-        platMsg = ok ? `Starting ${g.name}…` : `Couldn’t start it — open ${PLAT_NAME[g.plat]} yourself`; renderRight(); setTimeout(() => { platMsg = ''; }, 6000);
-      }
-      if (act === 'fav') {
-        try { await api().platFav(g.plat, g.id); g.fav = true; platMsg = `${g.name} is in your Favorites`; await refresh(true); }
-        catch (err) { platMsg = String((err && err.message) || err); }
-        renderLeft(); renderRight();
-      }
-      if (act === 'open') {
-        const f = g.plat === 'steam' ? data.games.find((x) => x.kind === 'steam' && String(x.appid) === String(g.id)) : data.games.find((x) => x.name === g.name);
-        plat = 'fav'; save('hawkzy-gm-plat', plat); panel = 'detail'; if (f) { sel = f.id; save('hawkzy-gm-sel', sel); }
-        renderLeft(); renderRight();
-      }
+      if (act === 'play') platPlay(g);
+      if (act === 'fav') platAddFav(g);
+      if (act === 'open') platOpenFav(g);
     });
     grid.addEventListener('click', (e) => {
       const pg = e.target.closest('[data-pg]');

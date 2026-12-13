@@ -395,10 +395,12 @@ body { font-family: var(--body); color: var(--text); user-select: none; }
 .cal-day.out { color: rgba(var(--muted-rgb),.35); }
 .cal-day.today { border-color: var(--gold); color: var(--gold-hi); }
 .cal-day.sel { background: linear-gradient(180deg, var(--violet), var(--purple)); border-color: var(--gold); color: #fff; }
-.cal-day.has::after {
-  content: ""; position: absolute; left: 50%; bottom: 3px; width: 5px; height: 5px;
-  transform: translateX(-50%) rotate(45deg); background: var(--gold); box-shadow: 0 0 6px var(--gold);
-}
+/* a mark per event (up to four, then +N), each in its own colour */
+.cal-marks { position: absolute; left: 0; right: 0; bottom: 3px; display: flex; justify-content: center; align-items: center; gap: 4px; pointer-events: none; }
+.cal-marks i { width: 8px; height: 8px; transform: rotate(45deg); border-radius: 1.5px; background: var(--c); box-shadow: 0 0 6px var(--c); }
+.cal-marks b { font-size: 9px; line-height: 1; color: var(--gold-hi); font-family: var(--body); }
+.cal-day.sel .cal-marks i { outline: 1px solid rgba(0,0,0,.35); }
+.ev-mark { flex: none; width: 9px; height: 9px; margin: 0 2px 0 4px; transform: rotate(45deg); border-radius: 1.5px; background: var(--c); box-shadow: 0 0 6px var(--c); }
 
 /* lists */
 .list { list-style: none; }
@@ -2974,3 +2976,44 @@ input[type="text"]:focus, input[type="number"]:focus, input[type="search"]:focus
 /* gear › Look: alarm sound choice */
 .aps-akind { margin-top: 6px; background: rgba(var(--ink-rgb),.6); color: var(--text); color-scheme: dark; border: 1px solid rgba(var(--gold-rgb),.3); border-radius: 7px; padding: 3px 6px; font-size: 12.5px; }
 :root[data-twb-mode="light"] .aps-akind { color-scheme: light; }
+
+/* ===== 0.6.16 ===== */
+/* This PC: game folders and sorting for each launcher; right-click menu */
+.gm-pfold-w { position: relative; display: inline-flex; }
+.gm-pfold small { margin-left: 3px; padding: 0 5px; border-radius: 7px; background: rgba(var(--gold-rgb),.18); color: var(--gold-hi); font-size: 10px; }
+.gm-pfdrop { z-index: 60; min-width: 280px; max-width: 380px; }
+.gm-pfdrop p { margin: 4px 8px; font-size: 12px; white-space: normal; }
+.gm-pfrow { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 10px; font-size: 12.5px; color: var(--text); }
+.gm-pfrow span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fx-drop .gm-pfx { width: auto; flex: none; padding: 1px 8px; font-size: 14px; color: var(--muted); }
+.gm-psort { background: rgba(var(--ink-rgb),.6); color: var(--text); color-scheme: dark; border: 1px solid rgba(var(--gold-rgb),.3); border-radius: 8px; padding: 3px 6px; font-size: 12px; }
+:root[data-twb-mode="light"] .gm-psort { color-scheme: light; }
+.gm-ctx { min-width: 200px; }
+/* Free games: genre, reviews, trailer, screenshots */
+.gm-fginfo { display: flex; flex-direction: column; gap: 8px; }
+.gm-fgtags { display: flex; flex-wrap: wrap; gap: 5px; }
+.gm-fgtag { font-size: 11px; padding: 2px 8px; border-radius: 8px; border: 1px solid rgba(var(--gold-rgb),.45); color: var(--gold-hi); }
+.gm-fgtag.soft { border-color: rgba(var(--gold-rgb),.2); color: var(--muted); }
+.gm-fgscore { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.gm-rv { display: flex; flex-direction: column; padding: 5px 10px; border-radius: 10px; border: 1px solid; font-size: 13px; }
+.gm-rv small { font-size: 11px; color: var(--muted); }
+.gm-rv.good { border-color: rgba(102,192,244,.55); } .gm-rv.good b { color: #66c0f4; }
+.gm-rv.mixed { border-color: rgba(255,184,107,.55); } .gm-rv.mixed b { color: #ffb86b; }
+.gm-rv.bad { border-color: rgba(255,122,122,.55); } .gm-rv.bad b { color: #ff8a8a; }
+.gm-mc { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 54px; padding: 4px 8px; border-radius: 10px; background: #66cc33; color: #10230a; font-weight: 700; font-size: 18px; line-height: 1; }
+.gm-mc small { font-size: 9px; font-weight: 600; margin-top: 2px; }
+.gm-trailer { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; border: 1px solid rgba(var(--gold-rgb),.35); background: #000; }
+.gm-trailer img { width: 100%; height: 100%; object-fit: cover; opacity: .85; }
+.gm-trailer > span { position: absolute; left: 10px; bottom: 8px; font-size: 12px; color: #fff; text-shadow: 0 1px 4px #000; }
+.gm-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 58px; height: 58px; border-radius: 50%; border: 2px solid var(--gold); background: rgba(10,5,20,.65); color: var(--gold-hi); font-size: 22px; cursor: pointer; padding-left: 4px; }
+.gm-play:hover { background: rgba(var(--violet-rgb),.85); }
+.gm-trvid { width: 100%; height: 100%; display: block; background: #000; }
+.gm-trailer p { padding: 20px; text-align: center; }
+.gm-shots { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+.gm-shots img { height: 74px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; border: 1px solid rgba(var(--gold-rgb),.25); cursor: zoom-in; flex: none; }
+.gm-shots img:hover { border-color: var(--gold); }
+.gm-shotview { position: fixed; inset: 0; z-index: 9600; background: rgba(5,2,12,.9); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; cursor: zoom-out; }
+.gm-shotview img { max-width: 92vw; max-height: 86vh; border-radius: 10px; border: 1px solid rgba(var(--gold-rgb),.5); box-shadow: 0 20px 60px rgba(0,0,0,.7); cursor: pointer; }
+.gm-shotview span { color: var(--gold-hi); font-size: 12px; }
+.linkish { border: none; background: none; padding: 0; color: var(--gold-hi); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.page-inner p.gm-fginfo-wait { font-size: 12px; }

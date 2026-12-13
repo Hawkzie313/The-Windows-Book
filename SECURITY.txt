@@ -1,4 +1,4 @@
-THE WINDOWS BOOK - SECURITY & FAIR PLAY            (version 0.6.15)  
+THE WINDOWS BOOK - SECURITY & FAIR PLAY            (version 0.6.16)  
 ==========================================
 
 HOW IT IS PROTECTED
@@ -136,6 +136,11 @@ GAMING - FREE GAMES & MAJOR SALES
   leads (the store's own page - Steam, Epic, GOG, EA, Battle.net, Ubisoft, Microsoft) and opens it in the store's
   app when it is installed (steam://, com.epicgames.launcher://, ms-windows-store://), else in your browser.
   Which store apps are installed is read from Windows on this PC only.
+  For a Steam game (and to show a game's details) the book looks the game's title up in Steam's public store
+  search and reads its public store page data and review summary (store.steampowered.com, https, no account);
+  only the game's title is sent. Trailers and screenshots load from Steam's own servers (*.steamstatic.com).
+- Game folders (Gaming > This PC): the folders you choose are only read (game files are never changed) and
+  are kept in game-folders.json in the book's data folder on this PC.
 - Add to my calendar: the sale's start becomes an event in Main (kept on this PC only) with a reminder;
   the alarm and reminder are played and shown by the book itself.
 - This PC tabs: which games Steam, Epic Games Store, Battle.net, GOG Galaxy and Legacy Games have installed is
