@@ -350,7 +350,7 @@ fn run(app: &AppHandle, action: &str) {
     match action {
         "book:toggle" => {
             let front = shell::main_window(app).map(|w| w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false) && w.is_focused().unwrap_or(false)).unwrap_or(false);
-            if front { if let Some(w) = shell::main_window(app) { let _ = w.hide(); } } else { shell::show_book(app); }
+            if front { if let Some(w) = shell::main_window(app) { let _ = w.hide(); } crate::webtune::away(app, true); } else { shell::show_book(app); }
         }
         "book:show" => shell::show_book(app),
         "ocr:start" => tools::hk_ocr_start(app),

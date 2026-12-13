@@ -586,6 +586,8 @@ export function createViewer(host) {
     if (!host.isConnected) { dispose(); return; }
     requestAnimationFrame(loop);
     if (now && now - lastDraw < 31) return;
+    // the book is not in front (a game or another program has the focus): no drawing until it is again
+    if (document.documentElement.classList.contains('twb-away')) { last = now || last; return; }
     lastDraw = now || 0;
     const dt = Math.min(0.08, ((now || last) - last) / 1000); last = now || last;
     for (const f of spinners) f.rotation.z -= dt * 7;      // the fans turn

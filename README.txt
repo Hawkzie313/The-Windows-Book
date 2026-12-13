@@ -1,7 +1,7 @@
 THE WINDOWS BOOK
 ================
 Your PC, bound in gold - made by Hawkzy
-TEST VERSION 0.6.17 - Software of its own, Handy Links, game updates and patch notes
+TEST VERSION 0.6.18 - Several platforms per link, a wider menu and a lighter book
 
 FIRST TIME (one-time setup)
 1. Install Node.js (LTS) from https://nodejs.org
@@ -12,7 +12,7 @@ MAKE ONE INSTALLER (.exe)
 1. Fill in windowsbook.config.json FIRST (PayPal link, update repo) - after building
    it is locked inside the protected app.
 2. Double-click  Build-Installer.bat
-   -> installer\The Windows Book Setup 0.6.17.exe   (this ONE file is all you share)
+   -> installer\The Windows Book Setup 0.6.18.exe   (this ONE file is all you share)
    The installer: choose folder, Desktop + Start menu shortcuts, shows up in
    Windows "Apps" with an uninstaller, no admin needed. People who install it
    do NOT need Node.js - only you need it once, to build.
@@ -197,7 +197,7 @@ HANDY LINKS (Menu VIII)
 - Your software list as a book: contents on the left, sections of cards on the right
 - Click a card to open the official website in your normal browser
 - Search everything, or filter by platform (WIN / MAC / LINUX / ANDROID / iOS / XBOX / PI / WEB)
-- "+ New link" opens a small window: name, platform, the link and notes (and which section it goes in);
+- "+ New link" opens a small window: name, platforms (pick one or more, or All), the link and notes (and which section it goes in);
   hover a card and click the pencil to change or delete it
 
 HARDWARE (Menu IX) - five tabs
@@ -268,6 +268,10 @@ ABOUT (Menu XVI)
     "paypal":     your PayPal link   e.g. https://www.paypal.com/paypalme/YourName
     "updateRepo": where you publish new versions as GitHub releases, e.g. YourName/the-windows-book
 - Texts are at the top of src\menu10.js (ABOUT_ME, CHANGELOG) - edit them freely.
+
+CHAPTER MENU
+- Drag the gold grip on the menu's right edge to make it wider or narrower (double-click it for the normal
+  width; with the grip selected the left / right arrow keys work too). The book remembers the width.
 
 CONTROLS
 - Click a menu item -> the book opens / turns pages

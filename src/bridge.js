@@ -209,7 +209,12 @@
     else fire('win_drag');
   });
 
-  // the page has drawn itself: show the window (Electron's ready-to-show)
+  // animations wait while the book is not in front (a game or another program has the focus, or it is hidden)
+  const awayNow = () => document.documentElement.classList.toggle('twb-away', document.hidden || !document.hasFocus());
+  window.addEventListener('focus', awayNow); window.addEventListener('blur', awayNow);
+  document.addEventListener('visibilitychange', awayNow);
+
+  // the page has drawn itself: show the window (the old Electron version's ready-to-show)
   const ready = () => requestAnimationFrame(() => fire('app_ready'));
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready); else ready();
 })();

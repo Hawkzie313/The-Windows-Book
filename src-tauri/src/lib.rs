@@ -37,6 +37,7 @@ mod recorder;
 mod remote;
 mod shell;
 mod snip;
+mod webtune;
 mod softfiles;
 mod tools;
 mod tweaks;

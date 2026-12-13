@@ -303,29 +303,33 @@ document.addEventListener('keydown', (e) => {
   if (current >= 0 && e.key === 'ArrowLeft' && current > 0) go(current - 1);
 });
 
-/* ---------- resizable menu ---------- */
+/* ---------- resizable menu: drag the gold grip on its right edge (or use the arrow keys on it) ---------- */
 (() => {
   const handle = $('sbResizer');
-  let startX, startW;
-  const saved = localStorageGet('hawkzy-sidebar');
-  if (saved) document.documentElement.style.setProperty('--sidebar', saved + 'px');
-
-  handle.addEventListener('mousedown', (e) => {
-    startX = e.clientX;
-    startW = $('sidebar').offsetWidth;
-    document.body.style.cursor = 'ew-resize';
-    const move = (ev) => {
-      const w = Math.max(210, Math.min(420, startW + ev.clientX - startX));
-      document.documentElement.style.setProperty('--sidebar', w + 'px');
-    };
+  const MIN = 210, MAX = 460;
+  const setW = (w) => { w = Math.round(Math.max(MIN, Math.min(MAX, w))); document.documentElement.style.setProperty('--sidebar', w + 'px'); handle.setAttribute('aria-valuenow', w); return w; };
+  const saved = +localStorageGet('hawkzy-sidebar');
+  if (saved) setW(saved);
+  handle.setAttribute('role', 'separator'); handle.setAttribute('aria-orientation', 'vertical'); handle.setAttribute('aria-label', 'Menu width');
+  handle.setAttribute('aria-valuemin', MIN); handle.setAttribute('aria-valuemax', MAX); handle.tabIndex = 0;
+  const keep = () => localStorageSet('hawkzy-sidebar', $('sidebar').offsetWidth);
+  handle.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault(); e.stopPropagation();
+    const startX = e.clientX, startW = $('sidebar').offsetWidth;
+    handle.setPointerCapture(e.pointerId);              // keeps following the mouse even over the book or outside the window
+    document.body.classList.add('sb-resizing');
+    const move = (ev) => setW(startW + ev.clientX - startX);
     const up = () => {
-      document.removeEventListener('mousemove', move);
-      document.removeEventListener('mouseup', up);
-      document.body.style.cursor = '';
-      localStorageSet('hawkzy-sidebar', $('sidebar').offsetWidth);
+      handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', up); handle.removeEventListener('pointercancel', up);
+      document.body.classList.remove('sb-resizing'); keep();
     };
-    document.addEventListener('mousemove', move);
-    document.addEventListener('mouseup', up);
+    handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', up); handle.addEventListener('pointercancel', up);
+  });
+  handle.addEventListener('dblclick', () => { setW(270); keep(); });                       // back to the normal width
+  handle.addEventListener('keydown', (e) => {
+    const d = e.key === 'ArrowLeft' ? -10 : e.key === 'ArrowRight' ? 10 : 0;
+    if (!d) return; e.preventDefault(); e.stopPropagation(); setW($('sidebar').offsetWidth + d); keep();
   });
 })();
 
@@ -335,7 +339,7 @@ function localStorageSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
 /* ---------- "TEST VERSION" label in the title bar ---------- */
 (async () => {
   try {
-    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.6.17' };
+    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.6.18' };
     if (/test|beta|alpha/i.test(i.version)) {
       const b = document.createElement('span'); b.className = 'tb-test'; b.textContent = 'Test version ' + i.version; b.title = 'This is a test build — please report anything strange';
       document.querySelector('.tb-left').appendChild(b);

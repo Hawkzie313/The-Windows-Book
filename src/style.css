@@ -110,7 +110,7 @@ body { font-family: var(--body); color: var(--text); user-select: none; }
 }
 .sb-div { width: 180px; height: 16px; margin-top: 8px; }
 
-.menu { list-style: none; flex: 1; overflow-y: auto; padding: 8px 14px; }
+.menu { list-style: none; flex: 1; overflow-y: auto; overflow-x: hidden; padding: 8px 14px; }
 .menu::-webkit-scrollbar { width: 6px; }
 .menu::-webkit-scrollbar-thumb { background: var(--gold-lo); border-radius: 3px; }
 .menu li {
@@ -125,7 +125,8 @@ body { font-family: var(--body); color: var(--text); user-select: none; }
   border: 1px solid rgba(var(--gold-rgb),.55); color: var(--gold);
   background: radial-gradient(circle, rgba(var(--violet-rgb),.4), transparent 70%);
 }
-.menu li .label { font-family: var(--serif); font-size: 14.5px; letter-spacing: .08em; color: var(--text); }
+.menu li .label { font-family: var(--serif); font-size: 14.5px; letter-spacing: .08em; color: var(--text);
+  min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu li:hover { background: rgba(var(--violet-rgb),.25); border-color: rgba(var(--gold-rgb),.25); transform: translateX(3px); }
 .menu li.active {
   background: linear-gradient(90deg, rgba(var(--violet-rgb),.55), rgba(var(--purple-rgb),.2));
@@ -150,13 +151,16 @@ body { font-family: var(--body); color: var(--text); user-select: none; }
 .close-book:hover { background: rgba(var(--violet-rgb),.4); }
 
 .sb-resizer {
-  position: absolute; top: 20px; bottom: 20px; right: -8px; width: 10px; cursor: ew-resize;
+  position: absolute; top: 16px; bottom: 16px; right: -12px; width: 18px; cursor: ew-resize; z-index: 6; touch-action: none;
 }
+/* a small gold grip in the middle of the edge, always there so you can find it */
 .sb-resizer::after {
-  content: ""; position: absolute; left: 4px; top: 45%; height: 10%; width: 2px; border-radius: 2px;
-  background: var(--gold); opacity: 0; transition: opacity .2s;
+  content: ""; position: absolute; left: 7px; top: 50%; height: 44px; width: 4px; margin-top: -22px; border-radius: 3px;
+  background: repeating-linear-gradient(180deg, var(--gold) 0 3px, transparent 3px 6px); opacity: .45; transition: opacity .2s, box-shadow .2s;
 }
-.sb-resizer:hover::after { opacity: .7; }
+.sb-resizer:hover::after, .sb-resizer:focus-visible::after, body.sb-resizing .sb-resizer::after { opacity: 1; box-shadow: 0 0 8px rgba(var(--gold-rgb),.6); }
+.sb-resizer:focus-visible { outline: none; }
+body.sb-resizing, body.sb-resizing * { cursor: ew-resize !important; user-select: none !important; }
 
 /* ---------- Stage & book ---------- */
 .stage {
@@ -1094,7 +1098,7 @@ button, input, select { font-family: inherit; }
 .nt-addrow { display: flex; justify-content: space-between; align-items: center; }
 
 /* badge on the menu + Hawkzy pop-ups */
-.menu li .menu-badge { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent); color: #fff;
+.menu li .menu-badge { margin-left: auto; flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent); color: #fff;
   font-size: 11px; line-height: 20px; text-align: center; box-shadow: 0 0 10px rgba(var(--accent-rgb),.7); }
 .hz-toasts { position: absolute; right: 22px; bottom: 22px; z-index: 50; display: flex; flex-direction: column; gap: 8px; width: 320px; pointer-events: none; }
 .hz-toast { pointer-events: auto; cursor: pointer; display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 14px;
@@ -1817,8 +1821,9 @@ input[type="text"], input[type="number"], input[type="search"], textarea, select
 input[type="text"]:focus, input[type="number"]:focus, input[type="search"]:focus, textarea:focus, select:focus { box-shadow: 0 0 0 3px rgba(var(--gold-rgb),.14); }
 
 /* the closed book breathes: the emblem glows softly and the cover lifts under the mouse */
-.cover-emblem { animation: emblem 5s ease-in-out infinite; }
-@keyframes emblem { 50% { filter: drop-shadow(0 0 28px rgba(var(--gold-rgb),.7)); } }
+/* the emblem breathes with an opacity fade on its own layer (a moving drop-shadow made the graphics card redraw it every frame) */
+.cover-emblem { animation: emblem 5s ease-in-out infinite; will-change: opacity; }
+@keyframes emblem { 0%, 100% { opacity: .82; } 50% { opacity: 1; } }
 .book.closed:hover { transform: translateX(-25%) translateY(-4px) rotateX(2deg); }
 .book.closed .cover-front { transition: box-shadow .4s; }
 .book.closed:hover .cover-front { box-shadow: 0 30px 60px rgba(0,0,0,.6), 0 0 30px rgba(var(--gold-rgb),.15); }
@@ -1827,12 +1832,13 @@ input[type="text"]:focus, input[type="number"]:focus, input[type="search"]:focus
 /* a light sheen that runs over the gold buttons now and then */
 .gold-btn { position: relative; overflow: hidden; }
 .gold-btn::after { content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; pointer-events: none;
-  background: linear-gradient(100deg, transparent, rgba(255,255,255,.35), transparent); transform: skewX(-20deg);
-  animation: sheen 6s ease-in-out infinite; }
-@keyframes sheen { 0%, 80% { left: -60%; } 100% { left: 130%; } }
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,.35), transparent); transform: translateX(0) skewX(-20deg); opacity: 0; }
+/* the sheen runs once when the mouse comes over the button (it used to run all the time and cost CPU) */
+.gold-btn:hover::after { animation: sheen .9s ease-out; }
+@keyframes sheen { from { opacity: 1; transform: translateX(0) skewX(-20deg); } to { opacity: 1; transform: translateX(475%) skewX(-20deg); } }
 
 /* "New" badges pulse gently */
-.menu li .menu-badge { animation: badgeGlow 2.4s ease-in-out infinite; }
+.menu li .menu-badge { animation: badgeGlow 2.4s ease-in-out 3; }
 @keyframes badgeGlow { 50% { box-shadow: 0 0 10px rgba(var(--accent-rgb),.7); } }
 
 /* sound volume row in ⚙ */
@@ -3329,3 +3335,16 @@ input[type="text"]:focus, input[type="number"]:focus, input[type="search"]:focus
 .page-inner .soft p.sw-empty { color: var(--muted); }
 .page-inner .soft .sw-emptybig p { font-size: 14.5px; margin: 0; color: var(--muted); line-height: 1.5; }
 .hl-frm [hidden] { display: none !important; }
+
+/* 0.6.18 Handy Links: several platforms */
+.hl-platf { display: flex; flex-direction: column; gap: 6px; }
+.hl-lbl { font-size: 13px; color: var(--muted, #b9a9d6); letter-spacing: .04em; }
+.hl-lbl small { opacity: .75; }
+.hl-plats { display: flex; flex-wrap: wrap; gap: 6px; }
+.hl-plats .chip { font-size: 13px; padding: 4px 10px; }
+.hl-plats .chip.on { background: linear-gradient(180deg, rgba(var(--gold-rgb),.28), rgba(var(--gold-rgb),.12)); border-color: rgba(var(--gold-rgb),.75); color: #fff3cf; }
+.hl-plats .hl-pall { border-style: dashed; }
+
+/* 0.6.18: while the book is not in front (another program or a game has the focus, or it is in the tray)
+   every animation waits, so the book costs no CPU or graphics time in the background */
+html.twb-away *, html.twb-away *::before, html.twb-away *::after { animation-play-state: paused !important; }

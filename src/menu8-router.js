@@ -188,8 +188,12 @@
   const hideNow = () => { if (shown) { shown = null; api().hide().catch(() => {}); } };
   function ensureSync() {
     if (window.__twbRtSync) return;
-    window.__twbRtSync = setInterval(sync, 150);
-    document.addEventListener('click', (e) => { if (e.target.closest('#menu, .close-book, .sb-close')) hideNow(); }, true);
+    // follows the router page while it is on screen; stops when you leave the page
+    window.__twbRtSync = setInterval(() => {
+      if (!document.querySelector('.rt-view')) { clearInterval(window.__twbRtSync); window.__twbRtSync = null; hideNow(); return; }
+      sync();
+    }, 150);
+    if (!window.__twbRtClick) { window.__twbRtClick = true; document.addEventListener('click', (e) => { if (e.target.closest('#menu, .close-book, .sb-close')) hideNow(); }, true); }
   }
 
   /* ---------- clicks ---------- */

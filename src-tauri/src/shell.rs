@@ -151,7 +151,20 @@ fn create_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
             }
             ok
         })
+        // window.open / target=_blank from the book's page: never a window inside the app. A web page
+        // (http/https, no user name or password in it) opens in your normal browser; anything else is dropped.
+        .on_new_window({
+            let a = app.clone();
+            move |u, _| {
+                if (u.scheme() == "https" || u.scheme() == "http") && u.username().is_empty() && u.password().is_none() && u.host_str().is_some() {
+                    use tauri_plugin_opener::OpenerExt;
+                    let _ = a.opener().open_url(u.as_str(), None::<&str>);
+                }
+                tauri::webview::NewWindowResponse::Deny
+            }
+        })
         .build()?;
+    crate::webtune::setup(&w);
 
     let app2 = app.clone();
     w.on_window_event(move |e| match e {
@@ -165,7 +178,10 @@ fn create_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
             api.prevent_close();
             hide_to_tray(&app2);
         }
-        WindowEvent::Resized(_) => send_state(&app2),
+        WindowEvent::Resized(_) => {
+            send_state(&app2);
+            if let Some(w) = main_window(&app2) { crate::webtune::away(&app2, w.is_minimized().unwrap_or(false)); }
+        }
         // a clip dropped onto the book opens in the video cutter (the path never goes through the page)
         WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) => crate::videocut::dropped(&app2, paths),
         _ => {}
@@ -227,6 +243,7 @@ fn hide_to_tray(app: &AppHandle) {
     if let Some(w) = main_window(app) {
         let _ = w.hide();
     }
+    crate::webtune::away(app, true);
     let first = SHELL.cfg.lock().map(|mut c| !std::mem::replace(&mut c.tray_hint_shown, true)).unwrap_or(false);
     if first {
         save_cfg();
@@ -243,6 +260,7 @@ pub fn show_book(app: &AppHandle) {
             None => return,
         },
     };
+    crate::webtune::away(app, false);
     let _ = w.unminimize();
     let _ = w.show();
     let _ = w.set_focus();

@@ -2,6 +2,18 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 0.6.18 — Several platforms per link, a wider menu and a lighter book
+
+*2026-12-13*
+
+- Handy Links › + New link: pick one or more platforms (Windows, macOS, Linux, Android, iOS, Xbox, Raspberry Pi, Web) — or All
+- Chapter menu: a gold grip on its right edge — drag it to make the menu wider or narrower (double-click: normal width, arrow keys work too); numbers on the menu are never cut off any more, long names end in …
+- Lighter: the book uses much less CPU and graphics time — the gold shine on buttons runs only when the mouse comes over them, the menu numbers glow a few times and stop, and every animation (and the Hardware 3D view) waits while a game or another program has the focus
+- Lighter: in the tray or minimised, the book gives memory back to Windows and stops drawing (reminders, game hours and checks keep running)
+- Safer: the book’s page can never use the camera, microphone, location or other device permissions, browser keys (F5 reload, Ctrl+F, Ctrl+P…) are off, and links that open a new window always go to your normal browser
+- Fixed: the Network router page kept checking its position 7 times a second after you left it
+- Fixed: Software › Excel squeezed the other columns thin when some columns were made wider — they keep their width now and the sheet scrolls sideways
+
 ## 0.6.17 — Software of its own, Handy Links, game updates and patch notes
 
 *2026-12-13*

@@ -12,9 +12,15 @@ Windows 10 / 11 (64-bit) · Free · No account · No tracking
 
 </div>
 
-<!-- Add a screenshot here when you have one:
-![The Windows Book](docs/screenshot.png)
--->
+<div align="center">
+
+### 🎬 Trailer
+
+[![The Windows Book — trailer (click to watch the full video)](docs/trailer-preview.gif)](docs/trailer.mp4)
+
+*A quick tour at double speed — [**watch the full trailer (1:47)**](docs/trailer.mp4): every chapter, the book's own programs and the themes in the ⚙ gear.*
+
+</div>
 
 ---
 
@@ -49,7 +55,7 @@ Everything you type stays on your own PC. There are no accounts, no ads and no t
 
 - **Real actions, not just information.** Settings, Advanced and the tools change your PC for real, and only when you press the button.
 - **Your PC in 3D.** Turn, zoom and open your case, point at any part for its specs, and get upgrade advice that gives the most for your money.
-- **Fast and light.** Built in Rust with Tauri and WebView2, so there's no heavy Electron runtime.
+- **Fast and light.** Built in Rust with Tauri and WebView2, so there's no heavy Electron runtime. Animations stop while you game, and in the tray the book gives its memory back.
 - **Fits any screen** from 720p to 8K, with a 10–200 % size slider in Settings › Look.
 - **Themes and profiles.** Change the look of the book and keep separate profiles, and switch them from the tray icon.
 - **One-click, signed updates.** The book checks this page for new versions and verifies the signature before installing.
@@ -77,7 +83,7 @@ Get-FileHash "The Windows Book_x.x.x_x64-setup.exe" -Algorithm SHA256
 
 ## Status
 
-The latest version is **0.6.17** (see [CHANGELOG.md](CHANGELOG.md) for everything that changed). **0.6.0** was the first public version. The book is still young, so things may change, and feedback and bug reports are very welcome in [Issues](https://github.com/Hawkzie313/The-Windows-Book/issues).
+The latest version is **0.6.18** (see [CHANGELOG.md](CHANGELOG.md) for everything that changed). **0.6.0** was the first public version. The book is still young, so things may change, and feedback and bug reports are very welcome in [Issues](https://github.com/Hawkzie313/The-Windows-Book/issues).
 
 ## Credits
 

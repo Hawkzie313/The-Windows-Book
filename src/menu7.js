@@ -319,17 +319,13 @@
     document.querySelectorAll('.hl-win').forEach((x) => x.remove());
     const el = document.createElement('div');
     el.className = 'twb-ask hl-win';
-    const many = a && a.plat.length > 1 && a.plat.length < Object.keys(PLAT).length;
-    const all = a && a.plat.length >= Object.keys(PLAT).length - 1;
-    const pv = !a ? 'win' : all ? 'all' : many ? 'keep' : a.plat[0] || 'web';
+    const sel = new Set(a ? a.plat.filter((p) => PLAT[p]) : ['win']);
     el.innerHTML = `<div class="twb-ask-card hl-card" role="dialog" aria-modal="true" aria-label="${a ? 'Change link' : 'New link'}">
       <div class="fx-phead"><span class="hl-ico">🔗</span><h3>${a ? 'Change link' : 'New link'}</h3><button class="ico hl-x" title="Close (Esc)">×</button></div>
       <div class="frm hl-frm">
         <label>Name<input class="hl-name" maxlength="80" value="${esc(a ? a.name : '')}" placeholder="e.g. Discord"></label>
-        <label>Platform<select class="hl-plat">
-          ${many ? `<option value="keep" selected>${esc(a.plat.map((p) => PLAT[p] || p).join(', '))}</option>` : ''}
-          ${Object.entries(PLAT).map(([k, n]) => `<option value="${k}" ${pv === k ? 'selected' : ''}>${n}</option>`).join('')}
-          <option value="all" ${pv === 'all' ? 'selected' : ''}>Every platform</option></select></label>
+        <div class="hl-platf"><span class="hl-lbl">Platforms <small>— pick one or more</small></span>
+          <div class="hl-plats" role="group" aria-label="Platforms">${Object.entries(PLAT).map(([k, n]) => `<button type="button" class="chip hl-p ${sel.has(k) ? 'on' : ''}" data-p="${k}" aria-pressed="${sel.has(k)}">${n}</button>`).join('')}<button type="button" class="chip hl-pall">All</button></div></div>
         <label>Link<input class="hl-url" maxlength="600" value="${esc(a ? a.url : '')}" placeholder="https://…" spellcheck="false"></label>
         <label>Notes<textarea class="hl-note" maxlength="300" rows="3" placeholder="Optional — what it is, a login hint, anything">${esc(a ? a.note : '')}</textarea></label>
         <label>Section<select class="hl-chap">${lib.map((c) => `<option value="${c.id}" ${c.id === chapId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}<option value="__new">+ New section…</option></select></label>
@@ -346,8 +342,8 @@
       if (url && !/^[a-z][a-z0-9+.-]*:/i.test(url)) url = 'https://' + url;
       if (!name) return msg('Give it a name'), q('.hl-name').focus();
       if (!/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(url)) return msg('The link must be a web address (https://…)'), q('.hl-url').focus();
-      const pv2 = q('.hl-plat').value;
-      const plat = pv2 === 'keep' ? a.plat : pv2 === 'all' ? Object.keys(PLAT).filter((p) => p !== 'web') : [pv2];
+      const plat = Object.keys(PLAT).filter((p) => sel.has(p));
+      if (!plat.length) return msg('Pick at least one platform');
       let target;
       if (q('.hl-chap').value === '__new') {
         const sn = q('.hl-secname').value.trim(); if (!sn) return msg('Name the new section'), q('.hl-secname').focus();
@@ -364,6 +360,10 @@
       saveLib(); renderToc(); renderRight(); close();
     }
     el.addEventListener('mousedown', (e) => { if (e.target === el) close(); });
+    const paint = () => { el.querySelectorAll('.hl-p').forEach((b) => { const on = sel.has(b.dataset.p); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); q('.hl-pall').textContent = sel.size === Object.keys(PLAT).length ? 'None' : 'All'; };
+    el.querySelectorAll('.hl-p').forEach((b) => (b.onclick = () => { sel.has(b.dataset.p) ? sel.delete(b.dataset.p) : sel.add(b.dataset.p); paint(); msg(''); }));
+    q('.hl-pall').onclick = () => { if (sel.size === Object.keys(PLAT).length) sel.clear(); else Object.keys(PLAT).forEach((p) => sel.add(p)); paint(); };
+    paint();
     q('.hl-x').onclick = close; q('.hl-cancel').onclick = close; q('.hl-save').onclick = saveIt;
     q('.hl-chap').onchange = () => { q('.hl-newsec').hidden = q('.hl-chap').value !== '__new'; if (!q('.hl-newsec').hidden) q('.hl-secname').focus(); };
     if (a) q('.hl-del').onclick = (e) => {

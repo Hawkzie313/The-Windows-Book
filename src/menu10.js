@@ -15,6 +15,15 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.6.18', date: '2026-12-13', title: 'Several platforms per link, a wider menu and a lighter book', items: [
+      'Handy Links › + New link: pick one or more platforms (Windows, macOS, Linux, Android, iOS, Xbox, Raspberry Pi, Web) — or All',
+      'Chapter menu: a gold grip on its right edge — drag it to make the menu wider or narrower (double-click: normal width, arrow keys work too); numbers on the menu are never cut off any more, long names end in …',
+      'Lighter: the book uses much less CPU and graphics time — the gold shine on buttons runs only when the mouse comes over them, the menu numbers glow a few times and stop, and every animation (and the Hardware 3D view) waits while a game or another program has the focus',
+      'Lighter: in the tray or minimised, the book gives memory back to Windows and stops drawing (reminders, game hours and checks keep running)',
+      'Safer: the book’s page can never use the camera, microphone, location or other device permissions, browser keys (F5 reload, Ctrl+F, Ctrl+P…) are off, and links that open a new window always go to your normal browser',
+      'Fixed: the Network router page kept checking its position 7 times a second after you left it',
+      'Fixed: Software › Excel squeezed the other columns thin when some columns were made wider — they keep their width now and the sheet scrolls sideways'
+    ] },
     { v: '0.6.17', date: '2026-12-13', title: 'Software of its own, Handy Links, game updates and patch notes', items: [
       'Software: a new chapter of the book’s own programs — Recorder and Video cutter (moved here from Handy Tools), Coding, Photo edit, Screenshots, PDF reader, Word and Excel; ⤢ Full page spreads a tool over both pages',
       'Software › Coding: a code editor with tabs, line numbers, colours for 25 languages, find & replace (case, whole word, regular expressions), go to line, comment lines, indent and word wrap; keeps each file’s encoding and line endings',
@@ -550,7 +559,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI'];
   const api = () => (window.hawkzy && window.hawkzy.about) || {
-    info: async () => ({ version: '0.6.17', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
+    info: async () => ({ version: '0.6.18', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
     installUpdate: async () => ({ error: 'dev' }),
     security: async () => null,
     checkUpdate: async () => ({ state: 'preview' }), open: async () => {}

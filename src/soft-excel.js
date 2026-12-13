@@ -283,6 +283,7 @@
       h += '</tr>';
     }
     grid.innerHTML = h + '</tbody>';
+    fitWidth();
     paintSel(); tabsBar();
   }
   function td(r, c) { return grid.querySelector(`td[data-r="${r}"][data-c="${c}"]`); }
@@ -340,6 +341,8 @@
   }
   const whole = () => { S.undo.push({ whole: JSON.stringify(S.book) }); S.redo = []; };
   let sT = 0;
+  // a fixed-layout table needs its full width, or the browser squeezes the columns to fit the page
+  function fitWidth() { const sh = sheet(); let w = 46; for (let c = 0; c < sh.cols; c++) w += sh.colW[c] || 90; grid.style.width = w + 'px'; }
   function dirty() { S.dirty = true; clearTimeout(sT); sT = setTimeout(() => { const j = JSON.stringify({ book: S.book, name: S.name, path: S.path }); if (j.length < 4e6) T().save('twb-excel-draft', JSON.parse(j)); }, 700); }
   function setValue(r, c, v) { const k = addr(r, c), old = sheet().cells[k]; change([[S.si, k, { ...(old || {}), v }]]); }
   function styleSel(fn) {
@@ -592,7 +595,7 @@
     let dragging = false;
     scroll.addEventListener('mousedown', (e) => {
       const t = e.target.closest('td'), ch = e.target.closest('th[data-ch]'), rh = e.target.closest('th[data-rh]'), rs = e.target.closest('[data-rs]');
-      if (rs) { e.preventDefault(); const c = +rs.dataset.rs, x0 = e.clientX, w0 = sheet().colW[c] || 90; const mv = (ev) => { sheet().colW[c] = Math.max(24, w0 + (ev.clientX - x0)); grid.querySelectorAll('col')[c + 1].style.width = sheet().colW[c] + 'px'; }; const upf = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', upf); dirty(); }; addEventListener('mousemove', mv); addEventListener('mouseup', upf); return; }
+      if (rs) { e.preventDefault(); const c = +rs.dataset.rs, x0 = e.clientX, w0 = sheet().colW[c] || 90; const mv = (ev) => { sheet().colW[c] = Math.max(24, w0 + (ev.clientX - x0)); grid.querySelectorAll('col')[c + 1].style.width = sheet().colW[c] + 'px'; fitWidth(); }; const upf = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', upf); dirty(); }; addEventListener('mousemove', mv); addEventListener('mouseup', upf); return; }
       if (S.edit && fbar.value.startsWith('=') === false && input.value.startsWith('=') && t) { // click a cell while typing a formula: put its address in
         e.preventDefault(); const a = addr(+t.dataset.r, +t.dataset.c); input.setRangeText(a, input.selectionStart, input.selectionEnd, 'end'); return;
       }

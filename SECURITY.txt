@@ -1,33 +1,41 @@
-THE WINDOWS BOOK - SECURITY & FAIR PLAY            (version 0.6.17)  
+THE WINDOWS BOOK - SECURITY & FAIR PLAY            (version 0.6.18)  
 ==========================================
 
 HOW IT IS PROTECTED
-- Engine: Electron 45 (a currently supported version that gets security fixes).
-- The .exe has its "fuses" burned: no ELECTRON_RUN_AS_NODE, no NODE_OPTIONS,
-  no --inspect / debug switches, app code only from the signed-in-place app.asar,
-  and the app.asar is integrity-checked at start. Changing the app files breaks it.
-- The release .exe refuses to start with remote-debugging switches, has no
-  developer tools, no reload shortcuts, and only one copy can run.
-- Every page runs in a sandbox: no Node.js, no file access, no programs.
+- Engine: the app core is written in Rust (Tauri 2) and the pages are drawn by Microsoft Edge
+  WebView2, which Windows keeps up to date with security fixes. There is no Node.js and no
+  Electron in the book.
+- The book's pages are built into the .exe; it shows nothing else in its own window
+  (every other address is blocked and counted in About > Security check).
+- The release .exe refuses to start with remote-debugging switches (--remote-debugging-port,
+  --inspect and the like, also when set through WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS), has no developer tools, no
+  browser keys (F5 / Ctrl+R reload, Ctrl+F, Ctrl+P, Ctrl+Shift+I are switched off in WebView2),
+  and only one copy can run.
+- The page runs in WebView2's sandbox: no file access and no programs. Everything it may do goes
+  through a fixed list of commands in the Rust core.
 - Strict Content Security Policy: no outside scripts, no eval, no inline code,
   no frames, no web requests from the page (it may only load the book's own files,
   e.g. for the PDF reader's background worker). Images only from a short allow-list
   (Google favicons, Steam covers, local files).
-- The page can't navigate away, open windows or embed other sites. Links open
-  only https pages, in your normal browser.
-- Camera, microphone, screen capture, USB/HID/serial and location are always refused.
+- The page can't navigate away, open windows or embed other sites. A link (or a page that tries to
+  open a window) opens only web pages (https/http, never with a name or password in the address),
+  in your normal browser - never inside the book.
+- Camera, microphone, location, USB/HID/serial, MIDI and every other browser permission are always
+  refused for the book's page (the Rust core answers WebView2's permission requests). Only
+  notifications and reading the clipboard when you paste are allowed.
 - The app core only answers its own page. Every message is checked for sender,
   size and speed, and every value is validated (types, lengths, allowed lists).
-- Text from Discord, RSS feeds, Steam and GitHub is always shown as plain text.
+- Text from Discord, RSS feeds, Steam, GOG, winget and GitHub is always shown as plain text.
 - Advanced page: admin PowerShell scripts are written to a private temp folder and
   the elevated PowerShell checks the script's SHA-256 fingerprint before running it.
   PowerShell is started in plain text (-NoProfile -NonInteractive -Command): no
   -EncodedCommand, no -ExecutionPolicy Bypass, no hidden Start-Process. Admin rights are
   asked for with the normal Windows admin prompt (ShellExecute "runas").
   Saved original values are validated before they are written back.
-- Updates: the app only shows the official release page. It never downloads or
-  runs anything by itself.
-- PayPal and update settings live inside the integrity-checked app, so other
+- Updates: the book reads latest.json from its own GitHub releases (https only). An update is only
+  installed when you press Update now (or Install), and only if its signature matches the book's own public key
+  (minisign, built into the .exe) - a changed or unsigned installer is refused.
+- The PayPal link and update repository are built into the .exe when it is made, so other
   software can't swap your donate link.
 
 FAIR PLAY (NOT A CHEATING BRIDGE)
@@ -180,6 +188,11 @@ SOFTWARE CHAPTER (CODING, PHOTO EDIT, SCREENSHOTS, PDF, WORD, EXCEL)
   are its own and content-protected). Pictures are saved as PNG in the folder you choose (Pictures\Screenshots\
   The Windows Book by default) and copied to the clipboard if you want. Delete moves a screenshot to the
   Recycle Bin. The screenshot keybind only takes a picture - it does nothing else.
+
+RESOURCES (CPU AND MEMORY)
+- While the book is in the tray or minimised, it asks WebView2 to give memory back and stops drawing;
+  its timers keep running, so reminders, game hours and checks still work.
+- Animations and the Hardware 3D view stop while another program or a game has the focus.
 
 BACKUP & WINDOWS SETTINGS
 - The backup file holds the ids and values of the switches and settings you chose - no passwords, no files.
