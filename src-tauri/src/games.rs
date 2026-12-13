@@ -177,7 +177,13 @@ fn steam_libraries() -> Vec<PathBuf> {
 }
 fn manifests() -> Vec<Value> {
     let mut out = vec![];
-    for lib in steam_libraries() {
+    let mut libs = steam_libraries();
+    for d in plat_dirs_list("steam") {
+        let p = PathBuf::from(&d);
+        let lib = if p.file_name().is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case("steamapps")) { p.parent().map(Path::to_path_buf).unwrap_or(p) } else { p };
+        if !libs.iter().any(|l| same_dir(l, &lib)) { libs.push(lib); }
+    }
+    for lib in libs {
         let dir = lib.join("steamapps");
         let Ok(rd) = std::fs::read_dir(&dir) else { continue };
         for e in rd.flatten() {
@@ -1494,5 +1500,199 @@ mod plat_tests {
             let st = match &g.start { super::Start::Url(u) => u.clone(), super::Start::Exe(e, a) => format!("{} {:?}", e.display(), a) };
             println!("{} | {} | {} | exe={:?} | {}", g.plat, g.id, g.name, g.exe, st);
         }
+    }
+}
+
+
+/* =======================================================
+   Gaming › Updates and Patch notes
+   ======================================================= */
+fn num(v: &Value) -> u64 { v.as_str().and_then(|x| x.trim().parse::<u64>().ok()).or_else(|| v.as_u64()).unwrap_or(0) }
+/// every installed game with whether it needs an update.
+/// Steam: its own files say so (an update Steam knows about but hasn't installed). GOG: the newest build on GOG
+/// compared with the installed version. Epic and Battle.net keep their games up to date themselves.
+fn steam_update_rows() -> Vec<Value> {
+    let mut seen = HashSet::new();
+    let mut out = vec![];
+    for m in manifests() {
+        let (id, name) = (cut(&m["appid"], 12), cut(&m["name"], 200));
+        if id.is_empty() || name.is_empty() || NOT_GAMES.is_match(&name) || !seen.insert(id.clone()) { continue; }
+        let flags = num(&m["StateFlags"]);
+        let (build, target) = (num(&m["buildid"]), num(&m["TargetBuildID"]));
+        let (todl, dl) = (num(&m["BytesToDownload"]), num(&m["BytesDownloaded"]));
+        let status = if flags & (256 | 1024 | 1048576 | 2097152 | 4194304 | 131072) != 0 { "updating" }
+            else if flags & 512 != 0 { "paused" }
+            else if flags & 2 != 0 || (target > 0 && target != build) || todl > dl { "update" }
+            else { "ok" };
+        out.push(json!({ "plat": "steam", "id": id, "name": name, "status": status, "ver": if build > 0 { format!("Build {build}") } else { String::new() },
+            "size": num(&m["SizeOnDisk"]), "left": todl.saturating_sub(dl), "updated": num(&m["LastUpdated"]) * 1000 }));
+    }
+    out
+}
+fn gog_installed_ver(id: &str) -> String {
+    use winreg::{enums::*, RegKey};
+    for path in [r"SOFTWARE\WOW6432Node\GOG.com\Games", r"SOFTWARE\GOG.com\Games"] {
+        if let Ok(k) = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey_with_flags(format!("{path}\\{id}"), KEY_READ) {
+            for n in ["ver", "version", "buildId"] { if let Ok(v) = k.get_value::<String, _>(n) { if !v.trim().is_empty() { return v.trim().chars().take(40).collect(); } } }
+        }
+    }
+    String::new()
+}
+fn epic_versions() -> HashMap<String, String> {
+    let dir = PathBuf::from(std::env::var("ProgramData").unwrap_or_else(|_| r"C:\ProgramData".into())).join(r"Epic\EpicGamesLauncher\Data\Manifests");
+    let mut m = HashMap::new();
+    if let Ok(rd) = std::fs::read_dir(dir) {
+        for e in rd.flatten().take(500) {
+            if let Some(v) = std::fs::read_to_string(e.path()).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()) {
+                m.insert(s(&v, "AppName").to_string(), s(&v, "AppVersionString").chars().take(60).collect());
+            }
+        }
+    }
+    m
+}
+static GOG_LATEST: Lazy<Mutex<HashMap<String, (u64, String, f64)>>> = Lazy::new(|| Mutex::new(HashMap::new()));
+/// the newest public Windows build of a GOG game: (version, published)
+async fn gog_latest(id: &str) -> Option<(String, f64)> {
+    if let Some((at, v, d)) = GOG_LATEST.lock().ok().and_then(|m| m.get(id).cloned()) { if util::now_ms().saturating_sub(at) < 3 * 3600_000 { return Some((v, d)); } }
+    let j = util::get_json(&format!("https://content-system.gog.com/products/{id}/os/windows/builds?generation=2"), 2 << 20).await.ok()?;
+    let b = j["items"].as_array()?.iter().find(|b| b["branch"].is_null() && b["public"].as_bool() != Some(false))?.clone();
+    let v: String = cut(&b["version_name"], 60);
+    let d = b["date_published"].as_str().and_then(|x| chrono::DateTime::parse_from_rfc3339(x).ok()).map(|x| x.timestamp_millis() as f64).unwrap_or(0.0);
+    if let Ok(mut m) = GOG_LATEST.lock() { m.insert(id.to_string(), (util::now_ms(), v.clone(), d)); }
+    Some((v, d))
+}
+#[tauri::command]
+pub async fn games_updates() -> Value {
+    let (mut rows, others, epic) = tauri::async_runtime::spawn_blocking(|| (steam_update_rows(), plat_games(), epic_versions())).await.unwrap_or_default();
+    let mut gog = vec![];
+    for g in others {
+        match g.plat {
+            "gog" => { let have = gog_installed_ver(&g.id); gog.push((g.id.clone(), g.name.clone(), have)); }
+            "epic" => rows.push(json!({ "plat": "epic", "id": g.id, "name": g.name, "status": "launcher", "ver": epic.get(&g.id).cloned().unwrap_or_default() })),
+            "bnet" => rows.push(json!({ "plat": "bnet", "id": g.id, "name": g.name, "status": "launcher", "ver": "" })),
+            _ => rows.push(json!({ "plat": g.plat, "id": g.id, "name": g.name, "status": "none", "ver": "" })),
+        }
+    }
+    // GOG: ask GOG for the newest build, a few at a time
+    for chunk in gog.chunks(6) {
+        let hs: Vec<_> = chunk.iter().map(|(id, _, _)| { let id = id.clone(); tauri::async_runtime::spawn(async move { gog_latest(&id).await }) }).collect();
+        for ((id, name, have), h) in chunk.iter().zip(hs) {
+            let latest = h.await.ok().flatten();
+            let status = match &latest { Some((v, _)) if !have.is_empty() && !v.is_empty() && crate::notify::cmp_ver(v, have) > 0 => "update", Some(_) if !have.is_empty() => "ok", _ => "launcher" };
+            rows.push(json!({ "plat": "gog", "id": id, "name": name, "status": status, "ver": have, "latest": latest.as_ref().map(|l| l.0.clone()).unwrap_or_default() }));
+        }
+    }
+    rows.sort_by_key(|r| r["name"].as_str().unwrap_or("").to_lowercase());
+    json!({ "games": rows, "at": util::now_ms() })
+}
+/// Update a game: Steam verifies it and downloads what is missing or out of date (the update); GOG Galaxy and
+/// Battle.net open on the game, where their Update button is; Epic opens (it updates its games itself)
+#[tauri::command]
+pub async fn games_update_game(app: AppHandle, plat: String, id: String) -> Result<Value, String> {
+    let ok_id = |x: &str, n: usize| !x.is_empty() && x.len() <= n && x.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '.');
+    let url = match plat.as_str() {
+        "steam" if id.chars().all(|c| c.is_ascii_digit()) && ok_id(&id, 10) => format!("steam://validate/{id}"),
+        "gog" if id.chars().all(|c| c.is_ascii_digit()) && ok_id(&id, 14) => format!("goggalaxy://openGameView/{id}"),
+        "bnet" if ok_id(&id, 30) => match BNET_CODES.iter().find(|(u, _)| *u == id) { Some((_, code)) => format!("battlenet://{code}"), None => "battlenet://".into() },
+        "epic" => "com.epicgames.launcher://store".into(),
+        _ => return Err("This launcher has no updates the book can start".into()),
+    };
+    app.opener().open_url(url, None::<&str>).map_err(|_| "The launcher isn't on this PC".to_string())?;
+    Ok(json!({ "how": match plat.as_str() { "steam" => "Steam is checking the game and downloading its update", "gog" => "GOG GALAXY opened on the game — it updates it there", "bnet" => "Battle.net opened on the game — press Update there", _ => "Epic Games Launcher opened — it updates its games by itself" } }))
+}
+
+/* ---- patch notes ---- */
+static GNOTES: Lazy<Mutex<HashMap<String, (u64, Value)>>> = Lazy::new(|| Mutex::new(HashMap::new()));
+/// BBCode / HTML from Steam news and GOG changelogs → plain text with "# " headings and "- " bullets
+pub fn news_text(raw: &str) -> String {
+    static RULES: Lazy<Vec<(regex::Regex, &'static str)>> = Lazy::new(|| vec![
+        (regex::Regex::new(r"(?is)\[img\].*?\[/img\]|\{STEAM_CLAN_IMAGE\}\S*|\[previewyoutube[^\]]*\].*?\[/previewyoutube\]|\[video[^\]]*\].*?\[/video\]").unwrap(), ""),
+        (regex::Regex::new(r"(?i)\[h[1-6]\]|<h[1-6][^>]*>").unwrap(), "\n# "),
+        (regex::Regex::new(r"(?i)\[/h[1-6]\]|</h[1-6]>").unwrap(), "\n"),
+        (regex::Regex::new(r"(?i)\[\*\]|<li[^>]*>").unwrap(), "\n- "),
+        (regex::Regex::new(r"(?i)\[/?(list|olist|p|quote|table|tr|td|th|code|noparse|spoiler)[^\]]*\]|</?(ul|ol|p|div|table|tr|td)[^>]*>|</li>|<br\s*/?>").unwrap(), "\n"),
+        (regex::Regex::new(r"(?i)\[url=[^\]]*\]|\[/url\]|\[/?(b|i|u|strike|hr)\]|<[^>]+>").unwrap(), ""),
+    ]);
+    let mut t = raw.replace("\\[", "[").replace("\\]", "]");
+    for (re, to) in RULES.iter() { t = re.replace_all(&t, *to).to_string(); }
+    let t = t.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&nbsp;", " ");
+    let mut out: Vec<String> = vec![];
+    for l in t.lines() {
+        let l = l.trim();
+        if l.is_empty() && out.last().is_some_and(|x| x.is_empty()) { continue; }
+        if l == "#" || l == "-" { continue; }
+        out.push(l.to_string());
+    }
+    out.join("\n").trim().chars().take(30_000).collect()
+}
+static IS_PATCH: Lazy<regex::Regex> = Lazy::new(|| regex::Regex::new(r"(?i)patch|update|hotfix|notes|changelog|fix|version|v\d|\d+\.\d+").unwrap());
+async fn steam_news(id: &str, full: bool) -> Result<Vec<Value>, String> {
+    let j = util::get_json(&format!("https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid={id}&count={}&maxlength={}&feeds=steam_community_announcements", if full { 25 } else { 12 }, if full { 0 } else { 400 }), 8 << 20).await?;
+    let items = j["appnews"]["newsitems"].as_array().cloned().unwrap_or_default();
+    let mut v: Vec<Value> = items.iter().filter(|n| {
+        let tagged = n["tags"].as_array().is_some_and(|t| t.iter().any(|x| x.as_str() == Some("patchnotes")));
+        tagged || IS_PATCH.is_match(n["title"].as_str().unwrap_or(""))
+    }).map(|n| json!({ "title": cut(&n["title"], 200), "date": n["date"].as_f64().unwrap_or(0.0) * 1000.0,
+        "url": n["url"].as_str().filter(|u| u.starts_with("https://")).unwrap_or(""), "text": news_text(n["contents"].as_str().unwrap_or("")) })).collect();
+    v.truncate(if full { 15 } else { 1 });
+    Ok(v)
+}
+async fn gog_changelog(id: &str) -> Result<Vec<Value>, String> {
+    let j = util::get_json(&format!("https://api.gog.com/products/{id}?expand=changelog"), 4 << 20).await?;
+    let c = j["changelog"].as_str().unwrap_or("");
+    if c.is_empty() { return Ok(vec![]); }
+    Ok(vec![json!({ "title": "Changelog", "date": 0, "url": format!("https://www.gog.com/game/{}", s(&j, "slug")), "text": news_text(c) })])
+}
+const BNET_NEWS: [(&str, &str); 6] = [("wow", "https://worldofwarcraft.blizzard.com/en-us/news"), ("wow_classic", "https://worldofwarcraft.blizzard.com/en-us/news"),
+    ("fenris", "https://news.blizzard.com/en-us/diablo4"), ("diablo3", "https://news.blizzard.com/en-us/diablo3"), ("hs_beta", "https://hearthstone.blizzard.com/en-us/news"), ("prometheus", "https://overwatch.blizzard.com/en-us/news/patch-notes/")];
+async fn notes_for(plat: &str, id: &str, full: bool) -> Value {
+    let key = format!("{plat}:{id}:{full}");
+    if let Some((at, v)) = GNOTES.lock().ok().and_then(|m| m.get(&key).cloned()) { if util::now_ms().saturating_sub(at) < 3 * 3600_000 { return v; } }
+    let v = match plat {
+        "steam" if id.chars().all(|c| c.is_ascii_digit()) && id.len() <= 10 => match steam_news(id, full).await { Ok(n) => json!({ "notes": n }), Err(e) => json!({ "notes": [], "error": e }) },
+        "gog" if id.chars().all(|c| c.is_ascii_digit()) && id.len() <= 14 => match gog_changelog(id).await { Ok(n) => json!({ "notes": n }), Err(e) => json!({ "notes": [], "error": e }) },
+        "bnet" => json!({ "notes": [], "link": BNET_NEWS.iter().find(|(u, _)| *u == id).map(|x| x.1).unwrap_or("https://news.blizzard.com/") }),
+        _ => json!({ "notes": [] }),
+    };
+    if v["error"].is_null() { if let Ok(mut m) = GNOTES.lock() { if m.len() > 600 { m.clear(); } m.insert(key, (util::now_ms(), v.clone())); } }
+    v
+}
+/// the newest patch notes of every installed game (title and date, for the list)
+#[tauri::command]
+pub async fn games_notes_list() -> Value {
+    let (steam, others) = tauri::async_runtime::spawn_blocking(|| (steam_all(), plat_games())).await.unwrap_or_default();
+    let mut all: Vec<(String, String, String)> = steam.into_iter().map(|(id, n)| ("steam".to_string(), id, n)).collect();
+    all.extend(others.into_iter().map(|g| (g.plat.to_string(), g.id, g.name)));
+    let mut rows = vec![];
+    for chunk in all.chunks(8) {
+        let hs: Vec<_> = chunk.iter().map(|(p, id, _)| { let (p, id) = (p.clone(), id.clone()); tauri::async_runtime::spawn(async move { notes_for(&p, &id, false).await }) }).collect();
+        for ((p, id, name), h) in chunk.iter().zip(hs) {
+            let v = h.await.unwrap_or(Value::Null);
+            let last = v["notes"].as_array().and_then(|a| a.first().cloned());
+            rows.push(json!({ "plat": p, "id": id, "name": name, "title": last.as_ref().map(|l| l["title"].clone()), "date": last.as_ref().map(|l| l["date"].clone()), "link": v["link"] }));
+        }
+    }
+    json!({ "games": rows, "at": util::now_ms() })
+}
+/// all recent patch notes of one game, in full
+#[tauri::command]
+pub async fn games_notes(plat: String, id: String) -> Value { notes_for(&plat, &id, true).await }
+
+#[cfg(test)]
+mod upd_tests {
+    use super::*;
+    #[test]
+    fn bbcode_becomes_text() {
+        let t = news_text("[h2]Fixes[/h2][list][*]Crash fixed[*][b]Faster[/b] loading[/list][img]{STEAM_CLAN_IMAGE}/x.png[/img]");
+        assert_eq!(t, "# Fixes\n\n- Crash fixed\n- Faster loading");
+    }
+    #[test]
+    #[ignore]
+    fn list_updates() {
+        let r = tauri::async_runtime::block_on(games_updates());
+        for g in r["games"].as_array().unwrap().iter().filter(|g| g["status"] != "ok") { println!("{} {} {} {}", g["plat"], g["name"], g["status"], g["ver"]); }
+        let n = tauri::async_runtime::block_on(notes_for("steam", "1245620", true));
+        println!("elden ring notes: {}", n["notes"].as_array().map(|a| a.len()).unwrap_or(0));
+        if let Some(x) = n["notes"].as_array().and_then(|a| a.first()) { println!("{}\n{}", x["title"], x["text"].as_str().unwrap_or("").chars().take(300).collect::<String>()); }
     }
 }

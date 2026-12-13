@@ -31,6 +31,7 @@
       remove: (id) => call('games_remove', { id }), reorder: (ids) => call('games_reorder', { ids }), launch: (id) => call('games_launch', { id }),
       stats: (id) => call('games_stats', { id }), extra: (id, fresh) => call('games_extra', { id, fresh: !!fresh }), openFolder: (id) => call('games_open_folder', { id }),
       platforms: () => call('games_platforms'), platPlay: (plat, id) => call('games_plat_play', { plat, id }), platFav: (plat, id) => call('games_plat_fav', { plat, id }),
+      updates: () => call('games_updates'), update: (plat, id) => call('games_update_game', { plat, id }), notesList: () => call('games_notes_list'), notes: (plat, id) => call('games_notes', { plat, id }),
       platFolders: () => call('games_plat_folders'), platFolderAdd: (plat) => call('games_plat_folder_add', { plat }), platFolderRemove: (plat, path) => call('games_plat_folder_remove', { plat, path })
     },
     remote: {
@@ -68,11 +69,23 @@
       log:   () => call('tw_log'),
       store: (id) => call('tw_store', { id })
     },
+    snip: {
+      state: () => call('snip_state'), take: (mode, delay) => call('snip_take', { mode, delay }), set: (key, value) => call('snip_set', { key, value }),
+      pickFolder: () => call('snip_pick_folder'), openFolder: () => call('snip_open_folder'), copy: (name) => call('snip_copy', { name }),
+      del: (name) => call('snip_delete', { name }), saveAs: (name) => call('snip_save_as', { name }), reveal: (name) => call('snip_reveal', { name }),
+      data: (name) => call('snip_data', { name }), onNew: on('snip:new')
+    },
+    soft: {
+      open: (kind) => call('sw_open', { kind }), reopen: (kind, path) => call('sw_reopen', { kind, path }), recent: (kind) => call('sw_recent', { kind }),
+      forget: (kind, path) => call('sw_forget', { kind, path }), reveal: (kind, path) => call('sw_reveal', { kind, path }),
+      save: (o) => call('sw_save', { kind: o.kind, path: o.path || null, name: o.name || '', text: o.text ?? null, b64: o.b64 ?? null, enc: o.enc || null, ext: o.ext || null })
+    },
     notify: {
       list: () => call('notify_list'), check: () => call('notify_check'),
       setSource: (id, on) => call('notify_set_source', { id, on }), addSource: (src) => call('notify_add_source', { src }),
       removeSource: (id) => call('notify_remove_source', { id }), clear: (kind) => call('notify_clear', { kind }),
       openApp: (url) => call('notify_open_app', { url }), scanPc: () => call('notify_scan_pc'), upgrade: (id) => call('notify_upgrade', { id }),
+      notes: (id, version) => call('notify_notes', { id, version }), ghNotes: (repo, tag) => call('notify_gh_notes', { repo, tag }),
       onNew: on('notify:new'), onStatus: on('notify:status'), onApps: on('notify:apps'), onPc: on('notify:pc')
     },
     ocr: {

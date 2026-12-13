@@ -1,7 +1,7 @@
 THE WINDOWS BOOK
 ================
 Your PC, bound in gold - made by Hawkzy
-TEST VERSION 0.6.16 - Game folders, free game details and colourful calendar marks
+TEST VERSION 0.6.17 - Software of its own, Handy Links, game updates and patch notes
 
 FIRST TIME (one-time setup)
 1. Install Node.js (LTS) from https://nodejs.org
@@ -12,7 +12,7 @@ MAKE ONE INSTALLER (.exe)
 1. Fill in windowsbook.config.json FIRST (PayPal link, update repo) - after building
    it is locked inside the protected app.
 2. Double-click  Build-Installer.bat
-   -> installer\The Windows Book Setup 0.6.16.exe   (this ONE file is all you share)
+   -> installer\The Windows Book Setup 0.6.17.exe   (this ONE file is all you share)
    The installer: choose folder, Desktop + Start menu shortcuts, shows up in
    Windows "Apps" with an uninstaller, no admin needed. People who install it
    do NOT need Node.js - only you need it once, to build.
@@ -104,7 +104,7 @@ HANDY TOOLS (Menu IV)
 - Click the result to copy it; click any unit on the right page to convert to it
 - Currency tab: 160+ currencies with today's rates (ExchangeRate-API, backup: European Central Bank)
   Rates refresh every 3 hours or with Refresh; the last rates are kept for offline use.
-  Star a currency on the right page to pin it to the top.
+  Star a currency on the right page, or right-click it, to pin it to the top (right-click again to unpin).
 
 MAIN (Menu I) - WORLD CLOCK & REMINDERS
 - Clock: left of the UTC/GMT box, pick a city (over 80 big cities in the world) to see its time now, and how
@@ -157,14 +157,50 @@ GAMING (Menu VI)
   Gaming button shows a number and the book pops up a note. New dates arrive by themselves (sales.json on GitHub).
   Add to my calendar: the start goes into Main > Events with a reminder (when it starts, 15 min ... 1 week before)
   and the alarm sound if you want it.
+- Updates: every installed game that has an update waiting (Steam reads it from its own files; GOG compares
+  your build with GOG's newest). Update starts it in the game's launcher - for Steam it checks the game's files
+  and downloads what is new or missing - and Update all (at the bottom) does every one. Epic and Battle.net
+  update in their own app (the button opens it). The list refreshes by itself while games update.
+- Patch notes: the patch notes of every installed game, newest first - Steam news marked as patch notes,
+  GOG's changelog, Battle.net's patch notes page. Click a game to read each patch (click a patch to fold it).
+- Play straight from the book: the ▶ on a favourite's box, or on any game in a launcher tab, starts it at once.
 
-SOFTWARE (Menu VII)
+SOFTWARE (Menu VII) - the book's own programs
+- Recorder and Video cutter: moved here from Handy Tools, they work as before (record, then trim).
+- Coding: a code editor - tabs for open files, line numbers, colours for 25 languages (JavaScript, Python,
+  Rust, C/C++, C#, HTML, CSS, JSON, PowerShell, SQL, Markdown...), find & replace (match case, whole word,
+  regular expressions), go to line (Ctrl+G), comment lines (Ctrl+/), copy line (Ctrl+D), Tab / Shift+Tab indent,
+  word wrap, text size. Files keep their encoding (UTF-8, UTF-16, ANSI) and line endings. Unsaved work stays
+  in the book until you save it.
+- Photo edit: open, paste (Ctrl+V) or drop a picture. Looks (Golden, Royal, Mono, Noir, Sepia, Vintage...),
+  Light (exposure, brightness, contrast, fade), Colour (saturation, temperature, tint, hue) and Effects
+  (vignette, blur, sharpen, grain, sepia, black & white) - all changeable until you save. Crop (free, 1:1, 4:3,
+  3:2, 16:9...), rotate, flip, resize, brush, line, arrow, box, circle, text and a colour picker. Undo / redo.
+  Saves PNG, JPG or WebP.
+- Screenshots: an area (drag a box), the screen under the mouse, or all screens, with a wait of 3-10 s if you
+  want. Saved as PNG in Pictures\Screenshots\The Windows Book (or a folder you choose) and copied to the
+  clipboard. The history shows every picture: copy, edit in Photo edit, save as, show in folder, delete (to the
+  Recycle Bin). Set keybind opens Keybinds with a new keybind for screenshots ready - press it anywhere, also in
+  a game or with the book in the tray.
+- PDF reader: pages, zoom, turn, search, the PDF's own contents. Forms: click a field and type, tick boxes,
+  pick from lists - Save keeps what you filled in inside the PDF. Print (or print to PDF).
+- Word: write documents - title and headings, fonts and sizes, bold / italic / underline / strike, colours,
+  marker, alignment, lists, indents, links, pictures, tables, page breaks, find & replace, word count.
+  Opens and saves Word documents (.docx), web pages (.html) and text (.txt, .md). Print or print to PDF.
+- Excel: spreadsheets with formulas (=SUM(A1:A5), IF, VLOOKUP, SUMIF, COUNTIF, ROUND... over 50 functions,
+  other sheets with Sheet2!A1), bold / italic / underline, colours, alignment, number formats (number, money,
+  percent, date, time), column widths (drag the edge), several sheets, sort, insert and delete rows and columns,
+  fill down / right, copy and paste with other programs, undo. Opens and saves .xlsx, .csv and .tsv.
+- ⤢ Full page spreads Coding, Photo edit, Screenshots, PDF, Word and Excel over both pages (Esc goes back).
+
+HANDY LINKS (Menu VIII)
 - Your software list as a book: contents on the left, sections of cards on the right
 - Click a card to open the official website in your normal browser
-- Search everything, or filter by platform (WIN / MAC / LINUX / ANDROID / iOS / XBOX / PI)
-- "+ Add software" adds your own; hover a card and click the pencil to edit, move or delete
+- Search everything, or filter by platform (WIN / MAC / LINUX / ANDROID / iOS / XBOX / PI / WEB)
+- "+ New link" opens a small window: name, platform, the link and notes (and which section it goes in);
+  hover a card and click the pencil to change or delete it
 
-HARDWARE (Menu VIII) - five tabs
+HARDWARE (Menu IX) - five tabs
 - My PC: every part Windows reports (as in Settings > System) in a 3D case you can turn and zoom.
   Windows does not report the case, CPU cooler, power supply or fans - choose them from searchable lists
   in the parts list (fans: front, top and rear, with how many). The 3D view uses their real sizes.
@@ -195,7 +231,7 @@ HARDWARE (Menu VIII) - five tabs
 - Parts come from BuildCores OpenDB (CC BY-NC-SA 4.0), downloaded once a month (~16 MB, kept as a
   ~5 MB index in %APPDATA%\the-windows-book\hw-parts). Prices are estimates; "Prices" opens a shop search.
 
-ADVANCED (Menu IX) - debloat, optimise, clean
+ADVANCED (Menu X) - debloat, optimise, clean
 - 6 sections: Privacy & Ads, Performance, Interface, Memory & Storage, Debloat Apps, Maintenance
 - Every switch shows the REAL current Windows setting. Click ? for what it does / what it affects.
 - Flip the switches you want (purple = waiting), then press Apply. One Windows admin prompt.
@@ -206,7 +242,7 @@ ADVANCED (Menu IX) - debloat, optimise, clean
 - Settings changed with policies make Windows say "managed by your organization" - that is normal.
 - History of changes: %APPDATA%\The Windows Book\tweaks-log.json, original values: tweaks-backup.json
 
-AI (Menu XII)
+AI (Menu XIII)
 - ChatGPT, Copilot, Claude, Gemini and Grok on their own websites, right on the book's page.
 - The sixth is your own local AI: press "Add your own local AI" and give its address on this PC or your
   home network (e.g. Open WebUI on http://localhost:3000) and/or choose its program (LM Studio, Jan...).
@@ -214,16 +250,19 @@ AI (Menu XII)
 - Only the AI you look at is kept open (each is a whole web page); it closes 20 s after you leave the chapter.
   Pop out keeps one in its own window instead.
 
-NOTIFICATIONS (Menu XIV)
+NOTIFICATIONS (Menu XV)
 - Messages: Discord, Messenger, TeamSpeak, WhatsApp... read from Windows' own notification
   centre (read-only, nothing leaves your PC). Pick which apps show, highlight words (your name),
   hide words ("is now playing"). The apps must have Windows notifications turned on.
-- Updates: patch notes for Steam games on your Gaming page (Steam news), apps from GitHub
-  releases (with "you have / latest" versions), and any RSS feed you add. Also tells you when
-  Steam updated a game on your PC. Checked every 3 hours or with Check now.
-- New items show a purple number on the menu and a small pop-up inside the app.
+- Updates: updates for the apps installed on this PC only (not removed apps, not games - those are in Gaming >
+  Updates), with "you have / latest" versions, Update on each and Update all. Checked every 3 hours or with
+  Check now.
+- Patch notes: the patch notes of each new app update (from the app's winget listing, or its GitHub release),
+  plus any GitHub app or RSS feed you add. "Patch notes for this version" on an update opens them.
+- Messages, updates and patch notes each have a Mark as read button (and Mark all as read at the top); the
+  purple number on the menu counts what you have not read.
 
-ABOUT (Menu XV)
+ABOUT (Menu XVI)
 - About the app, about the maker, version history, Check for updates and Donate.
 - To switch on the two buttons, open windowsbook.config.json (in the app folder) BEFORE building and fill in:
     "paypal":     your PayPal link   e.g. https://www.paypal.com/paypalme/YourName

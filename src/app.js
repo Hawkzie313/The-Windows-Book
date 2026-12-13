@@ -11,7 +11,8 @@ const MENUS = [
   { name: 'Handy Tools', intro: 'Converters and everyday computing helpers.', ...window.MenuFour },
   { name: 'Gaming Tools', intro: 'Profit split, dice, armoury, timers, names and DPS.', ...window.MenuFive },
   { name: 'Gaming',     intro: 'Your favourite games and hours played.', ...window.MenuSix },
-  { name: 'Software',   intro: 'Links to the official sites of my software.', ...window.MenuSeven },
+  { name: 'Software',   intro: 'The book’s own programs: recorder, video cutter, coding, photo edit, screenshots, PDF, Word and Excel.', ...window.MenuSoftware },
+  { name: 'Handy Links', intro: 'Links to the official sites of software — and your own links.', ...window.MenuSeven },
   { name: 'Hardware',   intro: 'Your PC in 3D, the best upgrade for your money, and your dream build.', ...window.MenuHW },
   { name: 'Advanced',   intro: 'Debloat, optimise and clean Windows.', ...window.MenuEight },
   { name: 'My files',   intro: 'Your folders and drives, in tabs — copy, move, search and preview.', ...window.MenuFiles },
@@ -26,7 +27,7 @@ const MENUS = [
 const PAGES = MENUS;
 const SETTINGS_INDEX = 1;
 
-const ROMAN = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII','XIII','XIV','XV'];
+const ROMAN = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII','XIII','XIV','XV','XVI'];
 
 /* ---------- page content builders ---------- */
 function leftPageHTML(i) {
@@ -334,7 +335,7 @@ function localStorageSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
 /* ---------- "TEST VERSION" label in the title bar ---------- */
 (async () => {
   try {
-    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.6.16' };
+    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.6.17' };
     if (/test|beta|alpha/i.test(i.version)) {
       const b = document.createElement('span'); b.className = 'tb-test'; b.textContent = 'Test version ' + i.version; b.title = 'This is a test build — please report anything strange';
       document.querySelector('.tb-left').appendChild(b);

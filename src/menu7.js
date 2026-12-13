@@ -1,5 +1,6 @@
 /* =========================================================
-   MENU SEVEN — Software library (links to official sites)
+   HANDY LINKS — links to official sites of software, and your own links
+   (was the Software chapter until 0.6.17; the saved links are the same)
    Left page:  table of contents + search + platform filter
    Right page: the chosen chapter as cards
    Platforms: win mac linux android ios xbox pi
@@ -170,8 +171,8 @@
     ]]
   ];
 
-  const PLAT = { win: 'Windows', mac: 'macOS', linux: 'Linux', android: 'Android', ios: 'iOS', xbox: 'Xbox', pi: 'Raspberry Pi' };
-  const PSHORT = { win: 'WIN', mac: 'MAC', linux: 'LINUX', android: 'ANDROID', ios: 'iOS', xbox: 'XBOX', pi: 'PI' };
+  const PLAT = { win: 'Windows', mac: 'macOS', linux: 'Linux', android: 'Android', ios: 'iOS', xbox: 'Xbox', pi: 'Raspberry Pi', web: 'Web' };
+  const PSHORT = { win: 'WIN', mac: 'MAC', linux: 'LINUX', android: 'ANDROID', ios: 'iOS', xbox: 'XBOX', pi: 'PI', web: 'WEB' };
   const ROMAN = (n) => { const r = [['M', 1000], ['CM', 900], ['D', 500], ['CD', 400], ['C', 100], ['XC', 90], ['L', 50], ['XL', 40], ['X', 10], ['IX', 9], ['V', 5], ['IV', 4], ['I', 1]]; let s = ''; for (const [k, v] of r) while (n >= v) { s += k; n -= v; } return s; };
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -234,8 +235,8 @@
   function left() {
     return `
     <div class="planner lib">
-      <div class="pl-head"><span class="chap-num">Chapter VII</span><h2 class="chap-title small">Software Library</h2></div>
-      <input class="lib-search" placeholder="Search all software…">
+      <div class="pl-head"><span class="chap-num">Chapter VII</span><h2 class="chap-title small">Handy Links</h2></div>
+      <div class="hl-top"><input class="lib-search" placeholder="Search all links…"><button class="gold-btn hl-new" title="Add a link of your own">+ New link</button></div>
       <div class="lib-plats"><button class="chip lp" data-p="">All</button>${Object.keys(PLAT).map((p) => `<button class="chip lp" data-p="${p}" title="${PLAT[p]}">${PSHORT[p]}</button>`).join('')}</div>
       <section class="pane grow">
         <div class="pane-head"><h3>Contents</h3><span class="muted-s lib-total"></span></div>
@@ -251,7 +252,7 @@
   function renderToc() {
     if (!L || !L.querySelector('.toc')) return;
     const total = lib.reduce((a, c) => a + c.apps.filter(match).length, 0);
-    L.querySelector('.lib-total').textContent = `${total} programs`;
+    L.querySelector('.lib-total').textContent = `${total} links`;
     L.querySelectorAll('.lp').forEach((b) => b.classList.toggle('on', b.dataset.p === st.plat));
     L.querySelector('.toc').innerHTML = lib.map((c, i) => {
       const n = c.apps.filter(match).length;
@@ -310,14 +311,79 @@
           <div class="sw-grid">${g.apps.map((a) => (editing === a.id ? editor(a, g.c.id) : card(a))).join('')}</div>`).join('') ||
           '<div class="note">Nothing here for this filter.</div>'}
       </div>
-      <div class="ar-foot"><span class="muted-s">Opens the official site in your browser</span><button class="chip lib-add">+ Add software</button></div></section>`;
+      <div class="ar-foot"><span class="muted-s">Opens the link in your browser · right page ✎ to change one</span><button class="chip lib-add">+ New link</button></div></section>`;
   }
+
+  /* ---------- New link / change a link: the book's own window ---------- */
+  function linkWin(a, chapId) {
+    document.querySelectorAll('.hl-win').forEach((x) => x.remove());
+    const el = document.createElement('div');
+    el.className = 'twb-ask hl-win';
+    const many = a && a.plat.length > 1 && a.plat.length < Object.keys(PLAT).length;
+    const all = a && a.plat.length >= Object.keys(PLAT).length - 1;
+    const pv = !a ? 'win' : all ? 'all' : many ? 'keep' : a.plat[0] || 'web';
+    el.innerHTML = `<div class="twb-ask-card hl-card" role="dialog" aria-modal="true" aria-label="${a ? 'Change link' : 'New link'}">
+      <div class="fx-phead"><span class="hl-ico">🔗</span><h3>${a ? 'Change link' : 'New link'}</h3><button class="ico hl-x" title="Close (Esc)">×</button></div>
+      <div class="frm hl-frm">
+        <label>Name<input class="hl-name" maxlength="80" value="${esc(a ? a.name : '')}" placeholder="e.g. Discord"></label>
+        <label>Platform<select class="hl-plat">
+          ${many ? `<option value="keep" selected>${esc(a.plat.map((p) => PLAT[p] || p).join(', '))}</option>` : ''}
+          ${Object.entries(PLAT).map(([k, n]) => `<option value="${k}" ${pv === k ? 'selected' : ''}>${n}</option>`).join('')}
+          <option value="all" ${pv === 'all' ? 'selected' : ''}>Every platform</option></select></label>
+        <label>Link<input class="hl-url" maxlength="600" value="${esc(a ? a.url : '')}" placeholder="https://…" spellcheck="false"></label>
+        <label>Notes<textarea class="hl-note" maxlength="300" rows="3" placeholder="Optional — what it is, a login hint, anything">${esc(a ? a.note : '')}</textarea></label>
+        <label>Section<select class="hl-chap">${lib.map((c) => `<option value="${c.id}" ${c.id === chapId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}<option value="__new">+ New section…</option></select></label>
+        <label class="hl-newsec" hidden>Name of the new section<input class="hl-secname" maxlength="40" placeholder="e.g. My favourites"></label>
+      </div>
+      <div class="fx-pfoot hl-foot">${a ? '<button class="chip hl-del">Delete</button>' : '<span></span>'}<span class="hl-msg"></span><span><button class="chip hl-cancel">Cancel</button> <button class="gold-btn sm hl-save">${a ? 'Save' : 'Add link'}</button></span></div></div>`;
+    const close = () => { document.removeEventListener('keydown', key, true); el.remove(); };
+    const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); saveIt(); } e.stopPropagation(); };
+    const q = (c) => el.querySelector(c);
+    const msg = (m) => { q('.hl-msg').textContent = m; };
+    function saveIt() {
+      const name = q('.hl-name').value.trim();
+      let url = q('.hl-url').value.trim();
+      if (url && !/^[a-z][a-z0-9+.-]*:/i.test(url)) url = 'https://' + url;
+      if (!name) return msg('Give it a name'), q('.hl-name').focus();
+      if (!/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(url)) return msg('The link must be a web address (https://…)'), q('.hl-url').focus();
+      const pv2 = q('.hl-plat').value;
+      const plat = pv2 === 'keep' ? a.plat : pv2 === 'all' ? Object.keys(PLAT).filter((p) => p !== 'web') : [pv2];
+      let target;
+      if (q('.hl-chap').value === '__new') {
+        const sn = q('.hl-secname').value.trim(); if (!sn) return msg('Name the new section'), q('.hl-secname').focus();
+        target = lib.find((c) => c.name.toLowerCase() === sn.toLowerCase()) || (lib.push({ id: uid(), name: sn, apps: [] }), lib[lib.length - 1]);
+      } else target = lib.find((c) => c.id === q('.hl-chap').value) || lib[0];
+      const data = { name, url, note: q('.hl-note').value.trim(), plat };
+      if (!a) target.apps.push({ id: uid(), ...data });
+      else {
+        const { a: cur, c } = findApp(a.id); Object.assign(cur, data);
+        if (c !== target) { c.apps = c.apps.filter((x) => x !== cur); target.apps.push(cur); }
+      }
+      st.chap = target.id; st.q = ''; save('hawkzy-lib-st', st);
+      if (L && L.querySelector('.lib-search')) L.querySelector('.lib-search').value = '';
+      saveLib(); renderToc(); renderRight(); close();
+    }
+    el.addEventListener('mousedown', (e) => { if (e.target === el) close(); });
+    q('.hl-x').onclick = close; q('.hl-cancel').onclick = close; q('.hl-save').onclick = saveIt;
+    q('.hl-chap').onchange = () => { q('.hl-newsec').hidden = q('.hl-chap').value !== '__new'; if (!q('.hl-newsec').hidden) q('.hl-secname').focus(); };
+    if (a) q('.hl-del').onclick = (e) => {
+      const b = e.target;
+      if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = 'Sure? Delete'; return; }
+      const { c } = findApp(a.id); if (c) c.apps = c.apps.filter((x) => x.id !== a.id);
+      saveLib(); renderToc(); renderRight(); close();
+    };
+    document.addEventListener('keydown', key, true);
+    document.body.appendChild(el);
+    setTimeout(() => q('.hl-name').focus(), 30);
+  }
+  const curChap = () => (lib.find((c) => c.id === st.chap) || lib[0] || {}).id;
 
   function findApp(id) { for (const c of lib) { const a = c.apps.find((x) => x.id === id); if (a) return { a, c }; } return {}; }
 
   /* ---------- mount ---------- */
   function mount(l, r) {
     L = l; R = r; editing = null;
+    L.querySelector('.hl-new').onclick = () => linkWin(null, curChap());
     const q = L.querySelector('.lib-search');
     q.value = st.q;
     q.oninput = () => { st.q = q.value.trim(); save('hawkzy-lib-st', st); renderToc(); renderRight(); };
@@ -329,8 +395,8 @@
     });
     R.querySelector('.lib-right').addEventListener('click', (e) => {
       const t = e.target;
-      if (t.closest('.lib-add')) { editing = 'new'; return renderRight(); }
-      if (t.closest('.sw-edit')) { editing = t.closest('.sw-card').dataset.id; return renderRight(); }
+      if (t.closest('.lib-add')) return linkWin(null, curChap());
+      if (t.closest('.sw-edit')) { const { a, c } = findApp(t.closest('.sw-card').dataset.id); return a && linkWin(a, c.id); }
       if (t.closest('.ef-cancel')) { editing = null; return renderRight(); }
       if (t.closest('.ef-del')) {
         const b = t.closest('.ef-del');

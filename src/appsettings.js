@@ -382,12 +382,14 @@
   const when = (t) => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   /* ---------- tray icon double-click: open a chosen page or tool ---------- */
   const TRAY_TOOLS = [['calc', 'Calculator'], ['units', 'Unit converter'], ['cur', 'Currency'], ['data', 'Data sizes'], ['dl', 'Download time'],
-    ['ocr', 'OCR translator'], ['clk', 'Autoclicker'], ['cut', 'Video cutter'], ['rec', 'Recorder']];
+    ['ocr', 'OCR translator'], ['clk', 'Autoclicker']];
+  const TRAY_SOFT = [['rec', 'Recorder'], ['cut', 'Video cutter'], ['code', 'Coding'], ['photo', 'Photo edit'], ['snip', 'Screenshots'], ['pdf', 'PDF reader'], ['word', 'Word'], ['excel', 'Excel']];
   function trayOptions(sel) {
     const menus = window.HawkzyMenus || [];
     const o = (v, n) => `<option value="${v}" ${sel === v ? 'selected' : ''}>${esc(n)}</option>`;
     return o('', 'Just open the book (where I left it)')
       + `<optgroup label="Handy Tools">${TRAY_TOOLS.map(([k, n]) => o('tool:' + k, n)).join('')}</optgroup>`
+      + `<optgroup label="Software">${TRAY_SOFT.map(([k, n]) => o('tool:' + k, n)).join('')}</optgroup>`
       + `<optgroup label="Chapters">${menus.map((m) => o('page:' + m.name, m.name)).join('')}</optgroup>`
       + '<optgroup label="The book’s own"><option value="app:profiles" ' + (sel === 'app:profiles' ? 'selected' : '') + '>Profiles</option></optgroup>';
   }
@@ -408,7 +410,8 @@
       if (document.querySelector('.menu li.active') !== document.querySelectorAll('.menu li')[i] && trayTries++ < 12) setTimeout(() => page(i), 250);
       else trayTries = 0;
     };
-    if (t.startsWith('tool:')) { window.MenuFour && window.MenuFour.pick(t.slice(5)); page(menus.findIndex((m) => m.name === 'Handy Tools')); }
+    if (t.startsWith('tool:') && window.MenuSoftware && window.MenuSoftware.tabs.some((x) => x[0] === t.slice(5))) { window.MenuSoftware.pick(t.slice(5)); page(menus.findIndex((m) => m.name === 'Software')); }
+    else if (t.startsWith('tool:')) { window.MenuFour && window.MenuFour.pick(t.slice(5)); page(menus.findIndex((m) => m.name === 'Handy Tools')); }
     else if (t.startsWith('page:')) page(menus.findIndex((m) => m.name === t.slice(5)));
     else if (t === 'app:profiles') open('profiles');
   }

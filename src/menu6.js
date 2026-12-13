@@ -153,6 +153,15 @@
     return `<div class="planner gm"><div class="gm-right"></div><input type="file" class="gm-file" accept="image/*" hidden></div>`;
   }
 
+  const GT = () => window.TwbGameTabs;
+  const OWN = ['gstats', 'free', 'sales', 'gupd', 'gnotes'];         // tabs with a page of their own
+  const isGT = () => panel === 'gupd' || panel === 'gnotes';
+  function openGT(which) {
+    panel = which;
+    if (lib !== 'local') { lib = 'local'; save('hawkzy-gm-lib', lib); }
+    GT().open(which);
+    renderLeft(); renderRight();
+  }
   /* ---------- library: this PC or a paired PC (couch gaming) ---------- */
   let pcs = [];
   async function loadPcs() {
@@ -164,11 +173,13 @@
   function renderLibs() {
     const el = L && L.querySelector('.gm-libs'); if (!el) return;
     el.hidden = false;
-    el.innerHTML = `<button class="chip ${lib === 'local' && panel !== 'gstats' && panel !== 'free' && panel !== 'sales' ? 'on' : ''}" data-lib="local">This PC</button>` +
+    el.innerHTML = `<button class="chip ${lib === 'local' && !OWN.includes(panel) ? 'on' : ''}" data-lib="local">This PC</button>` +
       `<button class="chip gm-statstab ${panel === 'gstats' ? 'on' : ''}" title="Everything each game keeps about you: kills, missions, achievements, characters …">Game stats</button>` +
       `<button class="chip gm-freetab ${panel === 'free' ? 'on' : ''}" title="Games that are free to keep — or free to play for a while — right now">Free games${freeNew() ? ` <b class="gm-freen">${freeNew()}</b>` : ''}</button>` +
       `<button class="chip gm-salestab ${panel === 'sales' ? 'on' : ''}" title="When the next big sales start on Steam, Epic, GOG and the other PC stores">Major sales${salesNew() ? ` <b class="gm-freen">${salesNew()}</b>` : ''}</button>` +
-      (rapi() ? pcs.map((p) => `<button class="chip ${lib === p.id && panel !== 'gstats' && panel !== 'free' && panel !== 'sales' ? 'on' : ''}" data-lib="${esc(p.id)}" title="Play ${esc(p.name)}'s games on this screen">⇢ ${esc(p.name)}</button>`).join('') +
+      (GT() ? `<button class="chip gm-updtab ${panel === 'gupd' ? 'on' : ''}" title="Which of your games need an update — and update them">Updates${GT().needCount() ? ` <b class="gm-freen">${GT().needCount()}</b>` : ''}</button>` +
+      `<button class="chip gm-notestab ${panel === 'gnotes' ? 'on' : ''}" title="The newest patch notes of every game on this PC">Patch notes</button>` : '') +
+      (rapi() ? pcs.map((p) => `<button class="chip ${lib === p.id && !OWN.includes(panel) ? 'on' : ''}" data-lib="${esc(p.id)}" title="Play ${esc(p.name)}'s games on this screen">⇢ ${esc(p.name)}</button>`).join('') +
       `<button class="chip gm-libadd ${panel === 'pair' ? 'on' : ''}" title="Play the games of another PC with the book on this screen">+ Stream from a PC</button>` : '');
   }
   async function loadRemote(force) {
@@ -193,9 +204,10 @@
     renderLibs();
     L.querySelector('.planner').classList.toggle('gm-free-on', panel === 'free');
     L.querySelector('.planner').classList.toggle('gm-sales-on', panel === 'sales');
-    L.querySelector('.gm-sort').hidden = panel === 'free' || panel === 'sales';
-    L.querySelector('.gm-plats').hidden = remote() || ['gstats', 'free', 'sales', 'pair'].includes(panel);
+    L.querySelector('.gm-sort').hidden = panel === 'free' || panel === 'sales' || isGT();
+    L.querySelector('.gm-plats').hidden = remote() || ['gstats', 'free', 'sales', 'pair', 'gupd', 'gnotes'].includes(panel);
     L.querySelector('.gm-psort').hidden = true;
+    if (isGT()) return GT().left(panel, L, morph);
     if (panel === 'free') return renderFreeLeft();
     if (panel === 'sales') return renderSalesLeft();
     if (remote()) return renderLeftRemote();
@@ -213,7 +225,7 @@
     const grid = L.querySelector('.gm-grid');
     morph(grid, sorted().map((g) => `
       <button class="gm-box ${g.id === sel && (panel === 'detail' || panel === 'gstats') ? 'on' : ''} ${g.running ? 'live' : ''}" data-id="${g.id}" draggable="${sortBy === 'mine'}" title="${esc(g.name)}">
-        <div class="gm-cover">${coverHTML(g)}</div>
+        <div class="gm-cover">${coverHTML(g)}<span class="gm-quick" data-quick="${g.id}" title="Play ${esc(g.name)}">▶</span></div>
         ${g.running ? '<span class="gm-live">Playing</span>' : ''}
         <div class="gm-cap"><b>${esc(g.name)}</b><span>${hrs(g.hours)}</span></div>
       </button>`).join('') +
@@ -359,10 +371,21 @@
     if (!platSel[plat] || !list.some((g) => g.id === platSel[plat])) platSel[plat] = list[0].id;
     morph(grid, list.map((g) => `
       <button class="gm-box gm-pg ${g.id === platSel[plat] && panel === 'plat' ? 'on' : ''}" data-pg="${esc(g.id)}" title="${esc(g.name)}">
-        <div class="gm-cover">${coverHTML(g)}${g.fav ? '<i class="gm-pgfav" title="In Favorites">★</i>' : ''}</div>
+        <div class="gm-cover">${coverHTML(g)}${g.fav ? '<i class="gm-pgfav" title="In Favorites">★</i>' : ''}<span class="gm-quick" data-pquick="${esc(g.id)}" title="Play ${esc(g.name)}">▶</span></div>
         <div class="gm-cap"><b>${esc(g.name)}</b><span>${g.plat === 'steam' ? hrs(g.hours) : PLAT_NAME[g.plat]}</span></div>
       </button>`).join(''));
     wireImgs(grid);
+  }
+  // Play from the Updates tab (any launcher) and a short note that it is starting
+  function playOn(p, id) {
+    if (p === 'steam' || p === 'epic' || p === 'gog' || p === 'bnet' || p === 'legacy') { (api().platPlay ? api().platPlay(p, id) : Promise.resolve(true)); const g = platGames(p).find((x) => x.id === id); toastPlay(g ? g.name : 'the game'); }
+  }
+  function toastPlay(name) {
+    const box = document.getElementById('app'); if (!box) return;
+    let w = box.querySelector('.hz-toasts'); if (!w) { w = document.createElement('div'); w.className = 'hz-toasts'; box.appendChild(w); }
+    const el = document.createElement('div'); el.className = 'hz-toast';
+    el.innerHTML = `<span class="nt-ico" style="--c:#7ee0a8">▶</span><div><small>Gaming</small><b>Starting ${esc(name)}…</b></div>`;
+    w.appendChild(el); setTimeout(() => el.classList.add('out'), 3500); setTimeout(() => el.remove(), 4100);
   }
   async function platPlay(g) {
     const ok = await (api().platPlay ? api().platPlay(g.plat, g.id) : true);
@@ -421,6 +444,7 @@
     fixPanel();
     if (panel === 'plat' && !remote()) return renderPlatRight(box);
     if (panel === 'pair') return renderPair(box);
+    if (isGT()) return GT().right(panel, box);
     if (panel === 'free') return renderFreeRight(box);
     if (panel === 'sales') return renderSalesRight(box);
     if (panel === 'gstats' && !remote()) return renderGameStats(box);
@@ -864,13 +888,18 @@
   /* ---------- mount ---------- */
   function mount(l, r) {
     L = l; R = r; panel = 'detail';
+    setTimeout(() => { if (GT() && L && L.isConnected) GT().open('gupd'); }, 1500);   // the Updates tab shows how many need one
+    if (GT()) GT().bind((leftOnly) => { if (!L || !L.isConnected) return; if (isGT()) { renderLeft(); if (!leftOnly) renderRight(); } else renderLibs(); }, () => !!(L && L.isConnected));
+    L.querySelector('.gm-note').addEventListener('input', (e) => { if (isGT()) GT().input(e); });
     L.querySelector('.gm-note').addEventListener('click', (e) => {
+      if (isGT()) { GT().click(e, panel, playOn); return; }
       const st = e.target.closest('[data-slstore]');
       if (st) { slStore = st.dataset.slstore; save('hawkzy-gm-slstore', slStore); renderLeft(); renderRight(); return; }
       const b = e.target.closest('[data-fgshow]'); if (!b) return;
       fgShow = b.dataset.fgshow; save('hawkzy-gm-fgshow', fgShow); renderLeft(); renderRight();
     });
     R.querySelector('.gm-right').addEventListener('click', (e) => {
+      if (isGT()) { const to = GT().click(e, panel, playOn); if (to === 'gnotes') openGT('gnotes'); return; }
       if (panel === 'sales') {
         const x = slList().find((s) => s.id === slSel); if (!x) return;
         if (e.target.closest('.gm-slopen')) FG().openSale(x);
@@ -920,6 +949,8 @@
       if (b.classList.contains('gm-libadd')) { panel = 'pair'; renderLibs(); renderRight(); return; }
       if (b.classList.contains('gm-freetab')) return openFree();
       if (b.classList.contains('gm-salestab')) return openSales();
+      if (b.classList.contains('gm-updtab')) return openGT('gupd');
+      if (b.classList.contains('gm-notestab')) return openGT('gnotes');
       if (b.classList.contains('gm-statstab')) {
         panel = 'gstats';
         if (lib !== 'local') { lib = 'local'; save('hawkzy-gm-lib', lib); sel = load('hawkzy-gm-sel', null); refresh(true); return; }
@@ -930,7 +961,7 @@
     });
     L.querySelector('.gm-psort').onchange = (e) => { pSort[plat] = e.target.value; save('hawkzy-gm-psort', pSort); renderLeft(); };
     L.querySelector('.gm-note').addEventListener('click', async (e) => {
-      if (plat === 'fav' || panel === 'free' || panel === 'sales') return;
+      if (plat === 'fav' || panel === 'free' || panel === 'sales' || isGT()) return;
       if (e.target.closest('.gm-pfold')) { foldOpen = !foldOpen; renderLeft(); return; }
       const x = e.target.closest('[data-pfx]');
       if (x) { if (api().platFolderRemove) { await api().platFolderRemove(plat, x.dataset.pfx); } await loadPlats(true); return; }
@@ -964,6 +995,12 @@
       if (act === 'open') platOpenFav(g);
     });
     grid.addEventListener('click', (e) => {
+      // ▶ on a box: play at once
+      const q = e.target.closest('[data-quick]');
+      if (q) { e.stopPropagation(); const g = data.games.find((x) => x.id === q.dataset.quick); if (g) { api().launch(g.id); toastPlay(g.name); } return; }
+      const pq = e.target.closest('[data-pquick]');
+      if (pq) { e.stopPropagation(); const g = platGames(plat).find((x) => x.id === pq.dataset.pquick); if (g) { platSel[plat] = g.id; panel = 'plat'; platPlay(g); renderLeft(); } return; }
+      if (isGT()) { const to = GT().click(e, panel, playOn); if (to === 'gnotes') openGT('gnotes'); return; }
       const pg = e.target.closest('[data-pg]');
       if (pg) { platSel[plat] = pg.dataset.pg; panel = 'plat'; platMsg = ''; renderLeft(); renderRight(); return; }
       const sl = e.target.closest('[data-sl]');

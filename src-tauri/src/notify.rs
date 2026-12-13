@@ -268,6 +268,17 @@ fn reader_loop() {
    ON YOUR PC — installed apps and their updates
    ======================================================= */
 static REJECT_NAME: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?i)^(Security )?Update for|\(KB\d+\)").unwrap());
+/// a game installed by a game launcher (Steam, GOG, Battle.net, EA, Ubisoft, Riot, Legacy Games…): those
+/// belong in Gaming › Updates, not with the apps
+pub fn is_game_entry(name: &str, publisher: &str, uninstall: &str, loc: &str) -> bool {
+    let (u, l, p, n) = (uninstall.to_lowercase(), loc.to_lowercase().replace('/', "\\"), publisher.to_lowercase(), name.to_lowercase());
+    let launcher = ["steam", "gog galaxy", "battle.net", "ea app", "ubisoft connect", "epic games launcher", "riot client", "legacy games launcher"].iter().any(|x| n == *x || n.starts_with(&format!("{x} ")));
+    if launcher { return false; }
+    u.contains("steam://uninstall") || u.contains("uplay://uninstall") || u.contains("riotclientservices") || u.contains("\\__installer\\")
+        || (u.contains("battle.net") && u.contains("--uid=") && !u.contains("--uid=battle.net"))
+        || p == "gog.com" || p.contains("legacy games")
+        || ["\\steamapps\\common\\", "\\epic games\\", "\\gog games\\", "\\gog galaxy\\games\\", "\\riot games\\", "\\ubisoft game launcher\\games\\", "\\ea games\\"].iter().any(|x| l.contains(x))
+}
 fn registry_programs() -> Vec<Value> {
     use winreg::enums::*;
     use winreg::RegKey;
@@ -284,7 +295,7 @@ fn registry_programs() -> Vec<Value> {
             if dn.is_empty() || sk.get_value::<u32, _>("SystemComponent").ok() == Some(1) || !s("ParentKeyName").is_empty() { continue; }
             let rt = s("ReleaseType");
             if rt.contains("Update") || rt.contains("Hotfix") || REJECT_NAME.is_match(&dn) { continue; }
-            out.push(json!({ "n": dn, "v": s("DisplayVersion"), "p": s("Publisher"), "s": "w" }));
+            out.push(json!({ "n": dn, "v": s("DisplayVersion"), "p": s("Publisher"), "s": "w", "g": is_game_entry(&dn, &s("Publisher"), &s("UninstallString"), &s("InstallLocation")) }));
         }
     }
     out
@@ -334,7 +345,7 @@ pub fn diff_programs(prev: &Map<String, Value>, list: &[Value], now: f64) -> (Ma
         let key = if k.is_empty() { n.to_lowercase() } else { k };
         let ver = cut(&a["v"], 60).trim().to_string();
         if let Some(x) = next.get(&key) { if cmp_ver(&st(x, "v"), &ver) >= 0 { continue; } }
-        next.insert(key.clone(), json!({ "n": n, "v": ver, "p": cut(&a["p"], 100).trim(), "s": if st(a, "s") == "s" { "s" } else { "w" },
+        next.insert(key.clone(), json!({ "n": n, "v": ver, "p": cut(&a["p"], 100).trim(), "s": if st(a, "s") == "s" { "s" } else { "w" }, "g": a["g"].as_bool() == Some(true),
             "first": prev.get(&key).map(|p| p["first"].clone()).unwrap_or(json!(now)) }));
     }
     for (key, a) in &next {
@@ -368,7 +379,7 @@ async fn scan_programs() {
     let found: Vec<Value> = if quiet { vec![] } else { events.iter().map(|e| {
         let (kind, n, v) = (st(e, "kind"), st(e, "n"), st(e, "v"));
         json!({ "kind": "update", "id": format!("pc-{kind}:{}:{v}:{now}", st(e, "key")).chars().take(300).collect::<String>(), "sourceId": "pc", "source": n.chars().take(100).collect::<String>(),
-            "patch": true, "t": now, "type": format!("pc-{kind}"),
+            "patch": true, "t": now, "type": format!("pc-{kind}"), "game": e["g"].as_bool() == Some(true),
             "title": match kind.as_str() { "new" => format!("{n} was installed"), "upd" => format!("{n} was updated"), _ => format!("{n} was removed") },
             "installed": if kind == "gone" { String::new() } else { v.chars().take(60).collect() }, "from": if kind == "upd" { st(e, "from") } else { String::new() },
             "text": match kind.as_str() { "new" => if !st(e, "p").is_empty() { format!("From {}", st(e, "p")) } else if st(e, "s") == "s" { "From Microsoft Store".into() } else { String::new() }, "gone" => "No longer on this PC".into(), _ => String::new() } })
@@ -472,7 +483,9 @@ static UPGRADING: Lazy<Mutex<HashSet<String>>> = Lazy::new(|| Mutex::new(HashSet
 fn pc_state(s: &Value) -> Value {
     let count = s["programs"].as_object().map(|m| m.values().filter(|p| p["miss"].as_bool() != Some(true)).count()).unwrap_or(0);
     let up: Vec<String> = UPGRADING.lock().map(|u| u.iter().cloned().collect()).unwrap_or_default();
-    json!({ "count": count, "lastScan": s["pc"]["lastScan"], "available": s["pc"]["available"], "winget": s["pc"]["winget"], "wingetMsg": s["pc"]["wingetMsg"],
+    // only apps (not a launcher's games) that are still on this PC
+    let avail: Vec<Value> = arr(&s["pc"]["available"]).into_iter().filter(|a| !program_of(s, &st(a, "name")).is_some_and(|p| p["g"].as_bool() == Some(true) || p["miss"].as_bool() == Some(true))).collect();
+    json!({ "count": count, "lastScan": s["pc"]["lastScan"], "available": avail, "winget": s["pc"]["winget"], "wingetMsg": s["pc"]["wingetMsg"],
         "wingetAt": s["pc"]["wingetAt"], "upgrading": up, "ready": s["programsReady"].as_bool() == Some(true), "windows": true })
 }
 fn emit_pc() {
@@ -487,6 +500,25 @@ fn add_updates(s: &mut Value, mut found: Vec<Value>) {
     all.truncate(300);
     s["updates"] = json!(all);
     for f in found.into_iter().filter(|f| f["old"].as_bool() != Some(true)) { util::emit("notify:new", f); }
+}
+/// the program an update is about (by its name), if the book has seen it in Windows' list
+fn program_of<'a>(s: &'a Value, name: &str) -> Option<&'a Value> {
+    let k = pkey(name.trim_end_matches('…'));
+    if k.is_empty() { return None; }
+    let p = s["programs"].as_object()?;
+    p.get(&k).or_else(|| p.iter().find(|(key, _)| key.starts_with(&k) || k.starts_with(key.as_str())).map(|(_, v)| v))
+}
+/// each update with "game" (a launcher's game) and "gone" (no longer on this PC)
+fn tag_updates(s: &Value) -> Value {
+    json!(arr(&s["updates"]).into_iter().map(|mut u| {
+        let ty = st(&u, "type");
+        if ty.starts_with("pc-") {
+            let p = program_of(s, &st(&u, "source"));
+            if u["game"].as_bool() != Some(true) { u["game"] = json!(p.is_some_and(|p| p["g"].as_bool() == Some(true))); }
+            u["gone"] = json!(ty == "pc-gone" || p.is_some_and(|p| p["miss"].as_bool() == Some(true)) || (p.is_none() && ty != "pc-avail" && s["programsReady"].as_bool() == Some(true)));
+        } else if ty == "steam" || ty == "installed" { u["game"] = json!(true); }
+        u
+    }).collect::<Vec<_>>())
 }
 fn is_installed(s: &Value, m: &str) -> bool {
     let m = m.to_lowercase();
@@ -679,11 +711,59 @@ pub fn start() {
 }
 
 /* ---------- commands ---------- */
+/// one value from a winget manifest (YAML): plain, quoted, or a block (| or >) on the lines below
+fn yaml_field(y: &str, key: &str) -> String {
+    let lines: Vec<&str> = y.lines().collect();
+    let Some(i) = lines.iter().position(|l| l.starts_with(&format!("{key}:"))) else { return String::new() };
+    let v = lines[i][key.len() + 1..].trim();
+    if v.starts_with('|') || v.starts_with('>') {
+        let mut out = vec![];
+        for l in &lines[i + 1..] {
+            if !l.is_empty() && !l.starts_with(' ') { break; }
+            out.push(l.trim_start_matches("  ").trim_end());
+        }
+        let t = out.join("\n");
+        return if v.starts_with('>') { t.replace("\n\n", "\u{0}").replace('\n', " ").replace('\u{0}', "\n") } else { t }.trim().to_string();
+    }
+    let v = v.trim_matches(|c| c == '"' || c == '\'');
+    v.replace("\\n", "\n").to_string()
+}
+/// Patch notes for an app's new version: from its winget record (the public winget-pkgs list on GitHub);
+/// the maker's notes, their link and their website. Cached while the book runs.
+#[tauri::command]
+pub async fn notify_notes(id: String, version: String) -> Result<Value, String> {
+    static ID: Lazy<Regex> = Lazy::new(|| Regex::new(r"^[A-Za-z0-9][\w+-]*(\.[\w+-]+)+$").unwrap());
+    static VER: Lazy<Regex> = Lazy::new(|| Regex::new(r"^[\w.+-]{1,64}$").unwrap());
+    static CACHE: Lazy<Mutex<std::collections::HashMap<String, Value>>> = Lazy::new(|| Mutex::new(std::collections::HashMap::new()));
+    if !ID.is_match(&id) || id.len() > 128 || !VER.is_match(&version) || version.contains("..") { return Err("Unknown app".into()); }
+    let key = format!("{id}@{version}");
+    if let Some(v) = CACHE.lock().ok().and_then(|c| c.get(&key).cloned()) { return Ok(v); }
+    let first = id.chars().next().unwrap_or('x').to_ascii_lowercase();
+    let base = format!("https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/{first}/{}/{version}", id.replace('.', "/"));
+    let main = get_text(&format!("{base}/{id}.yaml"), 200_000).await.unwrap_or_default();
+    let mut loc = yaml_field(&main, "DefaultLocale");
+    if loc.is_empty() || loc.len() > 12 || !loc.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') { loc = "en-US".into(); }
+    let y = get_text(&format!("{base}/{id}.locale.{loc}.yaml"), 400_000).await.map_err(|_| "No notes found for this version".to_string())?;
+    let notes: String = yaml_field(&y, "ReleaseNotes").chars().take(20_000).collect();
+    let out = json!({ "notes": notes, "url": safe_url(&yaml_field(&y, "ReleaseNotesUrl")), "site": safe_url(&yaml_field(&y, "PublisherUrl")),
+        "name": cut(&json!(yaml_field(&y, "PackageName")), 120), "publisher": cut(&json!(yaml_field(&y, "Publisher")), 120) });
+    if let Ok(mut c) = CACHE.lock() { if c.len() > 300 { c.clear(); } c.insert(key, out.clone()); }
+    Ok(out)
+}
+/// the whole notes of a GitHub release (the feed keeps only the start)
+#[tauri::command]
+pub async fn notify_gh_notes(repo: String, tag: String) -> Result<Value, String> {
+    static RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"^[\w.-]{1,60}/[\w.-]{1,100}$").unwrap());
+    static TAG: Lazy<Regex> = Lazy::new(|| Regex::new(r"^[\w.+-]{1,80}$").unwrap());
+    if !RE.is_match(&repo) || !TAG.is_match(&tag) { return Err("Unknown release".into()); }
+    let j = util::get_json(&format!("https://api.github.com/repos/{repo}/releases/tags/{tag}"), 4 << 20).await?;
+    Ok(json!({ "notes": cut(&j["body"], 30_000), "url": safe_url(&st(&j, "html_url")) }))
+}
 #[tauri::command]
 pub fn notify_list() -> Result<Value, String> {
     let s = STORE.lock().map_err(|_| "Busy")?;
     let status = STATUS.lock().map(|x| x.clone()).unwrap_or(Value::Null);
-    Ok(json!({ "msgs": s["msgs"], "updates": s["updates"], "sources": all_sources(&s), "status": status, "lastCheck": s["lastCheck"], "apps": apps_list(&s), "pc": pc_state(&s) }))
+    Ok(json!({ "msgs": s["msgs"], "updates": tag_updates(&s), "sources": all_sources(&s), "status": status, "lastCheck": s["lastCheck"], "apps": apps_list(&s), "pc": pc_state(&s) }))
 }
 #[tauri::command]
 pub async fn notify_scan_pc() -> Result<Value, String> {
@@ -696,7 +776,7 @@ pub async fn notify_check() -> Result<Value, String> {
     let _g = util::single("notify-check")?;
     check_updates().await;
     let s = STORE.lock().map_err(|_| "Busy")?;
-    Ok(json!({ "updates": s["updates"], "sources": all_sources(&s), "lastCheck": s["lastCheck"] }))
+    Ok(json!({ "updates": tag_updates(&s), "sources": all_sources(&s), "lastCheck": s["lastCheck"] }))
 }
 #[tauri::command]
 pub async fn notify_upgrade(id: Value) -> Value {
@@ -853,4 +933,17 @@ mod tests {
 /// apps winget says have a newer version (for Hardware → Drivers: the makers' software)
 pub fn winget_available() -> Value {
     STORE.lock().map(|s| json!({ "list": s["pc"]["available"].clone(), "at": s["pc"]["wingetAt"].clone() })).unwrap_or(Value::Null)
+}
+
+#[cfg(test)]
+mod notes_tests {
+    use super::*;
+    #[test]
+    #[ignore]
+    fn winget_notes() {
+        for (id, v) in [("OBSProject.OBSStudio", "31.0.2"), ("7zip.7zip", "24.09"), ("Discord.Discord", "1.0.9175")] {
+            let r = tauri::async_runtime::block_on(notify_notes(id.into(), v.into()));
+            match r { Ok(x) => println!("{id} {v}: notes {} chars, url {}, first: {}", x["notes"].as_str().unwrap_or("").len(), x["url"], x["notes"].as_str().unwrap_or("").lines().next().unwrap_or("")), Err(e) => println!("{id} {v}: {e}") }
+        }
+    }
 }

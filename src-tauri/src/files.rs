@@ -237,6 +237,11 @@ const FOF_ALLOWUNDO: u16 = 0x40;
 const FOF_RENAMEONCOLLISION: u16 = 0x8;
 const FOF_WANTNUKEWARNING: u16 = 0x4000;
 
+/// to the Recycle Bin (for other parts of the book)
+pub fn recycle(paths: &[std::path::PathBuf]) -> Result<bool, String> {
+    let p: Vec<String> = paths.iter().map(|x| x.display().to_string()).collect();
+    file_op(FO_DELETE, &p, None, FOF_NOCONFIRMATION | FOF_ALLOWUNDO)
+}
 #[tauri::command]
 pub async fn fx_delete(paths: Vec<String>, permanent: bool) -> Result<bool, String> {
     paths_ok(&paths)?;

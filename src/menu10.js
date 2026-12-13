@@ -15,6 +15,19 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.6.17', date: '2026-12-13', title: 'Software of its own, Handy Links, game updates and patch notes', items: [
+      'Software: a new chapter of the book’s own programs — Recorder and Video cutter (moved here from Handy Tools), Coding, Photo edit, Screenshots, PDF reader, Word and Excel; ⤢ Full page spreads a tool over both pages',
+      'Software › Coding: a code editor with tabs, line numbers, colours for 25 languages, find & replace (case, whole word, regular expressions), go to line, comment lines, indent and word wrap; keeps each file’s encoding and line endings',
+      'Software › Photo edit: looks (Golden, Royal, Noir, Vintage…), light, colour and effects (vignette, blur, sharpen, grain), crop with fixed shapes, rotate, flip, resize, brush, lines, arrows, boxes, circles, text and a colour picker; undo / redo; saves PNG, JPG or WebP',
+      'Software › Screenshots: an area, one screen or all screens, with a wait if you want; saved as PNG and copied to the clipboard, with a history (copy, edit, save as, delete); Set keybind opens Keybinds ready to set one that works anywhere',
+      'Software › PDF reader: read PDFs (pages, zoom, search, contents) and fill in PDF forms — Save keeps what you typed in the PDF; print or print to PDF',
+      'Software › Word and Excel: write documents and spreadsheets in the book — fonts, headings, lists, tables, pictures; formulas (SUM, IF, VLOOKUP, SUMIF… 50+), number formats and sheets — opened and saved as .docx and .xlsx (and .html, .txt, .csv)',
+      'Handy Links: the old Software links are now their own chapter, with + New link — a small window for name, platform, link and notes',
+      'Gaming: new Updates tab — every installed game with an update waiting, Update on each and Update all at the bottom (Steam checks and downloads through its own app); and a Patch notes tab with each game’s patch notes',
+      'Gaming: ▶ on every game box starts it straight from the book',
+      'Notifications: Updates only lists apps installed on this PC (no removed apps, no games), with Update all; a new Patch notes tab shows the notes of each app update; Mark as read on every message, update and note',
+      'Handy Tools › Currency: right-click a currency to pin it to the top or unpin it'
+    ] },
     { v: '0.6.16', date: '2026-12-13', title: 'Game folders, free game details and colourful calendar marks', items: [
       'Gaming › This PC: Game folders on each launcher tab — add the folders where a launcher keeps games the book didn’t find (another drive, a moved library); Steam, Epic, GOG and Battle.net games are recognised by their own files',
       'Gaming › This PC: a sort menu for each launcher (A–Z, Z–A, most played, recently played, favorites first) and right-click a game for Play / Add to Favorites',
@@ -535,9 +548,9 @@
   ];
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV'];
+  const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI'];
   const api = () => (window.hawkzy && window.hawkzy.about) || {
-    info: async () => ({ version: '0.6.16', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
+    info: async () => ({ version: '0.6.17', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
     installUpdate: async () => ({ error: 'dev' }),
     security: async () => null,
     checkUpdate: async () => ({ state: 'preview' }), open: async () => {}

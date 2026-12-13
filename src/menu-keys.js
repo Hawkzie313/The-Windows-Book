@@ -12,10 +12,11 @@
 
   /* ---------- what a keybind can do ---------- */
   const TOOLS = [['calc', 'Calculator'], ['units', 'Unit converter'], ['cur', 'Currency'], ['data', 'Data sizes'], ['dl', 'Download time'],
-    ['ocr', 'OCR translator'], ['clk', 'Autoclicker'], ['cut', 'Video cutter'], ['rec', 'Recorder']];
+    ['ocr', 'OCR translator'], ['clk', 'Autoclicker']];
+  const SOFT = [['rec', 'Recorder'], ['cut', 'Video cutter'], ['code', 'Coding'], ['photo', 'Photo edit'], ['snip', 'Screenshots'], ['pdf', 'PDF reader'], ['word', 'Word'], ['excel', 'Excel']];
   const DO = [['book:toggle', 'Show / hide the book'], ['book:show', 'Show the book'], ['app:profiles', 'Open Profiles'],
     ['ocr:start', 'OCR translator: start'], ['ocr:stop', 'OCR translator: stop'], ['ocr:area', 'OCR translator: pick an area'],
-    ['rec:toggle', 'Recorder: start / stop'], ['clk:toggle', 'Autoclicker: start / stop']];
+    ['rec:toggle', 'Recorder: start / stop'], ['clk:toggle', 'Autoclicker: start / stop'], ['snip:area', 'Screenshots: take a screenshot']];
   const chapters = () => (window.HawkzyMenus || []).map((m) => m.name);
   const fileName = (p) => String(p).replace(/^shell:AppsFolder\\/, '').split('\\').pop().replace(/\.(lnk|exe|url)$/i, '');
   function actionName(a) {
@@ -23,7 +24,7 @@
     if (a.startsWith('open:')) { const p = a.slice(5); const x = (S.apps || []).find((y) => y.path === p); return 'Open ' + (x ? x.name : fileName(p)); }
     if (a.startsWith('game:')) { const g = (S.bookGames || []).find((y) => y.id === a.slice(5)); return 'Start ' + (g ? g.name : 'a game'); }
     if (a.startsWith('page:')) return 'Open chapter ' + a.slice(5);
-    const t = TOOLS.find(([k]) => 'tool:' + k === a); if (t) return 'Open ' + t[1];
+    const t = TOOLS.concat(SOFT).find(([k]) => 'tool:' + k === a); if (t) return 'Open ' + t[1];
     return a;
   }
   function actionOptions(sel) {
@@ -33,6 +34,7 @@
       + `<optgroup label="Do it at once (even in a game)">${DO.slice(3).map(([k, n]) => o(k, n)).join('')}</optgroup>`
       + `<optgroup label="Open a chapter">${chapters().map((c) => o('page:' + c, c)).join('')}</optgroup>`
       + `<optgroup label="Open a Handy Tool">${TOOLS.map(([k, n]) => o('tool:' + k, n)).join('')}</optgroup>`
+      + `<optgroup label="Open a Software tool">${SOFT.map(([k, n]) => o('tool:' + k, n)).join('')}</optgroup>`
       + appOptions(sel, o);
   }
   // open an app, a game in the book, or any file you choose
@@ -291,7 +293,22 @@
     src: localStorage.getItem('twb-kb-src') || 'pc', games: [], gres: {}, gload: {}, gerr: {}, gview: 'board', gset: {}, gmod: '', gpick: '', gfind: '', gdev: 'all', gdelArm: '', adding: false };
   let L = null, R = null;
 
-  async function loadState() { try { S.st = await api().state(); } catch (e) { S.st = { binds: [], own: [] }; } paintLeft(); }
+  async function loadState() {
+    try { S.st = await api().state(); } catch (e) { S.st = { binds: [], own: [] }; }
+    // sent here by another page ("Set keybind" in Screenshots): edit its keybind, or start a new one for that action
+    const want = sessionStorage.getItem('twb-kb-want'); sessionStorage.removeItem('twb-kb-want');
+    if (want) {
+      const b = (S.st.binds || []).find((x) => x.action === want);
+      if (b) startDraft('', b.id); else { startDraft(); if (S.draft) S.draft.action = want; }
+    }
+    paintLeft();
+  }
+  window.TwbKeysFor = (action) => {
+    sessionStorage.setItem('twb-kb-want', action);
+    const i = (window.HawkzyMenus || []).findIndex((m) => m.name === 'Keybinds');
+    if (i >= 0 && window.HawkzyGo) window.HawkzyGo(i);
+  };
+  window.TwbKeysOf = async (action) => { try { const st = await api().state(); return (st.binds || []).filter((b) => b.action === action && b.on !== false).map((b) => b.keys); } catch { return []; } };
   async function scan() {
     if (S.scanning) return;
     S.scanning = true; S.err = ''; paintRight();

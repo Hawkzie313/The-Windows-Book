@@ -32,9 +32,18 @@
     (window.HawkzySettingsList || []).forEach((it) => add(it.name, 'Settings', it.desc + ' ' + (EXTRA[it.id] || ''), set, `.set-item[data-id="${it.id}"]`));
     const ht = chapter('Handy Tools');
     [['units', 'Units', 'convert length weight temperature'], ['data', 'Data', 'bytes megabytes gigabytes'], ['cur', 'Currency', 'money exchange rates nok usd eur'],
-      ['calc', 'Calculator', 'math'], ['dl', 'Download time', 'speed mbps'], ['rec', 'Recorder', 'record screen video capture'],
-      ['cut', 'Video cutter', 'trim clip video'], ['ocr', 'OCR translator', 'read text from screen translate'], ['clk', 'Autoclicker', 'auto click mouse']]
+      ['calc', 'Calculator', 'math'], ['dl', 'Download time', 'speed mbps'],
+      ['ocr', 'OCR translator', 'read text from screen translate'], ['clk', 'Autoclicker', 'auto click mouse']]
       .forEach(([k, t, w]) => add(t, 'Handy Tools', w, ht, `.tool-tab[data-t="${k}"]`));
+    const sw = chapter('Software');
+    [['rec', 'Recorder', 'record screen video capture'], ['cut', 'Video cutter', 'trim clip video'],
+      ['code', 'Coding', 'code editor notepad++ text editor programming syntax highlight find replace html css javascript python rust json'],
+      ['photo', 'Photo edit', 'picture image editor photoshop paint filters adjust brightness contrast saturation crop rotate resize'],
+      ['snip', 'Screenshots', 'snipping tool screenshot print screen capture area clipboard history keybind'],
+      ['pdf', 'PDF reader', 'pdf read fill form print document'], ['word', 'Word', 'word processor document docx write letter print'],
+      ['excel', 'Excel', 'spreadsheet sheet xlsx csv formulas sum table cells']]
+      .forEach(([k, t, w]) => add(t, 'Software', w, sw, `.soft-tabs .tool-tab[data-t="${k}"]`));
+    add('New link', 'Handy Links', 'add link website bookmark url notes platform', chapter('Handy Links'), '.hl-new');
     const gt = chapter('Gaming Tools');
     [['profit', 'Profit split', 'share money players'], ['dice', 'Dice', 'roll random'], ['armoury', 'Armoury', 'weapons armor loadout'],
       ['timer', 'Timer', 'countdown stopwatch'], ['names', 'Names', 'name generator'], ['dps', 'DPS', 'damage per second']]
@@ -129,10 +138,11 @@
     ['Main', 'Your home page: clocks, a calendar, events and things to do.', ['Click a day in the calendar to see its events; add one at the bottom of Events.', 'Use Search the book to jump straight to any setting, tool or tweak.', 'Drag the line between two boxes to make one bigger.']],
     ['Settings', 'The Windows settings people actually use, in one place — and they really change your PC.', ['Pick a section on the left; the right page shows its switches.', 'Anything marked admin asks Windows for permission first.', 'Windows Security has one switch that turns all protection on or off.']],
     ['PC Monitor', 'Live temperatures, usage, memory and drives.', ['Watch temperatures while gaming to spot overheating.', 'Drive health warns you before a disk fails.']],
-    ['Handy Tools', 'Everyday helpers: units, currency, calculator, recorder, video cutter, OCR and more.', ['Tabs at the top switch tools.', 'The recorder and video cutter work together: record, then trim.']],
+    ['Handy Tools', 'Everyday helpers: units, currency, calculator, data, downloads, OCR and clocks.', ['Tabs at the top switch tools.', 'Right-click a currency to pin it to the top.']],
     ['Gaming Tools', 'Profit split, dice, armoury, timers, names and DPS for your gaming sessions.', ['Profit split shares a reward fairly after costs.', 'Timers keep running when you switch chapters.']],
     ['Gaming', 'Your games, hours played and each game’s own stats.', ['Add a game with the + box; the book counts its hours while it runs.', 'The Game stats tab shows kills, missions, achievements and more that the game keeps — checked again each time you close the game.', 'Hours found in a game’s own files count as playtime from before the book.']],
-    ['Software', 'Links to official software sites.', ['Every link goes to the maker’s own page.']],
+    ['Software', 'The book’s own programs: recorder, video cutter, coding, photo edit, screenshots, PDF reader, Word and Excel.', ['The recorder and video cutter work together: record, then trim.', 'Screenshots: pick a keybind for it on the Keybinds page (Set keybind takes you there).', '⤢ Full page spreads Coding, Photo edit, PDF, Word and Excel over both pages.']],
+    ['Handy Links', 'Links to the official sites of software — and your own links.', ['+ New link adds your own: name, platform, link and notes.', 'Every built-in link goes to the maker’s own page.']],
     ['Hardware', 'Your PC in 3D, upgrades and dream builds.', ['My PC: choose your case, cooler, power supply and fans in the list — the 3D view uses their real sizes. Point at a part for its specs.', 'Add a part (sound card, an extra drive…) and press Lock PC when the list is right.', 'My rig: your desk — screens, keyboard, mouse, desk, chair, headset, speakers, webcam.', 'Recommended upgrade: pick what the PC is for and a budget — the best gain per dollar comes first.', 'Dream build: every part from an online database that updates itself once a month; the book checks that the parts fit together.']],
     ['Advanced', 'Debloat, optimise and clean Windows.', ['Make a restore point first — the button is at the top.', 'Each tweak says how safe it is and what it changes; most can be turned back off.', 'Startup apps shows what slows down your PC’s start.']],
     ['My files', 'Your folders and drives, the book’s own way.', ['Ctrl+T opens a tab; middle-click a folder to open it in a new one.', 'Click the address bar to type a path; type in Search to look inside the folder you are in.', 'Right-click for everything else: open with, ZIP, pin to Quick access, properties, a terminal here; double-click an ISO to mount it.', 'Delete goes to the Recycle Bin; Shift+Delete deletes for good (it asks first).']],

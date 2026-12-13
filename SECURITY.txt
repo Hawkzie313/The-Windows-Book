@@ -1,4 +1,4 @@
-THE WINDOWS BOOK - SECURITY & FAIR PLAY            (version 0.6.16)  
+THE WINDOWS BOOK - SECURITY & FAIR PLAY            (version 0.6.17)  
 ==========================================
 
 HOW IT IS PROTECTED
@@ -10,7 +10,8 @@ HOW IT IS PROTECTED
   developer tools, no reload shortcuts, and only one copy can run.
 - Every page runs in a sandbox: no Node.js, no file access, no programs.
 - Strict Content Security Policy: no outside scripts, no eval, no inline code,
-  no frames, no web requests from the page. Images only from a short allow-list
+  no frames, no web requests from the page (it may only load the book's own files,
+  e.g. for the PDF reader's background worker). Images only from a short allow-list
   (Google favicons, Steam covers, local files).
 - The page can't navigate away, open windows or embed other sites. Links open
   only https pages, in your normal browser.
@@ -149,6 +150,36 @@ GAMING - FREE GAMES & MAJOR SALES
 - Major sales: the dates are built into the book. Every 6 hours it reads sales.json from the book's own
   GitHub repository (raw.githubusercontent.com, https only, max 200 KB) for newer dates; "Open the store"
   only opens the stores' own sites (Steam, Epic, GOG, Humble, Ubisoft, EA, Xbox, Battle.net, Fanatical, GMG).
+
+GAMING - UPDATES & PATCH NOTES
+- Which installed games need an update is read from the launchers' own files on this PC (Steam's
+  appmanifest files, GOG's game info). For GOG games the book asks GOG's public builds list
+  (content-system.gog.com, https, no account) for the newest build; only the game's GOG id is sent.
+- Update only hands the game to its own launcher: steam://validate/<id> (Steam checks the game's files and
+  downloads what is new or missing), goggalaxy://openGameView/<id>, or opens the Epic / Battle.net app.
+  The book never downloads or changes game files itself.
+- Patch notes come from Steam's public news (api.steampowered.com, https, no key), GOG's public changelog
+  and Battle.net's own patch notes pages. Only the game's id is sent. All of it is shown as plain text.
+
+NOTIFICATIONS - APP PATCH NOTES
+- Patch notes for an app update are read from Microsoft's public winget catalogue on GitHub
+  (raw.githubusercontent.com/microsoft/winget-pkgs, https only): only the app's winget id and version are
+  sent, both checked against a strict pattern first. GitHub release notes come from api.github.com.
+  Shown as plain text; links open only https pages in your normal browser.
+
+SOFTWARE CHAPTER (CODING, PHOTO EDIT, SCREENSHOTS, PDF, WORD, EXCEL)
+- Everything works on this PC: nothing you write, edit, read or capture is sent anywhere.
+- Files are only opened through Windows' Open dialog (or dropped on the page), and only written where you
+  choose in the Save dialog - or back to a file you opened yourself (kept in a recent list). The page can't
+  name another path to read or write.
+- Word and Excel files (.docx, .xlsx) are read and written by the book itself; scripts, macros, outside
+  pictures and active content in them are dropped, never run. Text from files is shown as text.
+- PDF files are drawn by pdf.js (Mozilla, Apache 2.0) built into the book, in a background worker of the
+  book's own page; PDF scripts are never run (scripting is off) and links in a PDF open in your normal browser.
+- Screenshots: the book hides itself, then copies the part of the screen you pick (the dimmed picker windows
+  are its own and content-protected). Pictures are saved as PNG in the folder you choose (Pictures\Screenshots\
+  The Windows Book by default) and copied to the clipboard if you want. Delete moves a screenshot to the
+  Recycle Bin. The screenshot keybind only takes a picture - it does nothing else.
 
 BACKUP & WINDOWS SETTINGS
 - The backup file holds the ids and values of the switches and settings you chose - no passwords, no files.

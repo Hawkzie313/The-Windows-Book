@@ -36,6 +36,8 @@ mod rates;
 mod recorder;
 mod remote;
 mod shell;
+mod snip;
+mod softfiles;
 mod tools;
 mod tweaks;
 mod update;
@@ -96,11 +98,19 @@ fn trusted(invoke: &Invoke<Wry>) -> bool {
 fn local_image(label: &str, path: &str) -> tauri::http::Response<Vec<u8>> {
     let not_found = || tauri::http::Response::builder().status(404).body(Vec::new()).unwrap();
     if label != "main" { return not_found(); }
-    let Some(appid) = path.strip_prefix("/steam/") else { return not_found() };
-    let Some(file) = games::steam_cover_file(appid) else { return not_found() };
+    // screenshots (Software › Screenshots): the picture and its small copy
+    let snip = path.strip_prefix("/snip/").map(|n| (false, n)).or_else(|| path.strip_prefix("/snipt/").map(|n| (true, n)));
+    let (file, mime) = if let Some((thumb, n)) = snip {
+        let Some(f) = snip::image_file(thumb, n) else { return not_found() };
+        (f, "image/png")
+    } else {
+        let Some(appid) = path.strip_prefix("/steam/") else { return not_found() };
+        let Some(file) = games::steam_cover_file(appid) else { return not_found() };
+        (file, "image/jpeg")
+    };
     match std::fs::read(&file) {
-        Ok(b) if b.len() < 8 * 1024 * 1024 => tauri::http::Response::builder()
-            .header("Content-Type", "image/jpeg")
+        Ok(b) if b.len() < 64 * 1024 * 1024 => tauri::http::Response::builder()
+            .header("Content-Type", mime)
             .header("Cache-Control", "max-age=86400")
             .header("X-Content-Type-Options", "nosniff")
             .body(b).unwrap(),
@@ -152,7 +162,7 @@ pub fn run() {
         winset::ws_read,
         winset::ws_set,
         winset::ws_batch,
-        freegames::fg_list, freegames::fg_open, freegames::sales_list, freegames::sales_open, freegames::fg_apps, freegames::fg_claim, freegames::fg_info, freegames::fg_steam_page, freegames::fg_key_site, games::games_platforms, games::games_plat_play, games::games_plat_fav, games::games_plat_folders, games::games_plat_folder_add, games::games_plat_folder_remove,
+        freegames::fg_list, freegames::fg_open, freegames::sales_list, freegames::sales_open, freegames::fg_apps, freegames::fg_claim, freegames::fg_info, freegames::fg_steam_page, freegames::fg_key_site, games::games_platforms, games::games_plat_play, games::games_plat_fav, games::games_plat_folders, games::games_updates, games::games_update_game, snip::snip_state, snip::snip_take, snip::snip_set, snip::snip_pick_folder, snip::snip_open_folder, snip::snip_copy, snip::snip_delete, snip::snip_save_as, snip::snip_reveal, snip::snip_data, softfiles::sw_open, softfiles::sw_reopen, softfiles::sw_recent, softfiles::sw_forget, softfiles::sw_save, softfiles::sw_reveal, games::games_notes_list, games::games_notes, games::games_plat_folder_add, games::games_plat_folder_remove,
         drivers::drv_devices, drivers::drv_wu, drivers::drv_wu_install, drivers::drv_nvidia, drivers::drv_apps, drivers::drv_open, drivers::drv_locate, drivers::drv_run,
         files::fx_places,
         files::fx_quick,
@@ -275,7 +285,7 @@ pub fn run() {
         recorder::rec_list,
         recorder::rec_show,
         recorder::rec_cut,
-        notify::notify_list,
+        notify::notify_list, notify::notify_notes, notify::notify_gh_notes,
         notify::notify_scan_pc,
         notify::notify_check,
         notify::notify_upgrade,

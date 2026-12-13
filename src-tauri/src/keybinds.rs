@@ -286,9 +286,9 @@ struct Bind { id: String, keys: String, action: String, on: bool }
 struct KB { binds: Vec<Bind>, errs: HashMap<String, String> }
 static KB_STATE: Lazy<Mutex<KB>> = Lazy::new(|| Mutex::new(KB { binds: load(), errs: HashMap::new() }));
 
-const TOOLS: &[&str] = &["calc", "units", "cur", "data", "dl", "ocr", "clk", "cut", "rec"];
+const TOOLS: &[&str] = &["calc", "units", "cur", "data", "dl", "ocr", "clk", "cut", "rec", "code", "photo", "snip", "pdf", "word", "excel"];
 fn action_ok(a: &str) -> bool {
-    matches!(a, "book:toggle" | "book:show" | "app:profiles" | "ocr:start" | "ocr:stop" | "ocr:area" | "rec:toggle" | "clk:toggle")
+    matches!(a, "book:toggle" | "book:show" | "app:profiles" | "ocr:start" | "ocr:stop" | "ocr:area" | "rec:toggle" | "clk:toggle" | "snip:area")
         || a.strip_prefix("tool:").is_some_and(|t| TOOLS.contains(&t))
         || a.strip_prefix("page:").is_some_and(|p| !p.is_empty() && p.len() <= 30 && p.chars().all(|c| c.is_ascii_alphabetic() || c == ' '))
         || a.strip_prefix("game:").is_some_and(|g| !g.is_empty() && g.len() <= 40 && g.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))
@@ -358,6 +358,7 @@ fn run(app: &AppHandle, action: &str) {
         "ocr:area" => tools::hk_ocr_area(app),
         "clk:toggle" => tools::hk_clk(),
         "rec:toggle" => crate::recorder::hk_toggle(app),
+        "snip:area" => crate::snip::hk_take(app),
         a if a.starts_with("game:") => { crate::games::games_launch(app.clone(), a[5..].to_string()); }
         a if a.starts_with("open:") => {
             let p = &a[5..];

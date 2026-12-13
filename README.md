@@ -31,18 +31,19 @@ Everything you type stays on your own PC. There are no accounts, no ads and no t
 | I | **Main** | Big clock and weather, calendar, events and to-do lists, plus a world clock for 80+ cities, a UTC/GMT time converter and reminders with an alarm |
 | II | **Settings** | The Windows settings you actually use, changed right from the book |
 | III | **PC Monitor** | CPU, GPU, RAM, drive and motherboard temperatures, usage, clocks, fans and power, with drive health and every sensor folded neatly by part |
-| IV | **Handy Tools** | Unit and currency converters, screen recorder, video cutter, OCR screen translator, autoclicker, file and registry cleaner |
+| IV | **Handy Tools** | Unit, currency, data and download-time converters, calculator, OCR screen translator and autoclicker |
 | V | **Gaming Tools** | Profit split, dice, armoury, timers, name generator and DPS calculator |
-| VI | **Gaming** | Your games and the exact hours you play, counted in the background, with stats, streaks and patch notes, plus your Steam, Epic, Battle.net, GOG Galaxy and Legacy Games libraries, free games on the big PC stores to grab (in the store's own app) and when the next big sales start |
-| VII | **Software** | Quick links to the official sites of useful software |
-| VIII | **Hardware** | Your PC in realistic 3D (your real case, parts, cooler, power supply and fans), the drivers every part needs with update alerts, your whole rig (monitors, keyboard, mouse, desk, chair, headset, speakers, webcam), the best upgrade for your use and budget (gaming, office, coding, design, multitasking, server or AI, from $5 to $9000), and a dream-build planner that checks every part fits (plus monitors, keyboard, mouse, headset, chair…), AI advice in your own currency, from an online parts database that updates itself |
-| IX | **Advanced** | Debloat, optimise and clean Windows, with a restore-point button first and every switch reversible |
-| X | **My files** | The book's own file explorer: tabs, your folders and drives, search, previews, copy/move/delete with the Recycle Bin, properties, and mounting ISO files |
-| XI | **Remote** | Control another PC on your network or play your games from the couch, with pairing codes and encryption |
-| XII | **AI** | ChatGPT, Copilot, Claude, Gemini and Grok inside the book for chat, pictures, music and video — plus a sixth: your own local AI (Open WebUI, LM Studio, Jan, ComfyUI…) |
-| XIII | **Keybinds** | Every shortcut key on your PC: what's taken, what it does, what's free, plus your games' keybinds |
-| XIV | **Notifications** | Messages about your PC and patch notes for your games |
-| XV | **About** | Version, one-click updates, security check and changelog |
+| VI | **Gaming** | Your games and the exact hours you play, counted in the background, with stats and streaks, updates for every installed game (one button, or Update all) and their patch notes, a ▶ to start any game at once, plus your Steam, Epic, Battle.net, GOG Galaxy and Legacy Games libraries, free games on the big PC stores to grab (in the store's own app) and when the next big sales start |
+| VII | **Software** | The book's own programs: screen recorder, video cutter, a code editor, photo editor, screenshots with history and a keybind, a PDF reader that fills in forms, Word (.docx) and Excel (.xlsx) |
+| VIII | **Handy Links** | Links to the official sites of useful software, and your own links with notes |
+| IX | **Hardware** | Your PC in realistic 3D (your real case, parts, cooler, power supply and fans), the drivers every part needs with update alerts, your whole rig (monitors, keyboard, mouse, desk, chair, headset, speakers, webcam), the best upgrade for your use and budget (gaming, office, coding, design, multitasking, server or AI, from $5 to $9000), and a dream-build planner that checks every part fits (plus monitors, keyboard, mouse, headset, chair…), AI advice in your own currency, from an online parts database that updates itself |
+| X | **Advanced** | Debloat, optimise and clean Windows, with a restore-point button first and every switch reversible |
+| XI | **My files** | The book's own file explorer: tabs, your folders and drives, search, previews, copy/move/delete with the Recycle Bin, properties, and mounting ISO files |
+| XII | **Remote** | Control another PC on your network or play your games from the couch, with pairing codes and encryption |
+| XIII | **AI** | ChatGPT, Copilot, Claude, Gemini and Grok inside the book for chat, pictures, music and video — plus a sixth: your own local AI (Open WebUI, LM Studio, Jan, ComfyUI…) |
+| XIV | **Keybinds** | Every shortcut key on your PC: what's taken, what it does, what's free, plus your games' keybinds |
+| XV | **Notifications** | Messages, updates for your installed apps and their patch notes, with mark as read |
+| XVI | **About** | Version, one-click updates, security check and changelog |
 
 ## Highlights
 
@@ -69,19 +70,20 @@ Get-FileHash "The Windows Book_x.x.x_x64-setup.exe" -Algorithm SHA256
 ## Privacy and security
 
 - Everything is saved only on your PC, with no accounts and no telemetry.
-- The book only goes online for exchange rates, weather, Steam and GitHub patch notes, website logos, the monthly PC parts database, free games (GamerPower), driver checks (Windows Update and NVIDIA) and update checks.
+- The book only goes online for exchange rates, weather, Steam, GOG, winget and GitHub patch notes, website logos, the monthly PC parts database, free games (GamerPower), driver checks (Windows Update and NVIDIA) and update checks.
 - No network ports are opened unless you turn on **Remote** yourself. Even then, only PCs you've paired with a one-time code can connect.
 - The **Advanced** chapter changes real Windows settings, so create a restore point first (there's a button for it).
 - The optional **Autoclicker** and **OCR translator** only run when you start them. Using automation in online games can break their rules, so you choose where you use it.
 
 ## Status
 
-The latest version is **0.6.16** (see [CHANGELOG.md](CHANGELOG.md) for everything that changed). **0.6.0** was the first public version. The book is still young, so things may change, and feedback and bug reports are very welcome in [Issues](https://github.com/Hawkzie313/The-Windows-Book/issues).
+The latest version is **0.6.17** (see [CHANGELOG.md](CHANGELOG.md) for everything that changed). **0.6.0** was the first public version. The book is still young, so things may change, and feedback and bug reports are very welcome in [Issues](https://github.com/Hawkzie313/The-Windows-Book/issues).
 
 ## Credits
 
 - PC parts data: [BuildCores OpenDB](https://github.com/buildcores/buildcores-open-db), licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 - 3D view: [three.js](https://threejs.org/) (MIT).
+- PDF reader: [pdf.js](https://mozilla.github.io/pdf.js/) by Mozilla (Apache 2.0).
 
 ---
 

@@ -153,8 +153,6 @@
         <button class="tool-tab" data-t="dl"><span>⇣</span> Download time</button>
         <button class="tool-tab" data-t="ocr"><span>文</span> OCR translator</button>
         <button class="tool-tab" data-t="clk"><span>⊙</span> Autoclicker</button>
-        <button class="tool-tab" data-t="cut"><span>✂</span> Video cutter</button>
-        <button class="tool-tab" data-t="rec"><span>●</span> Recorder</button>
       </div>
       <section class="pane cv-main only-units">
         <div class="pane-head"><h3>Imperial ⇄ Metric</h3><span class="cv-catname"></span></div>
@@ -202,8 +200,6 @@
       </section>
       ${window.HandyCalc ? window.HandyCalc.left() : ''}
       ${window.HandyExtra ? window.HandyExtra.left() : ''}
-      ${window.HandyVideo ? window.HandyVideo.left() : ''}
-      ${window.HandyRec ? window.HandyRec.left() : ''}
     </div>`;
   }
 
@@ -226,8 +222,6 @@
       </div>
       ${window.HandyCalc ? window.HandyCalc.right() : ''}
       ${window.HandyExtra ? window.HandyExtra.right() : ''}
-      ${window.HandyVideo ? window.HandyVideo.right() : ''}
-      ${window.HandyRec ? window.HandyRec.right() : ''}
     </div>`;
   }
 
@@ -375,7 +369,7 @@
   }
 
   function setTool(t) {
-    if (!['units', 'data', 'cur', 'calc', 'dl', 'ocr', 'clk', 'cut', 'rec'].includes(t)) t = 'units';
+    if (!['units', 'data', 'cur', 'calc', 'dl', 'ocr', 'clk'].includes(t)) t = 'units';
     cur.tool = t; save('hawkzy-cur', cur);
     [L, R].forEach((p) => p.querySelector('.conv').dataset.tool = t);
     L.querySelectorAll('.tool-tab').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
@@ -462,11 +456,31 @@
       } else cur.to = c;
       fillCurSelects(); renderCur(!e.target.classList.contains('pin'));
     });
+    // right-click a currency: pin it to the top, or unpin it
+    R.querySelector('.cur-all').addEventListener('contextmenu', (e) => {
+      const rowEl = e.target.closest('.cur-row'); if (!rowEl) return;
+      e.preventDefault();
+      const c = rowEl.dataset.c, on = pinned.includes(c);
+      document.querySelectorAll('.cur-ctx').forEach((m) => m.remove());
+      const m = document.createElement('div');
+      m.className = 'fx-menu cur-ctx';
+      m.innerHTML = `<button data-a="pin">${on ? '☆ Unpin' : '★ Pin to the top'} <kbd>${c}</kbd></button><button data-a="use">⇄ Convert to ${c}</button>`;
+      document.body.appendChild(m);
+      const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1, r = m.getBoundingClientRect();
+      m.style.left = Math.min(e.clientX / z, innerWidth / z - r.width / z - 8) + 'px';
+      m.style.top = Math.min(e.clientY / z, innerHeight / z - r.height / z - 8) + 'px';
+      const off = (ev) => { if (ev.type === 'keydown' || !m.contains(ev.target)) { m.remove(); document.removeEventListener('pointerdown', off, true); document.removeEventListener('keydown', off, true); } };
+      setTimeout(() => { document.addEventListener('pointerdown', off, true); document.addEventListener('keydown', off, true); });
+      m.onclick = (ev) => {
+        const a = ev.target.closest('[data-a]'); if (!a) return;
+        m.remove();
+        if (a.dataset.a === 'pin') { pinned = on ? pinned.filter((x) => x !== c) : [...pinned, c]; save('hawkzy-cur-pins', pinned); fillCurSelects(); renderCur(false); }
+        else { cur.to = c; fillCurSelects(); renderCur(true); }
+      };
+    });
     fillCurSelects(); renderCur(false);
     window.HandyCalc && window.HandyCalc.mount(L, R);
     window.HandyExtra && window.HandyExtra.mount(L, R);
-    window.HandyVideo && window.HandyVideo.mount(L, R);
-    window.HandyRec && window.HandyRec.mount(L, R);
     setTool(cur.tool || 'units');
   }
 

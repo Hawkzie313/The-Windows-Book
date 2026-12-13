@@ -147,13 +147,13 @@ pub(crate) fn decrypt_key(s: &str) -> String {
 /* =======================================================
    OCR — capture (GDI) + Windows OCR (WinRT)
    ======================================================= */
-struct Frame {
-    px: Vec<u8>,
-    w: i32,
-    h: i32,
+pub(crate) struct Frame {
+    pub px: Vec<u8>,
+    pub w: i32,
+    pub h: i32,
 }
 /// capture x,y,w,h (real pixels) and scale it; None when the area looks exactly like last time
-fn grab(x: i32, y: i32, w: i32, h: i32, scale_pct: f64, max_dim: u32, last: &mut u64) -> Result<Option<Frame>, String> {
+pub(crate) fn grab(x: i32, y: i32, w: i32, h: i32, scale_pct: f64, max_dim: u32, last: &mut u64) -> Result<Option<Frame>, String> {
     use std::hash::{Hash, Hasher};
     use windows::Win32::Graphics::Gdi::*;
     unsafe {
@@ -481,7 +481,7 @@ static PICK: Lazy<Mutex<Pick>> = Lazy::new(|| Mutex::new(Pick { tx: None, mode: 
 fn close_pickers(app: &AppHandle) {
     for (l, w) in app.webview_windows() { if l.starts_with("twb-pick-") { let _ = w.close(); } }
 }
-async fn pick(app: &AppHandle, mode: &str) -> Option<Value> {
+pub(crate) async fn pick(app: &AppHandle, mode: &str) -> Option<Value> {
     close_pickers(app);
     let (tx, rx) = tokio::sync::oneshot::channel();
     if let Ok(mut p) = PICK.lock() { p.tx = Some(tx); p.mode = mode.into(); }

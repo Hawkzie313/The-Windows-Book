@@ -53,11 +53,11 @@
     ].map(([appId, title, body, m], i) => ({ kind: 'msg', id: 'dm' + i, appId, title, body, t: now - m * M }));
     const updates = [
       { source: 'Star Citizen', type: 'rss', title: 'Alpha 4.3.2 Patch Notes', text: 'Server meshing stability, cargo fixes and new mining balance.', url: 'https://robertsspaceindustries.com/', t: now - 2 * 3600e3, patch: true },
-      { source: 'Elden Ring', type: 'installed', title: 'Elden Ring was updated on your PC', text: 'Steam build 18734921', url: 'https://store.steampowered.com/news/app/1245620', t: now - 5 * 3600e3, patch: true },
+      { source: 'Elden Ring', type: 'installed', game: true, title: 'Elden Ring was updated on your PC', text: 'Steam build 18734921', url: 'https://store.steampowered.com/news/app/1245620', t: now - 5 * 3600e3, patch: true },
       { source: 'OBS Studio', type: 'github', title: 'OBS Studio 32.1', version: '32.1.0', installed: '31.0.2', behind: true, text: 'New audio mixer, NVENC fixes and plugin API changes.', url: 'https://github.com/obsproject/obs-studio/releases', t: now - 26 * 3600e3, patch: true },
-      { source: 'Baldur’s Gate 3', type: 'steam', title: 'Hotfix #34', text: 'Fixes a crash when loading saves with modded items.', url: 'https://store.steampowered.com/news/', t: now - 50 * 3600e3, patch: true },
+      { source: 'Baldur’s Gate 3', type: 'steam', game: true, title: 'Hotfix #34', text: 'Fixes a crash when loading saves with modded items.', url: 'https://store.steampowered.com/news/', t: now - 50 * 3600e3, patch: true },
       { source: 'Ollama', type: 'github', title: 'v0.13.2', version: 'v0.13.2', installed: '0.13.2', text: 'Faster model loading on AMD GPUs.', url: 'https://github.com/ollama/ollama/releases', t: now - 80 * 3600e3, patch: true },
-      { source: 'Valheim', type: 'steam', title: 'Midsummer event is live!', text: 'Celebrate with new cosmetic items.', url: 'https://store.steampowered.com/news/', t: now - 96 * 3600e3, patch: false }
+      { source: 'Valheim', type: 'steam', game: true, title: 'Midsummer event is live!', text: 'Celebrate with new cosmetic items.', url: 'https://store.steampowered.com/news/', t: now - 96 * 3600e3, patch: false }
     ].map((u, i) => ({ kind: 'update', id: 'du' + i, sourceId: 'x' + i, ...u }));
     const sources = [
       { id: 'steam:1245620', type: 'steam', name: 'Elden Ring', on: true, auto: true }, { id: 'steam:1086940', type: 'steam', name: 'Baldur’s Gate 3', on: true, auto: true },
@@ -70,7 +70,7 @@
       { kind: 'update', id: 'dp0', sourceId: 'pc', source: 'Discord', type: 'pc-avail', wid: 'Discord.Discord', title: 'New version of Discord', installed: '1.0.9170', version: '1.0.9175', behind: true, patch: true, t: now - 20 * M },
       { kind: 'update', id: 'dp1', sourceId: 'pc', source: 'SteelSeries GG', type: 'pc-new', title: 'SteelSeries GG was installed', installed: '78.0.0', text: 'From SteelSeries ApS', patch: true, t: now - 50 * M },
       { kind: 'update', id: 'dp2', sourceId: 'pc', source: 'NVIDIA App', type: 'pc-upd', title: 'NVIDIA App was updated', installed: '11.0.2.312', from: '11.0.1.189', patch: true, t: now - 3 * H },
-      { kind: 'update', id: 'dp3', sourceId: 'pc', source: 'WinRAR', type: 'pc-gone', title: 'WinRAR was removed', text: 'No longer on this PC', patch: true, t: now - 30 * H });
+      { kind: 'update', id: 'dp3', sourceId: 'pc', source: 'WinRAR', type: 'pc-gone', gone: true, title: 'WinRAR was removed', text: 'No longer on this PC', patch: true, t: now - 30 * H });
     const pc = { count: 143, lastScan: now - 4 * M, ready: true, windows: true, winget: 'ok', wingetAt: now - 40 * M, upgrading: [], available: [
       { name: 'Discord', id: 'Discord.Discord', have: '1.0.9170', avail: '1.0.9175' }, { name: 'OBS Studio', id: 'OBSProject.OBSStudio', have: '31.0.2', avail: '32.1.0' },
       { name: 'Microsoft Visual C++ 2015-2022 Re…', id: 'Microsoft.VCRedist.2015+.x64', have: '14.40.33810.0', avail: '14.42.34433.0' }, { name: 'Spotify', id: 'Spotify.Spotify', have: 'Unknown', avail: '1.2.52' }] };
@@ -81,6 +81,9 @@
       demo: true,
       list: async () => ({ msgs, updates, sources, status: { listener: 'demo' }, lastCheck: now - 40 * M, apps, pc }),
       scanPc: async () => ({ pc: { ...pc, lastScan: Date.now() }, sources }),
+      notes: async (id, v) => { await new Promise((r) => setTimeout(r, 300)); return id === 'Discord.Discord' ? { notes: '', url: 'https://discord.com/blog', site: 'https://discord.com/' }
+        : { notes: `What's new in ${v}\n- A brand new audio mixer\n- NVENC AV1 fixes for RTX 40 and 50 cards\n- Plugins can add their own docks\n\nFixed\n- Crash when a scene had more than 200 sources\n- Studio mode lost the preview after alt-tab`, url: 'https://github.com/obsproject/obs-studio/releases', site: 'https://obsproject.com/' }; },
+      ghNotes: async () => ({ notes: 'Faster model loading on AMD GPUs.\n- New: vision models\n- Fixed: memory leak on long chats', url: 'https://github.com/ollama/ollama/releases' }),
       upgrade: async (id) => { await new Promise((r) => setTimeout(r, 900)); pc.available = pc.available.filter((a) => a.id !== id); return { ok: true, msg: 'Updated' }; },
       onApps: () => {}, onPc: () => {},
       check: async () => ({ updates, sources, lastCheck: Date.now() }),
@@ -95,7 +98,10 @@
   let data = { msgs: [], updates: [], sources: [], status: {}, lastCheck: 0, apps: [], pc: {} }, loaded = false;
   let pref = load('hawkzy-ntf', { apps: {}, highlight: '', mute: '', popup: true, onlyPatch: true, tab: 'msgs', seen: { msgs: 0, updates: 0 } });
   if (pref.autoNew === undefined) pref.autoNew = true;      // apps found later are switched on
-  if (pref.showPc === undefined) pref.showPc = true;        // installs / updates / removals in the Updates feed
+  if (pref.showPc === undefined) pref.showPc = true;
+  if (!Array.isArray(pref.read)) pref.read = [];             // ids marked as read one by one
+  if (!pref.seen.notes) { pref.seen.notes = Date.now(); save('hawkzy-ntf', pref); }   // new tab: what is there already counts as read
+  let notesSel = '', notesBox = {};                         // the patch notes shown on the right page, and those loaded
   const upMsg = {};                                         // winget id -> result text
   const NEW_DAYS = 7 * 864e5;
   function setApps(list) {
@@ -123,13 +129,39 @@
     return !words(pref.mute).some((w) => txt.includes(w));
   }
   const isHi = (m) => { const txt = ((m.title || '') + ' ' + (m.body || '')).toLowerCase(); return words(pref.highlight).some((w) => txt.includes(w)); };
-  const showUpd = (u) => (!pref.onlyPatch || u.patch) && (pref.showPc || !String(u.type).startsWith('pc-'));
-  const unseen = (kind) => (kind === 'msgs' ? data.msgs.filter(showMsg) : data.updates.filter(showUpd)).filter((x) => !x.old && x.t > (pref.seen[kind] || 0)).length;
+  // Updates: new and installed versions of apps that are on this PC — not games (they are in Gaming › Updates),
+  // not apps that were removed
+  const isApp = (u) => !u.game && !u.gone && !['steam', 'installed'].includes(u.type);
+  const showUpd = (u) => isApp(u) && (u.type === 'pc-avail' || u.type === 'pc-upd');
+  // Patch notes: one card per new version of an installed app, plus the apps' and feeds' own release notes
+  function notesList() {
+    const out = [], have = new Set(), widOf = {};
+    data.updates.forEach((u) => { if (u.type === 'pc-avail' && u.wid) widOf[String(u.source).toLowerCase()] = u.wid; });
+    for (const u of data.updates) {
+      if (!isApp(u)) continue;
+      if (u.type === 'pc-avail' || u.type === 'pc-upd') {
+        const wid = u.wid || widOf[String(u.source).toLowerCase()], ver = u.type === 'pc-avail' ? u.version : u.installed;
+        if (!ver) continue;
+        const k = (wid || u.source) + '@' + ver; if (have.has(k)) continue; have.add(k);
+        out.push({ id: 'n:' + k, src: u, kind: 'pc', wid, ver, name: u.source, t: u.t, old: u.old, done: u.type === 'pc-upd' });
+      } else if ((u.type === 'github' && (u.installed || !pref.onlyMine)) || u.type === 'rss') {
+        if (pref.onlyPatch && !u.patch) continue;
+        out.push({ id: 'n:' + u.id, src: u, kind: u.type, ver: u.version || '', name: u.source, t: u.t, old: u.old });
+      }
+    }
+    return out.sort((a, b) => b.t - a.t);
+  }
+  const listOf = (kind) => (kind === 'msgs' ? data.msgs.filter(showMsg) : kind === 'updates' ? data.updates.filter(showUpd) : notesList());
+  const readSet = () => new Set(pref.read);
+  const isNew = (x, kind) => !x.old && x.t > (pref.seen[kind] || 0) && !readSet().has(x.id);
+  const unseen = (kind) => listOf(kind).filter((x) => isNew(x, kind)).length;
+  function markRead(id) { pref.read = [...pref.read.filter((x) => x !== id), id].slice(-800); savePref(); renderAll(); }
+  function markAllRead(kind) { pref.seen[kind] = Date.now(); pref.read = []; savePref(); renderAll(); }
 
   /* ---------- menu badge + pop-ups (work on every page) ---------- */
   function badge() {
     const li = document.querySelector('#menu li[data-chapter="Notifications"]'); if (!li) return;
-    const n = unseen('msgs') + unseen('updates');
+    const n = unseen('msgs') + unseen('updates') + unseen('notes');
     let b = li.querySelector('.menu-badge');
     if (!n) { if (b) b.remove(); return; }
     if (!b) { b = document.createElement('span'); b.className = 'menu-badge'; li.appendChild(b); }
@@ -145,7 +177,7 @@
     el.className = 'hz-toast' + (item.kind === 'msg' && isHi(item) ? ' hi' : '');
     el.innerHTML = `<span class="nt-ico" style="--c:${a ? a.color : '#d4a640'}">${esc((a ? a.name : item.source || '?').slice(0, 1))}</span>
       <div><small>${esc(a ? a.name : item.source)}</small><b>${esc(item.title)}</b><span>${esc(item.kind === 'msg' ? item.body : item.version || '')}</span></div>`;
-    el.onclick = () => { pref.tab = item.kind === 'msg' ? 'msgs' : 'updates'; savePref(); window.HawkzyGo && window.HawkzyGo((window.HawkzyMenus || []).findIndex((m) => m.name === 'Notifications')); el.remove(); };
+    el.onclick = () => { pref.tab = item.kind === 'msg' ? 'msgs' : showUpd(item) ? 'updates' : 'notes'; savePref(); window.HawkzyGo && window.HawkzyGo((window.HawkzyMenus || []).findIndex((m) => m.name === 'Notifications')); el.remove(); };
     wrap.appendChild(el);
     setTimeout(() => el.classList.add('out'), 6000); setTimeout(() => el.remove(), 6600);
   }
@@ -156,11 +188,10 @@
     badge(); renderAll();
     api().onNew((item) => {
       if (item.kind === 'msg') data.msgs.unshift(item); else data.updates.unshift(item);
-      const ok = item.kind === 'msg' ? showMsg(item) : showUpd(item);
-      const visible = L && L.querySelector('.nt-feed') && pref.tab === (item.kind === 'msg' ? 'msgs' : 'updates');
+      const ok = item.kind === 'msg' ? showMsg(item) : (showUpd(item) || (isApp(item) && ['github', 'rss'].includes(item.type)));
+      const visible = L && L.querySelector('.nt-feed') && pref.tab === (item.kind === 'msg' ? 'msgs' : showUpd(item) ? 'updates' : 'notes');
       if (ok && !visible) popup(item);
       if (ok && window.HawkzyFx && window.HawkzyFx.chime) window.HawkzyFx.chime();
-      if (visible) markSeen();
       badge(); renderAll();
     });
     api().onStatus((s) => { data.status = s; renderRight(); });
@@ -177,8 +208,9 @@
       <div class="tool-tabs nt-tabs">
         <button class="tool-tab" data-t="msgs"><span>✉︎</span> Messages <i class="nt-n"></i></button>
         <button class="tool-tab" data-t="updates"><span>⟳</span> Updates <i class="nt-n"></i></button>
+        <button class="tool-tab" data-t="notes"><span>☰</span> Patch notes <i class="nt-n"></i></button>
       </div>
-      <input class="lib-search nt-q" placeholder="Search…">
+      <div class="nt-qrow"><input class="lib-search nt-q" placeholder="Search…"><button class="chip nt-readall" title="Mark everything in this tab as read">✓ Mark all as read</button></div>
       <section class="pane grow"><div class="pane-body nt-feed"></div></section>
     </div>`;
   }
@@ -187,7 +219,7 @@
   /* ---------- rendering ---------- */
   function msgCard(m) {
     const a = appOf(m.appId, m.appName);
-    return `<div class="nt-card ${isHi(m) ? 'hi' : ''} ${!m.old && m.t > (pref.seen.msgs || 0) ? 'new' : ''}" data-id="${esc(m.id)}">
+    return `<div class="nt-card ${isHi(m) ? 'hi' : ''} ${isNew(m, 'msgs') ? 'new' : ''}" data-id="${esc(m.id)}">${readBtn(m, 'msgs')}
       <span class="nt-ico" style="--c:${a.color}">${esc(a.name.slice(0, 1))}</span>
       <div class="nt-main">
         <div class="nt-meta"><b>${esc(a.name)}</b><span>${ago(m.t)}</span></div>
@@ -197,6 +229,7 @@
       ${a.open ? `<button class="chip nt-open" data-open="${esc(a.open)}" title="Open ${esc(a.name)}">Open</button>` : ''}
     </div>`;
   }
+  const readBtn = (x, kind) => (isNew(x, kind) ? `<button class="nt-read" data-read="${esc(x.id)}" title="Mark as read">✓</button>` : '');
   const TYPE = { steam: 'Steam', github: 'GitHub', rss: 'Feed', installed: 'On your PC', 'pc-new': 'Installed', 'pc-upd': 'Updated', 'pc-gone': 'Removed', 'pc-avail': 'New version' };
   const upBtn = (id) => {
     if (!id || !data.pc.windows) return '';
@@ -210,7 +243,7 @@
     if (u.type === 'pc-upd') ver = `${u.from ? `<b>${esc(u.from)}</b> → ` : ''}<b>${esc(u.installed)}</b>`;
     else if (u.type === 'pc-new' && u.installed) ver = `Version <b>${esc(u.installed)}</b>`;
     else if (u.type === 'pc-avail') ver = `${u.installed ? `You have <b>${esc(u.installed)}</b> · ` : ''}Latest <b>${esc(u.version)}</b>${still ? ' <span class="nt-upd">Update available</span>' : ' <span class="nt-ok">Done</span>'}`;
-    return `<div class="nt-card upd ${still ? 'behind' : ''} ${!u.old && u.t > (pref.seen.updates || 0) ? 'new' : ''}">
+    return `<div class="nt-card upd ${still ? 'behind' : ''} ${isNew(u, 'updates') ? 'new' : ''}" data-id="${esc(u.id)}">${readBtn(u, 'updates')}
       <span class="nt-ico ${ico[0]}">${ico[1]}</span>
       <div class="nt-main">
         <div class="nt-meta"><b>${esc(u.source)}</b><i class="pl">${TYPE[u.type]}</i><span>${ago(u.t)}</span></div>
@@ -218,6 +251,7 @@
         ${ver ? `<div class="nt-ver">${ver}</div>` : ''}
         ${u.text ? `<div class="nt-body">${esc(u.text)}</div>` : ''}
         ${u.wid && upMsg[u.wid] ? `<div class="nt-ver">${esc(upMsg[u.wid])}</div>` : ''}
+        <button class="linkish nt-seenotes" data-notes="${esc('n:' + (u.wid || u.source) + '@' + (u.type === 'pc-avail' ? u.version : u.installed))}">Patch notes for this version →</button>
       </div>
       ${still ? upBtn(u.wid) : ''}
     </div>`;
@@ -236,6 +270,16 @@
     </div>`;
   }
 
+  function noteCard(n) {
+    const c = n.kind === 'pc' ? (n.done ? ['ok', '✓'] : ['avail', '↑']) : ['', esc((n.name || '?').slice(0, 1))];
+    return `<div class="nt-card upd nt-nc ${notesSel === n.id ? 'sel' : ''} ${isNew(n, 'notes') ? 'new' : ''}" data-note="${esc(n.id)}" data-id="${esc(n.id)}">${readBtn(n, 'notes')}
+      <span class="nt-ico ${c[0]}" ${n.kind !== 'pc' ? `style="--c:${n.kind === 'github' ? '#d4a640' : '#b77be8'}"` : ''}>${c[1]}</span>
+      <div class="nt-main">
+        <div class="nt-meta"><b>${esc(n.name)}</b><i class="pl">${n.kind === 'pc' ? (n.done ? 'Installed' : 'New version') : n.kind === 'github' ? 'GitHub' : 'Feed'}</i><span>${ago(n.t)}</span></div>
+        <div class="nt-title">${n.kind === 'pc' ? `Version ${esc(n.ver)}` : esc(n.src.title)}</div>
+        ${n.kind !== 'pc' && n.src.text ? `<div class="nt-body">${esc(n.src.text)}</div>` : ''}
+      </div></div>`;
+  }
   function renderLeft() {
     if (!L || !L.querySelector('.nt-feed')) return;
     L.querySelectorAll('.nt-tabs .tool-tab').forEach((b) => {
@@ -247,16 +291,21 @@
     if (pref.tab === 'msgs') {
       const list = data.msgs.filter(showMsg).filter((m) => !ql || (appOf(m.appId, m.appName).name + ' ' + m.title + ' ' + m.body).toLowerCase().includes(ql)).slice(0, 150);
       feed.innerHTML = list.map(msgCard).join('') || `<div class="note">${loaded ? 'No messages yet from the apps you picked.' : 'Loading…'}</div>`;
-    } else {
+    } else if (pref.tab === 'updates') {
       const list = data.updates.filter(showUpd).filter((u) => !ql || (u.source + ' ' + u.title + ' ' + u.text).toLowerCase().includes(ql)).slice(0, 150);
-      feed.innerHTML = list.map(updCard).join('') || `<div class="note">${loaded ? 'No updates yet — press "Check now".' : 'Loading…'}</div>`;
+      feed.innerHTML = list.map(updCard).join('') || `<div class="note">${loaded ? 'No updates for the apps on this PC yet — the book checks by itself (games are in Gaming › Updates).' : 'Loading…'}</div>`;
+    } else {
+      const list = notesList().filter((n) => !ql || (n.name + ' ' + n.ver + ' ' + (n.src.title || '') + ' ' + (n.src.text || '')).toLowerCase().includes(ql)).slice(0, 150);
+      feed.innerHTML = list.map(noteCard).join('') || `<div class="note">${loaded ? 'No patch notes yet — when an app on this PC gets a new version, its notes show here.' : 'Loading…'}</div>`;
     }
+    L.querySelector('.nt-readall').disabled = !unseen(pref.tab);
   }
 
   function renderRight() {
     if (!R || !R.querySelector('.nt-right')) return;
     const box = R.querySelector('.nt-right');
     const sc = box.querySelector('.pane-body') ? box.querySelector('.pane-body').scrollTop : 0;
+    if (pref.tab === 'notes') { box.innerHTML = notesRight(); const pb = box.querySelector('.pane-body'); if (pb) pb.scrollTop = sc; return; }
     if (pref.tab === 'msgs') {
       const st = data.status || {};
       const stTxt = { running: ['live', 'Reading Windows notifications'], starting: ['', 'Starting…'], demo: ['', 'Demo messages — your own show in the app'],
@@ -285,34 +334,76 @@
         </div>
         <div class="ar-foot"><span class="muted-s">${data.msgs.length} saved</span><button class="chip nt-clear" data-k="msgs">Clear messages</button></div></section>`;
     } else {
-      const groups = [['steam', 'Steam games', 'From your Gaming page'], ['github', 'Apps', 'Official GitHub releases'], ['rss', 'Feeds', 'Any RSS or Atom feed']];
       box.innerHTML = `
-        <div class="lib-head"><span class="chap-num">Updates</span><h2 class="chap-title small">Patch notes</h2></div>
+        <div class="lib-head"><span class="chap-num">Updates</span><h2 class="chap-title small">Apps on this PC</h2></div>
         <section class="pane grow"><div class="pane-body">
-          <div class="nt-checkrow"><button class="gold-btn nt-check">${data.status && data.status.checking ? 'Checking…' : 'Check now'}</button>
-            <span class="muted-s">${data.lastCheck ? 'Last checked ' + ago(data.lastCheck) + (ago(data.lastCheck) === 'now' ? '' : ' ago') : 'Not checked yet'} · every 3 h</span></div>
           ${pcPanel()}
-          <label class="nt-app"><span class="nt-an">Only patch notes <small>(hide sales & events)</small></span><span class="sw ${pref.onlyPatch ? 'on' : ''}"><input type="checkbox" class="nt-only" ${pref.onlyPatch ? 'checked' : ''}><i></i></span></label>
+          <div class="note">Only apps that are on this PC. Games have their own Updates tab in Gaming; apps you removed don’t show. What changed in each version: the Patch notes tab.</div>
+        </div>
+        <div class="ar-foot"><span class="muted-s">${data.updates.filter(showUpd).length} saved</span><button class="chip nt-clear" data-k="updates">Clear updates</button></div></section>`;
+    }
+    box.querySelector('.pane-body').scrollTop = sc;
+  }
+  // a patch notes text: headings, bullets and links made readable (never as HTML)
+  function notesHtml(t) {
+    const link = (x) => esc(x).replace(/https:\/\/[^\s<>"')\]]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u.length > 60 ? u.slice(0, 57) + '…' : u}</a>`);
+    return String(t || '').replace(/\r/g, '').split('\n').map((l) => {
+      const x = l.trim().replace(/\*\*(.+?)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1').replace(/\[([^\]]+)\]\((https:[^)]+)\)/g, '$1 $2');
+      if (!x) return '<div class="pn-gap"></div>';
+      if (/^#{1,6}\s/.test(x)) return `<h4>${link(x.replace(/^#+\s*/, ''))}</h4>`;
+      if (/^[-*•+]\s+/.test(x)) return `<li>${link(x.replace(/^[-*•+]\s+/, ''))}</li>`;
+      if (/:$/.test(x) && x.length < 60) return `<h4>${link(x)}</h4>`;
+      return `<p>${link(x)}</p>`;
+    }).join('');
+  }
+  function loadNotes(n) {
+    if (notesBox[n.id]) return;
+    notesBox[n.id] = { loading: true };
+    const a = api();
+    let p;
+    if (n.kind === 'pc' && n.wid && a.notes) p = a.notes(n.wid, n.ver);
+    else if (n.kind === 'github' && a.ghNotes) p = a.ghNotes(String(n.src.sourceId || '').replace(/^github:/, ''), n.ver || '');
+    else p = Promise.resolve({ notes: n.src.text || '', url: n.src.url || '' });
+    p.then((r) => { notesBox[n.id] = r || {}; }).catch((e) => { notesBox[n.id] = { err: String((e && e.message) || e), url: n.src.url || '' }; })
+      .finally(() => { if (pref.tab === 'notes') renderRight(); });
+  }
+  function notesRight() {
+    const n = notesList().find((x) => x.id === notesSel);
+    if (!n) return `<div class="lib-head"><span class="chap-num">Patch notes</span><h2 class="chap-title small">What changed</h2></div>
+      <section class="pane grow"><div class="pane-body">
+        <div class="note">Pick a version on the left to read what changed in it. Every new version of an app on this PC gets its notes here — from the maker, through the app’s winget record. Games are in Gaming › Patch notes.</div>
+        ${sourcesHtml()}
+      </div></section>`;
+    const r = notesBox[n.id] || (loadNotes(n), notesBox[n.id]);
+    const url = safeUrl(r.url || n.src.url || ''), site = safeUrl(r.site || '');
+    return `<div class="lib-head"><span class="chap-num">${esc(n.name)}</span><h2 class="chap-title small">${n.kind === 'pc' ? 'Version ' + esc(n.ver) : esc(n.src.title)}</h2></div>
+      <section class="pane grow"><div class="pane-body">
+        <div class="nt-checkrow"><button class="chip nt-back">← All sources</button><span class="muted-s">${n.done ? 'Installed on this PC' : n.kind === 'pc' ? 'New version — update it in the Updates tab' : ''} · ${ago(n.t)}${ago(n.t) === 'now' ? '' : ' ago'}</span></div>
+        <div class="pn-text">${r.loading ? '<p class="muted-s">Getting the patch notes…</p>' : r.notes ? notesHtml(r.notes) : `<p class="muted-s">${r.err ? esc(r.err) + ' — ' : ''}The maker didn’t put the notes in the app’s record${url ? ' — they are on their website:' : '.'}</p>`}</div>
+        <div class="pn-links">${url ? `<a class="gold-btn" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Patch notes on the web ↗</a>` : ''}${site ? `<a class="chip" href="${esc(site)}" target="_blank" rel="noopener noreferrer">Maker’s website ↗</a>` : ''}</div>
+      </div></section>`;
+  }
+  function sourcesHtml() {
+    const groups = [['github', 'Apps', 'Official GitHub releases'], ['rss', 'Feeds', 'Any RSS or Atom feed']];
+    return `<div class="nt-checkrow"><button class="gold-btn nt-check">${data.status && data.status.checking ? 'Checking…' : 'Check now'}</button>
+            <span class="muted-s">${data.lastCheck ? 'Last checked ' + ago(data.lastCheck) + (ago(data.lastCheck) === 'now' ? '' : ' ago') : 'Not checked yet'} · every 3 h</span></div>
+          <label class="nt-app"><span class="nt-an">Only patch notes <small>(hide news & events from feeds)</small></span><span class="sw ${pref.onlyPatch ? 'on' : ''}"><input type="checkbox" class="nt-only" ${pref.onlyPatch ? 'checked' : ''}><i></i></span></label>
           ${groups.map(([t, title, sub]) => {
             const list = data.sources.filter((s) => s.type === t && !s.missing);
             return `<div class="sub-h">${title} <small class="muted-s">· ${sub}</small></div>` + (list.length ? list.map((s) => `
               <label class="nt-app src"><span class="nt-an">${esc(s.name)}${s.error ? ` <small class="neg" title="${esc(s.error)}">⚠ ${esc(s.error)}</small>` : ''}</span>
                 ${!s.auto ? `<button class="sw-edit nt-rm" data-id="${esc(s.id)}" title="Remove">×</button>` : ''}
                 <span class="sw ${s.on ? 'on' : ''}"><input type="checkbox" data-src="${esc(s.id)}" ${s.on ? 'checked' : ''}><i></i></span></label>`).join('')
-              : `<div class="note">${t === 'steam' ? 'Add Steam games on the Gaming page.' : 'None yet.'}</div>`);
+              : '<div class="note">None yet.</div>');
           }).join('')}
           <div class="sub-h">Add a source</div>
           <div class="frm two nt-add">
-            <label>Type<select class="na-type"><option value="github">GitHub app</option><option value="rss">RSS / Atom feed</option><option value="steam">Steam game</option></select></label>
+            <label>Type<select class="na-type"><option value="github">GitHub app</option><option value="rss">RSS / Atom feed</option></select></label>
             <label>Name<input class="na-name" placeholder="e.g. Star Citizen"></label>
-            <label class="span2">Link<input class="na-ref" placeholder="owner/repo, feed URL or Steam store link"></label>
+            <label class="span2">Link<input class="na-ref" placeholder="owner/repo or feed URL"></label>
             <label class="span2">Installed program name <small>(optional, to compare versions)</small><input class="na-match" placeholder="as shown in Windows Apps list"></label>
           </div>
-          <div class="nt-addrow"><span class="muted-s na-msg"></span><button class="chip na-go">+ Add</button></div>
-        </div>
-        <div class="ar-foot"><span class="muted-s">${data.updates.length} saved</span><button class="chip nt-clear" data-k="updates">Clear updates</button></div></section>`;
-    }
-    box.querySelector('.pane-body').scrollTop = sc;
+          <div class="nt-addrow"><span class="muted-s na-msg"></span><button class="chip na-go">+ Add</button></div>`;
   }
   function pcPanel() {
     const pc = data.pc || {};
@@ -323,14 +414,14 @@
     return `<div class="sub-h">On your PC</div>
       <div class="nt-checkrow"><button class="chip nt-scan">Scan apps</button>
         <span class="muted-s">${pc.ready ? `Watching ${pc.count} installed apps · scanned ${ago(pc.lastScan)}${ago(pc.lastScan) === 'now' ? '' : ' ago'} · every 30 min` : 'First scan starts shortly…'}</span></div>
-      <label class="nt-app"><span class="nt-an">Show installed, updated and removed apps</span><span class="sw ${pref.showPc ? 'on' : ''}"><input type="checkbox" class="nt-showpc" ${pref.showPc ? 'checked' : ''}><i></i></span></label>
       <div class="sub-h">New versions <small class="muted-s">· ${pc.winget === 'ok' ? `${av.length} · checked ${ago(pc.wingetAt)}${ago(pc.wingetAt) === 'now' ? '' : ' ago'}` : 'from winget'}</small></div>
       ${wg}
       ${av.length ? `<div class="nt-avail">${av.map((a) => `
         <div class="nt-av"><div class="nt-main"><div class="nt-an">${esc(a.name)}</div>
           <div class="nt-ver">${a.have && a.have !== 'Unknown' ? `<b>${esc(a.have)}</b> → ` : ''}<b>${esc(a.avail)}</b>${upMsg[a.id] ? ` · ${esc(upMsg[a.id])}` : ''}</div></div>
           <button class="chip nt-up" data-up="${esc(a.id)}" ${up.includes(a.id) ? 'disabled' : ''}>${up.includes(a.id) ? 'Updating…' : 'Update'}</button></div>`).join('')}</div>`
-        : pc.winget === 'ok' ? `<div class="note">Everything winget knows is up to date.</div>` : ''}`;
+        : pc.winget === 'ok' ? `<div class="note">Everything winget knows is up to date.</div>` : ''}
+      ${av.length > 1 ? `<div class="nt-checkrow nt-upall-row"><button class="gold-btn nt-upall" ${up.length ? 'disabled' : ''}>${up.length ? `Updating ${up.length}…` : `Update all (${av.length})`}</button><span class="muted-s">One after another, quietly</span></div>` : ''}`;
   }
   async function upgrade(id, btn) {
     if (!api().upgrade) return;
@@ -342,16 +433,22 @@
     renderAll();
   }
   function renderAll() { renderLeft(); renderRight(); badge(); }
-  function markSeen() { pref.seen[pref.tab] = Date.now(); savePref(); }
+  async function upgradeAll() {
+    for (const a of [...(data.pc.available || [])]) { if (L && !L.isConnected && !R.isConnected) break; await upgrade(a.id); }
+  }
 
   /* ---------- mount ---------- */
   function mount(l, r) {
     L = l; R = r;
-    L.querySelectorAll('.nt-tabs .tool-tab').forEach((b) => (b.onclick = () => { markSeen(); pref.tab = b.dataset.t; savePref(); renderAll(); setTimeout(markSeen, 1500); }));
+    L.querySelectorAll('.nt-tabs .tool-tab').forEach((b) => (b.onclick = () => { pref.tab = b.dataset.t; savePref(); renderAll(); }));
+    L.querySelector('.nt-readall').onclick = () => markAllRead(pref.tab);
     const qi = L.querySelector('.nt-q'); qi.value = q; qi.oninput = () => { q = qi.value; renderLeft(); };
     L.querySelector('.nt-feed').addEventListener('click', (e) => {
+      const rd = e.target.closest('[data-read]'); if (rd) { e.stopPropagation(); return markRead(rd.dataset.read); }
       const o = e.target.closest('.nt-open'); if (o) api().openApp(o.dataset.open);
-      const u = e.target.closest('.nt-up'); if (u && !u.disabled) upgrade(u.dataset.up, u);
+      const u = e.target.closest('.nt-up'); if (u && !u.disabled) return upgrade(u.dataset.up, u);
+      const sn = e.target.closest('[data-notes]'); if (sn) { pref.tab = 'notes'; notesSel = sn.dataset.notes; savePref(); return renderAll(); }
+      const nc = e.target.closest('[data-note]'); if (nc) { notesSel = nc.dataset.note; if (isNew({ id: notesSel, t: Infinity }, 'notes')) markRead(notesSel); else renderAll(); }
     });
     const box = R.querySelector('.nt-right');
     box.addEventListener('change', async (e) => {
@@ -372,6 +469,8 @@
         const r2 = await api().check(); Object.assign(data, r2); data.status = { ...data.status, checking: false }; renderAll();
       }
       if (t.closest('.nt-up') && !t.closest('.nt-up').disabled) upgrade(t.closest('.nt-up').dataset.up);
+      if (t.closest('.nt-upall') && !t.closest('.nt-upall').disabled) upgradeAll();
+      if (t.closest('.nt-back')) { notesSel = ''; renderRight(); }
       if (t.closest('.nt-scan') && api().scanPc) {
         const b = t.closest('.nt-scan'); b.disabled = true; b.textContent = 'Scanning…';
         try { const r2 = await api().scanPc(); data.pc = r2.pc || data.pc; data.sources = r2.sources || data.sources; } catch {}
@@ -392,7 +491,6 @@
     });
     renderAll();
     if (!loaded) init();
-    setTimeout(() => { markSeen(); badge(); }, 2000);
   }
 
   window.MenuNine = { left, right, mount };
