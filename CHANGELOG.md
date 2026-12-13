@@ -2,6 +2,15 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 0.6.14 — Drivers, Properties and mounting ISO files
+
+*2026-12-13*
+
+- Hardware: new Drivers tab next to My rig — every part of your PC and desk with the driver it uses and the maker’s own software; NVIDIA’s newest GeForce driver, Windows Update’s newer drivers (install in one click) and software updates; the Hardware button counts new driver updates and the book pops up a note
+- My files: Properties works — the book’s own window in your theme: type, opens with, size and size on disk, dates, Read-only and Hidden, Unblock; program details and where a shortcut points; drives with a used/free ring, rename, Disk Cleanup, Check for errors and Eject
+- My files: mount ISO, IMG, VHD and VHDX files as a drive — double-click an ISO or right-click › Mount as a drive; eject it from the folder tree
+- Free games: only the big PC stores now — Steam, Epic Games Store, GOG, EA app, Battle.net, Ubisoft Connect and Microsoft Store (no itch.io, Android or consoles)
+
 ## 0.6.13 — Free games and major sales
 
 *2026-12-13*

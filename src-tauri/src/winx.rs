@@ -565,7 +565,7 @@ fn dir_of_cmd(s: &str) -> Option<PathBuf> {
     let low = d.display().to_string().to_lowercase();
     (p.is_absolute() && d.is_dir() && !low.contains(r"\windows\installer") && !low.ends_with(r"\windows\system32") && !low.contains("package cache")).then_some(d)
 }
-fn win32_apps() -> Vec<Value> {
+pub(crate) fn win32_apps() -> Vec<Value> {
     use winreg::{enums::*, RegKey};
     let mut out: Vec<Value> = vec![];
     for (hive, hn, path) in [(HKEY_LOCAL_MACHINE, "HKLM", r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),

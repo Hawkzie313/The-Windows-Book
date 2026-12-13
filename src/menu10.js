@@ -15,6 +15,12 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.6.14', date: '2026-12-13', title: 'Drivers, Properties and mounting ISO files', items: [
+      'Hardware: new Drivers tab next to My rig — every part of your PC and desk with the driver it uses and the maker’s own software; NVIDIA’s newest GeForce driver, Windows Update’s newer drivers (install in one click) and software updates; the Hardware button counts new driver updates and the book pops up a note',
+      'My files: Properties works — the book’s own window in your theme: type, opens with, size and size on disk, dates, Read-only and Hidden, Unblock; program details and where a shortcut points; drives with a used/free ring, rename, Disk Cleanup, Check for errors and Eject',
+      'My files: mount ISO, IMG, VHD and VHDX files as a drive — double-click an ISO or right-click › Mount as a drive; eject it from the folder tree',
+      'Free games: only the big PC stores now — Steam, Epic Games Store, GOG, EA app, Battle.net, Ubisoft Connect and Microsoft Store (no itch.io, Android or consoles)'
+    ] },
     { v: '0.6.13', date: '2026-12-13', title: 'Free games and major sales', items: [
       'Gaming: new Free games tab — games you can get for free right now on Steam, Epic, GOG, itch.io and more, marked free to keep or free to play, with picture, normal price, until when and how to get it (list by GamerPower.com)',
       'Gaming: new Major sales tab — when the next big sales start on Steam, Epic, GOG, Humble, Ubisoft and EA, with a countdown; confirmed dates from the stores, expected ones marked; new dates arrive by themselves',
@@ -516,7 +522,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV'];
   const api = () => (window.hawkzy && window.hawkzy.about) || {
-    info: async () => ({ version: '0.6.13', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
+    info: async () => ({ version: '0.6.14', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
     installUpdate: async () => ({ error: 'dev' }),
     security: async () => null,
     checkUpdate: async () => ({ state: 'preview' }), open: async () => {}

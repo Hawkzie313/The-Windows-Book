@@ -101,6 +101,8 @@
       apps: () => call('kb_apps'), pickFile: () => call('kb_pick_file'), pause: (on) => call('kb_pause', { on: !!on }),
       games: { list: () => call('gk_list'), add: () => call('gk_add'), remove: (id) => call('gk_remove', { id }), rename: (id, name) => call('gk_rename', { id, name }), read: (id) => call('gk_read', { id }) }
     },
+    drivers: { devices: () => call('drv_devices'), wu: () => call('drv_wu'), wuInstall: (ids) => call('drv_wu_install', { ids }), nvidia: () => call('drv_nvidia'),
+      apps: () => call('drv_apps'), open: (url) => call('drv_open', { url }), upgrade: (id) => call('notify_upgrade', { id }) },
     freeGames: { list: (force) => call('fg_list', { force: !!force }), open: (id, page) => call('fg_open', { id, page: !!page }),
       sales: () => call('sales_list'), openSale: (url) => call('sales_open', { url }) },
     // My files (chapter X)
@@ -113,7 +115,10 @@
       thumb: (path, size) => call('fx_thumb', { path, size }), peek: (path) => call('fx_peek', { path }), size: (path) => call('fx_size', { path }),
       zip: (paths, dest) => call('fx_zip', { paths, dest }), unzip: (path) => call('fx_unzip', { path }),
       bin: () => call('fx_bin'), binRestore: (ids) => call('fx_bin_restore', { ids }), binEmpty: () => call('fx_bin_empty'),
-      network: (host) => call('fx_network', { host: host || '' }), pin: (path, on) => call('fx_pin', { path, on: !!on })
+      network: (host) => call('fx_network', { host: host || '' }), pin: (path, on) => call('fx_pin', { path, on: !!on }),
+      props: (path) => call('fx_props', { path }), setAttr: (path, readonly, hidden) => call('fx_set_attr', { path, readonly: readonly ?? null, hidden: hidden ?? null }),
+      unblock: (path) => call('fx_unblock', { path }), label: (letter, label) => call('fx_label', { letter, label }),
+      mount: (path) => call('fx_mount', { path }), eject: (letter) => call('fx_eject', { letter })
     },
     winset: {
       read: (cat) => call('ws_read', { cat }),

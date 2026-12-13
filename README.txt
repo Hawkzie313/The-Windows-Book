@@ -1,7 +1,7 @@
 THE WINDOWS BOOK
 ================
 Your PC, bound in gold - made by Hawkzy
-TEST VERSION 0.6.13 - Free games and major sales
+TEST VERSION 0.6.14 - Drivers, Properties and mounting ISO files
 
 FIRST TIME (one-time setup)
 1. Install Node.js (LTS) from https://nodejs.org
@@ -12,7 +12,7 @@ MAKE ONE INSTALLER (.exe)
 1. Fill in windowsbook.config.json FIRST (PayPal link, update repo) - after building
    it is locked inside the protected app.
 2. Double-click  Build-Installer.bat
-   -> installer\The Windows Book Setup 0.6.13.exe   (this ONE file is all you share)
+   -> installer\The Windows Book Setup 0.6.14.exe   (this ONE file is all you share)
    The installer: choose folder, Desktop + Start menu shortcuts, shows up in
    Windows "Apps" with an uninstaller, no admin needed. People who install it
    do NOT need Node.js - only you need it once, to build.
@@ -62,6 +62,12 @@ MY FILES (chapter X)
 - New folder / text document, rename (F2), cut / copy / paste (shares the clipboard with File Explorer),
   delete to the Recycle Bin (Shift+Del for good), drag and drop, ZIP / unzip, open with, run as admin,
   properties, open a terminal here, pin to Quick access. Recycle Bin: put back or empty.
+- Properties (right-click, or Alt+Enter style from the menu): the book's own window in your theme - type, opens
+  with (+ Change), where, size and size on disk, made / changed / opened, Read-only and Hidden, Unblock for files
+  from the internet; Details for programs (version, maker) and Shortcut (where it points). Drives: a used / free
+  ring, rename the drive, Disk Cleanup, Check for errors, Eject. Several files: how many and how big together.
+- Mount ISO / IMG / VHD / VHDX: double-click an ISO or right-click > Mount as a drive; it opens as a new drive in a
+  new tab. Eject it from the folder tree (right-click the drive).
 
 BACKUP TO A NEW WINDOWS
 - Export a backup (gear > Backup) also saves your Windows settings: the Advanced switches you turned on or off and
@@ -121,7 +127,8 @@ GAMING (Menu VI)
 - Type "hours from before" to add time you played before using the app.
 - Play button starts the game. Change cover lets you use your own picture.
 - Drag boxes to change the order, or sort by most played / recently played / A-Z.
-- Free games: games you can get for free right now (Steam, Epic, GOG, itch.io and more), marked "Free to keep"
+- Free games: games you can get for free right now on the big PC stores only (Steam, Epic Games Store, GOG,
+  EA app, Battle.net, Ubisoft Connect and Microsoft Store), marked "Free to keep"
   or "Free to play"; picture, normal price, until when and how to get it. The book checks every 30 minutes in the
   background; new ones show as a number on the Gaming button and pop up a note. List by GamerPower.com.
 - Major sales: when the next big sales start on Steam, Epic, GOG, Humble, Ubisoft and EA, with a countdown.
@@ -134,7 +141,7 @@ SOFTWARE (Menu VII)
 - Search everything, or filter by platform (WIN / MAC / LINUX / ANDROID / iOS / XBOX / PI)
 - "+ Add software" adds your own; hover a card and click the pencil to edit, move or delete
 
-HARDWARE (Menu VIII) - four tabs
+HARDWARE (Menu VIII) - five tabs
 - My PC: every part Windows reports (as in Settings > System) in a 3D case you can turn and zoom.
   Windows does not report the case, CPU cooler, power supply or fans - choose them from searchable lists
   in the parts list (fans: front, top and rear, with how many). The 3D view uses their real sizes.
@@ -147,6 +154,12 @@ HARDWARE (Menu VIII) - four tabs
   with your own sizes in cm, height and standing. The right page draws your desk to scale (real screen sizes,
   chair, PC) and checks it: a screen below its best refresh rate or resolution gets a button that fixes it,
   how far to sit, whether the screens fit the desk, tips for your chair - and asks an AI to improve it.
+- Drivers: every part of My PC and My rig with the driver Windows uses for it and the maker's own software
+  (G HUB, iCUE, Synapse, Armoury Crate, Samsung Magician...). Each part says Up to date, Update, Get software,
+  Windows driver or Check site. NVIDIA cards: your driver vs NVIDIA's newest with a Download button. Windows
+  Update's driver search finds newer drivers for the rest - tick them and Install (Windows asks for permission).
+  The makers' software updates with one click (winget). Links to the board maker's driver page, AMD and Intel.
+  The book checks twice a day; new updates show as a number on the Hardware button and pop up a note.
 - Ask an AI uses the town you set for the weather on the Main page: prices in your currency, shops in your country.
   It opens in the book's AI chapter with the question typed in.
 - Recommended upgrade: pick what the PC is for (gaming, office, coding, designing, multitasking, server, AI)

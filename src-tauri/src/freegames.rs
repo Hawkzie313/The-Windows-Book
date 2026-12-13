@@ -15,6 +15,9 @@ fn gp_link(u: &str) -> String {
     if u.starts_with("https://www.gamerpower.com/") && !u.contains(char::is_whitespace) { u.to_string() } else { String::new() }
 }
 
+const MAJOR: [(&str, &str); 10] = [("Steam", "Steam"), ("Epic Games Store", "Epic Games Store"), ("GOG", "GOG"), ("Origin", "EA app"), ("EA App", "EA app"),
+    ("EA", "EA app"), ("Battle.net", "Battle.net"), ("Ubisoft", "Ubisoft Connect"), ("Ubisoft Connect", "Ubisoft Connect"), ("Microsoft Store", "Microsoft Store")];
+
 fn clean(v: &Value) -> Option<Value> {
     let id = v["id"].as_u64()?;
     let mut title = s(v, "title", 160);
@@ -25,7 +28,8 @@ fn clean(v: &Value) -> Option<Value> {
     // most giveaways are yours to keep; a free weekend / play-for-a-while is marked as such
     let timed = ["free weekend", "free-to-play weekend", "play for free until", "free to play until", "free trial", "play free"].iter().any(|w| low.contains(w));
     let plats = s(v, "platforms", 120);
-    let store = plats.split(',').map(|p| p.trim()).find(|p| !["PC", "DRM-Free"].contains(p)).unwrap_or(if plats.contains("DRM-Free") { "DRM-free" } else { "PC" }).to_string();
+    // only the big PC stores (no itch.io, phones, consoles or loose DRM-free downloads)
+    let store = plats.split(',').map(|p| p.trim()).find_map(|p| MAJOR.iter().find(|(k, _)| p.eq_ignore_ascii_case(k)).map(|(_, n)| *n))?.to_string();
     let end = s(v, "end_date", 30);
     Some(json!({
         "id": id.to_string(), "title": title, "worth": s(v, "worth", 20), "desc": desc,

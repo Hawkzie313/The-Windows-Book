@@ -33,7 +33,7 @@
     update: async () => ({ at: Date.now() })
   };
 
-  const TABS = [['pc', 'My PC'], ['rig', 'My rig'], ['up', 'Recommended upgrade'], ['dream', 'Dream build']];
+  const TABS = [['pc', 'My PC'], ['rig', 'My rig'], ['drv', 'Drivers'], ['up', 'Recommended upgrade'], ['dream', 'Dream build']];
   const S = {
     tab: load('twb-hw-tab', 'pc'), mine: null, parts: {}, loading: {}, err: {}, meta: null,
     myCase: load('twb-hw-case', null), caseQ: '', use: load('twb-hw-use', 'gaming'), budget: load('twb-hw-budget', 300),
@@ -383,6 +383,30 @@
       + 'What should I upgrade to get the biggest gain for the least money? Name specific parts that fit my PC, today’s typical prices, and a short reason for each.';
   }
 
+  /* ---------- Drivers: every part of My PC and My rig ---------- */
+  function drvParts() {
+    const out = [], m = S.mine || {};
+    const add = (group, kind, label, name, maker, extra) => { if (name) out.push({ key: `${kind}:${out.length}:${name}`.slice(0, 120), group, kind, label, name, maker: maker || '', ...(extra || {}) }); };
+    ((m.gpus) || []).filter((g) => g.model).forEach((g) => add('pc', 'gpu', 'Graphics', g.model, g.vendor));
+    if (m.cpu && m.cpu.name) add('pc', 'cpu', 'Chipset', myCpu().name, '');
+    if (m.board && m.board.model) add('pc', 'board', 'Motherboard', [m.board.maker, m.board.model].filter(Boolean).join(' '), m.board.maker, { model: m.board.model });
+    myDisks().forEach((d) => add('pc', 'disk', 'Drive', d.name, ''));
+    if (S.pick.ramSets.length) S.pick.ramSets.forEach((x) => add('pc', 'ram', 'Memory', x.n, ''));
+    else if (m.ram && m.ram[0] && m.ram[0].maker) add('pc', 'ram', 'Memory', `${m.ram[0].maker} ${m.ram[0].type || ''} memory`.trim(), m.ram[0].maker);
+    if (S.pick.cooler) add('pc', 'cooler', 'CPU cooler', S.pick.cooler.n, '');
+    if (S.pick.case) add('pc', 'case', 'Case', S.pick.case.n, '');
+    FANS.forEach(([k]) => { if (S.pick[k]) add('pc', 'fan', 'Fans', S.pick[k].n, ''); });
+    if (S.pick.psu) add('pc', 'psu', 'Power supply', S.pick.psu.n, '');
+    S.pick.other.forEach((o) => add('pc', o.k === 'free' ? 'part' : String(o.k || 'part').split(':').pop().toLowerCase(), KIND_NAME[o.k] || o.t || 'Part', o.n, ''));
+    const seenMon = (m.monitors) || [];
+    for (let i = 0; i < Math.max(seenMon.length, S.pick.monitors.length); i++) { const pk = S.pick.monitors[i], w = seenMon[i]; add('rig', 'monitor', 'Monitor', pk && !pk.none ? pk.n : w ? w.name : '', ''); }
+    [['keyboard', 'keyboard', 'Keyboard'], ['mouse', 'mouse', 'Mouse'], ['headset', 'headset', 'Headset'], ['speaker', 'speaker', 'Speakers'], ['webcam', 'webcam', 'Webcam']]
+      .forEach(([k, kind, label]) => { if (S.pick[k] && !S.pick[k].none) add('rig', kind, label, S.pick[k].n, ''); });
+    S.pick.gear.forEach((o) => { const t = KIND_NAME[o.k] || o.t || 'Gear'; if (!/desk|chair|pad|stand|mount/i.test(t)) add('rig', t.toLowerCase(), t, o.n, ''); });
+    return out;
+  }
+  function drvLeft() { return window.TwbDrivers ? window.TwbDrivers.left(drvParts()) : '<p class="muted-s">Drivers are not available.</p>'; }
+
   /* ---------- dream build ---------- */
   const SLOTS = [['case', 'case', 'Case'], ['cpu', 'cpu', 'Processor (CPU)'], ['cooler', 'cooler', 'CPU cooler'], ['board', 'board', 'Motherboard'], ['ram', 'ram', 'Memory (RAM)'],
     ['gpu', 'gpu', 'Graphics card'], ['storage', 'storage', 'Storage'], ['storage2', 'storage', 'Second drive'], ['psu', 'psu', 'Power supply'],
@@ -510,7 +534,8 @@
     const pos = keep ? document.activeElement.selectionStart : 0;
     // keep where each list was scrolled to (redrawing would jump back to the top)
     const scrolls = [...el.querySelectorAll('.pane-body, .hw-opts')].map((x) => [x.closest('section') ? [...el.querySelectorAll('section')].indexOf(x.closest('section')) : -1, x.classList.contains('hw-opts'), x.scrollTop]);
-    el.innerHTML = S.tab === 'pc' ? pcLeft() : S.tab === 'rig' ? rigLeft() : S.tab === 'up' ? upLeft() : dreamLeft();
+    el.innerHTML = S.tab === 'pc' ? pcLeft() : S.tab === 'rig' ? rigLeft() : S.tab === 'drv' ? drvLeft() : S.tab === 'up' ? upLeft() : dreamLeft();
+    L.querySelector('.planner').classList.toggle('hw-drv-on', S.tab === 'drv');
     const secs = [...el.querySelectorAll('section')];
     for (const [si, opts, top] of scrolls) { const sec = secs[si]; const x = sec && sec.querySelector(opts ? '.hw-opts' : '.pane-body'); if (x && top) x.scrollTop = top; }
     if (keep) { const i = el.querySelector('input.' + keep.split(' ').join('.')); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch {} } }
@@ -523,6 +548,9 @@
       mount3d(el.querySelector('.hw-3d'), myModel(), 'pc');
     } else if (S.tab === 'up') {
       viewerFor = ''; el.innerHTML = upRight();
+    } else if (S.tab === 'drv') {
+      viewerFor = ''; el.innerHTML = window.TwbDrivers ? window.TwbDrivers.right(drvParts()) : '';
+      if (window.TwbDrivers) window.TwbDrivers.markSeen();
     } else if (S.tab === 'rig') {
       viewerFor = ''; el.innerHTML = rigRight();
       if (!S.screens) loadScreens();
@@ -993,16 +1021,22 @@
     loadMine();
     if (S.tab === 'pc') need('gpu', 'cpu');
     if (S.tab === 'rig') need('gpu', 'cpu', 'monitor');
+    if (S.tab === 'drv') need('monitor');
     if (S.tab === 'up') need('gpu', 'cpu', 'ram', 'storage', 'board', 'psu');
   }
   function say(t) { S.msg = t; }
 
+  let unsubDrv = null;
   function mount(l, r) {
     L = l; R = r;
+    if (unsubDrv) unsubDrv();
+    { const t = load('twb-hw-tab', S.tab); if (TABS.some(([k]) => k === t)) S.tab = t; }   // a note that opens Drivers
+    unsubDrv = window.TwbDrivers ? window.TwbDrivers.on(() => { if (S.tab === 'drv' && L && L.isConnected) { paintLeft(); paintRight(); } }) : null;
     viewer = null; viewerFor = '';
     L.addEventListener('click', (e) => {
       const t = e.target;
       const tab = t.closest('[data-tab]'); if (tab) return setTab(tab.dataset.tab);
+      if (S.tab === 'drv' && window.TwbDrivers && t.closest('.hw-left') && t.closest('[data-drv], [data-open], [data-dl], [data-up]')) return window.TwbDrivers.click(e);
       if (t.closest('.hw-upd')) {
         S.updating = true; paintSrc();
         return api().update().then(() => { S.parts = {}; S.meta = null; }).catch((err) => { S.err.update = String(err.message || err); })
@@ -1088,6 +1122,7 @@
 
     R.addEventListener('click', (e) => {
       const t = e.target;
+      if (S.tab === 'drv' && window.TwbDrivers) { window.TwbDrivers.click(e); return; }
       if (t.closest('.hw-reset') && viewer) return viewer.reset();
       if (t.closest('.hw-spin') && viewer) { const b = t.closest('.hw-spin'); b.classList.toggle('on'); return viewer.spin(b.classList.contains('on')); }
       if (t.closest('.hw-side') && viewer) { const b = t.closest('.hw-side'); const open = b.textContent.startsWith('Open'); viewer.side(open); b.textContent = open ? 'Close side panel' : 'Open side panel'; return; }

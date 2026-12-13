@@ -849,3 +849,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&tmp);
     }
 }
+
+/// apps winget says have a newer version (for Hardware → Drivers: the makers' software)
+pub fn winget_available() -> Value {
+    STORE.lock().map(|s| json!({ "list": s["pc"]["available"].clone(), "at": s["pc"]["wingetAt"].clone() })).unwrap_or(Value::Null)
+}

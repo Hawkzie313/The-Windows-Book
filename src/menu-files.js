@@ -42,7 +42,11 @@
       search: async (root, q) => { await w(200); const out = []; Object.entries(fs).forEach(([d, l]) => { if (!d.startsWith(root)) return; l.forEach(([n, dd, s]) => { if (n.toLowerCase().includes(q.toLowerCase())) out.push({ n, d: !!dd, s: dd ? null : s, m: now, p: d.replace(/\\$/, '') }); }); }); return { items: out, done: true }; },
       searchStop: async () => {}, thumb: async () => { throw new Error('no'); }, peek: async () => ({ text: 'A few lines of text\nfrom the file…' }), size: async () => ({ bytes: 123456789, files: 321, folders: 12 }),
       zip: async () => ({}), unzip: async () => ({}), bin: async () => [{ n: 'old notes.txt', id: 'C:\\$Recycle.Bin\\S\\$R1.txt', from: 'C:\\Users\\you\\Desktop', s: 1200, m: now - 2 * H, d: false }],
-      binRestore: async () => ({ restored: 1 }), binEmpty: async () => true, network: async (h) => h ? [{ n: 'Media', path: '\\\\NAS\\Media' }] : [{ n: 'NAS', path: '\\\\NAS' }], pin: async () => true
+      binRestore: async () => ({ restored: 1 }), binEmpty: async () => true, network: async (h) => h ? [{ n: 'Media', path: '\\\\NAS\\Media' }] : [{ n: 'NAS', path: '\\\\NAS' }], pin: async () => true,
+      props: async (p) => /^[A-Z]:\\$/.test(p) ? { drive: true, path: p, label: 'OS', fs: 'NTFS', serial: '1A2B-3C4D', kind: 'fixed', free: 210e9, total: 1e12, cluster: 4096 }
+        : { drive: false, path: p, name: p.split('\\').pop(), where: p.slice(0, p.lastIndexOf('\\')), dir: !/\.\w+$/.test(p), ext: (p.match(/\.(\w+)$/) || [, ''])[1], size: 3.2e6, disk: 3.2e6 + 2048, created: now - 90 * 24 * H, modified: now - 7 * H, accessed: now - H,
+          readonly: false, hidden: false, system: false, archive: true, compressed: false, encrypted: false, link: false, blocked: /setup|\.exe$/i.test(p), type: /exe$/i.test(p) ? 'Application' : 'JPG File', app: /exe$/i.test(p) ? '' : 'Photos', product: /exe$/.test(p) ? 'Setup' : undefined, version: /exe$/.test(p) ? '1.2.3.4' : undefined, company: /exe$/.test(p) ? 'Some Company' : undefined },
+      setAttr: async () => ({ ok: true }), unblock: async () => ({ ok: true }), label: async () => ({ ok: true }), mount: async () => ({ path: 'E:\\' }), eject: async () => ({ ok: true })
     };
   })();
   const A = () => real() || DEMO;
@@ -548,6 +552,7 @@
     if (view.kind === 'bin') return;
     const host = /^\\\\([^\\]+)\\?$/.exec(r.p); if (host) return go('fx:net:' + host[1]);
     if (r.d) { if (newTab) return openTab(r.p); return go(r.p); }
+    if (/\.(iso|img)$/i.test(r.n)) return doMount(r.p);
     A().open(r.p).catch((e) => status(String(e.message || e)));
   }
   function openTab(p) { FX.tabs.push({ path: p, hist: [p], idx: 0 }); FX.act = FX.tabs.length - 1; go(p, { noHist: true }); }
@@ -612,7 +617,8 @@
       case 'with': return one && A().open(one.p, 'with');
       case 'admin': return one && A().open(one.p, 'admin');
       case 'edit': return one && A().open(one.p, 'edit');
-      case 'props': return one && A().open(one.p, 'props');
+      case 'props': return ps.length && showProps(ps);
+      case 'mount': return one && doMount(one.p);
       case 'explorer': return one && A().open(one.p, 'explorer');
       case 'copypath': { navigator.clipboard && navigator.clipboard.writeText(ps.map((p) => `"${p}"`).join('\n')); return status(ps.length > 1 ? 'Paths copied' : 'Path copied'); }
       case 'cut': return doCopy(true);
@@ -636,7 +642,7 @@
       case 'pane': FX.pane = !FX.pane; keep(); paintTools(); return paintInfo();
       case 'terminal': openMenu = ''; paintTools(); return A().open(tab().path, 'terminal');
       case 'folderexplorer': openMenu = ''; paintTools(); return A().open(tab().path, 'folder');
-      case 'folderprops': openMenu = ''; paintTools(); return A().open(tab().path, 'props');
+      case 'folderprops': openMenu = ''; paintTools(); return showProps([tab().path]);
       case 'newtab': return openTab(extra || 'fx:home');
     }
   }
@@ -650,6 +656,128 @@
       el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('.twb-ask-no')) close(false); else if (e.target.closest('.twb-ask-yes')) close(true); });
       document.addEventListener('keydown', key, true);
       document.body.appendChild(el); el.querySelector('.twb-ask-yes').focus();
+    });
+  }
+
+  /* ---------- disk images ---------- */
+  async function doMount(p) {
+    status('Mounting…');
+    try {
+      const r = await A().mount(p);
+      places = null; await loadPlaces();
+      if (r && r.path) { status(`Mounted as ${r.path.slice(0, 2)} — right-click the drive to eject it`); openTab(r.path); }
+      else status('Mounted');
+    } catch (e) { status(String(e.message || e)); }
+  }
+  async function doEject(p) {
+    status('Ejecting…');
+    try {
+      await A().eject(p.slice(0, 1));
+      FX.tabs.forEach((t) => { if (t.path.toUpperCase().startsWith(p.slice(0, 2).toUpperCase())) { t.path = 'fx:pc'; t.hist = ['fx:pc']; t.idx = 0; } });
+      places = null; await loadPlaces(); go(tab().path, { noHist: true });
+      status(`${p.slice(0, 2)} ejected`);
+    } catch (e) { status(String(e.message || e)); }
+  }
+
+  /* ---------- Properties: the book's own window ---------- */
+  const fullDate = (t) => t ? new Date(t).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—';
+  const exact = (b) => `${size(b)}${b >= 1024 ? ` <small>(${Math.round(b).toLocaleString()} bytes)</small>` : ''}`;
+  function propsWin(title, iconHtml) {
+    const el = document.createElement('div');
+    el.className = 'twb-ask fx-props';
+    el.innerHTML = `<div class="twb-ask-card fx-pcard" role="dialog" aria-modal="true" aria-label="Properties"><div class="fx-phead">${iconHtml}<h3>${esc(title)}</h3><button class="ico fx-px" title="Close (Esc)">×</button></div><div class="fx-pbody"><p class="muted-s">Reading…</p></div><div class="fx-pfoot"><span class="fx-pmsg"></span><button class="gold-btn sm fx-pok">Close</button></div></div>`;
+    const close = () => { document.removeEventListener('keydown', key, true); el.remove(); };
+    const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+    el.addEventListener('mousedown', (e) => { if (e.target === el) close(); });
+    el.querySelector('.fx-px').onclick = close; el.querySelector('.fx-pok').onclick = close;
+    document.addEventListener('keydown', key, true);
+    document.body.appendChild(el);
+    return { el, body: el.querySelector('.fx-pbody'), msg: (m, bad) => { const x = el.querySelector('.fx-pmsg'); x.textContent = m; x.classList.toggle('bad', !!bad); }, close };
+  }
+  async function showProps(paths) {
+    if (paths.length > 1) return multiProps(paths);
+    const p = paths[0];
+    const row = shown.find((r) => r.p === p);
+    const w = propsWin(baseName(p) || p, row ? rowIcon(row, false) : ico(/^[A-Za-z]:\\$/.test(p) ? 'drive' : 'dir'));
+    let x;
+    try { x = await A().props(p); } catch (e) { w.body.innerHTML = `<p class="bad">${esc(String(e.message || e))}</p>`; return; }
+    if (x.drive) return driveProps(w, x);
+    const tabs = [['gen', 'General']].concat(x.desc || x.product || x.version || x.company ? [['det', 'Details']] : []).concat(x.target ? [['lnk', 'Shortcut']] : []);
+    const paint = (t) => {
+      w.body.innerHTML = `${tabs.length > 1 ? `<div class="seg fx-ptabs">${tabs.map(([k, n]) => `<button class="chip ${k === t ? 'on' : ''}" data-pt="${k}">${n}</button>`).join('')}</div>` : ''}` + (t === 'det' ? `<dl class="fx-pdl">
+          ${[['File description', x.desc], ['Product', x.product], ['Version', x.version], ['Made by', x.company], ['Copyright', x.copyright]].filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`
+        : t === 'lnk' ? `<dl class="fx-pdl"><dt>Opens</dt><dd class="fx-psel">${esc(x.target)}</dd>${x.args ? `<dt>With</dt><dd class="fx-psel">${esc(x.args)}</dd>` : ''}${x.startIn ? `<dt>Starts in</dt><dd class="fx-psel">${esc(x.startIn)}</dd>` : ''}</dl>
+          <div class="fx-pbtns"><button class="chip" data-pa="target">Show where it points</button></div>`
+        : `<dl class="fx-pdl">
+          <dt>Name</dt><dd class="fx-psel">${esc(x.name)}</dd>
+          <dt>Type</dt><dd>${esc(x.type || (x.dir ? 'File folder' : (x.ext ? x.ext.toUpperCase() + ' file' : 'File')))}${x.ext && !x.dir ? ` <small>(.${esc(x.ext)})</small>` : ''}</dd>
+          ${x.dir ? '' : `<dt>Opens with</dt><dd>${esc(x.app || 'Nothing chosen')} <button class="chip sm" data-pa="with">Change…</button></dd>`}
+          <dt>Location</dt><dd class="fx-psel">${esc(x.where)}</dd>
+          <dt>Size</dt><dd class="fx-psize">${x.dir ? '<button class="chip sm" data-pa="count">Work it out</button>' : exact(x.size)}</dd>
+          ${x.dir ? '' : `<dt>Size on disk</dt><dd>${exact(x.disk)}</dd>`}
+          <hr><dt>Made</dt><dd>${fullDate(x.created)}</dd><dt>Changed</dt><dd>${fullDate(x.modified)}</dd><dt>Opened</dt><dd>${fullDate(x.accessed)}</dd>
+          <hr><dt>Marked</dt><dd class="fx-pattr">
+            <label class="fx-pchk"><input type="checkbox" data-attr="readonly" ${x.readonly ? 'checked' : ''}> Read-only</label>
+            <label class="fx-pchk"><input type="checkbox" data-attr="hidden" ${x.hidden ? 'checked' : ''}> Hidden</label>
+            ${[x.system ? 'system file' : '', x.compressed ? 'compressed' : '', x.encrypted ? 'encrypted' : '', x.link ? 'link' : ''].filter(Boolean).map((t) => `<small class="fx-ptag">${t}</small>`).join('')}</dd>
+        </dl>
+        ${x.blocked ? `<div class="fx-pwarn"><b>From another computer</b><span>Windows may block this file to keep the PC safe. Only unblock it if you trust where it came from.</span><button class="chip" data-pa="unblock">Unblock</button></div>` : ''}`);
+    };
+    let cur = 'gen'; paint(cur);
+    w.body.addEventListener('click', async (e) => {
+      const t = e.target.closest('[data-pt]'); if (t) { cur = t.dataset.pt; return paint(cur); }
+      const a = e.target.closest('[data-pa]'); if (!a) return;
+      const what = a.dataset.pa;
+      try {
+        if (what === 'with') { await A().open(p, 'with'); }
+        if (what === 'target') { w.close(); const tp = x.target; if (tp) { const up = parentOf(tp); if (isReal(up)) { await go(up); const hit = shown.findIndex((r) => r.p.toLowerCase() === tp.toLowerCase()); if (hit >= 0) { choose(hit); scrollToFocus(); } } } }
+        if (what === 'count') { a.textContent = 'Counting…'; const s = await A().size(p); w.body.querySelector('.fx-psize').innerHTML = `${exact(s.bytes)}<br><small>${s.files.toLocaleString()} files, ${s.folders.toLocaleString()} folders${s.partial ? ' — so far (it took too long)' : ''}</small>`; }
+        if (what === 'unblock') { await A().unblock(p); x.blocked = false; paint(cur); w.msg('Unblocked'); }
+      } catch (er) { w.msg(String(er.message || er), true); }
+    });
+    w.body.addEventListener('change', async (e) => {
+      const c = e.target.closest('[data-attr]'); if (!c) return;
+      try { await A().setAttr(p, c.dataset.attr === 'readonly' ? c.checked : null, c.dataset.attr === 'hidden' ? c.checked : null); x[c.dataset.attr] = c.checked; w.msg('Saved'); refresh(true); }
+      catch (er) { c.checked = !c.checked; w.msg(String(er.message || er), true); }
+    });
+  }
+  function driveProps(w, x) {
+    const used = x.total - x.free, pct = x.total ? used / x.total : 0;
+    const L2 = x.path.slice(0, 1);
+    const ring = `<svg class="fx-pring" viewBox="0 0 120 120"><circle cx="60" cy="60" r="48" fill="none" stroke="rgba(var(--ink-rgb),.6)" stroke-width="18"/>
+      <circle cx="60" cy="60" r="48" fill="none" stroke="${pct > 0.9 ? '#e0605a' : 'var(--gold)'}" stroke-width="18" stroke-dasharray="${(pct * 301.6).toFixed(1)} 302" transform="rotate(-90 60 60)"/>
+      <text x="60" y="66" text-anchor="middle" font-size="20" fill="var(--text)" font-family="Segoe UI">${Math.round(pct * 100)}%</text></svg>`;
+    const kind = { fixed: 'Local disk', usb: 'USB drive', cd: 'Disc / mounted image', network: 'Network drive', ram: 'RAM disk' }[x.kind] || 'Drive';
+    w.body.innerHTML = `<div class="fx-pdrive">${ring}<dl class="fx-pdl">
+        <dt>Name</dt><dd><input class="fx-plabel" value="${esc(x.label)}" maxlength="32" placeholder="${esc(kind)}"> <button class="chip sm" data-pa="label">Rename</button></dd>
+        <dt>Kind</dt><dd>${kind} · ${esc(x.fs || '?')}</dd>
+        <dt>Used</dt><dd>${exact(used)}</dd><dt>Free</dt><dd>${exact(x.free)}</dd><dt>Size</dt><dd>${exact(x.total)}</dd>
+        <dt>Serial</dt><dd>${esc(x.serial)}</dd></dl></div>
+      <div class="fx-pbtns">${/^(cd|usb)$/.test(x.kind) ? '<button class="chip" data-pa="eject">Eject</button>' : ''}<button class="chip" data-pa="clean">Disk Cleanup</button><button class="chip" data-pa="check">Check for errors</button></div>`;
+    w.body.addEventListener('click', async (e) => {
+      const a = e.target.closest('[data-pa]'); if (!a) return;
+      try {
+        if (a.dataset.pa === 'label') { await A().label(L2, w.body.querySelector('.fx-plabel').value); w.msg('Renamed'); places = null; loadPlaces(); paintTabs(); }
+        if (a.dataset.pa === 'eject') { w.close(); doEject(x.path); }
+        if (a.dataset.pa === 'clean') { await A().open(x.path, 'cleanup'); w.msg('Disk Cleanup opened'); }
+        if (a.dataset.pa === 'check') { await A().open(x.path, 'checkdisk'); w.msg('Windows is checking the drive'); }
+      } catch (er) { w.msg(String(er.message || er), true); }
+    });
+  }
+  async function multiProps(paths) {
+    const rows = shown.filter((r) => paths.includes(r.p)), files = rows.filter((r) => !r.d), dirsN = rows.length - files.length;
+    const w = propsWin(`${paths.length} items`, ico('documents'));
+    let bytes = files.reduce((a, r) => a + (r.s || 0), 0);
+    const paint = (extra) => { w.body.innerHTML = `<dl class="fx-pdl"><dt>Chosen</dt><dd>${files.length} file${files.length === 1 ? '' : 's'}${dirsN ? `, ${dirsN} folder${dirsN === 1 ? '' : 's'}` : ''}</dd>
+      <dt>Size</dt><dd>${exact(bytes)}${extra || ''}</dd><dt>Location</dt><dd class="fx-psel">${esc(isReal(tab().path) ? tab().path : 'several places')}</dd></dl>
+      ${dirsN ? '<div class="fx-pbtns"><button class="chip" data-pa="count">Count what is in the folders</button></div>' : ''}`; };
+    paint();
+    w.body.addEventListener('click', async (e) => {
+      if (!e.target.closest('[data-pa="count"]')) return;
+      e.target.textContent = 'Counting…';
+      let nf = files.length, nd = dirsN;
+      for (const r of rows.filter((r) => r.d)) { try { const s = await A().size(r.p); bytes += s.bytes; nf += s.files; nd += s.folders; } catch {} }
+      paint(`<br><small>${nf.toLocaleString()} files, ${nd.toLocaleString()} folders in all</small>`);
     });
   }
 
@@ -684,10 +812,11 @@
       '-',
       ['rename', 'Rename', 'F2', !(one && can)], ['delete', 'Delete', 'Del', !can], ['nuke', 'Delete for good', 'Shift+Del', !can],
       '-',
+      one && /^(iso|img|vhdx?)$/.test(ext) ? ['mount', 'Mount as a drive'] : null,
       ext === 'zip' && one ? ['unzip', 'Extract here'] : null,
       ['zip', 'Compress to ZIP', '', !can],
       one && one.d ? [pinned ? 'unpin' : 'pin', pinned ? 'Unpin from Quick access' : 'Pin to Quick access'] : null,
-      ['explorer', 'Show in File Explorer', '', !one], ['props', 'Properties', 'Alt+Enter', !one]
+      ['explorer', 'Show in File Explorer', '', !one], ['props', 'Properties', 'Alt+Enter', !ps.length]
     ].filter(Boolean);
     contextMenu(e.clientX, e.clientY, items).addEventListener('click', (ev) => {
       const b = ev.target.closest('[data-m]'); if (!b) return; closeMenu();
@@ -709,7 +838,9 @@
   function treeMenu(e, p) {
     const pinned = (quick || []).some((q) => q.path.toLowerCase() === p.toLowerCase());
     if (!isReal(p)) return;
-    contextMenu(e.clientX, e.clientY, [['go', 'Open'], ['tab', 'Open in a new tab'], '-', ['paste', 'Paste into it'], [pinned ? 'unpin' : 'pin', pinned ? 'Unpin from Quick access' : 'Pin to Quick access'], '-', ['explorer', 'Open in File Explorer'], ['props', 'Properties']])
+    const d = /^[A-Za-z]:\\$/.test(p) && driveOf(p);
+    contextMenu(e.clientX, e.clientY, [['go', 'Open'], ['tab', 'Open in a new tab'], '-', ['paste', 'Paste into it'], [pinned ? 'unpin' : 'pin', pinned ? 'Unpin from Quick access' : 'Pin to Quick access'], '-',
+      d && /^(cd|usb)$/.test(d.kind) ? ['eject', 'Eject'] : null, ['explorer', 'Open in File Explorer'], ['props', 'Properties']].filter(Boolean))
       .addEventListener('click', (ev) => {
         const b = ev.target.closest('[data-m]'); if (!b) return; closeMenu();
         const m = b.dataset.m;
@@ -718,7 +849,8 @@
         if (m === 'paste') return doPaste(p);
         if (m === 'pin' || m === 'unpin') return A().pin(p, m === 'pin').then(() => { quick = null; loadPlaces(); status(m === 'pin' ? 'Pinned to Quick access' : 'Taken off Quick access'); }).catch((er) => status(String(er.message || er)));
         if (m === 'explorer') return A().open(p, 'folder');
-        if (m === 'props') return A().open(p, 'props');
+        if (m === 'props') return showProps([p]);
+        if (m === 'eject') return doEject(p);
       });
   }
 

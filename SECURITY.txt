@@ -1,4 +1,4 @@
-THE WINDOWS BOOK - SECURITY & FAIR PLAY            (version 0.6.13)  
+THE WINDOWS BOOK - SECURITY & FAIR PLAY            (version 0.6.14)  
 ==========================================
 
 HOW IT IS PROTECTED
@@ -96,6 +96,12 @@ REMOTE & COUCH GAMING (chapter XI)
   remote commands.
 
 HARDWARE (chapter VIII)
+- Drivers: which driver each part uses is read from Windows on this PC. Newer drivers come from Windows
+  Update's own driver search (Microsoft) and are installed only when you press Install - Windows asks for
+  permission. The newest GeForce driver is read from NVIDIA's public driver lookup (gfwsl.geforce.com,
+  https only); Download opens only NVIDIA's own download link. The makers' software versions come from
+  the programs installed on this PC and winget (the same list as Notifications). Links open only the
+  makers' own sites. The check runs twice a day; nothing about your PC is sent anywhere else.
 - Reads your parts from Windows (the same as PC Monitor). Nothing about your PC is sent anywhere,
   unless you press an "Ask ..." button - then your parts list is typed into that AI's window for you.
 - "Ask an AI" reads the town you set for the weather and the cached exchange rates to write
@@ -115,6 +121,11 @@ MY FILES (chapter X)
   "replace or skip", deletes go to the Recycle Bin unless you choose Delete for good and confirm).
 - Names you type are checked (no \ / : * ? " < > |) before anything is renamed or made.
 - Thumbnails and icons come from Windows' own thumbnail cache and are kept in memory only.
+- Properties are read from Windows on this PC. Read-only / Hidden change only those two marks on the file;
+  Unblock removes only Windows' "came from another computer" mark (Zone.Identifier). Renaming a drive and
+  Check for errors (chkdsk /scan, read-only) ask Windows for permission first.
+- Mount uses Windows' own Mount-DiskImage (ISO and IMG need no permission; VHD/VHDX ask first). Eject only
+  unmounts or ejects the drive you chose.
 
 GAMING - FREE GAMES & MAJOR SALES
 - Free games: every 30 minutes the book reads GamerPower's public list of free games

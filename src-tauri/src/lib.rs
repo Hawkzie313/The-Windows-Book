@@ -27,6 +27,7 @@ mod capture;
 mod cleaner;
 mod files;
 mod freegames;
+mod drivers;
 mod games;
 mod monitor;
 mod notify;
@@ -152,6 +153,7 @@ pub fn run() {
         winset::ws_set,
         winset::ws_batch,
         freegames::fg_list, freegames::fg_open, freegames::sales_list, freegames::sales_open,
+        drivers::drv_devices, drivers::drv_wu, drivers::drv_wu_install, drivers::drv_nvidia, drivers::drv_apps, drivers::drv_open,
         files::fx_places,
         files::fx_quick,
         files::fx_list,
@@ -175,7 +177,7 @@ pub fn run() {
         files::fx_bin_restore,
         files::fx_bin_empty,
         files::fx_network,
-        files::fx_pin,
+        files::fx_props, files::fx_set_attr, files::fx_unblock, files::fx_label, files::fx_mount, files::fx_eject, files::fx_pin,
         winset::ws_act,
         winset::ws_open,
         winx::ws_icons,

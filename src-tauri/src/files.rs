@@ -166,6 +166,9 @@ pub async fn fx_open(path: String, how: String) -> Result<bool, String> {
         "explorer" => util::shell_open("explorer.exe", &format!("/select,\"{p}\"")),
         "folder" => util::shell_open("explorer.exe", &format!("\"{p}\"")),
         "admin" => shell_verb(&p, "runas", ""),
+        // drives (Properties): Disk Cleanup and a read-only error check, for that drive only
+        "cleanup" if p.len() == 3 => util::shell_open("cleanmgr.exe", &format!("/d {}", &p[..1])),
+        "checkdisk" if p.len() == 3 => shell_verb("cmd.exe", "runas", &format!("/k chkdsk {}: /scan", &p[..1])),
         "edit" => shell_verb(&p, "edit", "").or_else(|_| util::shell_open("notepad.exe", &format!("\"{p}\""))),
         "terminal" => util::shell_open("wt.exe", &format!("-d \"{p}\"")).or_else(|_| util::shell_open("powershell.exe", &format!("-NoExit -Command Set-Location -LiteralPath '{}'", p.replace('\'', "''")))),
         _ => shell_verb(&p, "", ""),
@@ -481,4 +484,142 @@ if ($A.on) {{ $f = $sh.Namespace($A.p); if (-not $f) {{ throw 'Folder not found'
 else {{ $q = $sh.Namespace('shell:::{{679f85cb-0220-4080-b29b-5540cc05aab6}}'); foreach ($i in @($q.Items())) {{ if ([string]$i.Path -eq $A.p) {{ $i.InvokeVerb('unpinfromhome') }} }} }}
 @{{ ok = $true }} | ConvertTo-Json -Compress | Out-File -Encoding utf8 '__OUT__'", crate::ps::arg(json!({ "p": p, "on": on })));
     crate::ps::run_ps(&script, false).await.map(|_| true)
+}
+
+/* ---------- Properties (the book's own window) ---------- */
+fn assoc(ext: &str, what: windows::Win32::UI::Shell::ASSOCSTR) -> String {
+    use windows::core::{PCWSTR, PWSTR};
+    use windows::Win32::UI::Shell::{AssocQueryStringW, ASSOCF_NONE};
+    if ext.is_empty() { return String::new(); }
+    let e = wide(&format!(".{ext}"));
+    let mut buf = [0u16; 512];
+    let mut n = buf.len() as u32;
+    let ok = unsafe { AssocQueryStringW(ASSOCF_NONE, what, PCWSTR(e.as_ptr()), PCWSTR::null(), Some(PWSTR(buf.as_mut_ptr())), &mut n) }.is_ok();
+    if !ok { return String::new(); }
+    String::from_utf16_lossy(&buf[..buf.iter().position(|&c| c == 0).unwrap_or(0)])
+}
+fn cluster_of(root: &str) -> u64 {
+    use windows::core::PCWSTR;
+    use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceW;
+    let w = wide(root);
+    let (mut spc, mut bps, mut a, mut b) = (0u32, 0u32, 0u32, 0u32);
+    if unsafe { GetDiskFreeSpaceW(PCWSTR(w.as_ptr()), Some(&mut spc), Some(&mut bps), Some(&mut a), Some(&mut b)) }.is_ok() { (spc as u64) * (bps as u64) } else { 4096 }
+}
+fn volume(root: &str) -> (String, String, u32) {
+    use windows::core::PCWSTR;
+    use windows::Win32::Storage::FileSystem::GetVolumeInformationW;
+    let w = wide(root);
+    let (mut name, mut fs) = ([0u16; 261], [0u16; 64]);
+    let mut serial = 0u32;
+    let _ = unsafe { GetVolumeInformationW(PCWSTR(w.as_ptr()), Some(&mut name), Some(&mut serial), None, None, Some(&mut fs)) };
+    let s = |b: &[u16]| String::from_utf16_lossy(&b[..b.iter().position(|&c| c == 0).unwrap_or(0)]);
+    (s(&name), s(&fs), serial)
+}
+
+#[tauri::command]
+pub async fn fx_props(path: String) -> Result<Value, String> {
+    let p = abs(&path)?;
+    let ps = p.display().to_string();
+    // a drive
+    if ps.len() <= 3 && ps.ends_with(":\\") {
+        let d = drives().into_iter().find(|d| d["path"].as_str() == Some(ps.as_str())).ok_or("This drive isn’t there")?;
+        let (label, fs, serial) = volume(&ps);
+        return Ok(json!({ "drive": true, "path": ps, "label": label, "fs": fs, "serial": format!("{:04X}-{:04X}", serial >> 16, serial & 0xFFFF),
+            "kind": d["kind"], "free": d["free"], "total": d["total"], "cluster": cluster_of(&ps) }));
+    }
+    let md = std::fs::symlink_metadata(&p).map_err(|_| "This item isn’t there any more".to_string())?;
+    let a = md.file_attributes();
+    let ext = p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let dir = md.is_dir();
+    let root = format!("{}\\", ps.get(..2).unwrap_or("C:"));
+    let cl = cluster_of(&root).max(512);
+    let size = if dir { 0 } else { md.len() };
+    let mut out = json!({
+        "drive": false, "path": ps, "name": p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
+        "where": p.parent().map(|x| x.display().to_string()).unwrap_or_default(), "dir": dir, "ext": ext,
+        "size": size, "disk": if dir { 0 } else { size.div_ceil(cl) * cl },
+        "created": ms(md.created()), "modified": ms(md.modified()), "accessed": ms(md.accessed()),
+        "readonly": a & READONLY != 0, "hidden": a & HIDDEN != 0, "system": a & SYSTEM != 0, "archive": a & 0x20 != 0,
+        "compressed": a & 0x800 != 0, "encrypted": a & 0x4000 != 0, "link": a & REPARSE != 0,
+        "blocked": !dir && std::fs::metadata(format!("{ps}:Zone.Identifier")).is_ok(),
+        "type": if dir { "File folder".to_string() } else { assoc(&ext, windows::Win32::UI::Shell::ASSOCSTR_FRIENDLYDOCNAME) },
+        "app": if dir { String::new() } else { assoc(&ext, windows::Win32::UI::Shell::ASSOCSTR_FRIENDLYAPPNAME) },
+    });
+    // programs and shortcuts: the details Windows keeps inside them
+    if !dir && ["exe", "dll", "msi", "sys", "lnk"].contains(&ext.as_str()) {
+        let script = format!("{}$o = @{{}}
+if ($A.p -like '*.lnk') {{ $s = (New-Object -ComObject WScript.Shell).CreateShortcut($A.p); $o.target = $s.TargetPath; $o.args = $s.Arguments; $o.startIn = $s.WorkingDirectory }}
+else {{ $v = (Get-Item -LiteralPath $A.p).VersionInfo; $o.desc = $v.FileDescription; $o.product = $v.ProductName; $o.company = $v.CompanyName; $o.version = $v.FileVersion; $o.copyright = $v.LegalCopyright }}
+$o | ConvertTo-Json -Compress | Out-File -Encoding utf8 '__OUT__'", crate::ps::arg(json!({ "p": ps })));
+        if let Ok(v) = crate::ps::run_ps(&script, false).await {
+            for k in ["target", "args", "startIn", "desc", "product", "company", "version", "copyright"] {
+                if let Some(s) = v[k].as_str() { if !s.trim().is_empty() { out[k] = json!(s.chars().take(400).collect::<String>()); } }
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// Read-only / Hidden, as in the Properties window
+#[tauri::command]
+pub fn fx_set_attr(path: String, readonly: Option<bool>, hidden: Option<bool>) -> Result<Value, String> {
+    use windows::core::PCWSTR;
+    use windows::Win32::Storage::FileSystem::{SetFileAttributesW, FILE_FLAGS_AND_ATTRIBUTES};
+    let p = abs(&path)?;
+    let md = std::fs::symlink_metadata(&p).map_err(|e| e.to_string())?;
+    let mut a = md.file_attributes();
+    if let Some(r) = readonly { if r { a |= READONLY } else { a &= !READONLY } }
+    if let Some(h) = hidden { if h { a |= HIDDEN } else { a &= !HIDDEN } }
+    if a == 0 { a = 0x80; } // NORMAL
+    let w = wide(&p.display().to_string());
+    unsafe { SetFileAttributesW(PCWSTR(w.as_ptr()), FILE_FLAGS_AND_ATTRIBUTES(a)) }.map_err(|e| e.message().to_string())?;
+    Ok(json!({ "ok": true }))
+}
+
+/// a file downloaded from the internet: take away Windows' "came from another computer" mark
+#[tauri::command]
+pub fn fx_unblock(path: String) -> Result<Value, String> {
+    let p = abs(&path)?;
+    std::fs::remove_file(format!("{}:Zone.Identifier", p.display())).map_err(|e| e.to_string())?;
+    Ok(json!({ "ok": true }))
+}
+
+/// rename a drive (Windows asks for permission)
+#[tauri::command]
+pub async fn fx_label(letter: String, label: String) -> Result<Value, String> {
+    let l = letter.chars().next().filter(|c| c.is_ascii_alphabetic()).ok_or("Invalid")?.to_ascii_uppercase();
+    let t = label.trim();
+    if t.chars().count() > 32 || t.chars().any(|c| "\\/:*?\"<>|".contains(c) || (c as u32) < 32) { return Err("A drive name can be 32 letters, without \\ / : * ? \" < > |".into()); }
+    let script = format!("{}Set-Volume -DriveLetter $A.l -NewFileSystemLabel $A.t -ErrorAction Stop
+@{{ ok = $true }} | ConvertTo-Json -Compress | Out-File -Encoding utf8 '__OUT__'", crate::ps::arg(json!({ "l": l.to_string(), "t": t })));
+    crate::ps::run_ps(&script, true).await.map_err(|e| crate::ps::explain(&e))?;
+    Ok(json!({ "ok": true }))
+}
+
+/* ---------- disk images: mount and eject ---------- */
+/// mount an .iso / .img (or .vhd / .vhdx, which needs permission) as a drive, like double-clicking it in File Explorer
+#[tauri::command]
+pub async fn fx_mount(path: String) -> Result<Value, String> {
+    let p = abs(&path)?;
+    let ext = p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    if !["iso", "img", "vhd", "vhdx"].contains(&ext.as_str()) { return Err("Only .iso, .img, .vhd and .vhdx files can be mounted".into()); }
+    let script = format!("{}$i = Get-DiskImage -ImagePath $A.p -ErrorAction SilentlyContinue
+if (-not $i -or -not $i.Attached) {{ $i = Mount-DiskImage -ImagePath $A.p -PassThru -ErrorAction Stop }}
+$l = $null; for ($n = 0; $n -lt 20 -and -not $l; $n++) {{ $l = ($i | Get-Volume -ErrorAction SilentlyContinue | Where-Object DriveLetter | Select-Object -First 1).DriveLetter; if (-not $l) {{ Start-Sleep -Milliseconds 250 }} }}
+@{{ letter = \"$l\" }} | ConvertTo-Json -Compress | Out-File -Encoding utf8 '__OUT__'", crate::ps::arg(json!({ "p": p.display().to_string() })));
+    let v = crate::ps::run_ps(&script, ext.starts_with("vhd")).await.map_err(|e| crate::ps::explain(&e))?;
+    let l = v["letter"].as_str().unwrap_or("").chars().next().filter(|c| c.is_ascii_alphabetic());
+    Ok(json!({ "path": l.map(|c| format!("{c}:\\")).unwrap_or_default() }))
+}
+
+/// eject a drive: a mounted image, a USB stick or a disc (the same as Eject in File Explorer)
+#[tauri::command]
+pub async fn fx_eject(letter: String) -> Result<Value, String> {
+    let l = letter.chars().next().filter(|c| c.is_ascii_alphabetic()).ok_or("Invalid")?.to_ascii_uppercase();
+    let script = format!("{}$img = Get-Volume -DriveLetter $A.l -ErrorAction SilentlyContinue | Get-DiskImage -ErrorAction SilentlyContinue
+if ($img) {{ Dismount-DiskImage -ImagePath $img.ImagePath -ErrorAction Stop | Out-Null }}
+else {{ (New-Object -ComObject Shell.Application).Namespace(17).ParseName(\"$($A.l):\\\").InvokeVerb('Eject'); Start-Sleep -Milliseconds 800 }}
+@{{ ok = (-not (Test-Path \"$($A.l):\\\")) }} | ConvertTo-Json -Compress | Out-File -Encoding utf8 '__OUT__'", crate::ps::arg(json!({ "l": l.to_string() })));
+    let v = crate::ps::run_ps(&script, false).await.map_err(|e| crate::ps::explain(&e))?;
+    if v["ok"].as_bool() == Some(true) { Ok(json!({ "ok": true })) } else { Err("Windows could not eject it — a program may still be using it".into()) }
 }
