@@ -15,6 +15,12 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.6.11', date: '2026-12-13', title: 'Pictures on your PC, your desk drawn to scale', items: [
+      'My PC: Upload pictures — 2 to 5 pictures of your PC; drag four corners onto the case and the 3D model wears them, straightened (Open side panel still shows the parts)',
+      'My PC: ask an AI which case, cooler, fans and power supply your pictures show, paste its answer back, and the book fills in those parts',
+      'My rig: the right page draws your desk to scale — real screen sizes, desk type, chair, gear and PC — and checks it: a screen below its best refresh rate or resolution gets a button that fixes it (goes back in 15 s unless you keep it), how far to sit, whether it all fits the desk, tips for your chair',
+      'Hardware: Lock / Unlock and Upload pictures sit at the bottom left; the parts database line moved to the right'
+    ] },
     { v: '0.6.10', date: '2026-12-12', title: 'My rig, lock your PC, parts inside the PC', items: [
       'Hardware: new My rig tab next to My PC — your screens, keyboard, mouse, desk, chair, headset, speakers, webcam and more, with what it is worth and Ask an AI to make it better',
       'Chairs: gaming, office, ergonomic and recliners; desks: gaming, office, L-shaped and standing — pick a type, a real model or just “any make”',
@@ -493,7 +499,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV'];
   const api = () => (window.hawkzy && window.hawkzy.about) || {
-    info: async () => ({ version: '0.6.10', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
+    info: async () => ({ version: '0.6.11', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
     installUpdate: async () => ({ error: 'dev' }),
     security: async () => null,
     checkUpdate: async () => ({ state: 'preview' }), open: async () => {}

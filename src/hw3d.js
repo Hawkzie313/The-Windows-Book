@@ -270,6 +270,22 @@ export function createViewer(host) {
     if (!glass && !model.keepSide) openSide = true;     // a solid side panel starts opened, or nothing inside would show
     sidePanel.visible = !openSide;
     cs.add(sidePanel);
+    // your own pictures on the outside of the case; the glass one goes with the side panel, so "Open side panel" still shows the parts
+    const ph = c.photos || {}, V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+    const photo = (src, w, h, pos, xa, ya, parent) => {
+      if (!src) return;
+      const tx = new THREE.TextureLoader().load(src); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; texs.push(tx);
+      const m = new THREE.MeshBasicMaterial({ map: tx, toneMapped: false }); mats.push(m);
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
+      pl.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xa, ya, xa.clone().cross(ya)));
+      pl.position.copy(pos); pl.userData.panel = true;
+      (parent || cs).add(pl);
+    };
+    photo(ph.front, W, H, V3(D / 2 + 2.6, 0, 0), V3(0, 0, -1), V3(0, 1, 0));
+    photo(ph.glass, D - 4, H - 4, V3(0, 0, 2.6), V3(1, 0, 0), V3(0, 1, 0), sidePanel);
+    photo(ph.top, W, D, V3(0, H / 2 + 3, 0), V3(0, 0, -1), V3(-1, 0, 0));
+    photo(ph.back, W, H, V3(-D / 2 - 2, 0, 0), V3(0, 0, 1), V3(0, 1, 0));
+    photo(ph.other, D, H, V3(0, 0, -W / 2 - 4.6), V3(-1, 0, 0), V3(0, 1, 0));
     const edges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(D, H, W)), new THREE.LineBasicMaterial({ color: GOLD, transparent: true, opacity: 0.3 }));
     edges.userData.panel = true; cs.add(edges);
 

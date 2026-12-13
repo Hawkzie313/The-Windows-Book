@@ -1,7 +1,7 @@
 THE WINDOWS BOOK
 ================
 Your PC, bound in gold - made by Hawkzy
-TEST VERSION 0.6.10 - My rig, lock your PC, parts inside the PC
+TEST VERSION 0.6.11 - Pictures on your PC, your desk drawn to scale
 
 FIRST TIME (one-time setup)
 1. Install Node.js (LTS) from https://nodejs.org
@@ -12,7 +12,7 @@ MAKE ONE INSTALLER (.exe)
 1. Fill in windowsbook.config.json FIRST (PayPal link, update repo) - after building
    it is locked inside the protected app.
 2. Double-click  Build-Installer.bat
-   -> installer\The Windows Book Setup 0.6.10.exe   (this ONE file is all you share)
+   -> installer\The Windows Book Setup 0.6.11.exe   (this ONE file is all you share)
    The installer: choose folder, Desktop + Start menu shortcuts, shows up in
    Windows "Apps" with an uninstaller, no admin needed. People who install it
    do NOT need Node.js - only you need it once, to build.
@@ -115,10 +115,15 @@ HARDWARE (Menu VIII) - four tabs
   Windows does not report the case, CPU cooler, power supply or fans - choose them from searchable lists
   in the parts list (fans: front, top and rear, with how many). The 3D view uses their real sizes.
   Add a part: anything that goes inside (sound card, network card, an extra drive, memory...) from the
-  database or as you type it; a drive goes with the drives. Lock PC hides the search boxes when it is right.
+  database or as you type it; a drive goes with the drives. Lock PC (bottom left) hides the search boxes.
+  Upload pictures: 2-5 pictures of your PC; drag the four corners onto the case's front, glass side or top
+  and the 3D model wears them (Open side panel still shows the parts). Ask an AI which case, cooler, fans
+  and power supply they show, paste its answer back, and the book fills in those parts.
 - My rig: everything at the desk - screens Windows sees (matched to their model), keyboard, mouse, desk,
   chair, headset, speakers, webcam and anything else. Chairs: gaming, office, ergonomic, recliner;
-  desks: gaming, office, L-shaped, standing. The right page lists it all with a value; ask an AI to improve it.
+  desks: gaming, office, L-shaped, standing. The right page draws your desk to scale (real screen sizes,
+  chair, PC) and checks it: a screen below its best refresh rate or resolution gets a button that fixes it,
+  how far to sit, whether the screens fit the desk, tips for your chair - and asks an AI to improve it.
 - Ask an AI uses the town you set for the weather on the Main page: prices in your currency, shops in your country.
   It opens in the book's AI chapter with the question typed in.
 - Recommended upgrade: pick what the PC is for (gaming, office, coding, designing, multitasking, server, AI)

@@ -2470,3 +2470,75 @@ input[type="text"]:focus, input[type="number"]:focus, input[type="search"]:focus
 .hw-subs .chip { padding: 3px 10px; font-size: 11px; }
 .hw-plist li.hw-pcrow { cursor: pointer; align-items: center; }
 .hw-plist li.hw-pcrow .chip { flex: none; }
+
+/* Hardware bottom bar: lock + pictures on the left, the parts database on the right */
+.hw-acts { display: flex; gap: 8px; align-items: center; }
+.hw-acts .chip { margin-left: 0; font-size: 10.5px; padding: 4px 12px; }
+.hw-srcinfo { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; text-align: right; gap: 2px; }
+.hw-right { position: relative; }
+
+/* pictures of your PC */
+.hw-photos { flex: none; max-height: 42%; }
+.hw-photos .pane-head { padding-top: 6px; padding-bottom: 6px; }
+.hw-photos .pane-body { flex: 0 1 auto; overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.hw-thumbs { display: flex; gap: 8px; flex-wrap: wrap; }
+.hw-thumb { width: 74px; display: flex; flex-direction: column; gap: 4px; }
+.hw-thumb img { width: 74px; height: 56px; object-fit: cover; border-radius: 8px; border: 1px solid rgba(var(--gold-rgb),.35); cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,.4); transition: transform .15s, border-color .15s; }
+.hw-thumb img:hover { transform: translateY(-2px); border-color: var(--gold); }
+.hw-thumb span { display: flex; gap: 2px; align-items: center; }
+.hw-thumb select { flex: 1; min-width: 0; font-size: 10.5px; padding: 2px 4px; }
+.hw-aiask { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.hw-aifill { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 10px; background: rgba(var(--gold-rgb),.06); border: 1px solid rgba(var(--gold-rgb),.2); }
+.hw-aifill textarea { resize: vertical; min-height: 54px; font-size: 12px; }
+.hw-aibtns { display: flex; gap: 8px; align-items: center; }
+.hw-pmsg { color: var(--gold); font-size: 12px; }
+.hw-crop { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 14px;
+  background: rgba(8,6,14,.96); border: 1px solid rgba(var(--gold-rgb),.4); box-shadow: 0 10px 40px rgba(0,0,0,.6); }
+.hw-crophead { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.hw-crophead b { font-family: var(--serif); color: var(--gold); letter-spacing: .06em; }
+.hw-cropimg { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.hw-cropbox { position: relative; flex: none; touch-action: none; }
+.hw-cropbox img { display: block; width: 100%; height: 100%; user-select: none; border-radius: 4px; }
+.hw-cropbox svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.hw-cropbox polygon { fill: rgba(var(--gold-rgb),.12); stroke: var(--gold); stroke-width: .5; vector-effect: non-scaling-stroke; }
+.hw-h { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: var(--gold); border: 2px solid #120c1c; cursor: grab;
+  box-shadow: 0 0 0 3px rgba(var(--gold-rgb),.3), 0 0 14px rgba(var(--gold-rgb),.6); touch-action: none; }
+.hw-h:active { cursor: grabbing; transform: scale(1.15); }
+.hw-cropbtns { display: flex; gap: 6px; align-items: center; }
+.hw-cropbtns .hw-gap { flex: 1; }
+
+/* My rig: the desk drawn to scale */
+.hw-desk { min-height: 0; }
+.hw-deskview { flex: 1 1 52%; min-height: 150px; padding: 6px 10px 0; display: flex; }
+.hw-deskview svg.dk { width: 100%; height: 100%; overflow: visible; }
+.hw-deskbody { flex: 1 1 48%; min-height: 0; overflow-y: auto; }
+.dk-floor { stroke: rgba(var(--gold-rgb),.35); stroke-width: .5; stroke-dasharray: 2 1.5; }
+.dk-desk { fill: #3a2a18; stroke: var(--gold); stroke-width: .35; }
+.dk-desk.dk-ret { fill: #2a1e12; }
+.dk-leg { fill: #1d1626; stroke: rgba(var(--gold-rgb),.45); stroke-width: .25; }
+.dk-glow { fill: var(--gold); opacity: .8; filter: drop-shadow(0 0 1.2px var(--gold)); }
+.dk-tower { fill: #120e1a; stroke: rgba(var(--gold-rgb),.6); stroke-width: .35; }
+.dk-stand { fill: #1d1626; stroke: rgba(var(--gold-rgb),.5); stroke-width: .25; }
+.dk-screen { fill: url(#dkScr); stroke: var(--gold); stroke-width: .45; filter: drop-shadow(0 0 2.5px rgba(var(--gold-rgb),.35)); }
+.dk-t1 { fill: var(--gold); font-family: var(--serif); font-size: 3px; text-anchor: middle; letter-spacing: .08em; pointer-events: none; }
+.dk-t2 { fill: rgba(255,255,255,.62); font-size: 2.4px; text-anchor: middle; pointer-events: none; }
+.dk-t3 { fill: var(--muted); font-family: var(--serif); font-size: 3.2px; text-anchor: middle; letter-spacing: .06em; }
+.dk-dim { stroke: rgba(var(--gold-rgb),.5); stroke-width: .3; }
+.dk-gear, .dk-gear rect { fill: #221a2e; stroke: var(--gold); stroke-width: .3; }
+.dk-hs .dk-band { fill: none; stroke: var(--gold); stroke-width: 1.2; }
+.dk-cone { fill: #0d0a12; stroke: rgba(var(--gold-rgb),.6); stroke-width: .25; pointer-events: none; }
+.dk-lens { fill: #7fb0ff; pointer-events: none; }
+.dk-pad { fill: #3b1f4f; }
+.dk-chair > path, .dk-chair > rect { fill: rgba(70,40,110,.34); stroke: var(--gold); stroke-width: .4; }
+.dk-chair .dk-pillow { fill: rgba(var(--gold-rgb),.35); }
+.dk-chair .dk-mesh { fill: url(#dkMesh); }
+.dk-meshp { stroke: rgba(var(--gold-rgb),.45); stroke-width: .25; }
+.dk-base { fill: #1d1626; stroke: rgba(var(--gold-rgb),.5); stroke-width: .8; }
+.dk-chair:hover > path, .dk-chair:hover > rect, .dk-gear:hover, .dk-screen:hover, .dk-desk:hover, .dk-tower:hover { filter: drop-shadow(0 0 3px var(--gold)); }
+.dk .ghost, .dk .ghost > path, .dk .ghost > rect { fill: none !important; stroke: rgba(var(--gold-rgb),.4) !important; stroke-dasharray: 1.5 1; filter: none; }
+.hw-rchecks li.tip i { color: var(--gold-lo); }
+.hw-rchecks li span .chip { margin-left: 6px; }
+.hw-fixmsg { margin: 8px 0; padding: 8px 10px; border-radius: 10px; background: rgba(var(--gold-rgb),.08); border: 1px solid rgba(var(--gold-rgb),.25); font-size: 13px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.hw-rfoot { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; justify-content: space-between; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(var(--gold-rgb),.15); font-size: 13px; }
+.hw-rfoot b { color: var(--gold); }
+.hw-photoslot { display: contents; }

@@ -1,4 +1,4 @@
-THE WINDOWS BOOK - SECURITY & FAIR PLAY            (version 0.6.10)  
+THE WINDOWS BOOK - SECURITY & FAIR PLAY            (version 0.6.11)  
 ==========================================
 
 HOW IT IS PROTECTED
@@ -106,6 +106,11 @@ HARDWARE (chapter VIII)
   https only, max 150 MB), reads only the part files' text and keeps a small index in hw-parts\.
   Nothing from the download is run or written as a file of its own.
 - The 3D view (three.js, MIT licence) is part of the app; nothing is loaded from the internet.
+- Upload pictures: the 2-5 pictures you choose are shrunk and kept in the app's own storage on this PC
+  (never uploaded). Only when you press "Ask ..." next to them are they copied to the clipboard as one image,
+  for you to paste into that AI's chat yourself. Remove a picture with its x.
+- My rig: "Set to ... Hz" / "Use ..." change a screen with Windows' own display settings call (the same as
+  Settings > Display); it goes back by itself after 15 seconds unless you press Keep.
 
 AI (chapter XI)
 - ChatGPT, Copilot, Claude, Gemini and Grok show their own websites (https only)

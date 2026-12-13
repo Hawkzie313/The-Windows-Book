@@ -43,7 +43,7 @@
     add('Stream from a PC', 'Gaming', 'couch gaming play remote', gm, '.gm-libadd');
     add('Add a game', 'Gaming', 'hours played library', gm, '.gm-add');
     const hwc = chapter('Hardware');
-    [['pc', 'My PC in 3D', 'case components parts specs hardware computer sound card lock'], ['rig', 'My rig', 'desk chair recliner gaming chair keyboard mouse monitor headset speakers webcam setup'], ['up', 'Recommended upgrade', 'upgrade budget gaming office coding graphics card processor memory'],
+    [['pc', 'My PC in 3D', 'case components parts specs hardware computer sound card lock'], ['rig', 'My rig', 'desk chair recliner gaming chair keyboard mouse monitor headset speakers webcam setup refresh rate hz resolution'], ['up', 'Recommended upgrade', 'upgrade budget gaming office coding graphics card processor memory'],
       ['dream', 'Dream build', 'build pc parts list compatible cpu gpu motherboard case power supply']].forEach(([k, t, w]) => add(t, 'Hardware', w, hwc, `.hw-tabs [data-tab="${k}"]`));
     const adv = chapter('Advanced');
     const T = window.HawkzyTweaks;

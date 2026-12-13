@@ -1,6 +1,6 @@
 [package]
 name = "the-windows-book"
-version = "0.6.10"
+version = "0.6.11"
 description = "The Windows Book - your PC, bound in gold"
 authors = ["Hawkzy"]
 edition = "2021"

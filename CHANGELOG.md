@@ -2,6 +2,15 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 0.6.11 — Pictures on your PC, your desk drawn to scale
+
+*2026-12-13*
+
+- My PC: Upload pictures — 2 to 5 pictures of your PC; drag four corners onto the case and the 3D model wears them, straightened (Open side panel still shows the parts)
+- My PC: ask an AI which case, cooler, fans and power supply your pictures show, paste its answer back, and the book fills in those parts
+- My rig: the right page draws your desk to scale — real screen sizes, desk type, chair, gear and PC — and checks it: a screen below its best refresh rate or resolution gets a button that fixes it (goes back in 15 s unless you keep it), how far to sit, whether it all fits the desk, tips for your chair
+- Hardware: Lock / Unlock and Upload pictures sit at the bottom left; the parts database line moved to the right
+
 ## 0.6.10 — My rig, lock your PC, parts inside the PC
 
 *2026-12-12*
