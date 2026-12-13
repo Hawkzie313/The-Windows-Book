@@ -1,7 +1,7 @@
 THE WINDOWS BOOK
 ================
 Your PC, bound in gold - made by Hawkzy
-TEST VERSION 0.6.14 - Drivers, Properties and mounting ISO files
+TEST VERSION 0.6.15 - Game launchers, sale reminders and a world clock
 
 FIRST TIME (one-time setup)
 1. Install Node.js (LTS) from https://nodejs.org
@@ -12,7 +12,7 @@ MAKE ONE INSTALLER (.exe)
 1. Fill in windowsbook.config.json FIRST (PayPal link, update repo) - after building
    it is locked inside the protected app.
 2. Double-click  Build-Installer.bat
-   -> installer\The Windows Book Setup 0.6.14.exe   (this ONE file is all you share)
+   -> installer\The Windows Book Setup 0.6.15.exe   (this ONE file is all you share)
    The installer: choose folder, Desktop + Start menu shortcuts, shows up in
    Windows "Apps" with an uninstaller, no admin needed. People who install it
    do NOT need Node.js - only you need it once, to build.
@@ -106,6 +106,12 @@ HANDY TOOLS (Menu IV)
   Rates refresh every 3 hours or with Refresh; the last rates are kept for offline use.
   Star a currency on the right page to pin it to the top.
 
+MAIN (Menu I) - WORLD CLOCK & REMINDERS
+- Clock: left of the UTC/GMT box, pick a city (over 80 big cities in the world) to see its time now, and how
+  far ahead or behind you it is.
+- Events can carry a reminder (Major sales > Add to my calendar): the book pops up a note, a Windows notice and
+  rings the alarm sound. Alarm sound (Bells, Digital or Harp), on/off and volume: gear > Look.
+
 GAMING TOOLS (Menu V) - six tabs
 - Profit: total reward, costs (pick who paid -> they get it back), crew size & names,
           share each, payout per person, total sum. "Copy as text" for Discord.
@@ -127,13 +133,20 @@ GAMING (Menu VI)
 - Type "hours from before" to add time you played before using the app.
 - Play button starts the game. Change cover lets you use your own picture.
 - Drag boxes to change the order, or sort by most played / recently played / A-Z.
+- Tabs under the totals: Favorites (the games you added, first) and every launcher on the PC - Steam, Epic Games
+  Store, Battle.net, GOG Galaxy and Legacy Games - with the games each has installed. Play starts a game through
+  its launcher; Add to Favorites puts it with your games and the book counts its hours from then on.
 - Free games: games you can get for free right now on the big PC stores only (Steam, Epic Games Store, GOG,
   EA app, Battle.net, Ubisoft Connect and Microsoft Store), marked "Free to keep"
-  or "Free to play"; picture, normal price, until when and how to get it. The book checks every 30 minutes in the
+  or "Free to play"; picture, normal price, until when and how to get it. Get it opens the game in the store's
+  own app when it is on this PC (Steam, Epic Games Launcher, Microsoft Store, Battle.net) and How to get it says
+  what to press there; GOG, EA and Ubisoft give theirs away on their websites (it then shows in their app). The book checks every 30 minutes in the
   background; new ones show as a number on the Gaming button and pop up a note. List by GamerPower.com.
 - Major sales: when the next big sales start on Steam, Epic, GOG, Humble, Ubisoft and EA, with a countdown.
   "Confirmed" dates come from the store; "Expected" is when that sale usually runs. When a sale starts the
   Gaming button shows a number and the book pops up a note. New dates arrive by themselves (sales.json on GitHub).
+  Add to my calendar: the start goes into Main > Events with a reminder (when it starts, 15 min ... 1 week before)
+  and the alarm sound if you want it.
 
 SOFTWARE (Menu VII)
 - Your software list as a book: contents on the left, sections of cards on the right
@@ -160,6 +173,8 @@ HARDWARE (Menu VIII) - five tabs
   Update's driver search finds newer drivers for the rest - tick them and Install (Windows asks for permission).
   The makers' software updates with one click (winget). Links to the board maker's driver page, AMD and Intel.
   The book checks twice a day; new updates show as a number on the Hardware button and pop up a note.
+  Software the book doesn't see (e.g. HyperX NGENUITY in its own folder): press Locate software and choose its
+  .exe - the book remembers it, reads its version and can open it.
 - Ask an AI uses the town you set for the weather on the Main page: prices in your currency, shops in your country.
   It opens in the book's AI chapter with the question typed in.
 - Recommended upgrade: pick what the PC is for (gaming, office, coding, designing, multitasking, server, AI)

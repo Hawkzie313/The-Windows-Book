@@ -7,16 +7,17 @@
    - A small gold ripple where you press a button.
    ========================================================= */
 (() => {
-  let ctx = null, noise = null, master = null, bell = null;
-  const pref = { on: true, vol: 0.5, nOn: true, nVol: 0.6 };
+  let ctx = null, noise = null, master = null, bell = null, alarmG = null;
+  const pref = { on: true, vol: 0.5, nOn: true, nVol: 0.6, aOn: true, aVol: 0.8, aKind: 'bells' };
 
   function audio(forBell) {
-    if (forBell ? (!pref.nOn || pref.nVol <= 0) : (!pref.on || pref.vol <= 0)) return null;
+    if (forBell === 'alarm' ? (!pref.aOn || pref.aVol <= 0) : forBell ? (!pref.nOn || pref.nVol <= 0) : (!pref.on || pref.vol <= 0)) return null;
     try {
       if (!ctx) {
         ctx = new (window.AudioContext || window.webkitAudioContext)();
         master = ctx.createGain(); master.connect(ctx.destination);
         bell = ctx.createGain(); bell.connect(ctx.destination);
+        alarmG = ctx.createGain(); alarmG.connect(ctx.destination);
         // one second of soft "pink-ish" noise for the paper sounds
         noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
         const d = noise.getChannelData(0); let b = 0;
@@ -25,6 +26,7 @@
       if (ctx.state === 'suspended') ctx.resume();
       master.gain.value = pref.vol * 0.9;
       bell.gain.value = pref.nVol;
+      alarmG.gain.value = pref.aVol;
       return ctx;
     } catch { return null; }
   }
@@ -84,6 +86,26 @@
     });
   }
 
+  // reminders: an alarm that plays for about 8 seconds (3 rounds) — Bells, Digital or Harp
+  let alarmNodes = [];
+  function stopAlarm() { alarmNodes.forEach((o) => { try { o.stop(); } catch {} }); alarmNodes = []; }
+  function alarm(kind) {
+    const c = audio('alarm'); if (!c) return;
+    stopAlarm();
+    const k = kind || pref.aKind, t0 = c.currentTime + 0.05;
+    const note = (f, at, len, peak, type) => {
+      const o = c.createOscillator(); o.type = type || 'sine'; o.frequency.value = f;
+      const g = c.createGain(); env(g, t0 + at, peak, 0.01, len);
+      o.connect(g).connect(alarmG); o.start(t0 + at); o.stop(t0 + at + len + 0.05); alarmNodes.push(o);
+    };
+    for (let r = 0; r < 3; r++) {
+      const at = r * 2.7;
+      if (k === 'digital') [0, 0.18, 0.36, 0.54].forEach((d) => note(1760, at + d, 0.12, 0.22, 'square'));
+      else if (k === 'harp') [523, 659, 784, 1047, 1319].forEach((f, i) => { note(f, at + i * 0.12, 1.4, 0.2, 'triangle'); note(f * 2, at + i * 0.12, 0.6, 0.04); });
+      else [[1047, 0], [784, 0.35], [880, 0.7], [659, 1.05]].forEach(([f, d]) => { note(f, at + d, 1.3, 0.24); note(f * 2.01, at + d, 0.5, 0.05); note(f * 3.02, at + d, 0.25, 0.02); });
+    }
+  }
+
   /* ---------- where clicks happen ---------- */
   const TARGET = 'button, .menu li, label.sw, .chip, a[href], select, summary, [role="button"], [role="tab"], .ck, .aps-theme, .aps-font';
   document.addEventListener('pointerdown', (e) => {
@@ -117,9 +139,13 @@
     if (typeof p.vol === 'number') pref.vol = Math.max(0, Math.min(1, p.vol));
     if (typeof p.nOn === 'boolean') pref.nOn = p.nOn;
     if (typeof p.nVol === 'number') pref.nVol = Math.max(0, Math.min(1, p.nVol));
+    if (typeof p.aOn === 'boolean') pref.aOn = p.aOn;
+    if (typeof p.aVol === 'number') pref.aVol = Math.max(0, Math.min(1, p.aVol));
+    if (['bells', 'digital', 'harp'].includes(p.aKind)) pref.aKind = p.aKind;
+    if (alarmG) alarmG.gain.value = pref.aVol;
     if (master) master.gain.value = pref.vol * 0.9;
     if (bell) bell.gain.value = pref.nVol;
   }
-  window.HawkzyFx = Object.freeze({ page, land, click, chime, set, test: () => { click(); setTimeout(() => page(700), 180); } });
-  try { const L = window.HawkzyApp && window.HawkzyApp.look(); if (L) set({ on: L.sound !== false, vol: L.vol ?? 0.5, nOn: L.nsound !== false, nVol: L.nvol ?? 0.6 }); } catch {}
+  window.HawkzyFx = Object.freeze({ page, land, click, chime, alarm, stopAlarm, set, test: () => { click(); setTimeout(() => page(700), 180); } });
+  try { const L = window.HawkzyApp && window.HawkzyApp.look(); if (L) set({ on: L.sound !== false, vol: L.vol ?? 0.5, nOn: L.nsound !== false, nVol: L.nvol ?? 0.6, aOn: L.asound !== false, aVol: L.avol ?? 0.8, aKind: L.akind || 'bells' }); } catch {}
 })();

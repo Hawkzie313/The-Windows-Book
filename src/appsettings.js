@@ -47,7 +47,7 @@
   };
   if (!hasFont('Choco cooky') && !hasFont('ChocoCooky')) FONTS.choco.title = 'Choco Cooky isn’t installed on this PC, so this uses Segoe Print';
   const sizeOf = (v) => Math.min(200, Math.max(10, Math.round(+v / 5) * 5 || 100));   // Size: 10–200 %
-  const DEF_LOOK = { theme: 'royal', mode: 'dark', font: 'classic', size: 100, text: 100, motion: true, sound: true, vol: 0.5, nsound: true, nvol: 0.6 };
+  const DEF_LOOK = { theme: 'royal', mode: 'dark', font: 'classic', size: 100, text: 100, motion: true, sound: true, vol: 0.5, nsound: true, nvol: 0.6, asound: true, avol: 0.8, akind: 'bells' };
 
   /* ---------- Text Scale: every font size in the style sheets is multiplied by --ts ----------
      Done once: each rule's font-size (px, clamp(), calc() with px) becomes calc(<size> * var(--ts, 1)).
@@ -117,7 +117,7 @@
     r.style.height = k !== 1 ? `calc(100vh / ${k})` : '';
     const ts = sizeOf(look.text) / 100;
     if (ts !== 1 || textReady) { prepText(); r.style.setProperty('--ts', String(ts)); }
-    if (window.HawkzyFx) window.HawkzyFx.set({ on: look.sound !== false, vol: +look.vol, nOn: look.nsound !== false, nVol: +look.nvol });
+    if (window.HawkzyFx) window.HawkzyFx.set({ on: look.sound !== false, vol: +look.vol, nOn: look.nsound !== false, nVol: +look.nvol, aOn: look.asound !== false, aVol: look.avol ?? 0.8, aKind: look.akind || 'bells' });
   }
 
   /* ---------- profiles ---------- */
@@ -296,6 +296,11 @@
       <div class="aps-sec aps-two">
         <div><h4>Notification sound</h4><label class="tg-row aps-tg"><span>A soft chime for new messages, patch notes and book updates</span>${sw('aps-nsound', L.nsound !== false)}</label></div>
         <div><h4>Volume</h4><div class="aps-vol"><input type="range" class="aps-nvolr" min="0" max="100" step="5" value="${Math.round((L.nvol ?? .6) * 100)}" ${L.nsound === false ? 'disabled' : ''}><output>${Math.round((L.nvol ?? .6) * 100)} %</output><button class="chip aps-ntest" ${L.nsound === false ? 'disabled' : ''}>Test</button></div></div>
+      </div>
+      <div class="aps-sec aps-two">
+        <div><h4>Alarm sound</h4><label class="tg-row aps-tg"><span>Rings for reminders in your calendar (Major sales and events)</span>${sw('aps-asound', L.asound !== false)}</label>
+          <select class="aps-akind" ${L.asound === false ? 'disabled' : ''}>${[['bells', 'Bells'], ['digital', 'Digital'], ['harp', 'Harp']].map(([k, n]) => `<option value="${k}" ${(L.akind || 'bells') === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+        <div><h4>Volume</h4><div class="aps-vol"><input type="range" class="aps-avolr" min="0" max="100" step="5" value="${Math.round((L.avol ?? .8) * 100)}" ${L.asound === false ? 'disabled' : ''}><output>${Math.round((L.avol ?? .8) * 100)} %</output><button class="chip aps-atest" ${L.asound === false ? 'disabled' : ''}>Test</button></div></div>
       </div>
       <p class="tool-note">The look belongs to the profile you are using, “${esc(active().name)}”.</p>`;
   }
@@ -480,6 +485,7 @@
     if (t.closest('.aps-size100')) return setLook('size', 100);
     if (t.closest('.aps-text100')) return setLook('text', 100);
     if (t.closest('.aps-ntest')) return window.HawkzyFx && window.HawkzyFx.chime();
+    if (t.closest('.aps-atest')) return window.HawkzyFx && window.HawkzyFx.alarm();
     if (t.closest('.bk-export')) return backupExport();
     if (t.closest('.bk-import')) return backupPick();
     if (t.closest('.bk-restore')) return backupRestore();
@@ -521,6 +527,9 @@
     if (t.classList.contains('aps-sizer')) return setLook('size', sizeOf(t.value));
     if (t.classList.contains('aps-texter')) return setLook('text', sizeOf(t.value));
     if (t.classList.contains('aps-nsound')) return setLook('nsound', t.checked);
+    if (t.classList.contains('aps-asound')) { if (!t.checked && window.HawkzyFx) window.HawkzyFx.stopAlarm(); return setLook('asound', t.checked); }
+    if (t.classList.contains('aps-akind')) { setLook('akind', t.value); return window.HawkzyFx && window.HawkzyFx.alarm(); }
+    if (t.classList.contains('aps-avolr')) { setLook('avol', +t.value / 100); return window.HawkzyFx && window.HawkzyFx.alarm(); }
     if (t.classList.contains('aps-nvolr')) { setLook('nvol', +t.value / 100); return window.HawkzyFx && window.HawkzyFx.chime(); }
     if (t.classList.contains('aps-volr')) { setLook('vol', +t.value / 100); return window.HawkzyFx && window.HawkzyFx.page(700); }
     if (t.classList.contains('pf-k-ntf')) { p.keep.ntf = t.checked; if (t.checked) captureKeys(p); save(); return paint(); }
@@ -536,7 +545,7 @@
     }
   }
   function onInput(e) {
-    if (['aps-volr', 'aps-sizer', 'aps-texter', 'aps-nvolr'].some((c) => e.target.classList.contains(c))) { e.target.nextElementSibling.textContent = e.target.value + ' %'; return; }
+    if (['aps-volr', 'aps-sizer', 'aps-texter', 'aps-nvolr', 'aps-avolr'].some((c) => e.target.classList.contains(c))) { e.target.nextElementSibling.textContent = e.target.value + ' %'; return; }
     if (!e.target.classList.contains('pf-in')) return;
     const p = active(); p.name = e.target.value.trim().slice(0, 24) || 'Profile'; save();
     const c = root.querySelector(`.pf-card[data-id="${p.id}"] .pf-name b`); if (c) c.textContent = p.name;

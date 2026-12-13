@@ -15,6 +15,13 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.6.15', date: '2026-12-13', title: 'Game launchers, sale reminders and a world clock', items: [
+      'Gaming › This PC: tabs under the totals — Favorites first (your games), then Steam, Epic Games Store, Battle.net, GOG Galaxy and Legacy Games with every game each has installed; Play starts it through its launcher, Add to Favorites counts its hours',
+      'Gaming › Major sales: Add to my calendar — the sale shows in Main › Events with a reminder (when it starts up to 1 week before) and an alarm sound; alarm sound, on/off and volume in the gear › Look',
+      'Gaming › Free games: Get it opens the game in the store’s own app when it is on this PC (Steam, Epic Games Launcher, Microsoft Store, Battle.net), and How to get it says what to press there',
+      'Main: a world clock left of the UTC/GMT box — pick one of 80+ big cities and see its time now and how far ahead or behind you it is',
+      'Hardware › Drivers: Locate software — when the book doesn’t see a maker’s app (like HyperX NGENUITY), choose its .exe; the book remembers it, reads its version and can open it'
+    ] },
     { v: '0.6.14', date: '2026-12-13', title: 'Drivers, Properties and mounting ISO files', items: [
       'Hardware: new Drivers tab next to My rig — every part of your PC and desk with the driver it uses and the maker’s own software; NVIDIA’s newest GeForce driver, Windows Update’s newer drivers (install in one click) and software updates; the Hardware button counts new driver updates and the book pops up a note',
       'My files: Properties works — the book’s own window in your theme: type, opens with, size and size on disk, dates, Read-only and Hidden, Unblock; program details and where a shortcut points; drives with a used/free ring, rename, Disk Cleanup, Check for errors and Eject',
@@ -522,7 +529,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV'];
   const api = () => (window.hawkzy && window.hawkzy.about) || {
-    info: async () => ({ version: '0.6.14', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
+    info: async () => ({ version: '0.6.15', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
     installUpdate: async () => ({ error: 'dev' }),
     security: async () => null,
     checkUpdate: async () => ({ state: 'preview' }), open: async () => {}

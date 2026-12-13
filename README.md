@@ -28,12 +28,12 @@ Everything you type stays on your own PC. There are no accounts, no ads and no t
 
 | | Chapter | What it does |
 |---|---|---|
-| I | **Main** | Big clock and weather, calendar, events and to-do lists, plus a UTC/GMT time converter |
+| I | **Main** | Big clock and weather, calendar, events and to-do lists, plus a world clock for 80+ cities, a UTC/GMT time converter and reminders with an alarm |
 | II | **Settings** | The Windows settings you actually use, changed right from the book |
 | III | **PC Monitor** | CPU, GPU, RAM, drive and motherboard temperatures, usage, clocks, fans and power, with drive health and every sensor folded neatly by part |
 | IV | **Handy Tools** | Unit and currency converters, screen recorder, video cutter, OCR screen translator, autoclicker, file and registry cleaner |
 | V | **Gaming Tools** | Profit split, dice, armoury, timers, name generator and DPS calculator |
-| VI | **Gaming** | Your games and the exact hours you play, counted in the background, with stats, streaks and patch notes, plus free games on the big PC stores to grab and when the next big sales start |
+| VI | **Gaming** | Your games and the exact hours you play, counted in the background, with stats, streaks and patch notes, plus your Steam, Epic, Battle.net, GOG Galaxy and Legacy Games libraries, free games on the big PC stores to grab (in the store's own app) and when the next big sales start |
 | VII | **Software** | Quick links to the official sites of useful software |
 | VIII | **Hardware** | Your PC in realistic 3D (your real case, parts, cooler, power supply and fans), the drivers every part needs with update alerts, your whole rig (monitors, keyboard, mouse, desk, chair, headset, speakers, webcam), the best upgrade for your use and budget (gaming, office, coding, design, multitasking, server or AI, from $5 to $9000), and a dream-build planner that checks every part fits (plus monitors, keyboard, mouse, headset, chair…), AI advice in your own currency, from an online parts database that updates itself |
 | IX | **Advanced** | Debloat, optimise and clean Windows, with a restore-point button first and every switch reversible |
@@ -76,7 +76,7 @@ Get-FileHash "The Windows Book_x.x.x_x64-setup.exe" -Algorithm SHA256
 
 ## Status
 
-The latest version is **0.6.14** (see [CHANGELOG.md](CHANGELOG.md) for everything that changed). **0.6.0** was the first public version. The book is still young, so things may change, and feedback and bug reports are very welcome in [Issues](https://github.com/Hawkzie313/The-Windows-Book/issues).
+The latest version is **0.6.15** (see [CHANGELOG.md](CHANGELOG.md) for everything that changed). **0.6.0** was the first public version. The book is still young, so things may change, and feedback and bug reports are very welcome in [Issues](https://github.com/Hawkzie313/The-Windows-Book/issues).
 
 ## Credits
 

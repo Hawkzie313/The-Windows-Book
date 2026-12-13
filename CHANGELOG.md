@@ -2,6 +2,16 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 0.6.15 — Game launchers, sale reminders and a world clock
+
+*2026-12-13*
+
+- Gaming › This PC: tabs under the totals — Favorites first (your games), then Steam, Epic Games Store, Battle.net, GOG Galaxy and Legacy Games with every game each has installed; Play starts it through its launcher, Add to Favorites counts its hours
+- Gaming › Major sales: Add to my calendar — the sale shows in Main › Events with a reminder (when it starts up to 1 week before) and an alarm sound; alarm sound, on/off and volume in the gear › Look
+- Gaming › Free games: Get it opens the game in the store’s own app when it is on this PC (Steam, Epic Games Launcher, Microsoft Store, Battle.net), and How to get it says what to press there
+- Main: a world clock left of the UTC/GMT box — pick one of 80+ big cities and see its time now and how far ahead or behind you it is
+- Hardware › Drivers: Locate software — when the book doesn’t see a maker’s app (like HyperX NGENUITY), choose its .exe; the book remembers it, reads its version and can open it
+
 ## 0.6.14 — Drivers, Properties and mounting ISO files
 
 *2026-12-13*

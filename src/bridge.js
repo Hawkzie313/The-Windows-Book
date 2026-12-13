@@ -29,7 +29,8 @@
       addSteam: (appid, name) => call('games_add_steam', { appid, name }), addExe: () => call('games_add_exe'), pickName: () => call('games_pick_name'),
       setExe: (id) => call('games_set_exe', { id }), addFolder: () => call('games_add_folder'), setFolder: (id) => call('games_set_folder', { id }), update: (id, patch) => call('games_update', { id, patch }),
       remove: (id) => call('games_remove', { id }), reorder: (ids) => call('games_reorder', { ids }), launch: (id) => call('games_launch', { id }),
-      stats: (id) => call('games_stats', { id }), extra: (id, fresh) => call('games_extra', { id, fresh: !!fresh }), openFolder: (id) => call('games_open_folder', { id })
+      stats: (id) => call('games_stats', { id }), extra: (id, fresh) => call('games_extra', { id, fresh: !!fresh }), openFolder: (id) => call('games_open_folder', { id }),
+      platforms: () => call('games_platforms'), platPlay: (plat, id) => call('games_plat_play', { plat, id }), platFav: (plat, id) => call('games_plat_fav', { plat, id })
     },
     remote: {
       state: () => call('rm_state'), hostSet: (p) => call('rm_host_set', { p }), newCode: () => call('rm_new_code'),
@@ -102,8 +103,10 @@
       games: { list: () => call('gk_list'), add: () => call('gk_add'), remove: (id) => call('gk_remove', { id }), rename: (id, name) => call('gk_rename', { id, name }), read: (id) => call('gk_read', { id }) }
     },
     drivers: { devices: () => call('drv_devices'), wu: () => call('drv_wu'), wuInstall: (ids) => call('drv_wu_install', { ids }), nvidia: () => call('drv_nvidia'),
-      apps: () => call('drv_apps'), open: (url) => call('drv_open', { url }), upgrade: (id) => call('notify_upgrade', { id }) },
+      apps: (located) => call('drv_apps', { located: located || [] }), open: (url) => call('drv_open', { url }),
+      locate: (name) => call('drv_locate', { name }), run: (path) => call('drv_run', { path }), upgrade: (id) => call('notify_upgrade', { id }) },
     freeGames: { list: (force) => call('fg_list', { force: !!force }), open: (id, page) => call('fg_open', { id, page: !!page }),
+      apps: () => call('fg_apps'), claim: (id) => call('fg_claim', { id }),
       sales: () => call('sales_list'), openSale: (url) => call('sales_open', { url }) },
     // My files (chapter X)
     files: {

@@ -38,7 +38,14 @@
       addExe: async () => null, setExe: async () => false, addFolder: async () => null, setFolder: async () => false,
       update: async (id, p) => { Object.assign(games.find((g) => g.id === id), p); return true; },
       remove: async (id) => { games = games.filter((g) => g.id !== id); return true; },
-      reorder: async () => true, launch: async () => true
+      reorder: async () => true, launch: async () => true,
+      platforms: async () => ({ launchers: { steam: true, epic: true, bnet: true, gog: false, legacy: false }, games: [
+        { plat: 'steam', id: '1245620', name: 'Elden Ring', hours: 187.3, lastPlayed: now - 3 * 864e5, fav: true, cover: '', coverWeb: '' },
+        { plat: 'steam', id: '413150', name: 'Stardew Valley', hours: 64.1, lastPlayed: now - 20 * 864e5, cover: '', coverWeb: '' },
+        { plat: 'steam', id: '1091500', name: 'Cyberpunk 2077', hours: 88.5, lastPlayed: now - 60 * 864e5, cover: '', coverWeb: '' },
+        { plat: 'epic', id: 'Fortnite', name: 'Fortnite', hours: 0, cover: '', icon: '' }, { plat: 'epic', id: 'Kinglet', name: 'Rocket League', hours: 0, cover: '', icon: '' },
+        { plat: 'bnet', id: 'wow', name: 'World of Warcraft', hours: 0, fav: true }, { plat: 'bnet', id: 'fenris', name: 'Diablo IV', hours: 0 }, { plat: 'bnet', id: 'wow_classic', name: 'Cataclysm Classic', hours: 0 }] }),
+      platPlay: async () => true, platFav: async () => 'd' + Math.random()
     };
   })();
   const api = () => (window.hawkzy && window.hawkzy.games) || demoApi;
@@ -53,6 +60,10 @@
   const rapi = () => window.hawkzy && window.hawkzy.remote;
   const couch = load('twb-rm-couch', { fit: false });
   let steamList = null, steamFilter = '';
+  // This PC → tabs: Favorites (the games you added) and every game launcher's own games
+  const PLATS = [['fav', 'Favorites'], ['steam', 'Steam'], ['epic', 'Epic Games Store'], ['bnet', 'Battle.net'], ['gog', 'GOG Galaxy'], ['legacy', 'Legacy Games']];
+  const PLAT_NAME = Object.fromEntries(PLATS);
+  let plat = load('hawkzy-gm-plat', 'fav'), platData = null, platAt = 0, platBusy = false, platSel = {}, platMsg = '';
   let L = null, R = null, timer = null, unsubFree = null;
 
   /* ---------- pieces ---------- */
@@ -113,6 +124,7 @@
       <div class="pl-head"><span class="chap-num">Chapter VI</span><h2 class="chap-title small">Gaming</h2></div>
       <div class="gm-libs"></div>
       <div class="gm-sum"></div>
+      <div class="gm-plats seg"></div>
       <div class="gm-bar">
         <span class="muted-s gm-note"></span>
         <select class="gm-sort">
@@ -159,12 +171,16 @@
   const shown = () => (remote() ? (remoteData ? remoteData.games : []) : data.games);
 
   /* ---------- rendering ---------- */
+  // This PC on a launcher's tab: the right page shows that launcher's game, not a favourite
+  const fixPanel = () => { if (!remote() && plat !== 'fav' && panel === 'detail') panel = 'plat'; };
   function renderLeft() {
     if (!L || !L.querySelector('.gm-grid')) return;
+    fixPanel();
     renderLibs();
     L.querySelector('.planner').classList.toggle('gm-free-on', panel === 'free');
     L.querySelector('.planner').classList.toggle('gm-sales-on', panel === 'sales');
     L.querySelector('.gm-sort').hidden = panel === 'free' || panel === 'sales';
+    L.querySelector('.gm-plats').hidden = remote() || ['gstats', 'free', 'sales', 'pair'].includes(panel);
     if (panel === 'free') return renderFreeLeft();
     if (panel === 'sales') return renderSalesLeft();
     if (remote()) return renderLeftRemote();
@@ -175,6 +191,8 @@
       <div class="stat"><label>Total played</label><b class="gold">${hrs(total)}</b></div>
       <div class="stat"><label>Games</label><b>${data.games.length}</b></div>
       <div class="stat"><label>${playing.length ? 'Playing now' : 'Most played'}</label><b class="${playing.length ? 'live' : ''}">${esc(playing.length ? playing.map((g) => g.name).join(', ') : top ? top.name : '—')}</b></div>`);
+    renderPlatTabs();
+    if (plat !== 'fav' && panel !== 'gstats') return renderPlatLeft();
     L.querySelector('.gm-note').textContent = api().demo ? 'Demo games — your own show in the app' : '';
     L.querySelector('.gm-sort').value = sortBy;
     const grid = L.querySelector('.gm-grid');
@@ -294,9 +312,60 @@
     ul.onclick = (e) => { const b = e.target.closest('.gp-pick'); if (b) { ip.value = b.dataset.ip; code.focus(); say('Now type the code shown on that PC'); } };
   }
 
+  /* ---------- the launchers' tabs ---------- */
+  async function loadPlats(force) {
+    if (platBusy || (!force && platData && Date.now() - platAt < 120000)) return;
+    platBusy = true; renderLeft();
+    try { platData = await (api().platforms ? api().platforms() : demoApi.platforms()); platAt = Date.now(); } catch { platData = platData || { games: [], launchers: {} }; }
+    platBusy = false; renderLeft(); renderRight();
+  }
+  const platGames = (p) => ((platData && platData.games) || []).filter((g) => g.plat === p);
+  function renderPlatTabs() {
+    const el = L.querySelector('.gm-plats');
+    el.innerHTML = PLATS.map(([k, n]) => {
+      const c = k === 'fav' ? data.games.length : platData ? platGames(k).length : null;
+      return `<button class="chip ${plat === k ? 'on' : ''} ${k !== 'fav' && platData && !c ? 'dim' : ''}" data-plat="${k}">${n}${c ? ` <small>${c}</small>` : ''}</button>`;
+    }).join('');
+  }
+  function renderPlatLeft() {
+    if (!platData) loadPlats();
+    L.querySelector('.gm-note').textContent = platBusy ? 'Reading this launcher’s games…' : '';
+    L.querySelector('.gm-sort').hidden = true;
+    const list = platGames(plat), grid = L.querySelector('.gm-grid'), ln = platData && platData.launchers || {};
+    if (!list.length) {
+      grid.innerHTML = `<p class="muted-s gm-fgempty">${!platData ? 'Reading your games…' : ln[plat] ? `${PLAT_NAME[plat]} is on this PC, but it has no games installed.` : `${PLAT_NAME[plat]} isn’t installed on this PC (or the book can’t find its games).`}</p>`;
+      return;
+    }
+    if (!platSel[plat] || !list.some((g) => g.id === platSel[plat])) platSel[plat] = list[0].id;
+    morph(grid, list.map((g) => `
+      <button class="gm-box gm-pg ${g.id === platSel[plat] && panel === 'plat' ? 'on' : ''}" data-pg="${esc(g.id)}" title="${esc(g.name)}">
+        <div class="gm-cover">${coverHTML(g)}${g.fav ? '<i class="gm-pgfav" title="In Favorites">★</i>' : ''}</div>
+        <div class="gm-cap"><b>${esc(g.name)}</b><span>${g.plat === 'steam' ? hrs(g.hours) : PLAT_NAME[g.plat]}</span></div>
+      </button>`).join(''));
+    wireImgs(grid);
+  }
+  function renderPlatRight(box) {
+    const g = platGames(plat).find((x) => x.id === platSel[plat]);
+    if (!g) { box.innerHTML = `<section class="pane grow"><div class="pane-head"><h3>${esc(PLAT_NAME[plat])}</h3></div><div class="pane-body"><p class="muted-s">Pick a game on the left page.</p></div></section>`; return; }
+    morph(box, `<section class="pane grow gm-pgpane"><div class="pane-head"><h3>${esc(g.name)}</h3><i class="gm-pgplat">${esc(PLAT_NAME[g.plat])}</i></div>
+      <div class="pane-body">
+        <div class="gm-pghero"><div class="gm-cover">${coverHTML(g, true)}</div>
+          <dl class="gm-fgdl"><dt>Launcher</dt><dd>${esc(PLAT_NAME[g.plat])}</dd>
+            ${g.plat === 'steam' ? `<dt>Played</dt><dd>${hrs(g.hours)}</dd><dt>Last played</dt><dd>${when(g.lastPlayed)}</dd>` : `<dt>Played</dt><dd>${g.fav ? 'Counted in Favorites' : 'Add it to Favorites and the book counts your hours'}</dd>`}
+            <dt>Favorites</dt><dd>${g.fav ? '<b class="gold">★ In your Favorites</b>' : 'Not yet'}</dd></dl></div>
+        <div class="gm-fgbtns"><button class="gold-btn gm-pgplay">▶ Play</button>
+          ${g.fav ? `<button class="chip gm-pgopen">Open in Favorites</button>` : '<button class="chip gm-pgfav">☆ Add to Favorites</button>'}</div>
+        <p class="muted-s">Play starts the game through ${esc(PLAT_NAME[g.plat])}${g.plat === 'bnet' ? ' (Battle.net opens and starts it)' : ''}.</p>
+        ${platMsg ? `<p class="muted-s gm-fgmsg">${esc(platMsg)}</p>` : ''}
+      </div></section>`);
+    wireImgs(box);
+  }
+
   function renderRight() {
     if (!R || !R.querySelector('.gm-right')) return;
     const box = R.querySelector('.gm-right');
+    fixPanel();
+    if (panel === 'plat' && !remote()) return renderPlatRight(box);
     if (panel === 'pair') return renderPair(box);
     if (panel === 'free') return renderFreeRight(box);
     if (panel === 'sales') return renderSalesRight(box);
@@ -548,6 +617,7 @@
   const FG = () => window.TwbFree;
   const freeNew = () => (FG() ? FG().unseenFree() : 0);
   const salesNew = () => (FG() ? FG().unseenSales() : 0);
+  let fgMsg = '';
   let fgSel = null, fgShow = load('hawkzy-gm-fgshow', 'all'), fgNewIds = null;
   const fgWhen = (s) => { const t = Date.parse(String(s || '').replace(' ', 'T')); return isNaN(t) ? 0 : t; };
   function fgLeft(g) {
@@ -592,8 +662,9 @@
           <dt>Until</dt><dd>${t ? new Date(t).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' · ' + fgLeft(g) : 'No end date given'}</dd>
           ${g.users ? `<dt>Claimed</dt><dd>${g.users.toLocaleString()} people</dd>` : ''}</dl>
         <p class="gm-fgdesc">${esc(g.desc)}</p>
-        ${g.how ? `<h4 class="ws-sub">How to get it</h4><p class="gm-fghow">${esc(g.how).replace(/\n/g, '<br>')}</p>` : ''}
-        <div class="gm-fgbtns"><button class="gold-btn gm-fgget">Get it ↗</button><button class="chip gm-fgpage">More about it ↗</button></div>
+        ${(() => { const h = FG().howTo ? FG().howTo(g) : { text: '' }; const txt = h.text || g.how; return txt ? `<h4 class="ws-sub">How to get it</h4><p class="gm-fghow">${esc(txt).replace(/\n/g, '<br>')}</p>${h.app ? `<p class="muted-s gm-fgapp">✓ ${esc(h.app)} is on this PC</p>` : ''}` : ''; })()}
+        <div class="gm-fgbtns"><button class="gold-btn gm-fgget">${FG().howTo && FG().howTo(g).app ? `Get it in ${esc(FG().howTo(g).app.replace(/^the /, ''))}` : 'Get it ↗'}</button><button class="chip gm-fgweb" title="Open the giveaway in your browser instead">In the browser ↗</button><button class="chip gm-fgpage">More about it ↗</button></div>
+        ${fgMsg ? `<p class="muted-s gm-fgmsg">${esc(fgMsg)}</p>` : ''}
       </div></section>${foot}`;
   }
   function openFree() {
@@ -639,6 +710,28 @@
         <span class="gm-slwhen ${c.on ? 'live' : ''}">${esc(c.txt)}</span><i class="gm-slsure s-${x.sure}" title="${esc(SURE[x.sure][1])}">${SURE[x.sure][0]}</i></button>`;
     }).join('')}</div>`);
   }
+  // Add to my calendar: the sale's start as an event in Main, with a reminder and the alarm sound
+  const REMINDS = [[0, 'When it starts'], [15, '15 min before'], [60, '1 hour before'], [180, '3 hours before'], [1440, '1 day before'], [2880, '2 days before'], [10080, '1 week before'], [-1, 'No reminder']];
+  const p2 = (n) => String(n).padStart(2, '0');
+  function calBox(x) {
+    const E = window.TwbEvents; if (!E || !slT(x.start)) return '';
+    const ev = E.find('sale:' + x.id), started = slT(x.start) <= Date.now();
+    const pref = load('twb-sale-remind', { m: 60, alarm: true });
+    const m = ev ? (ev.remind == null ? -1 : ev.remind) : pref.m, alarm = ev ? ev.alarm !== false : pref.alarm !== false;
+    return `<div class="gm-cal ${ev ? 'on' : ''}"><h4 class="ws-sub">${ev ? '⏰ In your calendar' : 'Add to my calendar'}</h4>
+      ${started && !ev ? '<p class="muted-s">This sale has already started.</p>' : `<div class="gm-calrow">
+        <label>Remind me <select class="gm-calm">${REMINDS.map(([v, t]) => `<option value="${v}" ${v === m ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label class="gm-calchk"><input type="checkbox" class="gm-cala" ${alarm ? 'checked' : ''} ${m === -1 ? 'disabled' : ''}> Alarm sound</label>
+        ${ev ? '<button class="chip gm-caldel">Remove</button>' : '<button class="gold-btn sm gm-caladd">Add to my calendar</button>'}</div>
+        <p class="muted-s">${ev ? `Shows in Main › Events on ${new Date(slT(x.start)).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} at ${esc(ev.time)}${ev.remind != null ? ` · reminder ${esc(window.TwbEvents.remindLabel(ev.remind))}` : ''}.` : 'It shows in Main › Events; the alarm sound and its volume are in the gear › Look.'}</p>`}</div>`;
+  }
+  function calSave(x, box) {
+    const t = new Date(slT(x.start));
+    const m = +box.querySelector('.gm-calm').value, alarm = box.querySelector('.gm-cala').checked;
+    save('twb-sale-remind', { m, alarm });
+    window.TwbEvents.put({ src: 'sale:' + x.id, title: `${x.name} starts`, date: `${t.getFullYear()}-${p2(t.getMonth() + 1)}-${p2(t.getDate())}`, time: `${p2(t.getHours())}:${p2(t.getMinutes())}`,
+      remind: m < 0 ? null : m, alarm });
+  }
   function renderSalesRight(box) {
     const x = slList().find((s) => s.id === slSel);
     const foot = `<p class="muted-s gm-fgcredit">Dates from the stores’ own announcements; “Expected” is when that sale usually runs. The list updates itself${FG() && FG().salesUpdated() ? ' · last change ' + esc(FG().salesUpdated()) : ''}.</p>`;
@@ -651,6 +744,7 @@
           <dt>Dates</dt><dd>${esc(SURE[x.sure][1])}</dd></dl>
         ${x.note ? `<p class="gm-fgdesc">${esc(x.note)}</p>` : ''}
         <p class="muted-s">The Gaming button shows a number and the book pops up a note when this sale starts.</p>
+        ${calBox(x)}
         ${x.url ? '<div class="gm-fgbtns"><button class="gold-btn gm-slopen">Open the store ↗</button></div>' : ''}
       </div></section>${foot}`;
   }
@@ -681,12 +775,30 @@
       fgShow = b.dataset.fgshow; save('hawkzy-gm-fgshow', fgShow); renderLeft(); renderRight();
     });
     R.querySelector('.gm-right').addEventListener('click', (e) => {
-      if (panel === 'sales') { const x = slList().find((s) => s.id === slSel); if (e.target.closest('.gm-slopen') && x) FG().openSale(x); return; }
+      if (panel === 'sales') {
+        const x = slList().find((s) => s.id === slSel); if (!x) return;
+        if (e.target.closest('.gm-slopen')) FG().openSale(x);
+        if (e.target.closest('.gm-caladd')) { calSave(x, R); renderRight(); }
+        if (e.target.closest('.gm-caldel')) { window.TwbEvents.remove('sale:' + x.id); renderRight(); }
+        return;
+      }
       if (panel !== 'free') return;
       const g = fgList().find((x) => x.id === fgSel);
-      if (e.target.closest('.gm-fgget') && g) return FG().open(g, false);
+      if (e.target.closest('.gm-fgget') && g) {
+        FG().claim(g).then((r) => { fgMsg = r && r.how === 'app' ? `Opened in ${g.store}` : r && r.how === 'app-home' ? `Opened ${g.store} — find the game there` : 'Opened in your browser'; renderRight(); setTimeout(() => { fgMsg = ''; }, 8000); }).catch(() => FG().open(g, false));
+        return;
+      }
+      if (e.target.closest('.gm-fgweb') && g) return FG().open(g, false);
       if (e.target.closest('.gm-fgpage') && g) return FG().open(g, true);
       if (e.target.closest('.gm-fgcheck')) { FG().check(true); renderRight(); }
+    });
+    // changing the reminder of a sale that is already in the calendar saves it at once
+    R.querySelector('.gm-right').addEventListener('change', (e) => {
+      if (panel !== 'sales' || !e.target.closest('.gm-cal')) return;
+      const x = slList().find((s) => s.id === slSel); if (!x) return;
+      const box = e.target.closest('.gm-cal');
+      box.querySelector('.gm-cala').disabled = +box.querySelector('.gm-calm').value < 0;
+      if (window.TwbEvents.find('sale:' + x.id)) { calSave(x, box); renderRight(); }
     });
     if (unsubFree) unsubFree();
     unsubFree = FG() ? FG().on(() => {
@@ -712,7 +824,35 @@
       lib = b.dataset.lib; save('hawkzy-gm-lib', lib); panel = 'detail';
       if (lib === 'local') { sel = load('hawkzy-gm-sel', null); refresh(); } else { remoteData = null; loadRemote(true); }
     });
+    L.querySelector('.gm-plats').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-plat]'); if (!b) return;
+      plat = b.dataset.plat; save('hawkzy-gm-plat', plat); platMsg = '';
+      if (plat === 'fav') { panel = 'detail'; } else { panel = 'plat'; loadPlats(); }
+      renderLeft(); renderRight();
+    });
+    R.querySelector('.gm-right').addEventListener('click', async (e) => {
+      if (panel !== 'plat') return;
+      const g = platGames(plat).find((x) => x.id === platSel[plat]); if (!g) return;
+      // decide before waiting: the page is redrawn in place meanwhile (the same button can become another)
+      const act = e.target.closest('.gm-pgplay') ? 'play' : e.target.closest('.gm-pgfav') ? 'fav' : e.target.closest('.gm-pgopen') ? 'open' : '';
+      if (act === 'play') {
+        const ok = await (api().platPlay ? api().platPlay(g.plat, g.id) : true);
+        platMsg = ok ? `Starting ${g.name}…` : `Couldn’t start it — open ${PLAT_NAME[g.plat]} yourself`; renderRight(); setTimeout(() => { platMsg = ''; }, 6000);
+      }
+      if (act === 'fav') {
+        try { await api().platFav(g.plat, g.id); g.fav = true; platMsg = `${g.name} is in your Favorites`; await refresh(true); }
+        catch (err) { platMsg = String((err && err.message) || err); }
+        renderLeft(); renderRight();
+      }
+      if (act === 'open') {
+        const f = g.plat === 'steam' ? data.games.find((x) => x.kind === 'steam' && String(x.appid) === String(g.id)) : data.games.find((x) => x.name === g.name);
+        plat = 'fav'; save('hawkzy-gm-plat', plat); panel = 'detail'; if (f) { sel = f.id; save('hawkzy-gm-sel', sel); }
+        renderLeft(); renderRight();
+      }
+    });
     grid.addEventListener('click', (e) => {
+      const pg = e.target.closest('[data-pg]');
+      if (pg) { platSel[plat] = pg.dataset.pg; panel = 'plat'; platMsg = ''; renderLeft(); renderRight(); return; }
       const sl = e.target.closest('[data-sl]');
       if (sl) { slSel = sl.dataset.sl; renderLeft(); renderRight(); return; }
       const fg = e.target.closest('[data-fg]');

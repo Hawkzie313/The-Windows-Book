@@ -18,6 +18,53 @@
   let evMode = 'day';
   let events = load('hawkzy-events', []);
   let todos = load('hawkzy-todos', []);
+  let repaintEvents = null;          // set while Main is open
+
+  /* ---------- the calendar for other chapters (Major sales → Add to my calendar) ----------
+     An event can carry a reminder: `remind` minutes before it starts, with the alarm sound (`alarm`). */
+  const REM_LABEL = (m) => m === 0 ? 'when it starts' : m < 60 ? `${m} min before` : m < 1440 ? `${m / 60} h before` : m % 10080 === 0 ? `${m / 10080} week${m > 10080 ? 's' : ''} before` : `${m / 1440} day${m > 1440 ? 's' : ''} before`;
+  window.TwbEvents = {
+    find: (src) => events.find((e) => e.src === src) || null,
+    put(ev) {   // add, or change the one from the same source
+      const i = ev.src ? events.findIndex((e) => e.src === ev.src) : -1;
+      const x = { id: i >= 0 ? events[i].id : uid(), ...ev };
+      if (i >= 0) events[i] = x; else events.push(x);
+      fired.delete(x.id); save('twb-ev-fired', [...fired]);
+      save('hawkzy-events', events); if (repaintEvents) repaintEvents();
+      return x;
+    },
+    remove(src) { events = events.filter((e) => e.src !== src); save('hawkzy-events', events); if (repaintEvents) repaintEvents(); },
+    remindLabel: REM_LABEL
+  };
+  // reminders: checked every 20 seconds, also while the book is in the tray
+  const fired = new Set(load('twb-ev-fired', []));
+  const startOf = (e) => new Date(`${e.date}T${e.time || '00:00'}`).getTime();
+  function remind(e) {
+    fired.add(e.id); save('twb-ev-fired', [...fired].slice(-200));
+    const t = new Date(startOf(e)), soon = startOf(e) - Date.now();
+    const when = soon <= 60000 ? 'Starting now' : `Starts ${t.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} at ${e.time || '00:00'}`;
+    if (e.alarm !== false && window.HawkzyFx && window.HawkzyFx.alarm) window.HawkzyFx.alarm();
+    try { new Notification('The Windows Book — reminder', { body: `${e.title}\n${when}` }); } catch {}
+    const box = document.getElementById('app'); if (!box) return;
+    let wrap = box.querySelector('.hz-toasts');
+    if (!wrap) { wrap = document.createElement('div'); wrap.className = 'hz-toasts'; box.appendChild(wrap); }
+    const el = document.createElement('div');
+    el.className = 'hz-toast hi ev-toast';
+    el.innerHTML = `<span class="nt-ico" style="--c:#ffd166">⏰</span><div><small>Reminder</small><b>${esc(e.title)}</b><span>${esc(when)}</span></div>`;
+    el.onclick = () => { if (window.HawkzyFx && window.HawkzyFx.stopAlarm) window.HawkzyFx.stopAlarm(); window.HawkzyGo && window.HawkzyGo((window.HawkzyMenus || []).findIndex((m) => m.name === 'Main')); el.remove(); };
+    wrap.appendChild(el);
+    setTimeout(() => el.classList.add('out'), 20000); setTimeout(() => el.remove(), 20600);
+  }
+  function checkReminders() {
+    const now = Date.now();
+    events.forEach((e) => {
+      if (e.remind == null || fired.has(e.id)) return;
+      const st = startOf(e); if (isNaN(st)) return;
+      // due, and not long past (a PC that was off for days doesn't ring for old ones)
+      if (now >= st - e.remind * 60000 && now < st + 3 * 3600e3) remind(e);
+    });
+  }
+  setInterval(checkReminders, 20000); setTimeout(checkReminders, 4000);
   let todoDone = load('hawkzy-todos-done', []);     // finished things to do, kept for the History list
   let tdHist = false;
 
@@ -76,13 +123,56 @@
     const c = ucGet(), [h, m] = c.t.split(':').map(Number);
     const at = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), h, m));   // that time today, UTC
     const dd = Math.round((new Date(at.getFullYear(), at.getMonth(), at.getDate()) - new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())) / 864e5);
-    document.querySelectorAll('.uc-out').forEach((e) => { e.textContent = `${pad(at.getHours())}:${pad(at.getMinutes())}`; });
-    document.querySelectorAll('.uc-note').forEach((e) => { e.textContent = (myZone ? myZone + ' time' : 'your time') + (dd > 0 ? ' · next day' : dd < 0 ? ' · day before' : ''); });
+    document.querySelectorAll('.uc:not(.wc-box) .uc-out').forEach((e) => { e.textContent = `${pad(at.getHours())}:${pad(at.getMinutes())}`; });
+    document.querySelectorAll('.uc:not(.wc-box) .uc-note').forEach((e) => { e.textContent = (myZone ? myZone + ' time' : 'your time') + (dd > 0 ? ' · next day' : dd < 0 ? ' · day before' : ''); });
+  }
+
+  // ---------- World clock: the time now in a city you pick (left of the UTC/GMT box) ----------
+  const WC_KEY = 'twb-world-city';
+  const CITIES = {
+    Europe: [['London', 'Europe/London'], ['Dublin', 'Europe/Dublin'], ['Lisbon', 'Europe/Lisbon'], ['Reykjavik', 'Atlantic/Reykjavik'], ['Paris', 'Europe/Paris'], ['Amsterdam', 'Europe/Amsterdam'],
+      ['Brussels', 'Europe/Brussels'], ['Berlin', 'Europe/Berlin'], ['Copenhagen', 'Europe/Copenhagen'], ['Oslo', 'Europe/Oslo'], ['Stockholm', 'Europe/Stockholm'], ['Helsinki', 'Europe/Helsinki'],
+      ['Madrid', 'Europe/Madrid'], ['Rome', 'Europe/Rome'], ['Zurich', 'Europe/Zurich'], ['Vienna', 'Europe/Vienna'], ['Prague', 'Europe/Prague'], ['Warsaw', 'Europe/Warsaw'],
+      ['Budapest', 'Europe/Budapest'], ['Athens', 'Europe/Athens'], ['Bucharest', 'Europe/Bucharest'], ['Kyiv', 'Europe/Kyiv'], ['Istanbul', 'Europe/Istanbul'], ['Moscow', 'Europe/Moscow']],
+    Americas: [['New York', 'America/New_York'], ['Toronto', 'America/Toronto'], ['Washington, D.C.', 'America/New_York'], ['Miami', 'America/New_York'], ['Chicago', 'America/Chicago'],
+      ['Houston', 'America/Chicago'], ['Mexico City', 'America/Mexico_City'], ['Denver', 'America/Denver'], ['Phoenix', 'America/Phoenix'], ['Los Angeles', 'America/Los_Angeles'],
+      ['San Francisco', 'America/Los_Angeles'], ['Seattle', 'America/Los_Angeles'], ['Vancouver', 'America/Vancouver'], ['Anchorage', 'America/Anchorage'], ['Honolulu', 'Pacific/Honolulu'],
+      ['Halifax', 'America/Halifax'], ['Bogotá', 'America/Bogota'], ['Lima', 'America/Lima'], ['Caracas', 'America/Caracas'], ['Santiago', 'America/Santiago'],
+      ['Buenos Aires', 'America/Argentina/Buenos_Aires'], ['São Paulo', 'America/Sao_Paulo'], ['Rio de Janeiro', 'America/Sao_Paulo']],
+    'Asia & Middle East': [['Dubai', 'Asia/Dubai'], ['Abu Dhabi', 'Asia/Dubai'], ['Doha', 'Asia/Qatar'], ['Riyadh', 'Asia/Riyadh'], ['Tehran', 'Asia/Tehran'], ['Tel Aviv', 'Asia/Jerusalem'],
+      ['Karachi', 'Asia/Karachi'], ['Mumbai', 'Asia/Kolkata'], ['New Delhi', 'Asia/Kolkata'], ['Kathmandu', 'Asia/Kathmandu'], ['Dhaka', 'Asia/Dhaka'], ['Bangkok', 'Asia/Bangkok'],
+      ['Jakarta', 'Asia/Jakarta'], ['Singapore', 'Asia/Singapore'], ['Kuala Lumpur', 'Asia/Kuala_Lumpur'], ['Manila', 'Asia/Manila'], ['Hong Kong', 'Asia/Hong_Kong'], ['Shanghai', 'Asia/Shanghai'],
+      ['Beijing', 'Asia/Shanghai'], ['Taipei', 'Asia/Taipei'], ['Seoul', 'Asia/Seoul'], ['Tokyo', 'Asia/Tokyo']],
+    'Africa': [['Cairo', 'Africa/Cairo'], ['Casablanca', 'Africa/Casablanca'], ['Lagos', 'Africa/Lagos'], ['Nairobi', 'Africa/Nairobi'], ['Johannesburg', 'Africa/Johannesburg'], ['Cape Town', 'Africa/Johannesburg']],
+    'Oceania': [['Perth', 'Australia/Perth'], ['Adelaide', 'Australia/Adelaide'], ['Brisbane', 'Australia/Brisbane'], ['Sydney', 'Australia/Sydney'], ['Melbourne', 'Australia/Melbourne'], ['Auckland', 'Pacific/Auckland']]
+  };
+  const wcAll = Object.values(CITIES).flat();
+  const wcGet = () => { const c = localStorage.getItem(WC_KEY) || 'Tokyo'; return wcAll.find(([n]) => n === c) || ['Tokyo', 'Asia/Tokyo']; };
+  function wcHtml() {
+    const [cur] = wcGet();
+    return `<div class="uc wc-box" title="The time now in the city you pick (summer time included)">
+      <select class="wc-city">${Object.entries(CITIES).map(([g, l]) => `<optgroup label="${g}">${l.map(([n]) => `<option ${n === cur ? 'selected' : ''}>${n}</option>`).join('')}</optgroup>`).join('')}</select>
+      <b class="uc-out wc-out">--:--</b><small class="uc-note wc-note"></small></div>`;
+  }
+  function wcTick(d) {
+    const [, tz] = wcGet();
+    let t = '--:--', note = '';
+    try {
+      t = d.toLocaleTimeString('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit' });
+      // how far ahead or behind this PC, and whether it is already tomorrow there
+      const there = new Date(d.toLocaleString('en-US', { timeZone: tz })), here = new Date(d.toLocaleString('en-US'));
+      const mins = Math.round((there - here) / 60000), dd = new Date(there.getFullYear(), there.getMonth(), there.getDate()) - new Date(here.getFullYear(), here.getMonth(), here.getDate());
+      const h = Math.trunc(Math.abs(mins) / 60), m = Math.abs(mins) % 60;
+      note = mins === 0 ? 'same as you' : `${mins > 0 ? '+' : '−'}${h}${m ? ':' + pad(m) : ''} h`;
+      if (dd > 0) note += ' · tomorrow'; else if (dd < 0) note += ' · yesterday';
+    } catch {}
+    document.querySelectorAll('.wc-out').forEach((e) => { e.textContent = t; });
+    document.querySelectorAll('.wc-note').forEach((e) => { e.textContent = note; });
   }
 
   function tickClocks() {
     const d = new Date();
-    ucTick(d);
+    ucTick(d); wcTick(d);
     const s = d.getSeconds(), m = d.getMinutes() + s / 60, h = (d.getHours() % 12) + m / 60;
     document.querySelectorAll('.clock').forEach((c) => {
       c.querySelector('.h-hour').setAttribute('transform', `rotate(${h * 30} 100 100)`);
@@ -219,7 +309,7 @@
       <div class="pl-head"><span class="chap-num">Chapter I</span><h2 class="chap-title small">Main</h2></div>
       <div class="panes" data-split="left">
         <section class="pane">
-          <div class="pane-head"><h3>Clock</h3>${ucHtml()}</div>
+          <div class="pane-head clock-head"><h3>Clock</h3><span class="clock-boxes">${wcHtml()}${ucHtml()}</span></div>
           <div class="pane-body clock-body">
             ${clockSVG()}
             <div class="clock-side">
@@ -301,8 +391,9 @@
       window.HawkzyBookSearch.mountSearch(bs);
       bs.querySelector('.bs-guide-btn').onclick = () => window.HawkzyBookSearch.guide();
     }
-    L.querySelector('.uc').addEventListener('change', () => {
-      const u = L.querySelector('.uc');
+    L.querySelector('.wc-city').addEventListener('change', (e) => { localStorage.setItem(WC_KEY, e.target.value); wcTick(new Date()); });
+    L.querySelector('.uc:not(.wc-box)').addEventListener('change', () => {
+      const u = L.querySelector('.uc:not(.wc-box)');
       localStorage.setItem(UC_KEY, JSON.stringify({ std: u.querySelector('.uc-std').value, t: u.querySelector('.uc-t').value }));
       ucTick(new Date());
     });
@@ -376,6 +467,7 @@
     // events
     const evList = R.querySelector('.ev-list'), evSub = R.querySelector('.ev-sub');
     const evDate = R.querySelector('.ev-date');
+    repaintEvents = () => { if (R.isConnected) { renderEvents(); renderCal(); } };
     function renderEvents() {
       R.querySelectorAll('.ev-tab').forEach((t) => t.classList.toggle('on', t.dataset.m === evMode));
       evDate.value = selected;
@@ -394,7 +486,7 @@
       evList.innerHTML = list.length ? list.map((e) => `
         <li data-id="${e.id}">
           <span class="badge">${e.time || 'All day'}</span>
-          <span class="txt ${evMode === 'past' ? 'ev-go' : ''}" ${evMode === 'past' ? `data-d="${e.date}" title="Open this day"` : ''}>${esc(e.title)}${evMode !== 'day' ? `<small>${new Date(e.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', ...(evMode === 'past' ? { year: 'numeric' } : {}) })}</small>` : ''}</span>
+          <span class="txt ${evMode === 'past' ? 'ev-go' : ''}" ${evMode === 'past' ? `data-d="${e.date}" title="Open this day"` : ''}>${e.remind != null ? `<i class="ev-bell" title="Reminder ${REM_LABEL(e.remind)}${e.alarm !== false ? ', with the alarm sound' : ''}">⏰</i>` : ''}${esc(e.title)}${evMode !== 'day' ? `<small>${new Date(e.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', ...(evMode === 'past' ? { year: 'numeric' } : {}) })}</small>` : ''}</span>
           <button class="del" title="Delete">×</button>
         </li>`).join('')
         : `<li class="empty">No events ${evMode === 'day' ? 'this day' : evMode === 'past' ? 'before today' : 'coming up'}</li>`;

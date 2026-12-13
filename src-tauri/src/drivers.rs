@@ -105,12 +105,45 @@ fn urlencoding_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).chars().take(120).collect()
 }
 
-/// installed programs (name, version, maker) and winget's list of newer versions
+/// installed programs (name, version, maker) and winget's list of newer versions;
+/// `located`: programs you pointed the book to yourself (Locate software) — their version now, or gone
 #[tauri::command]
-pub async fn drv_apps() -> Value {
+pub async fn drv_apps(located: Option<Vec<String>>) -> Value {
     let apps = tauri::async_runtime::spawn_blocking(|| crate::winx::win32_apps()).await.unwrap_or_default();
     let list: Vec<Value> = apps.iter().map(|a| json!({ "name": a["name"], "ver": a["ver"], "pub": a["pub"] })).collect();
-    json!({ "apps": list, "winget": crate::notify::winget_available() })
+    let paths: Vec<String> = located.unwrap_or_default().into_iter().filter(|p| is_exe(p)).take(60).collect();
+    let vers = if paths.is_empty() { Value::Null } else { versions(&paths).await };
+    let located: Vec<Value> = paths.iter().map(|p| json!({ "path": p, "ok": std::path::Path::new(p).is_file(), "ver": vers[p].as_str().unwrap_or("") })).collect();
+    json!({ "apps": list, "winget": crate::notify::winget_available(), "located": located })
+}
+fn is_exe(p: &str) -> bool {
+    let p = std::path::Path::new(p);
+    p.is_absolute() && p.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe"))
+}
+/// the version written inside programs (as in Properties → Details)
+async fn versions(paths: &[String]) -> Value {
+    let script = format!(r#"{}$o = @{{}}; foreach ($p in $A.p) {{ try {{ $v = (Get-Item -LiteralPath $p -ErrorAction Stop).VersionInfo; $o[$p] = "$(if ($v.ProductVersion) {{ $v.ProductVersion }} else {{ $v.FileVersion }})".Trim() }} catch {{ $o[$p] = '' }} }}
+$o | ConvertTo-Json -Compress | Out-File -Encoding utf8 '__OUT__'"#, crate::ps::arg(json!({ "p": paths })));
+    crate::ps::run_ps(&script, false).await.unwrap_or(Value::Null)
+}
+/// Locate software: you choose the maker's program (.exe) yourself when the book doesn't find it
+#[tauri::command]
+pub async fn drv_locate(app: tauri::AppHandle, name: String) -> Result<Value, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let _g = crate::util::single("dialog")?;
+    let title: String = format!("Where is {}? Choose its program (.exe)", name.chars().filter(|c| !c.is_control()).take(60).collect::<String>());
+    let d = app.dialog().file().set_title(title).add_filter("Programs", &["exe"]);
+    let Some(p) = tauri::async_runtime::spawn_blocking(move || d.blocking_pick_file()).await.ok().flatten().and_then(|f| f.into_path().ok()) else { return Ok(Value::Null) };
+    let ps = p.display().to_string();
+    if !is_exe(&ps) || !p.is_file() { return Err("Choose a program (.exe)".into()); }
+    let v = versions(std::slice::from_ref(&ps)).await;
+    Ok(json!({ "path": ps, "ver": v[&ps].as_str().unwrap_or("") }))
+}
+/// open a program you located yourself
+#[tauri::command]
+pub fn drv_run(app: tauri::AppHandle, path: String) -> bool {
+    use tauri_plugin_opener::OpenerExt;
+    is_exe(&path) && std::path::Path::new(&path).is_file() && app.opener().open_path(path, None::<&str>).is_ok()
 }
 
 const HOSTS: [&str; 44] = ["www.nvidia.com", "us.download.nvidia.com", "international.download.nvidia.com", "www.amd.com", "www.intel.com", "www.asus.com", "rog.asus.com",

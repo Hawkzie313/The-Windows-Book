@@ -996,6 +996,10 @@ pub fn games_open_folder(app: AppHandle, id: String) -> bool {
 #[tauri::command]
 pub fn games_launch(app: AppHandle, id: String) -> bool {
     let Some(g) = DB.lock().ok().and_then(|db| db.games.iter().find(|g| s(g, "id") == id).cloned()) else { return false };
+    let (plat, pid) = (s(&g, "plat").to_string(), s(&g, "platId").to_string());
+    if !plat.is_empty() && plat != "steam" {
+        if let Some(pg) = find_plat(&plat, &pid) { if start_plat(&app, &pg) { return true; } }
+    }
     let appid = s(&g, "appid");
     if s(&g, "kind") == "steam" && !appid.is_empty() && appid.len() <= 10 && appid.chars().all(|c| c.is_ascii_digit()) {
         let _ = app.opener().open_url(format!("steam://rungameid/{appid}"), None::<&str>);
@@ -1079,5 +1083,200 @@ mod tests {
         let me = std::process::id();
         let o = open_proc(me).map(|(h, p, s)| { unsafe { let _ = windows::Win32::Foundation::CloseHandle(h); } (p, s) });
         println!("own process: {o:?}");
+    }
+}
+
+/* ---------- This PC → the game launchers: Steam, Epic Games Store, Battle.net, GOG Galaxy, Legacy Games ----------
+   What each launcher has installed, read from its own files on this PC (nothing goes online).
+   Play starts the game through its own launcher; ☆ adds it to Favorites (the book then counts its hours). */
+#[derive(Clone)]
+enum Start { Url(String), Exe(PathBuf, Vec<String>) }
+#[derive(Clone)]
+struct PlatGame { plat: &'static str, id: String, name: String, exe: Option<PathBuf>, dir: Option<PathBuf>, start: Start }
+
+fn epic_games() -> Vec<PlatGame> {
+    let pd = std::env::var("ProgramData").unwrap_or(r"C:\ProgramData".into());
+    let dir = PathBuf::from(pd).join(r"Epic\EpicGamesLauncher\Data\Manifests");
+    let ok = |x: &str| !x.is_empty() && x.len() <= 100 && x.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.');
+    let mut out = vec![];
+    let Ok(rd) = std::fs::read_dir(&dir) else { return out };
+    for e in rd.flatten().take(500) {
+        if !e.file_name().to_string_lossy().to_lowercase().ends_with(".item") { continue; }
+        let Some(v) = std::fs::read_to_string(e.path()).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()) else { continue };
+        if v["bIsIncompleteInstall"].as_bool() == Some(true) { continue; }
+        // only games (not Unreal Engine, plug-ins, add-ons)
+        let cats: Vec<String> = v["AppCategories"].as_array().map(|a| a.iter().filter_map(|c| c.as_str().map(|s| s.to_lowercase())).collect()).unwrap_or_default();
+        if !cats.is_empty() && !cats.iter().any(|c| c == "games") { continue; }
+        let (app, ns, cid) = (s(&v, "AppName"), s(&v, "CatalogNamespace"), s(&v, "CatalogItemId"));
+        let name = cut(&v["DisplayName"], 120);
+        if !ok(app) || !ok(ns) || !ok(cid) || name.is_empty() { continue; }
+        let loc = PathBuf::from(s(&v, "InstallLocation"));
+        let exe = Some(loc.join(s(&v, "LaunchExecutable"))).filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("exe")) && p.is_file());
+        out.push(PlatGame { plat: "epic", id: app.to_string(), name, exe, dir: Some(loc).filter(|d| d.is_dir()),
+            start: Start::Url(format!("com.epicgames.launcher://apps/{ns}%3A{cid}%3A{app}?action=launch&silent=true")) });
+    }
+    out
+}
+fn gog_games() -> Vec<PlatGame> {
+    use winreg::{enums::*, RegKey};
+    let mut out = vec![];
+    for path in [r"SOFTWARE\WOW6432Node\GOG.com\Games", r"SOFTWARE\GOG.com\Games"] {
+        let Ok(k) = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey_with_flags(path, KEY_READ) else { continue };
+        for sub in k.enum_keys().flatten().take(500) {
+            let Ok(g) = k.open_subkey_with_flags(&sub, KEY_READ) else { continue };
+            let v = |n: &str| g.get_value::<String, _>(n).unwrap_or_default();
+            if !v("dependsOn").trim().is_empty() { continue; }   // a DLC
+            let id = v("gameID");
+            let id = if id.is_empty() { sub.clone() } else { id };
+            let name = v("gameName").chars().take(120).collect::<String>();
+            let exe = PathBuf::from(v("exe"));
+            if name.is_empty() || !id.chars().all(|c| c.is_ascii_digit()) || out.iter().any(|x: &PlatGame| x.id == id) { continue; }
+            if !(exe.is_absolute() && exe.extension().is_some_and(|x| x.eq_ignore_ascii_case("exe")) && exe.is_file()) { continue; }
+            let args: Vec<String> = v("launchParam").split_whitespace().take(10).map(String::from).collect();
+            let dir = Some(PathBuf::from(v("path"))).filter(|d| d.is_dir()).or_else(|| exe.parent().map(Path::to_path_buf));
+            out.push(PlatGame { plat: "gog", id, name, exe: Some(exe.clone()), dir, start: Start::Exe(exe, args) });
+        }
+    }
+    out
+}
+/// Battle.net's game codes for "launch <code>" (the installer's --uid → the launcher's code)
+const BNET_CODES: [(&str, &str); 22] = [("wow", "WoW"), ("wow_classic", "WoWC"), ("wow_classic_era", "WoWCE"), ("fenris", "Fen"), ("diablo3", "D3"), ("osi", "OSI"),
+    ("hs_beta", "WTCG"), ("heroes", "Hero"), ("s2", "S2"), ("s1", "S1"), ("w3", "W3"), ("prometheus", "Pro"), ("odin", "ODIN"), ("viper", "VIPR"), ("zeus", "ZEUS"),
+    ("fore", "FORE"), ("auks", "AUKS"), ("lazarus", "LAZR"), ("anbs", "ANBS"), ("rtro", "RTRO"), ("wlby", "WLBY"), ("spot", "SPOT")];
+fn bnet_games(apps: &[Value]) -> Vec<PlatGame> {
+    static UID: Lazy<regex::Regex> = Lazy::new(|| regex::Regex::new(r"--uid=([A-Za-z0-9_.\-]+)").unwrap());
+    let launcher = apps.iter().find(|a| UID.captures(a["un"].as_str().unwrap_or("")).is_some_and(|c| &c[1] == "battle.net"))
+        .and_then(|a| a["icon"].as_str().map(PathBuf::from))
+        .or_else(|| Some(PathBuf::from(r"C:\Program Files (x86)\Battle.net\Battle.net.exe")))
+        .filter(|p| p.is_file());
+    let Some(bnet) = launcher else { return vec![] };
+    apps.iter().filter_map(|a| {
+        let un = a["un"].as_str().unwrap_or("");
+        if !un.contains("Blizzard Uninstaller") { return None; }
+        let uid = UID.captures(un)?[1].to_string();
+        if uid == "battle.net" { return None; }
+        let exe = a["icon"].as_str().map(PathBuf::from).filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("exe")) && p.is_file());
+        let args = BNET_CODES.iter().find(|(u, _)| *u == uid).map(|(_, c)| vec![format!("--exec=launch {c}")]).unwrap_or_default();
+        Some(PlatGame { plat: "bnet", id: uid, name: cut(&a["name"], 120), exe, dir: a["loc"].as_str().map(PathBuf::from).filter(|d| d.is_dir()), start: Start::Exe(bnet.clone(), args) })
+    }).collect()
+}
+fn legacy_games(apps: &[Value]) -> Vec<PlatGame> {
+    apps.iter().filter_map(|a| {
+        let name = a["name"].as_str().unwrap_or("");
+        if !a["pub"].as_str().unwrap_or("").to_lowercase().contains("legacy games") || name.to_lowercase().contains("launcher") { return None; }
+        let dir = a["loc"].as_str().map(PathBuf::from).filter(|d| d.is_dir());
+        let exe = a["icon"].as_str().map(PathBuf::from).filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("exe")) && p.is_file() && !p.to_string_lossy().to_lowercase().contains("unins"))
+            .or_else(|| dir.as_deref().and_then(best_exe))?;
+        Some(PlatGame { plat: "legacy", id: a["id"].as_str().unwrap_or("").to_string(), name: name.chars().take(120).collect(), exe: Some(exe.clone()), dir, start: Start::Exe(exe, vec![]) })
+    }).collect()
+}
+fn plat_games() -> Vec<PlatGame> {
+    let apps = crate::winx::win32_apps();
+    let mut v = epic_games();
+    v.extend(bnet_games(&apps));
+    v.extend(gog_games());
+    v.extend(legacy_games(&apps));
+    v
+}
+static ICONS: Lazy<Mutex<HashMap<String, String>>> = Lazy::new(|| Mutex::new(HashMap::new()));
+/// the programs' icons, all in one go (kept while the book runs)
+async fn icons_for(exes: Vec<String>) {
+    let need: Vec<String> = { let c = ICONS.lock().map(|c| c.clone()).unwrap_or_default(); exes.into_iter().filter(|e| !c.contains_key(e)).take(80).collect() };
+    if need.is_empty() { return; }
+    let script = format!("{}Add-Type -AssemblyName System.Drawing
+$o = @{{}}; foreach ($p in $A.p) {{ try {{ $i = [System.Drawing.Icon]::ExtractAssociatedIcon($p); $m = New-Object IO.MemoryStream; $i.ToBitmap().Save($m, [System.Drawing.Imaging.ImageFormat]::Png); $o[$p] = [Convert]::ToBase64String($m.ToArray()) }} catch {{ $o[$p] = '' }} }}
+$o | ConvertTo-Json -Compress | Out-File -Encoding utf8 '__OUT__'", crate::ps::arg(json!({ "p": need })));
+    let got = crate::ps::run_ps(&script, false).await.unwrap_or(Value::Null);
+    if let Ok(mut c) = ICONS.lock() {
+        for e in need {
+            let b = got[&e].as_str().filter(|b| !b.is_empty() && b.len() < 400_000 && b.bytes().all(|c| c.is_ascii_alphanumeric() || b"+/=".contains(&c)));
+            c.insert(e, b.map(|b| format!("data:image/png;base64,{b}")).unwrap_or_default());
+        }
+    }
+}
+
+/// every launcher's installed games, and which launchers are on this PC
+#[tauri::command]
+pub async fn games_platforms() -> Value {
+    let (steam, pt, other) = tauri::async_runtime::spawn_blocking(|| (steam_installed(), steam_playtime(), plat_games())).await.unwrap_or_default();
+    icons_for(other.iter().filter_map(|g| g.exe.as_ref().map(|e| e.display().to_string())).collect()).await;
+    let icons = ICONS.lock().map(|c| c.clone()).unwrap_or_default();
+    let (favs, fav_ids): (HashSet<String>, HashSet<String>) = DB.lock().map(|db| (
+        db.games.iter().filter(|g| s(g, "kind") == "steam").map(|g| s(g, "appid").to_string()).collect(),
+        db.games.iter().filter(|g| !s(g, "plat").is_empty()).map(|g| format!("{}:{}", s(g, "plat"), s(g, "platId"))).collect())).unwrap_or_default();
+    let mut list: Vec<Value> = steam.into_iter().map(|(a, n)| {
+        let p = pt.get(&a);
+        json!({ "plat": "steam", "id": a, "name": n, "hours": p.map(|x| x.0 / 60.0).unwrap_or(0.0), "lastPlayed": p.map(|x| x.1 * 1000.0).unwrap_or(0.0),
+            "cover": if steam_cover_file(&a).is_some() { format!("http://twbimg.localhost/steam/{a}") } else { String::new() },
+            "coverWeb": format!("https://cdn.cloudflare.steamstatic.com/steam/apps/{a}/library_600x900.jpg"), "fav": favs.contains(&a) })
+    }).collect();
+    let mut rest: Vec<Value> = other.iter().map(|g| json!({ "plat": g.plat, "id": g.id, "name": g.name, "hours": 0, "cover": "", "coverWeb": "",
+        "icon": g.exe.as_ref().and_then(|e| icons.get(&e.display().to_string()).cloned()).unwrap_or_default(),
+        "fav": fav_ids.contains(&format!("{}:{}", g.plat, g.id)) })).collect();
+    rest.sort_by_key(|g| s(g, "name").to_lowercase());
+    list.extend(rest);
+    let have = |p: &str| list.iter().any(|g| s(g, "plat") == p);
+    let apps_have = |re: &str| { let r = regex::Regex::new(re).unwrap(); crate::winx::win32_apps().iter().any(|a| r.is_match(a["name"].as_str().unwrap_or(""))) };
+    let launchers = json!({ "steam": STEAM_ROOT.is_some(), "epic": have("epic") || apps_have(r"(?i)^Epic Games Launcher"), "bnet": have("bnet") || apps_have(r"(?i)^Battle\.net$"),
+        "gog": have("gog") || apps_have(r"(?i)^GOG GALAXY"), "legacy": have("legacy") || apps_have(r"(?i)^Legacy Games Launcher") });
+    json!({ "games": list, "launchers": launchers })
+}
+fn find_plat(plat: &str, id: &str) -> Option<PlatGame> {
+    plat_games().into_iter().find(|g| g.plat == plat && g.id == id)
+}
+fn start_plat(app: &AppHandle, g: &PlatGame) -> bool {
+    match &g.start {
+        Start::Url(u) => app.opener().open_url(u.clone(), None::<&str>).is_ok(),
+        Start::Exe(exe, args) => {
+            let mut c = std::process::Command::new(exe);
+            c.args(args);
+            // Battle.net runs from its own folder; a game from its install folder
+            let dir = if g.plat == "bnet" { exe.parent() } else { g.dir.as_deref().or(exe.parent()) };
+            if let Some(d) = dir { c.current_dir(d); }
+            c.spawn().is_ok()
+        }
+    }
+}
+/// Play a game from a launcher's tab (found again here by its id — nothing from the page is run)
+#[tauri::command]
+pub async fn games_plat_play(app: AppHandle, plat: String, id: String) -> bool {
+    if plat == "steam" {
+        if id.is_empty() || id.len() > 10 || !id.chars().all(|c| c.is_ascii_digit()) { return false; }
+        return app.opener().open_url(format!("steam://rungameid/{id}"), None::<&str>).is_ok();
+    }
+    let Some(g) = tauri::async_runtime::spawn_blocking(move || find_plat(&plat, &id)).await.ok().flatten() else { return false };
+    start_plat(&app, &g)
+}
+/// ☆: add a launcher's game to Favorites (its hours are counted from then on)
+#[tauri::command]
+pub async fn games_plat_fav(plat: String, id: String) -> Result<Value, String> {
+    if plat == "steam" {
+        let name = tauri::async_runtime::spawn_blocking(steam_installed).await.unwrap_or_default().into_iter().find(|(a, _)| *a == id).map(|(_, n)| n).ok_or("Not installed")?;
+        return games_add_steam(json!(id), json!(name));
+    }
+    let (p2, i2) = (plat.clone(), id.clone());
+    let g = tauri::async_runtime::spawn_blocking(move || find_plat(&p2, &i2)).await.ok().flatten().ok_or("Not installed")?;
+    let exe = g.exe.clone().ok_or("The book can't find this game's program")?;
+    let icon = exe_icon(&exe.display().to_string()).await;
+    let mut db = DB.lock().map_err(|_| "Busy")?;
+    if db.games.iter().any(|x| s(x, "plat") == plat && s(x, "platId") == id) { return Ok(Value::Null); }
+    if db.games.len() >= 500 { return Err("Library is full".into()); }
+    let nid = uid();
+    db.games.push(json!({ "id": nid, "kind": "exe", "name": g.name, "exe": exe.display().to_string(),
+        "procName": exe.file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default(),
+        "folder": g.dir.as_ref().map(|d| d.display().to_string()), "plat": plat, "platId": id,
+        "icon": icon, "tracked": 0, "manualHours": 0, "sessions": [], "added": now() }));
+    save(&mut db);
+    Ok(json!(nid))
+}
+#[cfg(test)]
+mod plat_tests {
+    #[test]
+    #[ignore]
+    fn list_launcher_games() {
+        for g in super::plat_games() {
+            let st = match &g.start { super::Start::Url(u) => u.clone(), super::Start::Exe(e, a) => format!("{} {:?}", e.display(), a) };
+            println!("{} | {} | {} | exe={:?} | {}", g.plat, g.id, g.name, g.exe, st);
+        }
     }
 }

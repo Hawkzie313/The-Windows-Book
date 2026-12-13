@@ -82,6 +82,8 @@
 
   /* ---------- what we know (kept between runs) ---------- */
   const D = Object.assign({ devices: null, wu: null, nv: null, apps: null, at: 0, wuAt: 0, err: {} }, load('twb-drv', {}));
+  // programs you pointed the book to yourself (Locate software): { softwareKey: { path, ver, ok } }
+  let located = load('twb-drv-located', {});
   let busy = {}, seen = new Set(load('twb-drv-seen', [])), sel = load('twb-drv-sel', ''), picked = new Set(), msg = '';
   const subs = new Set();
   const changed = () => { save('twb-drv', { devices: D.devices, wu: D.wu, nv: D.nv, apps: D.apps, at: D.at, wuAt: D.wuAt, err: D.err }); badge(); subs.forEach((f) => f()); };
@@ -112,7 +114,7 @@
     await Promise.all([
       run('devices', async () => { D.devices = (await a.devices()).list; }),
       run('nv', async () => { D.nv = await a.nvidia(); }),
-      run('apps', async () => { D.apps = await a.apps(); })
+      run('apps', async () => { D.apps = await a.apps(locPaths()); fromLocated(); })
     ]);
     D.at = Date.now(); changed();
     if (full !== false) await run('wu', async () => { D.wu = await a.wu(); D.wuAt = Date.now(); });
@@ -120,7 +122,19 @@
 
   /* ---------- parts → what each needs ---------- */
   const devs = () => D.devices || [];
-  const appOf = (sw) => { const s = SW[sw]; if (!s || !s[1] || !D.apps) return null; return (D.apps.apps || []).find((x) => s[1].test(x.name)) || null; };
+  const locPaths = () => Object.values(located).map((x) => x.path).filter(Boolean);
+  // keep the versions of the programs you located up to date (and notice when one was removed)
+  function fromLocated() {
+    ((D.apps && D.apps.located) || []).forEach((r) => Object.values(located).forEach((x) => { if (x.path === r.path) { x.ok = r.ok; if (r.ver) x.ver = r.ver; } }));
+    save('twb-drv-located', located);
+  }
+  const appOf = (sw) => {
+    const s = SW[sw]; if (!s || !s[1]) return null;
+    const found = D.apps && (D.apps.apps || []).find((x) => s[1].test(x.name));
+    if (found) return found;
+    const l = located[sw];
+    return l && l.ok !== false ? { name: s[0], ver: l.ver || '', located: true, path: l.path } : null;
+  };
   const wingetOf = (sw) => { const s = SW[sw]; if (!s || !s[1] || !D.apps || !D.apps.winget || !D.apps.winget.list) return null; return D.apps.winget.list.find((x) => s[1].test(x.name)) || null; };
   function softwareFor(p) {
     const name = `${p.maker || ''} ${p.name || ''}`;
@@ -260,12 +274,15 @@
     }
     if (p.kind === 'cpu') links.push(/amd|ryzen/i.test(p.name) ? ['AMD chipset driver', 'https://www.amd.com/en/support/download/drivers.html'] : ['Intel Driver & Support Assistant', SW.intelda[2]]);
     if (p.kind === 'board') { const u = boardPage(p.maker, p.model || p.name); if (u) links.push(['Drivers & BIOS for this board', u]); }
-    if (sw && SW[sw][2]) links.push([app ? `${SW[sw][0]} website` : `Get ${SW[sw][0]}`, SW[sw][2]]);
+    if (sw && SW[sw][2] && (app || !SW[sw][1])) links.push([app ? `${SW[sw][0]} website` : `Open ${SW[sw][0]}`, SW[sw][2]]);
     return `${nv ? `<div class="drv-nv ${nv.newer ? 'new' : ''}"><b>NVIDIA ${esc(nv.info.name || 'driver')}</b>
         <span>${nv.have ? `You have <b>${esc(nv.have)}</b> · ` : ''}newest <b>${esc(nv.latest)}</b>${nv.info.date ? ` (${esc(nv.info.date)})` : ''}</span>
         ${nv.newer && nv.info.url ? `<button class="gold-btn sm" data-dl="${esc(nv.info.url)}">Download ${esc(nv.latest)} · ${esc(nv.info.size || '')}</button>` : nv.have ? '<span class="ok">Up to date</span>' : ''}</div>` : ''}
-      ${sw ? `<div class="drv-sw"><b>${esc(SW[sw][0])}</b><span>${app ? `Installed · ${esc(app.ver || '')}` : SW[sw][1] ? 'Not installed' : 'Works in the browser'}${wg ? ` · <b class="gold">${esc(wg.avail)} is out</b>` : ''}</span>
-        ${wg ? `<button class="gold-btn sm" data-up="${esc(wg.id)}">Update</button>` : ''}</div>` : ''}
+      ${sw ? `<div class="drv-sw"><b>${esc(SW[sw][0])}</b><span>${app ? `${app.located ? 'Located by you' : 'Installed'}${app.ver ? ' · ' + esc(app.ver) : ''}` : SW[sw][1] ? (located[sw] && located[sw].ok === false ? 'The program you located is gone' : 'Not found on this PC') : 'Works in the browser'}${wg ? ` · <b class="gold">${esc(wg.avail)} is out</b>` : ''}</span>
+        <span class="drv-swb">${wg ? `<button class="gold-btn sm" data-up="${esc(wg.id)}">Update</button>` : ''}
+        ${!app && SW[sw][1] ? `<button class="gold-btn sm" data-open="${esc(SW[sw][2])}">Get ${esc(SW[sw][0])} ↗</button><button class="chip" data-locate="${esc(sw)}" title="It is on this PC but the book doesn't see it? Choose its program (.exe)">Locate software</button>` : ''}
+        ${app && app.located ? `<button class="chip" data-run="${esc(sw)}">Open</button><button class="chip" data-locate="${esc(sw)}" title="Choose another program">Change</button><button class="chip" data-forget="${esc(sw)}" title="Forget the program you located">Forget</button>` : ''}</span>
+        ${app && app.located ? `<small class="drv-loc" title="${esc(app.path)}">${esc(app.path)}</small>` : ''}</div>` : ''}
       ${ds.length ? `<table class="drv-tbl"><tr><th>Driver in Windows</th><th>Version</th><th>Date</th></tr>${ds.slice(0, 12).map((d) => `<tr><td title="${esc(d.n)}">${esc(d.n)}<small>${esc(d.p || d.m)}</small></td><td>${esc(d.v)}</td><td>${esc(fmtDate(d.d))}</td></tr>`).join('')}</table>${ds.length > 12 ? `<small class="muted-s">+ ${ds.length - 12} more</small>` : ''}`
         : `<p class="muted-s">${status(p) === 'none' ? 'This part needs no driver.' : 'Windows uses its own built-in driver for this — nothing to install.'}</p>`}
       ${wu.length ? `<p class="gold">Windows Update has ${wu.length} newer driver${wu.length === 1 ? '' : 's'} for this — see Updates below.</p>` : ''}
@@ -275,6 +292,18 @@
   async function click(e) {
     const t = e.target;
     const row = t.closest('[data-drv]'); if (row) { sel = row.dataset.drv; save('twb-drv-sel', sel); subs.forEach((f) => f()); return true; }
+    const lc = t.closest('[data-locate]');
+    if (lc) {
+      const k = lc.dataset.locate, a = api();
+      if (!a) { located[k] = { path: 'C:\\Program Files\\' + SW[k][0] + '\\' + SW[k][0].replace(/\W/g, '') + '.exe', ver: '1.0.0', ok: true }; save('twb-drv-located', located); changed(); return true; }
+      try {
+        const r = await a.locate(SW[k][0]);
+        if (r && r.path) { located[k] = { path: r.path, ver: r.ver || '', ok: true }; save('twb-drv-located', located); msg = `${SW[k][0]} located`; changed(); }
+      } catch (err) { msg = String((err && err.message) || err); subs.forEach((f) => f()); }
+      return true;
+    }
+    const rn = t.closest('[data-run]'); if (rn) { const l = located[rn.dataset.run]; if (l && api()) api().run(l.path); return true; }
+    const fg = t.closest('[data-forget]'); if (fg) { delete located[fg.dataset.forget]; save('twb-drv-located', located); changed(); return true; }
     const o = t.closest('[data-open]'); if (o) { api() && api().open(o.dataset.open); return true; }
     const dl = t.closest('[data-dl]'); if (dl) { if (api() && dl.dataset.dl) { api().open(dl.dataset.dl); msg = 'The download started in your browser — run it when it is done.'; subs.forEach((f) => f()); } return true; }
     const up = t.closest('[data-up]');
@@ -283,7 +312,7 @@
       up.disabled = true; up.textContent = 'Updating…';
       const r = await api().upgrade(up.dataset.up);
       msg = r && r.ok ? 'Updated' : (r && r.error) || 'The update did not finish';
-      await run('apps', async () => { D.apps = await api().apps(); });
+      await run('apps', async () => { D.apps = await api().apps(locPaths()); fromLocated(); });
       return true;
     }
     if (t.closest('.drv-check')) { check(true); return true; }

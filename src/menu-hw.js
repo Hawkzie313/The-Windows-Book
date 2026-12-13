@@ -1036,7 +1036,7 @@
     L.addEventListener('click', (e) => {
       const t = e.target;
       const tab = t.closest('[data-tab]'); if (tab) return setTab(tab.dataset.tab);
-      if (S.tab === 'drv' && window.TwbDrivers && t.closest('.hw-left') && t.closest('[data-drv], [data-open], [data-dl], [data-up]')) return window.TwbDrivers.click(e);
+      if (S.tab === 'drv' && window.TwbDrivers && t.closest('.hw-left') && t.closest('[data-drv], [data-open], [data-dl], [data-up], [data-locate], [data-run], [data-forget]')) return window.TwbDrivers.click(e);
       if (t.closest('.hw-upd')) {
         S.updating = true; paintSrc();
         return api().update().then(() => { S.parts = {}; S.meta = null; }).catch((err) => { S.err.update = String(err.message || err); })

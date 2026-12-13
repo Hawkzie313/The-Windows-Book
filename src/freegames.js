@@ -109,12 +109,37 @@
     live().forEach((g) => { if (!seen.has(g.id)) { seen.add(g.id); ch = true; } });
     if (ch) { save('twb-free-seen', [...seen]); badge(); }
   }
+  // the store apps installed on this PC (for "Get it" in the app instead of the browser)
+  let storeApps = null;
+  async function loadApps() {
+    const a = api();
+    try { storeApps = a && a.apps ? await a.apps() : ['Steam', 'Epic Games Store', 'Battle.net', 'Microsoft Store']; } catch { storeApps = []; }
+    subs.forEach((f) => f());
+  }
+  // how "Get it" works for a store, and what to do there
+  const IN_APP = {
+    'Steam': ['the Steam app', 'Get it opens the game’s page in the Steam app. Press “Add to Account” (free to keep) or “Play Game” (free to play) — it goes straight into your Steam library.'],
+    'Epic Games Store': ['the Epic Games Launcher', 'Get it opens the game’s page in the Epic Games Launcher. Press “Get”, then “Place Order” (it costs nothing) — it stays in your Library for good.'],
+    'Microsoft Store': ['the Microsoft Store', 'Get it opens the game in the Microsoft Store app. Press “Get” or “Free” — it installs from there.'],
+    'Battle.net': ['Battle.net', 'Get it opens the Battle.net app. Find the game in the Shop and press “Get” (signed in to your Blizzard account).']
+  };
+  const WEB_THEN_APP = { 'GOG': 'GOG Galaxy', 'EA app': 'the EA app', 'Ubisoft Connect': 'Ubisoft Connect' };
+  function howTo(g) {
+    const has = storeApps && storeApps.includes(g.store);
+    if (has && IN_APP[g.store]) return { app: IN_APP[g.store][0], text: IN_APP[g.store][1] };
+    if (has && WEB_THEN_APP[g.store]) return { app: '', text: `${g.store} gives these away on its website: Get it opens the page in your browser — sign in and claim it there. It then shows up in ${WEB_THEN_APP[g.store]} on this PC.` };
+    return { app: '', text: '' };
+  }
+
   window.TwbFree = {
     list: live, unseen, unseenFree, isNew: (id) => !seen.has(id),
     sales, running, unseenSales, markSalesSeen, isNewSale: (id) => !salesSeen.has(id), salesUpdated: () => salesData.updated,
     openSale: (x) => { const a = api(); if (a && a.openSale && x.url) a.openSale(x.url); },
     markSeen, check, badge,
     state: () => ({ err, busy, checked }), on: (f) => { subs.add(f); return () => subs.delete(f); },
+    storeApps: () => storeApps || [], howTo,
+    // Get it: in the store's own app when it is on this PC, else the browser; returns how it was opened
+    claim: async (g) => { const a = api(); if (!a) return { how: IN_APP[g.store] ? 'app' : 'web', store: g.store }; return a.claim ? a.claim(g.id) : (a.open(g.id, false), { how: 'web' }); },
     open: (g, page) => {
       if (api()) return api().open(g.id, page);
       // preview: nothing to open
@@ -123,7 +148,8 @@
   };
   // first time ever: sales that are already on don't count as news
   if (!load('twb-sales-at', 0)) { running().forEach((x) => { salesSeen.add(x.id); toldStart.add(x.id); }); save('twb-sales-seen', [...salesSeen]); save('twb-sales-at', Date.now()); }
-  setTimeout(() => { badge(); check(false); loadSales(); }, 4000);
+  setTimeout(() => { badge(); check(false); loadSales(); loadApps(); }, 4000);
+  setInterval(loadApps, 10 * 60e3);
   setInterval(salesTick, 60e3);
   setInterval(loadSales, 6 * 3600e3);
   setInterval(() => { if (!document.hidden || Date.now() - checked > 3 * 3600e3) check(false); }, 30 * 60e3);

@@ -25,8 +25,8 @@
     const add = (title, where, words, ch, click) => items.push({ title, where, words: (title + ' ' + where + ' ' + (words || '')).toLowerCase(), ch, click });
     (window.HawkzyMenus || []).forEach((m, i) => add(m.name, 'Chapter ' + (i + 1), m.intro, i, null));
     const main = chapter('Main');
-    add('Clock', 'Main', 'time world clocks', main); add('Calendar', 'Main', 'date month', main);
-    add('Events', 'Main', 'appointments reminders history past', main); add('Things to do', 'Main', 'todo tasks list history done', main);
+    add('Clock', 'Main', 'time world clock city time zone tokyo new york london utc gmt', main); add('Calendar', 'Main', 'date month', main);
+    add('Events', 'Main', 'appointments reminders alarm history past', main); add('Things to do', 'Main', 'todo tasks list history done', main);
     add('Jump to a date', 'Main', 'calendar year month day back in time', main, '.cal-title');
     const set = chapter('Settings');
     (window.HawkzySettingsList || []).forEach((it) => add(it.name, 'Settings', it.desc + ' ' + (EXTRA[it.id] || ''), set, `.set-item[data-id="${it.id}"]`));
@@ -44,7 +44,8 @@
     add('Stream from a PC', 'Gaming', 'couch gaming play remote', gm, '.gm-libadd');
     add('Add a game', 'Gaming', 'hours played library', gm, '.gm-add');
     add('Free games', 'Gaming', 'free game giveaway epic steam gog keep forever free to play freestuff', gm, '.gm-freetab');
-    add('Major sales', 'Gaming', 'steam sale summer winter spring autumn black friday epic mega sale gog discount when next sale', gm, '.gm-salestab');
+    add('Game launchers', 'Gaming', 'steam epic games store battle.net blizzard gog galaxy legacy games launcher library favorites installed games', gm, '.gm-plats');
+    add('Major sales', 'Gaming', 'steam sale summer winter spring autumn black friday epic mega sale gog discount when next sale calendar reminder alarm', gm, '.gm-salestab');
     const hwc = chapter('Hardware');
     add('Drivers', 'Hardware', 'driver update nvidia geforce amd intel chipset windows update realtek audio network bluetooth g hub icue synapse armoury crate', hwc, '.hw-tabs [data-tab="drv"]');
     [['pc', 'My PC in 3D', 'case components parts specs hardware computer sound card lock'], ['rig', 'My rig', 'desk chair recliner gaming chair keyboard mouse monitor headset speakers webcam setup refresh rate hz resolution'], ['up', 'Recommended upgrade', 'upgrade budget gaming office coding graphics card processor memory'],

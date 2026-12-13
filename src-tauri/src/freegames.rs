@@ -102,3 +102,101 @@ pub async fn sales_list(app: AppHandle) -> Value {
 pub fn sales_open(app: AppHandle, url: String) -> bool {
     match sale_url(&url) { Some(u) => { crate::about::open_external_safe(&app, &u); true } None => false }
 }
+
+/* ---------- Get it in the store's own app (when it is installed on this PC) ---------- */
+/// which store apps are installed: Steam, Epic, GOG Galaxy, EA app, Battle.net, Ubisoft Connect (Microsoft Store is part of Windows)
+fn store_apps() -> Vec<(&'static str, Option<String>)> {
+    use winreg::{enums::*, RegKey};
+    let proto = |p: &str| RegKey::predef(HKEY_CLASSES_ROOT).open_subkey_with_flags(p, KEY_READ).is_ok();
+    let apps = crate::winx::win32_apps();
+    // the launcher's own program, from its entry in Installed apps
+    let exe = |re: &str| -> Option<String> {
+        let r = regex::Regex::new(re).ok()?;
+        apps.iter().filter(|a| r.is_match(a["name"].as_str().unwrap_or(""))).filter_map(|a| a["icon"].as_str().map(String::from))
+            .find(|p| p.to_lowercase().ends_with(".exe") && std::path::Path::new(p).is_file())
+    };
+    let mut out = vec![];
+    if proto("steam") { out.push(("Steam", None)); }
+    if proto("com.epicgames.launcher") { out.push(("Epic Games Store", None)); }
+    if let Some(e) = exe(r"(?i)^GOG GALAXY") { out.push(("GOG", Some(e))); }
+    if let Some(e) = exe(r"(?i)^EA app$|^EA$") { out.push(("EA app", Some(e))); }
+    if let Some(e) = exe(r"(?i)^Battle\.net$") { out.push(("Battle.net", Some(e))); } else if proto("battlenet") { out.push(("Battle.net", None)); }
+    if let Some(e) = exe(r"(?i)^Ubisoft Connect$") { out.push(("Ubisoft Connect", Some(e))); } else if proto("uplay") { out.push(("Ubisoft Connect", None)); }
+    if proto("ms-windows-store") { out.push(("Microsoft Store", None)); }
+    out
+}
+static APPS: Lazy<Mutex<Option<(Instant, Vec<(&'static str, Option<String>)>)>>> = Lazy::new(|| Mutex::new(None));
+async fn apps_cached() -> Vec<(&'static str, Option<String>)> {
+    if let Some((t, a)) = APPS.lock().ok().and_then(|c| c.clone()) { if t.elapsed() < Duration::from_secs(120) { return a; } }
+    let a = tauri::async_runtime::spawn_blocking(store_apps).await.unwrap_or_default();
+    if let Ok(mut c) = APPS.lock() { *c = Some((Instant::now(), a.clone())); }
+    a
+}
+/// the store apps on this PC (names as the free games list uses them)
+#[tauri::command]
+pub async fn fg_apps() -> Value {
+    json!(apps_cached().await.into_iter().map(|(n, _)| n).collect::<Vec<_>>())
+}
+
+/// where a GamerPower link leads (it answers with a redirect to the store's page) — only to the stores' own sites
+async fn store_page(u: &str) -> Option<url::Url> {
+    static NOFOLLOW: Lazy<reqwest::Client> = Lazy::new(|| reqwest::Client::builder().user_agent("TheWindowsBook-desktop").https_only(true)
+        .timeout(Duration::from_secs(10)).redirect(reqwest::redirect::Policy::none()).build().expect("client"));
+    if gp_link(u).is_empty() { return None; }
+    let r = NOFOLLOW.get(u).send().await.ok()?;
+    let loc = r.headers().get(reqwest::header::LOCATION)?.to_str().ok()?;
+    let p = url::Url::parse(loc).ok()?;
+    let h = p.host_str()?;
+    (p.scheme() == "https" && ["store.steampowered.com", "store.epicgames.com", "www.gog.com", "www.ea.com", "shop.battle.net", "store.ubisoft.com", "apps.microsoft.com", "www.microsoft.com", "www.xbox.com"].contains(&h)).then_some(p)
+}
+fn ok_part(x: &str, max: usize) -> bool { !x.is_empty() && x.len() <= max && x.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') }
+
+/// Get it: in the store's own app when it is installed (Steam and Epic open the game's page; Microsoft Store too;
+/// GOG Galaxy, EA app, Battle.net and Ubisoft Connect open the app), else the browser.
+/// Returns how it was opened: "app:<store>", "app-home:<store>" (the app, not the game's page) or "web".
+#[tauri::command]
+pub async fn fg_claim(app: AppHandle, id: String) -> Result<Value, String> {
+    let l = CACHE.lock().ok().and_then(|c| c.clone()).map(|(_, l)| l).unwrap_or_default();
+    let g = l.iter().find(|g| g["id"].as_str() == Some(id.as_str())).cloned().ok_or("Not in the list")?;
+    let store = g["store"].as_str().unwrap_or("").to_string();
+    let link = g["url"].as_str().unwrap_or("").to_string();
+    let apps = apps_cached().await;
+    let mine = apps.iter().find(|(n, _)| *n == store).cloned();
+    use tauri_plugin_opener::OpenerExt;
+    if let Some((_, exe)) = mine {
+        let page = store_page(&link).await;
+        let seg: Vec<String> = page.as_ref().and_then(|p| p.path_segments().map(|s| s.map(String::from).collect())).unwrap_or_default();
+        let deep = match (store.as_str(), page.as_ref().and_then(|p| p.host_str().map(String::from)).as_deref()) {
+            ("Steam", Some("store.steampowered.com")) if seg.first().map(|s| s.as_str()) == Some("app") && seg.get(1).is_some_and(|a| a.len() <= 10 && a.chars().all(|c| c.is_ascii_digit())) =>
+                Some(format!("steam://store/{}", seg[1])),
+            ("Epic Games Store", Some("store.epicgames.com")) => {
+                // /p/<slug> or /<lang>/p/<slug>
+                seg.iter().position(|s| s == "p").and_then(|i| seg.get(i + 1)).filter(|s| ok_part(s, 120)).map(|slug| format!("com.epicgames.launcher://store/p/{slug}"))
+            }
+            ("Microsoft Store", Some("apps.microsoft.com" | "www.microsoft.com")) =>
+                seg.iter().rev().find(|s| s.len() == 12 && s.chars().all(|c| c.is_ascii_alphanumeric())).map(|pid| format!("ms-windows-store://pdp/?productid={pid}")),
+            _ => None,
+        };
+        if let Some(d) = deep {
+            if app.opener().open_url(d, None::<&str>).is_ok() { return Ok(json!({ "how": "app", "store": store })); }
+        }
+        // the app itself, for stores whose giveaways are claimed inside the app (GOG, EA and Ubisoft giveaways
+        // are claimed on their websites and then show up in the app, so those open the website)
+        let in_app = ["Steam", "Epic Games Store", "Battle.net", "Microsoft Store"].contains(&store.as_str());
+        let opened = in_app && match exe {
+            Some(e) => app.opener().open_path(e, None::<&str>).is_ok(),
+            None => match store.as_str() {
+                "Steam" => app.opener().open_url("steam://open/main", None::<&str>).is_ok(),
+                "Epic Games Store" => app.opener().open_url("com.epicgames.launcher://store", None::<&str>).is_ok(),
+                "Battle.net" => app.opener().open_url("battlenet://", None::<&str>).is_ok(),
+                "Ubisoft Connect" => app.opener().open_url("uplay://", None::<&str>).is_ok(),
+                "Microsoft Store" => app.opener().open_url("ms-windows-store://home", None::<&str>).is_ok(),
+                _ => false,
+            },
+        };
+        if opened { return Ok(json!({ "how": "app-home", "store": store })); }
+    }
+    if link.is_empty() { return Err("No link".into()); }
+    crate::about::open_external_safe(&app, &link);
+    Ok(json!({ "how": "web", "store": store }))
+}
