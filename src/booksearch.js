@@ -43,6 +43,8 @@
     add('Game stats', 'Gaming', 'kills deaths missions achievements characters k/d star citizen steam wow', gm, '.gm-statstab');
     add('Stream from a PC', 'Gaming', 'couch gaming play remote', gm, '.gm-libadd');
     add('Add a game', 'Gaming', 'hours played library', gm, '.gm-add');
+    add('Free games', 'Gaming', 'free game giveaway epic steam gog keep forever free to play freestuff', gm, '.gm-freetab');
+    add('Major sales', 'Gaming', 'steam sale summer winter spring autumn black friday epic mega sale gog discount when next sale', gm, '.gm-salestab');
     const hwc = chapter('Hardware');
     [['pc', 'My PC in 3D', 'case components parts specs hardware computer sound card lock'], ['rig', 'My rig', 'desk chair recliner gaming chair keyboard mouse monitor headset speakers webcam setup refresh rate hz resolution'], ['up', 'Recommended upgrade', 'upgrade budget gaming office coding graphics card processor memory'],
       ['dream', 'Dream build', 'build pc parts list compatible cpu gpu motherboard case power supply']].forEach(([k, t, w]) => add(t, 'Hardware', w, hwc, `.hw-tabs [data-tab="${k}"]`));

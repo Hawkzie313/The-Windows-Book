@@ -101,6 +101,8 @@
       apps: () => call('kb_apps'), pickFile: () => call('kb_pick_file'), pause: (on) => call('kb_pause', { on: !!on }),
       games: { list: () => call('gk_list'), add: () => call('gk_add'), remove: (id) => call('gk_remove', { id }), rename: (id, name) => call('gk_rename', { id, name }), read: (id) => call('gk_read', { id }) }
     },
+    freeGames: { list: (force) => call('fg_list', { force: !!force }), open: (id, page) => call('fg_open', { id, page: !!page }),
+      sales: () => call('sales_list'), openSale: (url) => call('sales_open', { url }) },
     // My files (chapter X)
     files: {
       places: () => call('fx_places'), quick: () => call('fx_quick'), list: (path) => call('fx_list', { path }), dirs: (path, hidden) => call('fx_dirs', { path, hidden: !!hidden }),

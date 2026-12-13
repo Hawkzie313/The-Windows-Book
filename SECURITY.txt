@@ -1,4 +1,4 @@
-THE WINDOWS BOOK - SECURITY & FAIR PLAY            (version 0.6.12)  
+THE WINDOWS BOOK - SECURITY & FAIR PLAY            (version 0.6.13)  
 ==========================================
 
 HOW IT IS PROTECTED
@@ -115,6 +115,15 @@ MY FILES (chapter X)
   "replace or skip", deletes go to the Recycle Bin unless you choose Delete for good and confirm).
 - Names you type are checked (no \ / : * ? " < > |) before anything is renamed or made.
 - Thumbnails and icons come from Windows' own thumbnail cache and are kept in memory only.
+
+GAMING - FREE GAMES & MAJOR SALES
+- Free games: every 30 minutes the book reads GamerPower's public list of free games
+  (https://www.gamerpower.com/api/giveaways, https only, no account, no key). Nothing about you is sent.
+  Only text and picture links from gamerpower.com are kept; "Get it" opens only a gamerpower.com link
+  from that list in your browser.
+- Major sales: the dates are built into the book. Every 6 hours it reads sales.json from the book's own
+  GitHub repository (raw.githubusercontent.com, https only, max 200 KB) for newer dates; "Open the store"
+  only opens the stores' own sites (Steam, Epic, GOG, Humble, Ubisoft, EA, Xbox, Battle.net, Fanatical, GMG).
 
 BACKUP & WINDOWS SETTINGS
 - The backup file holds the ids and values of the switches and settings you chose - no passwords, no files.

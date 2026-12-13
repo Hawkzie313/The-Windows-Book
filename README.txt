@@ -1,7 +1,7 @@
 THE WINDOWS BOOK
 ================
 Your PC, bound in gold - made by Hawkzy
-TEST VERSION 0.6.12 - My files, Windows settings in your backup
+TEST VERSION 0.6.13 - Free games and major sales
 
 FIRST TIME (one-time setup)
 1. Install Node.js (LTS) from https://nodejs.org
@@ -12,7 +12,7 @@ MAKE ONE INSTALLER (.exe)
 1. Fill in windowsbook.config.json FIRST (PayPal link, update repo) - after building
    it is locked inside the protected app.
 2. Double-click  Build-Installer.bat
-   -> installer\The Windows Book Setup 0.6.12.exe   (this ONE file is all you share)
+   -> installer\The Windows Book Setup 0.6.13.exe   (this ONE file is all you share)
    The installer: choose folder, Desktop + Start menu shortcuts, shows up in
    Windows "Apps" with an uninstaller, no admin needed. People who install it
    do NOT need Node.js - only you need it once, to build.
@@ -121,6 +121,12 @@ GAMING (Menu VI)
 - Type "hours from before" to add time you played before using the app.
 - Play button starts the game. Change cover lets you use your own picture.
 - Drag boxes to change the order, or sort by most played / recently played / A-Z.
+- Free games: games you can get for free right now (Steam, Epic, GOG, itch.io and more), marked "Free to keep"
+  or "Free to play"; picture, normal price, until when and how to get it. The book checks every 30 minutes in the
+  background; new ones show as a number on the Gaming button and pop up a note. List by GamerPower.com.
+- Major sales: when the next big sales start on Steam, Epic, GOG, Humble, Ubisoft and EA, with a countdown.
+  "Confirmed" dates come from the store; "Expected" is when that sale usually runs. When a sale starts the
+  Gaming button shows a number and the book pops up a note. New dates arrive by themselves (sales.json on GitHub).
 
 SOFTWARE (Menu VII)
 - Your software list as a book: contents on the left, sections of cards on the right

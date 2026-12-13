@@ -15,6 +15,12 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.6.13', date: '2026-12-13', title: 'Free games and major sales', items: [
+      'Gaming: new Free games tab — games you can get for free right now on Steam, Epic, GOG, itch.io and more, marked free to keep or free to play, with picture, normal price, until when and how to get it (list by GamerPower.com)',
+      'Gaming: new Major sales tab — when the next big sales start on Steam, Epic, GOG, Humble, Ubisoft and EA, with a countdown; confirmed dates from the stores, expected ones marked; new dates arrive by themselves',
+      'The Gaming button counts new free games and sales that just started, like Notifications, and the book pops up a note',
+      'Chapter list: the open chapter now stands out in its own colour, and the hover colour matches every theme (gold for Royal, cyan for Cyberpunk, copper for Gunmetal…)'
+    ] },
     { v: '0.6.12', date: '2026-12-13', title: 'My files, Windows settings in your backup', items: [
       'New chapter X · My files — the book’s own file explorer: tabs, a folder tree that opens down to where you are, your folders, pinned Quick access, every drive and Network; details, icons and large icons with thumbnails; search; preview; copy, move, rename, delete to the Recycle Bin, drag and drop, ZIP; right-click for more',
       'Backup: Export now also saves your Windows settings (Advanced switches and Settings choices); import it on a new Windows, press Yes, do it all and the book makes a restore point and puts them all back, then offers the restart they need',
@@ -510,7 +516,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV'];
   const api = () => (window.hawkzy && window.hawkzy.about) || {
-    info: async () => ({ version: '0.6.12', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
+    info: async () => ({ version: '0.6.13', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
     installUpdate: async () => ({ error: 'dev' }),
     security: async () => null,
     checkUpdate: async () => ({ state: 'preview' }), open: async () => {}

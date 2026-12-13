@@ -53,7 +53,7 @@
   const rapi = () => window.hawkzy && window.hawkzy.remote;
   const couch = load('twb-rm-couch', { fit: false });
   let steamList = null, steamFilter = '';
-  let L = null, R = null, timer = null;
+  let L = null, R = null, timer = null, unsubFree = null;
 
   /* ---------- pieces ---------- */
   function coverHTML(g, big) {
@@ -138,9 +138,11 @@
   function renderLibs() {
     const el = L && L.querySelector('.gm-libs'); if (!el) return;
     el.hidden = false;
-    el.innerHTML = `<button class="chip ${lib === 'local' && panel !== 'gstats' ? 'on' : ''}" data-lib="local">This PC</button>` +
+    el.innerHTML = `<button class="chip ${lib === 'local' && panel !== 'gstats' && panel !== 'free' && panel !== 'sales' ? 'on' : ''}" data-lib="local">This PC</button>` +
       `<button class="chip gm-statstab ${panel === 'gstats' ? 'on' : ''}" title="Everything each game keeps about you: kills, missions, achievements, characters …">Game stats</button>` +
-      (rapi() ? pcs.map((p) => `<button class="chip ${lib === p.id && panel !== 'gstats' ? 'on' : ''}" data-lib="${esc(p.id)}" title="Play ${esc(p.name)}'s games on this screen">⇢ ${esc(p.name)}</button>`).join('') +
+      `<button class="chip gm-freetab ${panel === 'free' ? 'on' : ''}" title="Games that are free to keep — or free to play for a while — right now">Free games${freeNew() ? ` <b class="gm-freen">${freeNew()}</b>` : ''}</button>` +
+      `<button class="chip gm-salestab ${panel === 'sales' ? 'on' : ''}" title="When the next big sales start on Steam, Epic, GOG and the other PC stores">Major sales${salesNew() ? ` <b class="gm-freen">${salesNew()}</b>` : ''}</button>` +
+      (rapi() ? pcs.map((p) => `<button class="chip ${lib === p.id && panel !== 'gstats' && panel !== 'free' && panel !== 'sales' ? 'on' : ''}" data-lib="${esc(p.id)}" title="Play ${esc(p.name)}'s games on this screen">⇢ ${esc(p.name)}</button>`).join('') +
       `<button class="chip gm-libadd ${panel === 'pair' ? 'on' : ''}" title="Play the games of another PC with the book on this screen">+ Stream from a PC</button>` : '');
   }
   async function loadRemote(force) {
@@ -160,6 +162,11 @@
   function renderLeft() {
     if (!L || !L.querySelector('.gm-grid')) return;
     renderLibs();
+    L.querySelector('.planner').classList.toggle('gm-free-on', panel === 'free');
+    L.querySelector('.planner').classList.toggle('gm-sales-on', panel === 'sales');
+    L.querySelector('.gm-sort').hidden = panel === 'free' || panel === 'sales';
+    if (panel === 'free') return renderFreeLeft();
+    if (panel === 'sales') return renderSalesLeft();
     if (remote()) return renderLeftRemote();
     const total = data.games.reduce((a, g) => a + g.hours, 0);
     const playing = data.games.filter((g) => g.running);
@@ -291,6 +298,8 @@
     if (!R || !R.querySelector('.gm-right')) return;
     const box = R.querySelector('.gm-right');
     if (panel === 'pair') return renderPair(box);
+    if (panel === 'free') return renderFreeRight(box);
+    if (panel === 'sales') return renderSalesRight(box);
     if (panel === 'gstats' && !remote()) return renderGameStats(box);
     if (remote()) return renderRemoteRight(box);
     if (panel === 'add' || !data.games.length) return renderAdd(box);
@@ -535,6 +544,124 @@
     };
   }
 
+  /* ---------- Free games (GamerPower list, checked in the background by freegames.js) ---------- */
+  const FG = () => window.TwbFree;
+  const freeNew = () => (FG() ? FG().unseenFree() : 0);
+  const salesNew = () => (FG() ? FG().unseenSales() : 0);
+  let fgSel = null, fgShow = load('hawkzy-gm-fgshow', 'all'), fgNewIds = null;
+  const fgWhen = (s) => { const t = Date.parse(String(s || '').replace(' ', 'T')); return isNaN(t) ? 0 : t; };
+  function fgLeft(g) {
+    const t = fgWhen(g.end); if (!t) return '';
+    const h = (t - Date.now()) / 36e5;
+    return h < 1 ? 'ends within the hour' : h < 48 ? `ends in ${Math.round(h)} h` : `ends in ${Math.round(h / 24)} days`;
+  }
+  function fgList() {
+    const l = FG() ? FG().list() : [];
+    return l.filter((g) => fgShow === 'all' || g.kind === fgShow);
+  }
+  function renderFreeLeft() {
+    const all = FG() ? FG().list() : [], l = fgList(), st = FG() ? FG().state() : {};
+    const keep = all.filter((g) => g.kind === 'keep'), worth = keep.reduce((a, g) => a + (parseFloat(String(g.worth).replace(/[^\d.]/g, '')) || 0), 0);
+    morph(L.querySelector('.gm-sum'), `
+      <div class="stat"><label>Free right now</label><b class="gold">${all.length}</b></div>
+      <div class="stat"><label>Yours to keep</label><b>${keep.length}</b></div>
+      <div class="stat"><label>Worth together</label><b>${worth ? '$' + Math.round(worth).toLocaleString() : '—'}</b></div>`);
+    L.querySelector('.gm-note').innerHTML = `<span class="seg gm-fgseg">${[['all', 'All'], ['keep', 'Free to keep'], ['timed', 'Free to play']].map(([k, n]) => `<button class="chip ${fgShow === k ? 'on' : ''}" data-fgshow="${k}">${n}</button>`).join('')}</span>`;
+    const grid = L.querySelector('.gm-grid');
+    if (!l.length) { grid.innerHTML = `<p class="muted-s gm-fgempty">${st.busy ? 'Looking for free games…' : st.err ? 'Could not reach the free games list (' + esc(st.err) + ')' : 'No free games of this kind right now — the book checks every 30 minutes.'}</p>`; return; }
+    if (!fgSel || !l.some((g) => g.id === fgSel)) fgSel = l[0].id;
+    morph(grid, l.map((g) => `<button class="gm-box gm-fg ${g.id === fgSel ? 'on' : ''}" data-fg="${esc(g.id)}" title="${esc(g.title)}">
+        <div class="gm-cover">${g.thumb || g.img ? `<img src="${esc(g.thumb || g.img)}" alt="" loading="lazy" draggable="false">` : `<div class="gm-ph"><svg class="gm-emb"><use href="#emblem"/></svg><span>${esc(g.title)}</span></div>`}
+          ${fgNewIds && fgNewIds.has(g.id) ? '<i class="gm-fgnew">New</i>' : ''}<i class="gm-fgkind ${g.kind}">${g.kind === 'timed' ? 'Free to play' : 'Free to keep'}</i></div>
+        <b>${esc(g.title)}</b><small>${esc(g.store)}${g.worth && g.worth !== 'N/A' ? ' · <s>' + esc(g.worth) + '</s>' : ''}</small></button>`).join(''));
+  }
+  function renderFreeRight(box) {
+    const st = FG() ? FG().state() : {};
+    const g = fgList().find((x) => x.id === fgSel);
+    const ago = st.checked ? Math.round((Date.now() - st.checked) / 60000) : null;
+    const foot = `<div class="gm-fgfoot"><span class="muted-s">${ago == null ? '' : ago < 1 ? 'Checked just now' : `Checked ${ago} min ago`} · new ones show on the Gaming button</span>
+      <button class="chip gm-fgcheck" ${st.busy ? 'disabled' : ''}>${st.busy ? 'Checking…' : 'Check now'}</button></div>
+      <p class="muted-s gm-fgcredit">Free games list by <b>GamerPower.com</b>${FG() && FG().demo() ? ' · preview: made-up games' : ''}</p>`;
+    if (!g) { box.innerHTML = `<section class="pane grow gm-fgpane"><div class="pane-head"><h3>Free games</h3></div><div class="pane-body"><p class="muted-s">Games you can get for free right now show on the left page — click one to see it here.</p></div></section>${foot}`; return; }
+    const t = fgWhen(g.end);
+    box.innerHTML = `<section class="pane grow gm-fgpane"><div class="pane-head"><h3>${esc(g.title)}</h3><i class="gm-fgkind ${g.kind}">${g.kind === 'timed' ? 'Free to play' : 'Free to keep'}</i></div>
+      <div class="pane-body">
+        ${g.img ? `<img class="gm-fgimg" src="${esc(g.img)}" alt="" draggable="false">` : ''}
+        <dl class="gm-fgdl"><dt>Where</dt><dd>${esc(g.plats || g.store)}</dd>
+          <dt>Normal price</dt><dd>${g.worth && g.worth !== 'N/A' ? `<s>${esc(g.worth)}</s> → <b class="gold">Free</b>` : '<b class="gold">Free</b>'}</dd>
+          <dt>Until</dt><dd>${t ? new Date(t).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' · ' + fgLeft(g) : 'No end date given'}</dd>
+          ${g.users ? `<dt>Claimed</dt><dd>${g.users.toLocaleString()} people</dd>` : ''}</dl>
+        <p class="gm-fgdesc">${esc(g.desc)}</p>
+        ${g.how ? `<h4 class="ws-sub">How to get it</h4><p class="gm-fghow">${esc(g.how).replace(/\n/g, '<br>')}</p>` : ''}
+        <div class="gm-fgbtns"><button class="gold-btn gm-fgget">Get it ↗</button><button class="chip gm-fgpage">More about it ↗</button></div>
+      </div></section>${foot}`;
+  }
+  function openFree() {
+    panel = 'free';
+    if (lib !== 'local') { lib = 'local'; save('hawkzy-gm-lib', lib); }
+    fgNewIds = new Set((FG() ? FG().list() : []).filter((g) => FG().isNew(g.id)).map((g) => g.id));
+    if (FG()) FG().markSeen();
+    renderLeft(); renderRight();
+  }
+
+  /* ---------- Major sales ---------- */
+  let slSel = null, slNewIds = null, slStore = load('hawkzy-gm-slstore', 'all');
+  const slT = (x) => { const v = Date.parse(x || ''); return isNaN(v) ? 0 : v; };
+  const SURE = { yes: ['Confirmed', 'The store announced these dates'], expected: ['Expected', 'Not announced yet — when this sale usually runs'], maybe: ['Not sure', 'Announced, but it may change'] };
+  function slCount(x) {
+    const now = Date.now(), s0 = slT(x.start), e = slT(x.end);
+    const span = (ms) => { const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4); return d ? `${d} d ${h} h` : h ? `${h} h ${m} min` : `${m} min`; };
+    if (s0 <= now) return { on: true, txt: e ? `On now · ends in ${span(e - now)}` : 'On now' };
+    return { on: false, txt: `Starts in ${span(s0 - now)}` };
+  }
+  const slDate = (x) => new Date(slT(x)).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const slShort = (x) => new Date(slT(x)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  function slList() { const l = FG() ? FG().sales() : []; return l.filter((x) => slStore === 'all' || x.store === slStore); }
+  function renderSalesLeft() {
+    const all = FG() ? FG().sales() : [], l = slList(), on = all.filter((x) => slT(x.start) <= Date.now());
+    const next = all.find((x) => slT(x.start) > Date.now());
+    morph(L.querySelector('.gm-sum'), `
+      <div class="stat"><label>On now</label><b class="${on.length ? 'live' : ''}">${on.length}</b></div>
+      <div class="stat"><label>Next sale</label><b class="gold">${next ? esc(next.name) : '—'}</b></div>
+      <div class="stat"><label>${next ? 'Starts' : 'Coming up'}</label><b>${next ? slShort(next.start) : all.length}</b></div>`);
+    const stores = [...new Set(all.map((x) => x.store))];
+    L.querySelector('.gm-note').innerHTML = `<span class="seg gm-fgseg"><button class="chip ${slStore === 'all' ? 'on' : ''}" data-slstore="all">All stores</button>${stores.map((n) => `<button class="chip ${slStore === n ? 'on' : ''}" data-slstore="${esc(n)}">${esc(n.replace(/ (Games )?Store$/, ''))}</button>`).join('')}</span>`;
+    const grid = L.querySelector('.gm-grid');
+    if (!l.length) { grid.innerHTML = '<p class="muted-s gm-fgempty">No sales on the calendar for this store yet.</p>'; return; }
+    if (!slSel || !l.some((x) => x.id === slSel)) slSel = l[0].id;
+    let month = '';
+    morph(grid, `<div class="gm-sl">${l.map((x) => {
+      const m = new Date(slT(x.start)).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }), c = slCount(x);
+      const head = c.on ? (month === 'on' ? '' : (month = 'on', '<h4 class="ws-sub">On now</h4>')) : m === month ? '' : (month = m, `<h4 class="ws-sub">${esc(m)}</h4>`);
+      return `${head}<button class="gm-slrow ${x.id === slSel ? 'on' : ''} ${c.on ? 'live' : ''}" data-sl="${esc(x.id)}">
+        <span class="gm-slstore st-${esc(x.store.toLowerCase().replace(/[^a-z]/g, ''))}" title="${esc(x.store)}">${esc(x.store.replace(/ (Games )?Store$/, ''))}</span>
+        <span class="gm-slname"><b>${esc(x.name)}</b><small>${slShort(x.start)}${x.end ? ' – ' + slShort(x.end) : ''}${slNewIds && slNewIds.has(x.id) ? ' · <i class="gm-fgnew">New</i>' : ''}</small></span>
+        <span class="gm-slwhen ${c.on ? 'live' : ''}">${esc(c.txt)}</span><i class="gm-slsure s-${x.sure}" title="${esc(SURE[x.sure][1])}">${SURE[x.sure][0]}</i></button>`;
+    }).join('')}</div>`);
+  }
+  function renderSalesRight(box) {
+    const x = slList().find((s) => s.id === slSel);
+    const foot = `<p class="muted-s gm-fgcredit">Dates from the stores’ own announcements; “Expected” is when that sale usually runs. The list updates itself${FG() && FG().salesUpdated() ? ' · last change ' + esc(FG().salesUpdated()) : ''}.</p>`;
+    if (!x) { box.innerHTML = `<section class="pane grow gm-fgpane"><div class="pane-head"><h3>Major sales</h3></div><div class="pane-body"><p class="muted-s">Pick a sale on the left page.</p></div></section>${foot}`; return; }
+    const c = slCount(x);
+    box.innerHTML = `<section class="pane grow gm-fgpane"><div class="pane-head"><h3>${esc(x.name)}</h3><i class="gm-slsure s-${x.sure}">${SURE[x.sure][0]}</i></div>
+      <div class="pane-body">
+        <div class="gm-slbig ${c.on ? 'live' : ''}"><small>${esc(x.store)}${x.kind === 'event' ? ' · event' : ''}</small><b class="gm-slcount">${esc(c.txt)}</b></div>
+        <dl class="gm-fgdl"><dt>Starts</dt><dd>${slDate(x.start)}</dd>${x.end ? `<dt>Ends</dt><dd>${slDate(x.end)}</dd>` : ''}
+          <dt>Dates</dt><dd>${esc(SURE[x.sure][1])}</dd></dl>
+        ${x.note ? `<p class="gm-fgdesc">${esc(x.note)}</p>` : ''}
+        <p class="muted-s">The Gaming button shows a number and the book pops up a note when this sale starts.</p>
+        ${x.url ? '<div class="gm-fgbtns"><button class="gold-btn gm-slopen">Open the store ↗</button></div>' : ''}
+      </div></section>${foot}`;
+  }
+  function openSales() {
+    panel = 'sales';
+    if (lib !== 'local') { lib = 'local'; save('hawkzy-gm-lib', lib); }
+    slNewIds = new Set((FG() ? FG().running() : []).filter((x) => FG().isNewSale(x.id)).map((x) => x.id));
+    if (FG()) FG().markSalesSeen();
+    renderLeft(); renderRight();
+  }
+
   async function refresh(keepPanel) {
     if (remote()) { loadRemote(); return; }
     try { data = await api().list(); } catch { return; }
@@ -547,11 +674,36 @@
   /* ---------- mount ---------- */
   function mount(l, r) {
     L = l; R = r; panel = 'detail';
+    L.querySelector('.gm-note').addEventListener('click', (e) => {
+      const st = e.target.closest('[data-slstore]');
+      if (st) { slStore = st.dataset.slstore; save('hawkzy-gm-slstore', slStore); renderLeft(); renderRight(); return; }
+      const b = e.target.closest('[data-fgshow]'); if (!b) return;
+      fgShow = b.dataset.fgshow; save('hawkzy-gm-fgshow', fgShow); renderLeft(); renderRight();
+    });
+    R.querySelector('.gm-right').addEventListener('click', (e) => {
+      if (panel === 'sales') { const x = slList().find((s) => s.id === slSel); if (e.target.closest('.gm-slopen') && x) FG().openSale(x); return; }
+      if (panel !== 'free') return;
+      const g = fgList().find((x) => x.id === fgSel);
+      if (e.target.closest('.gm-fgget') && g) return FG().open(g, false);
+      if (e.target.closest('.gm-fgpage') && g) return FG().open(g, true);
+      if (e.target.closest('.gm-fgcheck')) { FG().check(true); renderRight(); }
+    });
+    if (unsubFree) unsubFree();
+    unsubFree = FG() ? FG().on(() => {
+      if (!L || !L.isConnected) return;
+      if (panel === 'free') { FG().list().filter((g) => FG().isNew(g.id)).forEach((g) => fgNewIds && fgNewIds.add(g.id)); FG().markSeen(); renderLeft(); renderRight(); }
+      else if (panel === 'sales') { FG().markSalesSeen(); renderLeft(); renderRight(); }
+      else renderLibs();
+    }) : null;
+    if (load('hawkzy-gm-panel', '') === 'sales') { save('hawkzy-gm-panel', ''); setTimeout(openSales, 0); }
+    if (load('hawkzy-gm-panel', '') === 'free') { save('hawkzy-gm-panel', ''); setTimeout(openFree, 0); }
     L.querySelector('.gm-sort').onchange = (e) => { sortBy = e.target.value; save('hawkzy-gm-sort', sortBy); renderLeft(); };
     const grid = L.querySelector('.gm-grid');
     L.querySelector('.gm-libs').addEventListener('click', (e) => {
       const b = e.target.closest('.chip'); if (!b) return;
       if (b.classList.contains('gm-libadd')) { panel = 'pair'; renderLibs(); renderRight(); return; }
+      if (b.classList.contains('gm-freetab')) return openFree();
+      if (b.classList.contains('gm-salestab')) return openSales();
       if (b.classList.contains('gm-statstab')) {
         panel = 'gstats';
         if (lib !== 'local') { lib = 'local'; save('hawkzy-gm-lib', lib); sel = load('hawkzy-gm-sel', null); refresh(true); return; }
@@ -561,6 +713,10 @@
       if (lib === 'local') { sel = load('hawkzy-gm-sel', null); refresh(); } else { remoteData = null; loadRemote(true); }
     });
     grid.addEventListener('click', (e) => {
+      const sl = e.target.closest('[data-sl]');
+      if (sl) { slSel = sl.dataset.sl; renderLeft(); renderRight(); return; }
+      const fg = e.target.closest('[data-fg]');
+      if (fg) { fgSel = fg.dataset.fg; renderLeft(); renderRight(); return; }
       if (e.target.closest('.gm-retry')) return loadRemote(true);
       if (e.target.closest('.gm-wake')) { rapi() && rapi().wake(lib); e.target.textContent = 'Signal sent'; setTimeout(() => loadRemote(true), 30000); return; }
       const b = e.target.closest('.gm-box'); if (!b) return;
@@ -600,6 +756,7 @@
       if (document.hidden) return;
       if (document.activeElement && R.contains(document.activeElement) && /INPUT/.test(document.activeElement.tagName)) return; // don't disturb typing
       if (panel === 'detail' || panel === 'gstats') refresh();
+      else if (panel === 'sales') { renderLeft(); const c = R.querySelector('.gm-slcount'), x = slList().find((s) => s.id === slSel); if (c && x) c.textContent = slCount(x).txt; }
     }, 10000);
     loadPcs().then(() => { if (remote()) loadRemote(true); });
   }

@@ -26,6 +26,7 @@ mod router;
 mod capture;
 mod cleaner;
 mod files;
+mod freegames;
 mod games;
 mod monitor;
 mod notify;
@@ -150,6 +151,7 @@ pub fn run() {
         winset::ws_read,
         winset::ws_set,
         winset::ws_batch,
+        freegames::fg_list, freegames::fg_open, freegames::sales_list, freegames::sales_open,
         files::fx_places,
         files::fx_quick,
         files::fx_list,

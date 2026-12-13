@@ -2,6 +2,15 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 0.6.13 — Free games and major sales
+
+*2026-12-13*
+
+- Gaming: new Free games tab — games you can get for free right now on Steam, Epic, GOG, itch.io and more, marked free to keep or free to play, with picture, normal price, until when and how to get it (list by GamerPower.com)
+- Gaming: new Major sales tab — when the next big sales start on Steam, Epic, GOG, Humble, Ubisoft and EA, with a countdown; confirmed dates from the stores, expected ones marked; new dates arrive by themselves
+- The Gaming button counts new free games and sales that just started, like Notifications, and the book pops up a note
+- Chapter list: the open chapter now stands out in its own colour, and the hover colour matches every theme (gold for Royal, cyan for Cyberpunk, copper for Gunmetal…)
+
 ## 0.6.12 — My files, Windows settings in your backup
 
 *2026-12-13*

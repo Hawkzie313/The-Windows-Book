@@ -1,0 +1,131 @@
+/* =========================================================
+   Free games — checks for new free games in the background
+   (on start, then every 30 minutes), counts the ones you have
+   not seen on the Gaming chapter button and pops up a note.
+   The Gaming chapter's Free games tab shows the list.
+   ========================================================= */
+(function () {
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+  const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+  const day = 864e5, now = Date.now();
+  const DEMO = [
+    { id: 'd1', title: 'Starfall Tactics', worth: '$24.99', store: 'Epic Games Store', plats: 'PC, Epic Games Store', kind: 'keep', end: new Date(now + 5 * day).toISOString().slice(0, 19).replace('T', ' '), at: new Date(now - 3600e3).toISOString().slice(0, 19).replace('T', ' '), desc: 'A turn-based space strategy game. Claim it on the Epic Games Store and it is yours to keep.', how: '1. Click Get it.\n2. Log in to your Epic Games account.\n3. Press Get.', img: '', thumb: '', users: 81234 },
+    { id: 'd2', title: 'Hollow Pines', worth: '$14.99', store: 'Steam', plats: 'PC, Steam', kind: 'keep', end: new Date(now + 2 * day).toISOString().slice(0, 19).replace('T', ' '), at: new Date(now - 2 * day).toISOString().slice(0, 19).replace('T', ' '), desc: 'A cosy horror adventure in the woods.', how: '1. Click Get it.\n2. Add it to your Steam account.', img: '', thumb: '', users: 40211 },
+    { id: 'd3', title: 'Arena Rush — free weekend', worth: '$29.99', store: 'Steam', plats: 'PC, Steam', kind: 'timed', end: new Date(now + day).toISOString().slice(0, 19).replace('T', ' '), at: new Date(now - 5 * day).toISOString().slice(0, 19).replace('T', ' '), desc: 'Play for free this weekend.', how: '1. Install from Steam and play until Monday.', img: '', thumb: '', users: 9100 }
+  ];
+  const api = () => window.hawkzy && window.hawkzy.freeGames;
+  let items = load('twb-free-cache', []);
+  let seen = new Set(load('twb-free-seen', []));
+  let err = '', busy = false, checked = load('twb-free-at', 0);
+  const subs = new Set();
+  const when = (s) => { const t = Date.parse(String(s || '').replace(' ', 'T')); return isNaN(t) ? 0 : t; };
+  const live = () => items.filter((g) => !g.end || when(g.end) > Date.now());
+  const unseenFree = () => live().filter((g) => !seen.has(g.id)).length;
+
+  /* ---------- major sales: built-in dates, newer ones from the book's GitHub repository ---------- */
+  const BUILT = window.TwbSalesData || { updated: '', sales: [] };
+  let salesData = load('twb-sales-remote', null);
+  if (!salesData || !salesData.updated || salesData.updated < BUILT.updated) salesData = BUILT;
+  let salesSeen = new Set(load('twb-sales-seen', []));
+  const t = (x) => { const v = Date.parse(x || ''); return isNaN(v) ? 0 : v; };
+  const sales = () => salesData.sales.filter((x) => !x.end || t(x.end) > Date.now()).sort((a, b) => t(a.start) - t(b.start));
+  const running = () => sales().filter((x) => t(x.start) <= Date.now());
+  const unseenSales = () => running().filter((x) => !salesSeen.has(x.id)).length;
+  const unseen = () => unseenFree() + unseenSales();
+  function markSalesSeen() {
+    let ch = false;
+    running().forEach((x) => { if (!salesSeen.has(x.id)) { salesSeen.add(x.id); ch = true; } });
+    if (ch) { if (salesSeen.size > 300) salesSeen = new Set([...salesSeen].slice(-200)); save('twb-sales-seen', [...salesSeen]); badge(); }
+  }
+  async function loadSales() {
+    const a = api(); if (!a || !a.sales) return;
+    try {
+      const r = await a.sales();
+      if (r && r.sales && r.updated && r.updated >= BUILT.updated) { salesData = r; save('twb-sales-remote', r); badge(); subs.forEach((f) => f()); }
+    } catch {}
+  }
+  // a sale that begins while the book is open: pop-up + chime, once
+  let toldStart = new Set(load('twb-sales-told', []));
+  function salesTick() {
+    const fresh = running().filter((x) => !salesSeen.has(x.id) && !toldStart.has(x.id));
+    if (!fresh.length) return;
+    fresh.forEach((x) => toldStart.add(x.id)); save('twb-sales-told', [...toldStart].slice(-200));
+    if (!document.querySelector('.gm-sales-on')) {
+      const box = document.getElementById('app'); if (!box) return;
+      let wrap = box.querySelector('.hz-toasts');
+      if (!wrap) { wrap = document.createElement('div'); wrap.className = 'hz-toasts'; box.appendChild(wrap); }
+      const x = fresh[0], el = document.createElement('div');
+      el.className = 'hz-toast fg-toast';
+      el.innerHTML = `<span class="nt-ico" style="--c:#e0a040">%</span><div><small>Sale started · ${esc(x.store)}</small><b>${esc(fresh.length > 1 ? `${x.name} + ${fresh.length - 1} more` : x.name)}</b><span>${x.end ? 'Until ' + new Date(t(x.end)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''}</span></div>`;
+      el.onclick = () => { save('hawkzy-gm-panel', 'sales'); window.HawkzyGo && window.HawkzyGo((window.HawkzyMenus || []).findIndex((m) => m.name === 'Gaming')); el.remove(); };
+      wrap.appendChild(el);
+      setTimeout(() => el.classList.add('out'), 7000); setTimeout(() => el.remove(), 7600);
+      if (window.HawkzyFx && window.HawkzyFx.chime) window.HawkzyFx.chime();
+    }
+    badge(); subs.forEach((f) => f());
+  }
+
+  function badge() {
+    const li = document.querySelector('#menu li[data-chapter="Gaming"]'); if (!li) return;
+    const n = unseen();
+    let b = li.querySelector('.menu-badge');
+    if (!n) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement('span'); b.className = 'menu-badge'; li.appendChild(b); }
+    b.textContent = n > 99 ? '99+' : n;
+    const f = unseenFree(), sl = unseenSales();
+    b.title = [f ? `${f} new free game${f === 1 ? '' : 's'}` : '', sl ? `${sl} sale${sl === 1 ? '' : 's'} started` : ''].filter(Boolean).join(' · ');
+  }
+  function toast(list) {
+    const box = document.getElementById('app'); if (!box || !list.length) return;
+    let wrap = box.querySelector('.hz-toasts');
+    if (!wrap) { wrap = document.createElement('div'); wrap.className = 'hz-toasts'; box.appendChild(wrap); }
+    const g = list[0];
+    const el = document.createElement('div');
+    el.className = 'hz-toast fg-toast';
+    el.innerHTML = `<span class="nt-ico" style="--c:#3fbf7f">★</span><div><small>Free ${g.kind === 'timed' ? 'to play' : 'to keep'} · ${esc(g.store)}</small><b>${esc(list.length > 1 ? `${g.title} + ${list.length - 1} more` : g.title)}</b><span>${esc(g.worth && g.worth !== 'N/A' ? 'Worth ' + g.worth : 'Free game')}</span></div>`;
+    el.onclick = () => { save('hawkzy-gm-panel', 'free'); window.HawkzyGo && window.HawkzyGo((window.HawkzyMenus || []).findIndex((m) => m.name === 'Gaming')); el.remove(); };
+    wrap.appendChild(el);
+    setTimeout(() => el.classList.add('out'), 7000); setTimeout(() => el.remove(), 7600);
+  }
+  async function check(force) {
+    if (busy) return; busy = true; err = '';
+    const first = !load('twb-free-at', 0);
+    try {
+      const r = api() ? await api().list(force) : { items: DEMO };
+      const before = new Set(items.map((g) => g.id));
+      items = (r.items || []).slice(0, 200);
+      save('twb-free-cache', items); checked = Date.now(); save('twb-free-at', checked);
+      const fresh = items.filter((g) => !before.has(g.id) && !seen.has(g.id) && (!g.end || when(g.end) > Date.now()));
+      if (fresh.length && !first && !document.querySelector('.gm-free-on')) { toast(fresh); if (window.HawkzyFx && window.HawkzyFx.chime) window.HawkzyFx.chime(); }
+      // forget seen ids that are long gone
+      const ids = new Set(items.map((g) => g.id));
+      if (seen.size > 400) { seen = new Set([...seen].filter((id) => ids.has(id))); save('twb-free-seen', [...seen]); }
+    } catch (e) { err = String((e && e.message) || e); }
+    busy = false; badge(); subs.forEach((f) => f());
+  }
+  function markSeen() {
+    let ch = false;
+    live().forEach((g) => { if (!seen.has(g.id)) { seen.add(g.id); ch = true; } });
+    if (ch) { save('twb-free-seen', [...seen]); badge(); }
+  }
+  window.TwbFree = {
+    list: live, unseen, unseenFree, isNew: (id) => !seen.has(id),
+    sales, running, unseenSales, markSalesSeen, isNewSale: (id) => !salesSeen.has(id), salesUpdated: () => salesData.updated,
+    openSale: (x) => { const a = api(); if (a && a.openSale && x.url) a.openSale(x.url); },
+    markSeen, check, badge,
+    state: () => ({ err, busy, checked }), on: (f) => { subs.add(f); return () => subs.delete(f); },
+    open: (g, page) => {
+      if (api()) return api().open(g.id, page);
+      // preview: nothing to open
+    },
+    demo: () => !api()
+  };
+  // first time ever: sales that are already on don't count as news
+  if (!load('twb-sales-at', 0)) { running().forEach((x) => { salesSeen.add(x.id); toldStart.add(x.id); }); save('twb-sales-seen', [...salesSeen]); save('twb-sales-at', Date.now()); }
+  setTimeout(() => { badge(); check(false); loadSales(); }, 4000);
+  setInterval(salesTick, 60e3);
+  setInterval(loadSales, 6 * 3600e3);
+  setInterval(() => { if (!document.hidden || Date.now() - checked > 3 * 3600e3) check(false); }, 30 * 60e3);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - checked > 30 * 60e3) check(false); });
+})();
