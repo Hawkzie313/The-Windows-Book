@@ -925,7 +925,17 @@ foreach ($n in 'PauseFeatureUpdatesEndTime', 'PauseQualityUpdatesEndTime', 'Paus
     Err("Unknown setting".into())
 }
 
+/// while a batch (ws_batch) runs, changes are collected here instead of each running on its own,
+/// so the whole batch needs one admin prompt instead of one per setting
+static COLLECT: Lazy<Mutex<Option<Vec<(String, bool)>>>> = Lazy::new(|| Mutex::new(None));
+
 pub(crate) async fn run(task: Task, ok_msg: &str) -> Value {
+    if let Ok(mut c) = COLLECT.lock() {
+        if let Some(v) = c.as_mut() {
+            v.push((task.script, task.admin));
+            return json!({ "ok": true, "msg": "Done", "queued": v.len() - 1 });
+        }
+    }
     let script = format!("{PRE}try {{ {}\n}} catch {{ @{{ ok = $false; msg = $_.Exception.Message }} {OUT}; return }}\n@{{ ok = $true }} {OUT}", task.script);
     match ps::run_ps(&script, task.admin).await {
         Err(e) => json!({ "ok": false, "msg": e }),
@@ -981,6 +991,60 @@ pub async fn ws_set(app: AppHandle, cat: String, id: String, value: Value) -> Re
     let r = run(task, "").await;
     if r["ok"].as_bool() == Some(true) && id == "f8always" { set_pref("f8always", value); }
     Ok(r)
+}
+
+/// one setting of a batch, the same way ws_set does it
+async fn set_one(app: &AppHandle, cat: &str, id: &str, value: &Value) -> Value {
+    if valid_cat(cat).is_err() || id.chars().count() > 80 { return json!({ "ok": false, "msg": "Invalid" }); }
+    if let Some(r) = crate::winsec::set(app, cat, id, value).await { return r; }
+    if let Some(r) = crate::winx::set(cat, id, value).await {
+        return match r { Ok(m) => json!({ "ok": true, "msg": m }), Err(e) => json!({ "ok": false, "msg": e }) };
+    }
+    match plan(cat, id, value) {
+        Ok(Some(t)) => run(t, "").await,
+        Ok(None) => json!({ "ok": true, "msg": "" }),
+        Err(e) => json!({ "ok": false, "msg": e }),
+    }
+}
+
+/// many settings at once (a backup put back on a new Windows): [[cat, id, value], …].
+/// Everything that needs PowerShell runs in one normal and one admin run.
+#[tauri::command]
+pub async fn ws_batch(app: AppHandle, items: Value) -> Result<Value, String> {
+    let list = items.as_array().ok_or("Invalid")?.clone();
+    if list.len() > 400 { return Err("Invalid".into()); }
+    let _g = util::single("winset-set")?;
+    *COLLECT.lock().map_err(|_| "Busy")? = Some(vec![]);
+    let mut res: Vec<Value> = vec![];
+    for it in &list {
+        let (cat, id, v) = (it[0].as_str().unwrap_or(""), it[1].as_str().unwrap_or(""), it[2].clone());
+        let r = set_one(&app, cat, id, &v).await;
+        res.push(json!({ "cat": cat, "id": id, "ok": r["ok"], "msg": r["msg"], "queued": r.get("queued") }));
+    }
+    let jobs = COLLECT.lock().map_err(|_| "Busy")?.take().unwrap_or_default();
+    // each queued change in its own try, so one refused setting doesn't stop the rest
+    let mut done: std::collections::HashMap<usize, Value> = std::collections::HashMap::new();
+    for admin in [false, true] {
+        let idx: Vec<usize> = (0..jobs.len()).filter(|i| jobs[*i].1 == admin).collect();
+        if idx.is_empty() { continue; }
+        let mut sc = format!("{PRE}$res = @{{}}\n");
+        for i in &idx {
+            sc += &format!("try {{ {}\n$res['{i}'] = 'ok' }} catch {{ $res['{i}'] = [string]$_.Exception.Message }}\n", jobs[*i].0);
+        }
+        sc += &format!("$res {OUT}");
+        match ps::run_ps(&sc, admin).await {
+            Ok(d) => for i in &idx { done.insert(*i, d.get(i.to_string()).cloned().unwrap_or(json!("No answer"))); },
+            Err(e) => for i in &idx { done.insert(*i, json!(e.clone())); },
+        }
+    }
+    for r in res.iter_mut() {
+        if let Some(q) = r["queued"].as_u64() {
+            let a = done.get(&(q as usize)).cloned().unwrap_or(json!("No answer"));
+            if a == json!("ok") { r["ok"] = json!(true); } else { r["ok"] = json!(false); r["msg"] = json!(ps::explain(a.as_str().unwrap_or(""))); }
+        }
+        if let Some(o) = r.as_object_mut() { o.remove("queued"); }
+    }
+    Ok(json!({ "results": res }))
 }
 
 #[tauri::command]

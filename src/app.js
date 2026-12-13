@@ -14,6 +14,7 @@ const MENUS = [
   { name: 'Software',   intro: 'Links to the official sites of my software.', ...window.MenuSeven },
   { name: 'Hardware',   intro: 'Your PC in 3D, the best upgrade for your money, and your dream build.', ...window.MenuHW },
   { name: 'Advanced',   intro: 'Debloat, optimise and clean Windows.', ...window.MenuEight },
+  { name: 'My files',   intro: 'Your folders and drives, in tabs — copy, move, search and preview.', ...window.MenuFiles },
   { name: 'Remote',     intro: 'Control another PC, or play your games from the couch.', ...window.MenuRemote },
   { name: 'AI',         intro: 'ChatGPT, Copilot, Claude, Gemini and Grok — chat, pictures, music and video.', ...window.MenuAI },
   { name: 'Keybinds',   intro: 'Every shortcut key on your PC — what is taken, what it does, what is free — and your own.', ...window.MenuKeys },
@@ -30,7 +31,8 @@ const ROMAN = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII','XI
 /* ---------- page content builders ---------- */
 function leftPageHTML(i) {
   const m = PAGES[i];
-  if (m.left) return m.left(i);
+  // a chapter's number follows its place in the book (chapters can be added in between)
+  if (m.left) return m.left(i).replace(/(<span class="chap-num">)Chapter [IVXL]+(<\/span>)/, `$1Chapter ${ROMAN[i]}$2`);
   return `
     <div class="chap-num">Chapter ${ROMAN[i]}</div>
     <h2 class="chap-title">${m.name}</h2>
@@ -332,7 +334,7 @@ function localStorageSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
 /* ---------- "TEST VERSION" label in the title bar ---------- */
 (async () => {
   try {
-    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.6.11' };
+    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.6.12' };
     if (/test|beta|alpha/i.test(i.version)) {
       const b = document.createElement('span'); b.className = 'tb-test'; b.textContent = 'Test version ' + i.version; b.title = 'This is a test build — please report anything strange';
       document.querySelector('.tb-left').appendChild(b);

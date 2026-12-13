@@ -26,7 +26,8 @@
     (window.HawkzyMenus || []).forEach((m, i) => add(m.name, 'Chapter ' + (i + 1), m.intro, i, null));
     const main = chapter('Main');
     add('Clock', 'Main', 'time world clocks', main); add('Calendar', 'Main', 'date month', main);
-    add('Events', 'Main', 'appointments reminders', main); add('Things to do', 'Main', 'todo tasks list', main);
+    add('Events', 'Main', 'appointments reminders history past', main); add('Things to do', 'Main', 'todo tasks list history done', main);
+    add('Jump to a date', 'Main', 'calendar year month day back in time', main, '.cal-title');
     const set = chapter('Settings');
     (window.HawkzySettingsList || []).forEach((it) => add(it.name, 'Settings', it.desc + ' ' + (EXTRA[it.id] || ''), set, `.set-item[data-id="${it.id}"]`));
     const ht = chapter('Handy Tools');
@@ -45,6 +46,11 @@
     const hwc = chapter('Hardware');
     [['pc', 'My PC in 3D', 'case components parts specs hardware computer sound card lock'], ['rig', 'My rig', 'desk chair recliner gaming chair keyboard mouse monitor headset speakers webcam setup refresh rate hz resolution'], ['up', 'Recommended upgrade', 'upgrade budget gaming office coding graphics card processor memory'],
       ['dream', 'Dream build', 'build pc parts list compatible cpu gpu motherboard case power supply']].forEach(([k, t, w]) => add(t, 'Hardware', w, hwc, `.hw-tabs [data-tab="${k}"]`));
+    add('Build my own desk', 'Hardware', 'custom desk size l-shaped u-shaped corner wing standing height cm', hwc, '.hw-tabs [data-tab="rig"]');
+    const fx = chapter('My files');
+    add('My files', 'My files', 'file explorer folders drives files tabs copy move delete rename zip unzip recycle bin search documents downloads desktop pictures', fx);
+    add('Recycle Bin', 'My files', 'deleted files restore put back empty trash', fx);
+    add('Network', 'My files', 'network shares nas other pcs', fx);
     const adv = chapter('Advanced');
     const T = window.HawkzyTweaks;
     [window.HawkzyCleaner, window.HawkzyStartup, window.HawkzyRouter].forEach((P) => P && P.SECTIONS.forEach(([k, n, d]) => add(n, 'Advanced', d, adv, `.adv-cat[data-c="${k}"]`)));
@@ -123,6 +129,7 @@
     ['Software', 'Links to official software sites.', ['Every link goes to the maker’s own page.']],
     ['Hardware', 'Your PC in 3D, upgrades and dream builds.', ['My PC: choose your case, cooler, power supply and fans in the list — the 3D view uses their real sizes. Point at a part for its specs.', 'Add a part (sound card, an extra drive…) and press Lock PC when the list is right.', 'My rig: your desk — screens, keyboard, mouse, desk, chair, headset, speakers, webcam.', 'Recommended upgrade: pick what the PC is for and a budget — the best gain per dollar comes first.', 'Dream build: every part from an online database that updates itself once a month; the book checks that the parts fit together.']],
     ['Advanced', 'Debloat, optimise and clean Windows.', ['Make a restore point first — the button is at the top.', 'Each tweak says how safe it is and what it changes; most can be turned back off.', 'Startup apps shows what slows down your PC’s start.']],
+    ['My files', 'Your folders and drives, the book’s own way.', ['Ctrl+T opens a tab; middle-click a folder to open it in a new one.', 'Click the address bar to type a path; type in Search to look inside the folder you are in.', 'Right-click for everything else: open with, ZIP, pin to Quick access, properties, a terminal here.', 'Delete goes to the Recycle Bin; Shift+Delete deletes for good (it asks first).']],
     ['Remote', 'Control another PC, or play your games from the couch.', ['Pair two PCs once with a code; after that they find each other.']],
     ['AI', 'ChatGPT, Copilot, Claude, Gemini and Grok side by side — plus your own local AI.', ['Sign in once per service; the book remembers it.', 'Add your local AI (Open WebUI, LM Studio, Jan, ComfyUI…): its address on this PC or your home network, and/or its program.']],
     ['Keybinds', 'Every shortcut on your PC — what is taken and what is free.', ['Search a key to see which program uses it.']],

@@ -181,8 +181,28 @@
     return `<div class="kb-board s${KB.size}" style="--units:${across};--blocks:${blocks.length}">${blocks.map((b, i) => { total = units(b); return `<div class="kb-blk b${i}" style="flex:${total} 1 0">${b.map((row) => `<div class="kb-row">${row.map(one).join('')}</div>`).join('')}</div>`; }).join('')}</div>
       ${hidden ? `<small class="kb-hidden">${esc(hidden)}</small>` : ''}`;
   }
+  /* the keyboard you chose in Hardware › My rig: its size and layout (ANSI / ISO) set the drawing */
+  function rigKb() { try { const k = (JSON.parse(localStorage.getItem('twb-hw-mypick') || '{}') || {}).keyboard; return k && k.n ? k : null; } catch { return null; } }
+  function rigKbSize(k) {
+    const t = `${k.size || ''} ${k.n}`.toLowerCase();
+    return /\b60\s?%|\b60 percent|\bmini\b|\b6[01]-?key/.test(t) ? '60' : /\b65\s?%|\b6[5-8]-?key/.test(t) ? '65' : /\b75\s?%|\b8[0-4]-?key/.test(t) ? '75'
+      : /tkl|tenkeyless|\b80\s?%|\b87-?key|\b88-?key/.test(t) ? '80' : /full|\b100\s?%|\b96\s?%|\b1800|\b10[4-9]-?key|\b98-?key/.test(t) ? '100' : '';
+  }
+  function useRigKb() {
+    const k = rigKb(); if (!k) return null;
+    const sz = rigKbSize(k);
+    if (localStorage.getItem('twb-kb-rig') !== k.n) {          // a new keyboard in My rig: follow it once (you can still change it here)
+      localStorage.setItem('twb-kb-rig', k.n);
+      if (sz) { KB.size = sz; localStorage.setItem('twb-kb-size', sz); }
+      const iso = region()[2];
+      if (k.layout === 'ANSI' && iso) { KB.region = 'us'; localStorage.setItem('twb-kb-region', 'us'); }
+      else if (k.layout === 'ISO' && !iso) { KB.region = 'uk'; localStorage.setItem('twb-kb-region', 'uk'); }
+    }
+    return { k, sz };
+  }
   function kbSetup() {
-    return `<div class="kb-setup"><label>Keyboard <select class="kb-size">${SIZES.map(([v, n]) => `<option value="${v}" ${KB.size === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+    const rk = useRigKb();
+    return `${rk ? `<div class="kb-rig"><small>Your keyboard (from Hardware › My rig): <b>${esc(rk.k.n)}</b>${rk.sz ? ` · ${esc((SIZES.find((x) => x[0] === rk.sz) || [, ''])[1])}` : ''}${rk.k.layout ? ` · ${esc(rk.k.layout)}` : ''}</small></div>` : ''}<div class="kb-setup"><label>Keyboard <select class="kb-size">${SIZES.map(([v, n]) => `<option value="${v}" ${KB.size === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
       <label>Layout <select class="kb-region">${REGIONS.map(([v, n]) => `<option value="${v}" ${region()[0] === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label></div>`;
   }
   // every key name drawn on this keyboard
@@ -398,6 +418,7 @@
   /* ---------- right page ---------- */
   function paintRight() {
     if (!R || !R.isConnected) return;
+    useRigKb();
     if (S.src !== 'pc' && S.gamesLoaded && !S.games.some((g) => g.id === S.src)) S.src = 'pc';
     if (S.src !== 'pc' && !S.gamesLoaded) return;   // the list is on its way
     R.querySelector('.kb-srcs').innerHTML = `<button class="kb-src ${S.src === 'pc' ? 'on' : ''}" data-src="pc" title="Windows, your apps and the book">🖥 This PC</button>`

@@ -224,6 +224,8 @@
             <div class="stats">
               <div class="stat"><label>State</label><b class="clk-state">Idle</b><small class="clk-why"></small></div>
               <div class="stat"><label>Clicks / steps</label><b class="clk-count">0</b><small class="clk-rate-v"></small></div>
+              <div class="stat"><label>Clicks this session</label><b class="clk-sess">0</b><small>since the book started</small></div>
+              <div class="stat"><label>Clicks in total</label><b class="clk-total">0</b><small>all time</small></div>
             </div>
             <div class="frm two clk-frm">
               <label>Start / stop key<select class="clk-hotkey">${['F6', 'F7', 'F8', 'F9', 'F10'].map((k) => `<option>${k}</option>`).join('')}</select></label>
@@ -283,6 +285,8 @@
     st.classList.toggle('live', busy && !clkSt.paused);
     R.querySelector('.clk-why').textContent = clkSt.paused ? `Game guard: ${clkSt.why || 'a game is in front'}` : '';
     R.querySelector('.clk-count').textContent = Number(clkSt.count || 0).toLocaleString();
+    R.querySelector('.clk-sess').textContent = Number(clkSt.sess || 0).toLocaleString();
+    R.querySelector('.clk-total').textContent = Number(clkSt.total || 0).toLocaleString();
     R.querySelector('.clk-lamp').classList.toggle('on', busy && !clkSt.paused);
     const cps = t.unit === 'ms' ? 1000 / Math.max(10, t.rate) : t.rate;
     const real = Number(clkSt.rate) || 0;

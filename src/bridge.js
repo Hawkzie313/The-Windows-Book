@@ -101,10 +101,23 @@
       apps: () => call('kb_apps'), pickFile: () => call('kb_pick_file'), pause: (on) => call('kb_pause', { on: !!on }),
       games: { list: () => call('gk_list'), add: () => call('gk_add'), remove: (id) => call('gk_remove', { id }), rename: (id, name) => call('gk_rename', { id, name }), read: (id) => call('gk_read', { id }) }
     },
+    // My files (chapter X)
+    files: {
+      places: () => call('fx_places'), quick: () => call('fx_quick'), list: (path) => call('fx_list', { path }), dirs: (path, hidden) => call('fx_dirs', { path, hidden: !!hidden }),
+      stamp: (path) => call('fx_stamp', { path }), open: (path, how) => call('fx_open', { path, how: how || '' }), newItem: (dir, kind) => call('fx_new', { dir, kind }),
+      rename: (path, name) => call('fx_rename', { path, name }), remove: (paths, permanent) => call('fx_delete', { paths, permanent: !!permanent }),
+      transfer: (paths, dest, mov) => call('fx_transfer', { paths, dest, mov: !!mov }), clipGet: () => call('fx_clip_get'), clipSet: (paths, cut) => call('fx_clip_set', { paths, cut: !!cut }),
+      search: (root, query, hidden) => call('fx_search', { root, query, hidden: !!hidden }), searchStop: () => call('fx_search_stop'),
+      thumb: (path, size) => call('fx_thumb', { path, size }), peek: (path) => call('fx_peek', { path }), size: (path) => call('fx_size', { path }),
+      zip: (paths, dest) => call('fx_zip', { paths, dest }), unzip: (path) => call('fx_unzip', { path }),
+      bin: () => call('fx_bin'), binRestore: (ids) => call('fx_bin_restore', { ids }), binEmpty: () => call('fx_bin_empty'),
+      network: (host) => call('fx_network', { host: host || '' }), pin: (path, on) => call('fx_pin', { path, on: !!on })
+    },
     winset: {
       read: (cat) => call('ws_read', { cat }),
       set:  (cat, id, value) => call('ws_set', { cat, id, value }),
       act:  (cat, id) => call('ws_act', { cat, id }),
+      batch: (items) => call('ws_batch', { items }),
       open: (key) => call('ws_open', { key }), onChanged: on('ws:changed'),
       icons: (paths) => call('ws_icons', { paths })
     },

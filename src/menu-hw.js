@@ -39,7 +39,6 @@
     myCase: load('twb-hw-case', null), caseQ: '', use: load('twb-hw-use', 'gaming'), budget: load('twb-hw-budget', 300),
     dream: load('twb-hw-dream', {}), slot: '', slotQ: '', recentOnly: load('twb-hw-recent', true), fitOnly: load('twb-hw-fit', true),
     msg: '', updating: false, sub: '',
-    photos: null, photoOn: load('twb-hw-photoon', true), crop: null, photoMsg: '', aiFill: false, aiAns: '',     // pictures of your PC (kept in IndexedDB)
     screens: null, fixMsg: '', fixKeep: false,                                                                     // your screens as Windows' display settings see them
     pick: load('twb-hw-mypick', {}), my: '', myQ: ''     // parts Windows can't see (cooler, power supply), chosen by you
   };
@@ -49,6 +48,7 @@
   S.pick.fanQ = S.pick.fanQ || {};
   S.pick.monitors = Array.isArray(S.pick.monitors) ? S.pick.monitors : [];
   S.pick.other = Array.isArray(S.pick.other) ? S.pick.other : [];
+  S.pick.ramSets = Array.isArray(S.pick.ramSets) ? S.pick.ramSets : [];         // memory kits you chose (several kinds of sticks can mix)
   S.pick.gear = Array.isArray(S.pick.gear) ? S.pick.gear : [];
   // what each pick in the list searches
   const FANS = [['fanFront', 'front', 'Front fans', 3], ['fanTop', 'top', 'Top fans', 0], ['fanRear', 'rear', 'Rear fan', 1]];
@@ -64,7 +64,7 @@
     if (mv.length) { S.pick.gear.push(...mv); S.pick.other = S.pick.other.filter((o) => !isGear(o)); save('twb-hw-mypick', S.pick); }
   }
   const KIND_NAME = { case: 'Case', cpu: 'Processor', gpu: 'Graphics card', ram: 'Memory', storage: 'Drive', board: 'Motherboard', psu: 'Power supply', cooler: 'CPU cooler', fan: 'Case fan', monitor: 'Monitor', keyboard: 'Keyboard', mouse: 'Mouse' };
-  const pickKind = (k) => k.startsWith('fan') ? 'fan' : k.startsWith('monitor') ? 'monitor' : RIG_PICK[k] || k;
+  const pickKind = (k) => k.startsWith('fan') ? 'fan' : k.startsWith('monitor') ? 'monitor' : k.startsWith('ramset') ? 'ram' : RIG_PICK[k] || k;
   const HINT = { case: 'cases — e.g. Lian Li O11, NZXT H5, Meshify', psu: 'power supplies — e.g. Corsair RM850x', cooler: 'coolers — e.g. Noctua NH-D15, Arctic Liquid Freezer 360',
     fan: 'fans — e.g. Noctua NF-A14, Lian Li Uni Fan, 200 mm', monitor: 'monitors — e.g. Samsung Odyssey G5, LG 27GP850', keyboard: 'keyboards — e.g. Logitech G915, Keychron', mouse: 'mice — e.g. Logitech G502, Razer Viper',
     other: 'parts inside the PC — sound card, network card, drive, memory, fans…', gear: 'anything at the desk — microphone, mouse pad, lights, console…',
@@ -94,9 +94,10 @@
   const itemOf = (kind, ref) => { const r = String(ref); const x = r.startsWith('g:') ? GENERIC[kind.split(':')[1]][+r.slice(2)] : S.parts[kind.split(':')[0]][+r]; const { _l, ...o } = x; return o; };
   const subChips = (type) => SUBS[type] ? `<div class="seg hw-subs"><button class="chip ${!S.sub ? 'on' : ''}" data-sub="">All</button>${SUBS[type].list.map(([n]) => n).sort().map((n) => `<button class="chip ${S.sub === n ? 'on' : ''}" data-sub="${n}">${n}</button>`).join('')}</div>` : '';
   const locked = () => !!(S.tab === 'rig' ? S.pick.rigLocked : S.pick.locked);
-  const getPick = (k) => { const v = k.startsWith('monitor:') ? S.pick.monitors[+k.slice(8)] : k === 'other' || k === 'gear' ? null : S.pick[k]; return v && !v.none ? v : null; };
+  const getPick = (k) => { const v = k.startsWith('monitor:') ? S.pick.monitors[+k.slice(8)] : k.startsWith('ramset:') ? S.pick.ramSets[+k.slice(7)] : k === 'other' || k === 'gear' ? null : S.pick[k]; return v && !v.none ? v : null; };
   function setPick(k, v) {
     if (k.startsWith('monitor:')) { const i = +k.slice(8); if (v) S.pick.monitors[i] = v; else S.pick.monitors.splice(i, 1); }
+    else if (k.startsWith('ramset:')) { const i = +k.slice(7); if (v) S.pick.ramSets[i] = { ...v, kits: (S.pick.ramSets[i] && S.pick.ramSets[i].kits) || 1 }; else S.pick.ramSets.splice(i, 1); }
     else if (k === 'other' || k === 'gear') { if (v) S.pick[k].push(v); }
     else if (v) S.pick[k] = v; else delete S.pick[k];
     save('twb-hw-mypick', S.pick);
@@ -178,7 +179,7 @@
     const m = S.mine || {}, cpu = myCpu(), g = myGpu(), ram = myRam(), b = m.board || {};
     const ps = m.psu && m.psu.sensor;
     return {
-      case: { ...caseModel(S.pick.case), photos: S.photoOn && S.photos && S.photos.length ? Object.fromEntries(S.photos.map((p) => [p.side, p.tex])) : null },
+      case: caseModel(S.pick.case),
       board: { name: [b.maker && b.maker.replace(/COMPUTER INC\.?|Co\.,? ?Ltd\.?|Corporation/gi, '').trim(), b.model].filter(Boolean).join(' ') || 'Motherboard', ff: guessBoard(b.model), socket: cpu.sock,
         info: m.bios && m.bios.version ? `BIOS ${m.bios.version}${m.bios.date ? ' · ' + m.bios.date : ''}` : '' },
       cpu: { name: cpu.name || 'Processor', lines: [cpu.cores ? `${cpu.cores} cores${cpu.threads ? ` · ${cpu.threads} threads` : ''}` : '', cpu.boost ? `Up to ${(+cpu.boost).toFixed(1)} GHz` : '', cpu.arch, cpu.sock ? `Socket ${cpu.sock}` : '', m.cpuTemp ? `${Math.round(m.cpuTemp)} °C now` : ''] },
@@ -220,7 +221,8 @@
     // graphics card: one per chip, the speed gain per dollar
     if (need.gpu > 0.04 && S.parts.gpu) {
       const chips = new Map();
-      S.parts.gpu.forEach((p) => { if (!p.chip || d.PRO_GPU.test(p.chip) || !d.recent('gpu', p)) return; const k = d.gpuKey(p.chip); if (!k) return; const o = chips.get(k); if (!o || p.n.length < o.n.length) chips.set(k, p); });
+      const room = S.pick.case && +S.pick.case.gpuMax;                // your case: only cards that fit in it
+      S.parts.gpu.forEach((p) => { if (!p.chip || d.PRO_GPU.test(p.chip) || !d.recent('gpu', p) || (room && p.len && p.len > room)) return; const k = d.gpuKey(p.chip); if (!k) return; const o = chips.get(k); if (!o || p.n.length < o.n.length) chips.set(k, p); });
       for (const p of chips.values()) {
         const sc = d.gpuScore(p.chip), price = d.price('gpu', p);
         if (!sc || !price || sc < cur.gpuS * 1.2) continue;
@@ -234,7 +236,7 @@
         cand.push({ cat: 'gpu', title: p.chip.replace(/^GeForce |^Radeon /, '') + (psuNew ? ` + ${psuNew.w} W power supply` : ''), example: p.n, price: price + extraPrice, gain, pct: Math.round((sc / cur.gpuS - 1) * 100),
           parts: psuNew ? [[p.n, price], [psuNew.n, extraPrice]] : null,
           why: `${Math.round(sc / cur.gpuS * 10) / 10}× the speed of your ${g ? g.name.replace(/NVIDIA |AMD |Intel\(R\) /g, '') : 'graphics'}${S.use === 'ai' ? '' : ' in games'}${p.mem ? ` · ${p.mem} GB video memory` : ''}${S.use === 'ai' && p.mem > vNow ? ` (you have ${Math.round(vNow)} GB — bigger models fit)` : ''}`,
-          extra: psuNew ? `Your ${psu.w} W power supply is too small for it — this card wants about ${wantW} W` : psu && psu.w ? `Your ${psu.w} W power supply is enough (it wants about ${wantW} W)` : `Your power supply should give about ${wantW} W` });
+          extra: (room && p.len ? `${p.len} mm long — fits your case (room for ${room} mm). ` : '') + (psuNew ? `Your ${psu.w} W power supply is too small for it — this card wants about ${wantW} W` : psu && psu.w ? `Your ${psu.w} W power supply is enough (it wants about ${wantW} W)` : `Your power supply should give about ${wantW} W`) });
       }
     }
     // processor for the same socket (no new motherboard)
@@ -359,11 +361,25 @@
       : ` ${money(S.budget)} doesn’t buy a bigger part yet — the small buys and free tips below still help${r.biggest ? `, and saving up for ${r.biggest.title} gives the most` : ''}.`;
     return lines + buy;
   }
+  // everything set up in My PC, as short [label, text] lines: the case, cooler, fans, memory kits and added parts too
+  function myPcLines() {
+    const out = [], fans = FANS.map(([k, pos, label, def]) => { const q = S.pick.fanQ[pos] != null ? S.pick.fanQ[pos] : def; return q ? `${q}× ${S.pick[k] ? S.pick[k].n : 'case fan'} (${pos})` : ''; }).filter(Boolean);
+    if (S.mine && S.mine.board && S.mine.board.model) out.push(['Motherboard', [S.mine.board.maker, S.mine.board.model].filter(Boolean).join(' ')]);
+    if (S.pick.ramSets.length) out.push(['Memory kits', S.pick.ramSets.map((x) => `${(x.kits || 1) > 1 ? x.kits + '× ' : ''}${x.n}`).join(', ')]);
+    if (S.pick.case) out.push(['Case', S.pick.case.n]);
+    if (S.pick.psu) out.push(['Power supply', S.pick.psu.n]);
+    if (S.pick.cooler) out.push(['CPU cooler', S.pick.cooler.n]);
+    if (fans.length) out.push(['Case fans', fans.join(', ')]);
+    S.pick.other.forEach((o) => out.push([KIND_NAME[o.k] || o.t || 'Other part', o.n]));
+    return out;
+  }
   function aiPrompt(r) {
     const disks = myDisks().map((d) => `${d.label} ${gb(d.size)}`).join(', ');
+    const more = myPcLines().filter(([k]) => k !== 'Motherboard' && k !== 'Power supply' && k !== 'CPU cooler').map(([k, v]) => `${k.toLowerCase()} ${v}`).join('; ');
     return `I want to upgrade my PC for ${USE_TXT[S.use]} with a budget of ${money(S.budget)} (US dollars). My PC: processor ${r.cpu.name || 'unknown'}; graphics card ${r.g ? r.g.name : 'built-in graphics'}; `
       + `memory ${r.ram.gb} GB ${r.ram.type} in ${r.ram.sticks} stick(s) at ${r.ram.mhz || '?'} MT/s; motherboard ${(S.mine && S.mine.board && S.mine.board.model) || 'unknown'}; storage ${disks || 'unknown'}`
-      + `${S.pick.psu ? `; power supply ${S.pick.psu.n}` : ''}${S.pick.cooler ? `; CPU cooler ${S.pick.cooler.n}` : ''}. `
+      + `${S.pick.psu ? `; power supply ${S.pick.psu.n}` : ''}${S.pick.cooler ? `; CPU cooler ${S.pick.cooler.n}` : ''}${more ? '; ' + more : ''}. `
+      + 'Count all of these parts in: check that what you suggest fits my case, motherboard, power supply and cooler. '
       + 'What should I upgrade to get the biggest gain for the least money? Name specific parts that fit my PC, today’s typical prices, and a short reason for each.';
   }
 
@@ -372,12 +388,39 @@
     ['gpu', 'gpu', 'Graphics card'], ['storage', 'storage', 'Storage'], ['storage2', 'storage', 'Second drive'], ['psu', 'psu', 'Power supply'],
     // at the desk: the database's own lists, or one type from its "other parts"
     ['monitor', 'monitor', 'Monitor'], ['monitor2', 'monitor', 'Second monitor'], ['keyboard', 'keyboard', 'Keyboard'], ['mouse', 'mouse', 'Mouse'],
-    ['headset', 'other:Headphones', 'Headset'], ['speaker', 'other:Speakers', 'Speakers'], ['webcam', 'other:Webcam', 'Webcam'], ['chair', 'other:Chair', 'Chair'], ['desk', 'other:Desk', 'Desk'], ['extra', 'other', 'Other']];
+    ['headset', 'other:Headphones', 'Headset'], ['speaker', 'other:Speakers', 'Speakers'], ['webcam', 'other:Webcam', 'Webcam'], ['chair', 'other:Chair', 'Chair'], ['desk', 'other:Desk', 'Desk']];
   const DESK = 'monitor';                                       // the first slot of the desk group
   const kindOf = (slot) => (SLOTS.find((x) => x[0] === slot) || [])[1];
   const baseKind = (kind) => String(kind || '').split(':')[0];
   const typeOf = (kind) => String(kind || '').split(':')[1] || '';
   const dr = S.dream;
+  // more parts, as many as you like: inside the PC (sound card, extra fans, more memory…) and at the desk (microphone, lights…)
+  dr.parts = Array.isArray(dr.parts) ? dr.parts : []; dr.gear = Array.isArray(dr.gear) ? dr.gear : [];
+  if (dr.extra) { dr.gear.push({ ...dr.extra, k: dr.extra.k || 'other' }); delete dr.extra; save('twb-hw-dream', dr); }
+  const extraPrice = (o) => o.free ? 0 : (D().price(o.k === 'free' ? 'other' : o.k, o) || 0) * (o.q2 || 1);
+  const extrasTotal = () => [...dr.parts, ...dr.gear].reduce((a, o) => a + extraPrice(o), 0);
+  // the search list for "Add a part" (inside the PC) or "Add more" (at the desk)
+  function multiList(which, q, attrPick, attrFree) {
+    const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const kinds = which === 'gear' ? GEAR_KINDS : PC_KINDS, types = which === 'gear' ? GEAR_TYPES : PC_TYPES;
+    const got = ['other', ...kinds].filter((k) => S.parts[k]);
+    const l = [];
+    if (words.length) for (const k of ['other', ...kinds]) { for (const x of S.parts[k] || []) { if ((k !== 'other' || types.includes(x.t)) && words.every((w) => x._l.includes(w))) { l.push([k, x]); if (l.length >= 80) break; } } if (l.length >= 80) break; }
+    return `<ul class="list hw-opts">${words.length ? `<li ${attrFree}="1"><b>Add “${esc(q.trim())}”</b><small>as you typed it</small></li>` : ''}${l.map(([k, x]) => `<li ${attrPick}="${k}:${S.parts[k].indexOf(x)}"><b>${esc(x.n)}</b><small>${esc((k === 'other' ? x.t : KIND_NAME[k]) + (attrPick === 'data-dother' ? ' · ≈ ' + money(D().price(k, x)) : ''))}</small></li>`).join('')
+      || `<li class="empty">${got.length < kinds.length + 1 ? 'Getting the lists…' : words.length ? 'Nothing in the lists — add it as you typed it' : 'Type to search'}</li>`}</ul>`;
+  }
+  function dreamExtras(which) {
+    const list = dr[which], slot = 'd' + which, open = S.slot === slot;
+    const rows = list.map((o, i) => `<div class="hw-slot" data-ex="${which}:${i}"><span class="hw-sl">${esc(KIND_NAME[o.k] || o.t || 'Other')}</span>
+      <span class="hw-pick hw-exn"><b>${esc(o.n)}</b><small>${esc(o.free ? 'your own' : specLine(o.k, o))}</small></span>
+      <select class="hw-fanq hw-exq" data-ex="${which}:${i}" title="How many">${[1, 2, 3, 4, 5, 6].map((n) => `<option value="${n}" ${(o.q2 || 1) === n ? 'selected' : ''}>${n}×</option>`).join('')}</select>
+      <span class="hw-pr">${extraPrice(o) ? '≈ ' + money(extraPrice(o)) : o.free ? 'your own' : ''}</span>
+      <button class="del show hw-exdel" data-ex="${which}:${i}" title="Remove">×</button></div>`).join('');
+    const label = which === 'gear' ? 'Add more' : 'Add a part', hint = which === 'gear' ? 'microphone, mouse pad, lights, console…' : 'sound card, network card, fans, more memory…';
+    return rows + `<div class="hw-slot ${open ? 'open' : ''}" data-slot="${slot}"><span class="hw-sl">${label}</span>
+      <button class="hw-pick"><span class="muted-s">+ ${hint}</span></button><span class="hw-pr"></span></div>
+      ${open ? `<div class="hw-combo"><input class="hw-q" type="search" placeholder="Search ${which === 'gear' ? HINT.gear : HINT.other}" value="${esc(S.slotQ)}" spellcheck="false">${multiList(which, S.slotQ, 'data-dother', 'data-dfree')}</div>` : ''}`;
+  }
   function fits(kind, p) {
     const cpu = dr.cpu, board = dr.board, cs = dr.case, ram = dr.ram;
     const mb = (c) => (c.mb || []).map(ffKey);
@@ -428,7 +471,7 @@
       fans: null, keepSide: false
     };
   }
-  const total = () => SLOTS.reduce((a, [slot, kind]) => a + (dr[slot] ? D().price(kind, dr[slot]) || 0 : 0), 0);
+  const total = () => SLOTS.reduce((a, [slot, kind]) => a + (dr[slot] ? D().price(kind, dr[slot]) || 0 : 0), 0) + extrasTotal();
   const priceLink = (name) => `https://www.google.com/search?tbm=shop&q=${encodeURIComponent(name)}`;
 
   /* ---------- page HTML ---------- */
@@ -453,7 +496,7 @@
     const when = m && m.at ? new Date(m.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
     const err = Object.values(S.err).find(Boolean) || (m && m.err) || '';
     const acts = !S.mine ? '' : S.tab === 'pc'
-      ? `<button class="gold-btn sm hw-lock" data-which="pc">${S.pick.locked ? 'Unlock' : 'Lock PC'}</button><button class="chip hw-photo-up" title="2 to 5 pictures of your PC — the 3D model wears them">Upload pictures</button>`
+      ? `<button class="gold-btn sm hw-lock" data-which="pc">${S.pick.locked ? 'Unlock' : 'Lock PC'}</button>`
       : S.tab === 'rig' ? `<button class="gold-btn sm hw-lock" data-which="rig">${S.pick.rigLocked ? 'Unlock' : 'Lock rig'}</button>` : '';
     el.innerHTML = `${acts ? `<span class="hw-acts">${acts}</span>` : ''}<span class="hw-srcinfo"><span>${busy ? (S.meta ? 'Reading the parts list…' : 'Downloading the parts database (once a month, ~16 MB)…') : when ? `Parts database from ${esc(when)}${m.stale ? ' (the monthly update failed — using the saved copy)' : ''}` : 'Parts database: not downloaded yet'}
       ${err ? `<b class="bad"> · ${esc(err)}</b>` : ''}</span>
@@ -475,9 +518,7 @@
   function paintRight() {
     const el = R && R.querySelector('.hw-right'); if (!el) return;
     if (S.tab === 'pc') {
-      if (!el.querySelector('.hw-3d[data-for="pc"]')) el.innerHTML = view3dPane('pc', 'My PC in 3D') + '<div class="hw-photoslot"></div>';
-      el.querySelector('.hw-photoslot').innerHTML = photoStrip();
-      paintCrop(el);
+      if (!el.querySelector('.hw-3d[data-for="pc"]')) el.innerHTML = view3dPane('pc', 'My PC in 3D');
       if (!S.mine) { el.querySelector('.hw-3d').innerHTML = '<div class="hw-wait">Reading the parts in this PC…</div>'; return; }
       mount3d(el.querySelector('.hw-3d'), myModel(), 'pc');
     } else if (S.tab === 'up') {
@@ -509,7 +550,7 @@
       myPickRow('case', 'Case', 'Choose your case — the 3D view uses its real size'), same('case'),
       row('cpu', 'Processor', model.cpu.name, model.cpu.lines.filter(Boolean).slice(0, 2).join(' · ')), same('cpu'),
       row('gpu', 'Graphics card', model.gpu ? model.gpu.name : 'Built-in graphics', model.gpu ? model.gpu.lines.filter(Boolean)[0] : ''), same('gpu'),
-      row('ram', 'Memory', model.ram.name, model.ram.lines.filter(Boolean).slice(0, 2).join(' · ')), same('ram'),
+      row('ram', 'Memory', model.ram.name, model.ram.lines.filter(Boolean).slice(0, 2).join(' · ')), ramRows(), same('ram'),
       row('board', 'Motherboard', model.board.name, model.board.ff + ' (guessed from the name)'), same('board'),
       ...myDisks().map((d, i) => row('drive-' + i, 'Drive', d.name, [gb(d.size), d.label].join(' · '))), same('storage'),
       myPickRow('psu', 'Power supply'), same('psu'), myPickRow('cooler', 'CPU cooler'), same('cooler'),
@@ -519,6 +560,18 @@
     ].join('') : '<li class="empty">Reading the parts…</li>';
     return `<section class="pane grow"><div class="pane-head"><h3>Parts in this PC</h3><span class="muted-s">${S.pick.locked ? 'locked' : 'from Windows + your picks'}</span></div>
         <div class="pane-body"><ul class="list hw-plist">${parts}</ul></div></section>`;
+  }
+  // the memory kits in the PC: each kind of stick its own row, with how many kits of it
+  function ramRows() {
+    const r = myRam(), sets = S.pick.ramSets, n = sets.length;
+    const rows = sets.map((x, i) => myPickRow('ramset:' + i, n > 1 ? `Memory kit ${i + 1}` : 'Memory kit', '', null, null, '', true));
+    rows.push(myPickRow('ramset:' + n, n ? 'Add memory' : 'Memory kit', n ? '+ Add another kind of memory stick…' : `Choose the exact memory${r.sticks ? ` (${r.sticks} stick${r.sticks === 1 ? '' : 's'} found)` : ''}…`));
+    if (n) {
+      const sticks = sets.reduce((a, x) => a + (x.q || 1) * (x.kits || 1), 0), gbs = sets.reduce((a, x) => a + (x.cap || (x.q || 1) * (x.gb || 0)) * (x.kits || 1), 0);
+      const off = r.sticks && (sticks !== r.sticks || (r.gb && gbs && Math.abs(gbs - r.gb) > 2));
+      rows.push(`<li class="hw-myrow hw-ramsum ${off ? 'warn' : ''}"><span class="hw-k"></span><span class="hw-n"><small>${sticks} stick${sticks === 1 ? '' : 's'}, ${gbs} GB chosen${r.sticks ? ` · Windows sees ${r.sticks} stick${r.sticks === 1 ? '' : 's'}, ${r.gb} GB` : ''}${off ? ' — check the amounts' : ''}</small></span></li>`);
+    }
+    return rows.join('');
   }
   // a part you added yourself (in My PC: "other", in My rig: "gear")
   function addedRow(o, i, list, part) {
@@ -554,7 +607,10 @@
   function rigRight() {
     const it = rigItems(), d = D(), sum = it.reduce((a, [, k, p]) => a + (d.price(k, p) || 0), 0);
     const checks = S.lastChecks = rigChecks();
-    return `<section class="pane grow hw-desk"><div class="pane-head"><h3>Your desk</h3><span class="muted-s">drawn to scale · point at anything</span></div>
+    const lk = S.pick.rigLocked;
+    return `<section class="pane grow hw-desk"><div class="pane-head"><h3 class="hw-desk-h">Your desk</h3><span class="muted-s hw-desk-sub">drawn to scale · point at anything</span>
+        ${lk ? '' : `<button class="chip hw-dkbuild ${S.deskEdit ? 'on' : ''}">${S.pick.desk && S.pick.desk.custom ? 'Change my desk' : 'Build my own desk'}</button>`}</div>
+      ${S.deskEdit && !lk ? deskEditor() : ''}
       <div class="hw-deskview">${rigSvg()}</div>
       <div class="pane-body hw-deskbody">
         <ul class="hw-checks hw-rchecks">${checks.map(([k, t, a], i) => `<li class="${k}"><i>${k === 'ok' ? '✓' : k === 'warn' ? '!' : '•'}</i><span>${esc(t)}${a && window.hawkzy ? ` <button class="chip hw-fix" data-i="${i}">${esc(a.txt)}</button>` : ''}</span></li>`).join('')}</ul>
@@ -563,6 +619,39 @@
           ${it.length ? `<span class="seg"><button class="chip hw-rcopy">Copy the list</button>${[['chatgpt', 'ChatGPT'], ['claude', 'Claude'], ['copilot', 'Copilot'], ['grok', 'Grok']].map(([k, nm]) => `<button class="chip hw-rai" data-ai="${k}" title="Ask ${nm} how to make your rig better">Ask ${nm}</button>`).join('')}</span>` : ''}</div>
       </div></section>`;
   }
+  /* build your own desk from pieces, seen from above */
+  function deskTop(c) {
+    const W = c.w + (c.left ? 0 : 0), dep = c.d + Math.max(c.left ? c.lw : 0, c.right ? c.rw : 0);
+    const r = (x, y, w, h, cls, lab) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" class="${cls}"/>${lab ? `<text x="${x + w / 2}" y="${y + h / 2 + 3}" class="dk-t3">${lab}</text>` : ''}`;
+    const out = [r(0, 0, c.w, c.d, 'dk-desk', `${c.w} × ${c.d}`)];
+    if (c.left) out.push(r(0, c.d + 1, c.ld, c.lw, 'dk-desk dk-ret', ''), `<text x="${c.ld / 2}" y="${c.d + c.lw / 2}" class="dk-t3" transform="rotate(-90 ${c.ld / 2} ${c.d + c.lw / 2})">${c.lw} × ${c.ld}</text>`);
+    if (c.right) out.push(r(c.w - c.rd, c.d + 1, c.rd, c.rw, 'dk-desk dk-ret', ''), `<text x="${c.w - c.rd / 2}" y="${c.d + c.rw / 2}" class="dk-t3" transform="rotate(-90 ${c.w - c.rd / 2} ${c.d + c.rw / 2})">${c.rw} × ${c.rd}</text>`);
+    out.push(`<circle cx="${c.w / 2}" cy="${c.d + 28}" r="16" class="dk-chair"/>`);
+    return `<svg class="dk dk-top" viewBox="-6 -6 ${W + 12} ${Math.max(dep, c.d + 46) + 12}" preserveAspectRatio="xMidYMid meet">${out.join('')}</svg>`;
+  }
+  function deskEditor() {
+    const c = { ...DK_DEF, ...((S.pick.desk && S.pick.desk.custom) || {}) };
+    const num = (k, lab, min, max, dis) => `<label class="${dis ? 'off' : ''}">${lab}<span><input type="number" class="hw-dk" data-dk="${k}" value="${c[k]}" min="${min}" max="${max}" step="1" ${dis ? 'disabled' : ''}> cm</span></label>`;
+    const shape = c.left && c.right ? 'u' : c.left ? 'l' : c.right ? 'r' : 's';
+    return `<div class="hw-deskedit">
+      <div class="seg hw-dkshape">${[['s', 'Straight'], ['l', 'L — wing left'], ['r', 'L — wing right'], ['u', 'U-shaped']].map(([k, n]) => `<button class="chip ${shape === k ? 'on' : ''}" data-shape="${k}">${n}</button>`).join('')}</div>
+      <div class="hw-dkwrap"><div class="hw-dkform">
+        <b>Main top</b>${num('w', 'Width', 60, 400)}${num('d', 'Depth', 40, 150)}
+        <b><label class="hw-dkchk"><input type="checkbox" class="hw-dk" data-dk="left" ${c.left ? 'checked' : ''}> Left wing</label></b>${num('lw', 'Length', 30, 300, !c.left)}${num('ld', 'Depth', 30, 150, !c.left)}
+        <b><label class="hw-dkchk"><input type="checkbox" class="hw-dk" data-dk="right" ${c.right ? 'checked' : ''}> Right wing</label></b>${num('rw', 'Length', 30, 300, !c.right)}${num('rd', 'Depth', 30, 150, !c.right)}
+        <b>Height</b>${num('h', 'Top at', 50, 130)}<label class="hw-dkchk"><input type="checkbox" class="hw-dk" data-dk="standing" ${c.standing ? 'checked' : ''}> Standing (moves up and down)</label>
+      </div>${deskTop(c)}</div>
+      <div class="hw-dkbtns"><small class="muted-s">Seen from above, you sit at the circle. A wing is measured from the back edge of the main top.</small><button class="gold-btn sm hw-dkdone">Done</button></div></div>`;
+  }
+  function deskSet(k, v) {
+    const c = { ...DK_DEF, ...((S.pick.desk && S.pick.desk.custom) || {}) };
+    if (k === 'shape') { c.left = v === 'l' || v === 'u'; c.right = v === 'r' || v === 'u'; }
+    else if (typeof v === 'boolean') c[k] = v;
+    else { const lim = { w: [60, 400], d: [40, 150], lw: [30, 300], ld: [30, 150], rw: [30, 300], rd: [30, 150], h: [50, 130] }[k]; const n = Math.round(+v); if (!lim || !isFinite(n)) return; c[k] = Math.min(lim[1], Math.max(lim[0], n)); }
+    S.pick.desk = { n: dkName(c), t: 'Desk', sub: c.left || c.right ? 'L-shaped' : c.standing ? 'Standing' : 'Custom', custom: c, p: (S.pick.desk && S.pick.desk.custom && S.pick.desk.p) || 0, free: true };
+    save('twb-hw-mypick', S.pick);
+  }
+
   /* your screens as Windows' display settings see them (what they can do, and what they run at now) */
   async function loadScreens() {
     const ws = window.hawkzy && window.hawkzy.winset;
@@ -591,14 +680,21 @@
     return out;
   }
   const DESK_W = { 'L-shaped': 160, Standing: 140, Gaming: 140, Office: 120 };
+  // your own desk, built from pieces: a main top and a wing on either side (L- or U-shaped), any size
+  const DK_DEF = { w: 160, d: 80, left: false, lw: 100, ld: 60, right: false, rw: 100, rd: 60, h: 75, standing: false };
+  const dkName = (c) => `Custom ${c.left && c.right ? 'U-shaped' : c.left || c.right ? 'L-shaped' : ''} ${c.standing ? 'standing ' : ''}desk ${c.w} × ${c.d} cm`.replace(/\s+/g, ' ');
   function deskSize(d) {
-    if (!d) return { w: 140, type: '', guess: true };
+    if (d && d.custom) {
+      const c = { ...DK_DEF, ...d.custom };
+      return { w: c.w, h: c.h, type: c.left || c.right ? 'L-shaped' : c.standing ? 'Standing' : '', standing: c.standing, left: c.left ? c.ld : 0, right: c.right ? c.rd : 0, custom: c };
+    }
+    if (!d) return { w: 140, h: 75, type: '', guess: true };
     const sub = subOf(d) || '', n = String(d.n || '');
     let w = 0, m = /(\d{2,3}(?:\.\d)?)\s*cm\b/i.exec(n);
     if (m) w = +m[1];
     else if ((m = /\b(\d{2})(?:\.\d)?\s*(?:[x×]|\uFFFD)\s*\d{2}(?:\.\d)?\s*(?:in\b|")/i.exec(n) || /\b(\d{2,3})\s*(?:"|″|-?inch|in\b)/i.exec(n))) w = Math.round(+m[1] * 2.54);
     if (w < 60 || w > 320) w = 0;
-    return { w: w || DESK_W[sub] || 140, type: sub, guess: !w };
+    return { w: w || DESK_W[sub] || 140, h: 75, type: sub, standing: sub === 'Standing', right: sub === 'L-shaped' ? 60 : 0, left: 0, guess: !w };
   }
   function rigChecks() {
     const out = [], sc = rigScreens(), ds = deskSize(S.pick.desk);
@@ -626,12 +722,12 @@
       Ergonomic: 'Set the seat so your feet are flat and your eyes are level with the top of the screen', Office: 'Set the seat so your feet are flat and your eyes are level with the top of the screen' };
     const ch = S.pick.chair ? subOf(S.pick.chair) : '';
     if (TIPS[ch]) out.push(['tip', TIPS[ch]]);
-    if (ds.type === 'Standing') out.push(['tip', 'Standing desk: switch between sitting and standing every 30–60 minutes, keyboard at elbow height']);
+    if (ds.standing) out.push(['tip', 'Standing desk: switch between sitting and standing every 30–60 minutes, keyboard at elbow height']);
     return out;
   }
   /* the desk from the front, in centimetres: screens at their real size, your gear, the chair you sit on */
   function rigSvg() {
-    const ds = deskSize(S.pick.desk), dw = ds.w, top = 75, isL = ds.type === 'L-shaped', stand = ds.type === 'Standing';
+    const ds = deskSize(S.pick.desk), dw = ds.w, top = ds.h || 75, stand = ds.standing, retL = ds.left, retR = ds.right;
     let sc = rigScreens();
     const pri = sc.find((x) => x.primary) || sc[0], rest = sc.filter((x) => x !== pri);
     if (pri) { rest.splice(Math.floor(rest.length / 2), 0, pri); sc = rest; }
@@ -639,7 +735,7 @@
     const maxH = Math.max(40, ...sc.map((x) => x.cmH));
     const cs = S.pick.case, dim = cs && Array.isArray(cs.dim) ? cs.dim.map(Number).filter(Boolean).sort((a, b) => b - a) : null;
     const th = dim ? dim[0] / 10 : 47, tw = dim ? dim[2] / 10 : 23;
-    const towerX = dw + (isL ? 26 : 10);
+    const towerX = dw + (retR ? 26 : 10), X0 = retL ? -42 : -18;
     const W = Math.max(towerX + tw + 12, dw + 30), H = top + 13 + maxH + 18, B = 16;
     const Y = (y) => (H - y).toFixed(1);
     const out = [], labels = [];
@@ -647,9 +743,10 @@
     const rect = (x, y, w, h, cls, rx, title) => `<rect x="${x.toFixed(1)}" y="${Y(y + h)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="${rx || 0}" class="${cls}">${title ? t(title) : ''}</rect>`;
     const has = (id) => !!S.pick[id];
     // floor and the desk
-    out.push(`<line x1="-14" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" class="dk-floor"/>`);
+    out.push(`<line x1="${X0 + 4}" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" class="dk-floor"/>`);
     const deskName = S.pick.desk ? S.pick.desk.n : 'Your desk — choose it on the left';
-    if (isL) out.push(`<polygon class="dk-desk dk-ret" points="${dw - 64},${Y(top)} ${dw},${Y(top)} ${dw + 20},${Y(top - 7)} ${dw - 44},${Y(top - 7)}">${t(deskName + ' (the return of the L)')}</polygon>`, rect(dw + 16, 0, 4, top - 7, 'dk-leg'));
+    if (retR) out.push(`<polygon class="dk-desk dk-ret" points="${dw - 64},${Y(top)} ${dw},${Y(top)} ${dw + 20},${Y(top - 7)} ${dw - 44},${Y(top - 7)}">${t(deskName + ' (right wing)')}</polygon>`, rect(dw + 16, 0, 4, top - 7, 'dk-leg'));
+    if (retL) out.push(`<polygon class="dk-desk dk-ret" points="64,${Y(top)} 0,${Y(top)} -20,${Y(top - 7)} 44,${Y(top - 7)}">${t(deskName + ' (left wing)')}</polygon>`, rect(-20, 0, 4, top - 7, 'dk-leg'));
     out.push(rect(0, top - 3, dw, 3, 'dk-desk' + (S.pick.desk ? '' : ' ghost'), 1, deskName));
     if (stand) out.push(rect(8, 0, 6, top - 3, 'dk-leg'), rect(dw - 14, 0, 6, top - 3, 'dk-leg'), rect(2, 0, 18, 2, 'dk-leg'), rect(dw - 20, 0, 18, 2, 'dk-leg'), rect(9, 28, 4, 1, 'dk-glow'), rect(dw - 13, 28, 4, 1, 'dk-glow'));
     else out.push(rect(3, 0, 4, top - 3, 'dk-leg'), rect(dw - 7, 0, 4, top - 3, 'dk-leg'));
@@ -690,8 +787,8 @@
     out.push(...labels);       // the screens' names stay readable over the chair
     // measures
     out.push(`<line x1="0" x2="${dw}" y1="${Y(-8)}" y2="${Y(-8)}" class="dk-dim"/><line x1="0" x2="0" y1="${Y(-5)}" y2="${Y(-11)}" class="dk-dim"/><line x1="${dw}" x2="${dw}" y1="${Y(-5)}" y2="${Y(-11)}" class="dk-dim"/>
-      <text x="${dw / 2}" y="${Y(-13.5)}" class="dk-t3">${ds.type ? ds.type.toLowerCase() + ' desk · ' : 'desk · '}${dw} cm${ds.guess ? ' (guessed)' : ''}${sc.length ? ` · screens ${Math.round(total)} cm` : ''}</text>`);
-    return `<svg class="dk" viewBox="-18 0 ${(W + 18).toFixed(0)} ${(H + B).toFixed(0)}" preserveAspectRatio="xMidYMid meet">
+      <text x="${dw / 2}" y="${Y(-13.5)}" class="dk-t3">${ds.custom ? 'your desk · ' : ds.type ? ds.type.toLowerCase() + ' desk · ' : 'desk · '}${dw} cm${ds.guess ? ' (guessed)' : ''}${ds.custom && top !== 75 ? ` · ${top} cm high` : ''}${sc.length ? ` · screens ${Math.round(total)} cm` : ''}</text>`);
+    return `<svg class="dk" viewBox="${X0} 0 ${(W - X0).toFixed(0)} ${(H + B).toFixed(0)}" preserveAspectRatio="xMidYMid meet">
       <defs><linearGradient id="dkScr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a1640"/><stop offset=".55" stop-color="#0d0a14"/><stop offset="1" stop-color="#1b1208"/></linearGradient>
       <pattern id="dkMesh" width="2.4" height="2.4" patternUnits="userSpaceOnUse"><path d="M0,0 L2.4,2.4 M2.4,0 L0,2.4" class="dk-meshp"/></pattern></defs>
       <g transform="translate(0 ${B / 2})">${out.join('')}</g></svg>`;
@@ -730,15 +827,17 @@
   function myPickRow(id, label, empty, fanPos, fanDef, extra, removable) {
     const kind = pickKind(id), p = getPick(id), lk = locked(), open = S.my === id && !lk, sock = myCpu().sock;
     const qn = fanPos ? (S.pick.fanQ[fanPos] != null ? S.pick.fanQ[fanPos] : fanDef) : 0;
+    const kits = id.startsWith('ramset:') && p ? (p.kits || 1) : 0;
     const part = id.startsWith('fan') ? 'fans' : id.startsWith('monitor') || id === 'other' || id === 'gear' || RIG_PICK[id] ? '' : id;
     const sub = [p ? specShort(kind, p) : '', extra, p && p.auto ? 'matched from Windows' : ''].filter(Boolean).join(' · ');
     // locked: a plain row like the parts Windows reports, and nothing to search
     if (lk) {
       if (fanPos && !qn) return '';
-      const name = p ? (fanPos ? `${qn}× ` : '') + p.n : fanPos ? `${qn}× case fan${qn === 1 ? '' : 's'}` : '';
+      const many = fanPos ? qn : kits;
+      const name = p ? p.n : fanPos ? `case fan${qn === 1 ? '' : 's'}` : '';
       if (!name) return '';
       const small = p ? sub : 'size not chosen';
-      return `<li ${part ? `data-part="${part}"` : ''} class="hw-myrow"><span class="hw-k">${esc(label)}</span><span class="hw-n"><b>${esc(name)}</b>${small ? `<small>${esc(small)}</small>` : ''}</span></li>`;
+      return `<li ${part ? `data-part="${part}"` : ''} class="hw-myrow"><span class="hw-k">${esc(label)}</span><span class="hw-n"><b>${esc(name)}</b>${small ? `<small>${esc(small)}</small>` : ''}</span>${many ? `<span class="hw-qty" title="How many">${many}×</span>` : ''}</li>`;
     }
     let list = '';
     if (open) {
@@ -762,221 +861,11 @@
         }
       }
     }
-    const count = fanPos ? `<select class="hw-fanq" data-pos="${fanPos}" title="How many">${[0, 1, 2, 3, 4].map((n) => `<option value="${n}" ${qn === n ? 'selected' : ''}>${n}×</option>`).join('')}</select>` : '';
+    const count = fanPos ? `<select class="hw-fanq" data-pos="${fanPos}" title="How many">${[0, 1, 2, 3, 4, 5, 6].map((n) => `<option value="${n}" ${qn === n ? 'selected' : ''}>${n}×</option>`).join('')}</select>`
+      : kits ? `<select class="hw-fanq hw-ramq" data-i="${id.slice(7)}" title="How many of this kit">${[1, 2, 3, 4].map((n) => `<option value="${n}" ${kits === n ? 'selected' : ''}>${n}×</option>`).join('')}</select>` : '';
     return `<li ${part ? `data-part="${part}"` : ''} class="hw-myrow"><span class="hw-k">${esc(label)}</span>
       <button class="hw-pick hw-mypick" data-k="${id}">${p ? `<b>${esc(p.n)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}` : `<span class="muted-s">${esc(empty || 'Not reported to Windows — choose yours…')}</span>${extra ? `<small>${esc(extra)}</small>` : ''}`}</button>
       ${count}${p || removable ? `<button class="del show hw-myx" data-k="${id}" title="${p && !removable ? 'Forget' : 'Remove'}">×</button>` : ''}</li>${open ? `<li class="hw-comborow">${list}</li>` : ''}`;
-  }
-
-  /* ---- pictures of your PC: the 3D model wears them; an AI can tell which parts they show ---- */
-  const SIDES = [['front', 'Front'], ['glass', 'Glass side'], ['top', 'Top'], ['back', 'Back'], ['other', 'Other side']];
-  const sideName = (k) => (SIDES.find(([x]) => x === k) || [, 'Picture'])[1];
-  const pdb = () => new Promise((ok, no) => { const r = indexedDB.open('twb-hw', 1); r.onupgradeneeded = () => r.result.createObjectStore('photos'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
-  async function photosLoad() {
-    try { const db = await pdb(); S.photos = await new Promise((ok) => { const q = db.transaction('photos').objectStore('photos').get('pc'); q.onsuccess = () => ok(Array.isArray(q.result) ? q.result : []); q.onerror = () => ok([]); }); db.close(); }
-    catch { S.photos = []; }
-  }
-  async function photosSave() {
-    try { const db = await pdb(); await new Promise((ok) => { const t = db.transaction('photos', 'readwrite'); t.objectStore('photos').put(S.photos, 'pc'); t.oncomplete = ok; t.onerror = ok; }); db.close(); } catch {}
-  }
-  const imgOf = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('not a picture')); i.src = src; });
-  // a phone picture is big: keep 1600 px on the long side
-  async function shrink(file, max) {
-    const url = URL.createObjectURL(file);
-    try {
-      const i = await imgOf(url), k = Math.min(1, max / Math.max(i.naturalWidth, i.naturalHeight));
-      const c = document.createElement('canvas'); c.width = Math.round(i.naturalWidth * k); c.height = Math.round(i.naturalHeight * k);
-      c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
-      return c.toDataURL('image/jpeg', 0.88);
-    } catch { return null; } finally { URL.revokeObjectURL(url); }
-  }
-  // the unit square → the four corners you placed (a perspective map), so a picture taken at an angle comes out straight
-  function quadMap(p) {
-    const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = p;
-    const dx1 = x1 - x2, dx2 = x3 - x2, dy1 = y1 - y2, dy2 = y3 - y2, sx = x0 - x1 + x2 - x3, sy = y0 - y1 + y2 - y3;
-    let g = 0, h = 0;
-    if (Math.abs(sx) > 1e-9 || Math.abs(sy) > 1e-9) { const den = dx1 * dy2 - dx2 * dy1 || 1e-9; g = (sx * dy2 - dx2 * sy) / den; h = (dx1 * sy - sx * dy1) / den; }
-    const a = x1 - x0 + g * x1, b = x3 - x0 + h * x3, d = y1 - y0 + g * y1, e = y3 - y0 + h * y3;
-    return (u, v) => { const w = g * u + h * v + 1; return [(a * u + b * v + x0) / w, (d * u + e * v + y0) / w]; };
-  }
-  async function rectify(p) {
-    const i = await imgOf(p.src), w = i.naturalWidth, h = i.naturalHeight;
-    const sc = document.createElement('canvas'); sc.width = w; sc.height = h;
-    const sx = sc.getContext('2d', { willReadFrequently: true }); sx.drawImage(i, 0, 0);
-    const sd = sx.getImageData(0, 0, w, h).data;
-    const N = 1024, oc = document.createElement('canvas'); oc.width = oc.height = N;
-    const ox = oc.getContext('2d'), od = ox.createImageData(N, N), o = od.data;
-    const map = quadMap(p.c.map(([x, y]) => [x * (w - 1), y * (h - 1)]));
-    for (let y = 0; y < N; y++) {
-      const v = (y + 0.5) / N;
-      for (let x = 0; x < N; x++) {
-        const u = (x + 0.5) / N, [fx, fy] = map(p.mirror ? 1 - u : u, v);
-        const x0 = Math.max(0, Math.min(w - 2, Math.floor(fx))), y0 = Math.max(0, Math.min(h - 2, Math.floor(fy)));
-        const ax = Math.min(1, Math.max(0, fx - x0)), ay = Math.min(1, Math.max(0, fy - y0));
-        const a = (y0 * w + x0) * 4, b = a + 4, c = a + w * 4, dd = c + 4, k = (y * N + x) * 4;
-        o[k] = (sd[a] * (1 - ax) + sd[b] * ax) * (1 - ay) + (sd[c] * (1 - ax) + sd[dd] * ax) * ay;
-        o[k + 1] = (sd[a + 1] * (1 - ax) + sd[b + 1] * ax) * (1 - ay) + (sd[c + 1] * (1 - ax) + sd[dd + 1] * ax) * ay;
-        o[k + 2] = (sd[a + 2] * (1 - ax) + sd[b + 2] * ax) * (1 - ay) + (sd[c + 2] * (1 - ax) + sd[dd + 2] * ax) * ay;
-        o[k + 3] = 255;
-      }
-    }
-    ox.putImageData(od, 0, 0);
-    return oc.toDataURL('image/jpeg', 0.86);
-  }
-  function pickPhotos() {
-    S.photos = S.photos || [];
-    const have = S.photos.length;
-    if (have >= 5) { S.photoMsg = 'You have 5 pictures — remove one before adding another.'; return paintRight(); }
-    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/jpeg,image/png,image/webp,image/bmp'; inp.multiple = true;
-    inp.onchange = async () => {
-      const files = [...inp.files].slice(0, 5 - have);
-      if (!files.length) return;
-      S.photoMsg = 'Reading the pictures…'; paintRight();
-      const used = new Set(S.photos.map((x) => x.side));
-      let added = 0;
-      for (const f of files) {
-        const src = await shrink(f, 1600); if (!src) continue;
-        const side = (SIDES.find(([k]) => !used.has(k)) || SIDES[0])[0]; used.add(side);
-        const p = { id: Date.now() + '-' + added, side, src, c: [[0.12, 0.1], [0.88, 0.1], [0.88, 0.9], [0.12, 0.9]], mirror: false };
-        p.tex = await rectify(p);
-        S.photos.push(p); added++;
-      }
-      S.photoMsg = !added ? 'Those files could not be read as pictures.' : S.photos.length < 2 ? 'Tip: 2 to 5 pictures work best — the front, the glass side and the top.' : '';
-      await photosSave();
-      S.photoOn = true; save('twb-hw-photoon', true);
-      S.crop = added ? S.photos.length - added : null;
-      paintRight();
-    };
-    inp.click();
-  }
-  function photoStrip() {
-    const ph = S.photos || [];
-    if (!ph.length && !S.photoMsg) return '';
-    return `<section class="pane hw-photos"><div class="pane-head"><h3>Pictures of your PC</h3>${ph.length ? `<button class="chip hw-photo-on ${S.photoOn ? 'on' : ''}" title="Show your pictures on the 3D model, or the plain model">${S.photoOn ? 'On the model' : 'Not on the model'}</button>` : ''}</div>
-      <div class="pane-body">
-      ${ph.length ? `<div class="hw-thumbs">${ph.map((p, i) => `<div class="hw-thumb"><img src="${p.tex}" alt="" class="hw-pcrop" data-i="${i}" title="Place its corners again">
-        <span><select class="hw-pside" data-i="${i}">${SIDES.map(([k, n]) => `<option value="${k}" ${p.side === k ? 'selected' : ''}>${n}</option>`).join('')}</select><button class="del show hw-pdel" data-i="${i}" title="Remove this picture">×</button></span></div>`).join('')}</div>
-        <div class="hw-aiask"><span class="muted-s">Which case, cooler, fans and power supply are these? Ask</span>${[['chatgpt', 'ChatGPT'], ['claude', 'Claude'], ['copilot', 'Copilot'], ['grok', 'Grok']].map(([k, n]) => `<button class="chip hw-pai" data-ai="${k}">${n}</button>`).join('')}</div>` : ''}
-      ${S.aiFill && ph.length ? `<div class="hw-aifill"><small class="muted-s">Your pictures were copied as one image — press <b>Ctrl+V</b> in the AI's chat to add them, and send. Then copy its answer, paste it here, and the book fills in your parts:</small>
-        <textarea class="hw-aians" rows="3" spellcheck="false" placeholder="Case: …&#10;CPU cooler: …&#10;Front fans: 3 × …">${esc(S.aiAns)}</textarea>
-        <span class="hw-aibtns"><button class="gold-btn sm hw-aido">Fill in my parts</button><button class="chip hw-aino">Close</button></span></div>` : ''}
-      ${S.photoMsg ? `<small class="hw-pmsg">${esc(S.photoMsg)}</small>` : ''}</div></section>`;
-  }
-  // placing the corners: the picture with four gold handles over the right page
-  function paintCrop(el) {
-    const old = el.querySelector('.hw-crop'); if (old) old.remove();
-    const p = S.crop != null && S.photos && S.photos[S.crop]; if (!p) { S.crop = null; return; }
-    const i = S.crop;
-    el.insertAdjacentHTML('beforeend', `<div class="hw-crop"><div class="hw-crophead"><b>Picture ${i + 1} of ${S.photos.length}</b>
-        <select class="hw-pside" data-i="${i}">${SIDES.map(([k, n]) => `<option value="${k}" ${p.side === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
-        <small class="muted-s">Drag the four gold corners onto the corners of the ${esc(sideName(p.side).toLowerCase())} of your case</small></div>
-      <div class="hw-cropimg"><div class="hw-cropbox"><img src="${p.src}" alt="" draggable="false">
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="${p.c.map(([x, y]) => (x * 100).toFixed(2) + ',' + (y * 100).toFixed(2)).join(' ')}"/></svg>
-        ${p.c.map(([x, y], k) => `<i class="hw-h" data-k="${k}" style="left:${x * 100}%;top:${y * 100}%"></i>`).join('')}</div></div>
-      <div class="hw-cropbtns"><button class="chip hw-pmirror ${p.mirror ? 'on' : ''}" title="For a picture taken in a mirror, or a case with the glass on the other side">Mirror</button>
-        <button class="chip hw-pfull">Whole picture</button><span class="hw-gap"></span>${i > 0 ? '<button class="chip hw-pprev">‹ Back</button>' : ''}
-        <button class="gold-btn sm hw-pdone">${i < S.photos.length - 1 ? 'Next picture ›' : 'Done'}</button></div></div>`);
-    const wrap = el.querySelector('.hw-cropimg'), box = wrap.querySelector('.hw-cropbox'), img = box.querySelector('img');
-    const fit = () => { const r = wrap.getBoundingClientRect(), k = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight); box.style.width = img.naturalWidth * k + 'px'; box.style.height = img.naturalHeight * k + 'px'; };
-    if (img.complete && img.naturalWidth) fit(); else img.onload = fit;
-  }
-  async function cropGo(step) {
-    const p = S.photos && S.photos[S.crop]; if (!p) return;
-    const b = R.querySelector('.hw-pdone'); if (b) { b.disabled = true; b.textContent = 'Straightening…'; }
-    p.tex = await rectify(p); await photosSave();
-    const n = S.crop + step;
-    S.crop = step && n >= 0 && n < S.photos.length ? n : null;
-    paintRight();
-  }
-  // all pictures in one image (a chat takes one paste), and the question, in the AI chapter
-  async function photosToAi(id) {
-    const ph = S.photos || []; if (!ph.length) return;
-    const blob = (async () => {
-      const imgs = await Promise.all(ph.map((p) => imgOf(p.src)));
-      const cols = imgs.length <= 2 ? imgs.length : imgs.length <= 4 ? 2 : 3, rows = Math.ceil(imgs.length / cols), cw = 900, chh = 700;
-      const c = document.createElement('canvas'); c.width = cols * cw; c.height = rows * chh;
-      const x = c.getContext('2d'); x.fillStyle = '#101014'; x.fillRect(0, 0, c.width, c.height);
-      imgs.forEach((im, i) => { const k = Math.min(cw / im.naturalWidth, chh / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k; x.drawImage(im, (i % cols) * cw + (cw - w) / 2, Math.floor(i / cols) * chh + (chh - h) / 2, w, h); });
-      return await new Promise((ok) => c.toBlob(ok, 'image/png'));
-    })();
-    let copied = false;
-    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); copied = true; } catch {}
-    S.aiFill = true;
-    S.photoMsg = copied ? '' : 'The pictures could not be copied — drag them into the chat from where you saved them.';
-    const m = myModel();
-    const q = `I will paste pictures of my own PC. When I do, tell me which exact parts you can see. Answer only with these lines, and write "unknown" where you can't tell:
-Case: brand and model
-CPU cooler: brand and model
-Front fans: how many × brand and model (size in mm)
-Top fans: how many × brand and model (size in mm)
-Rear fan: how many × brand and model (size in mm)
-Power supply: brand and model
-Other parts: anything else you can see, comma-separated
-Windows already tells me: processor ${m.cpu.name}, graphics ${m.gpu ? m.gpu.name : 'built in'}, motherboard ${m.board.name}, memory ${m.ram.name}.`;
-    return askAi(id, q, true);
-  }
-  // the parts database entry that best matches what the AI wrote
-  const toks = (t) => String(t).toLowerCase().replace(/[()[\],/]/g, ' ').split(/[^a-z0-9.+-]+/).map((w) => w.replace(/^[.+-]+|[.+-]+$/g, '')).filter((w) => w.length > 1);
-  const FILLER = /^(the|and|with|mm|fan|fans|case|cooler|cpu|power|supply|pack|edition|series|of|x|aio|liquid|air|psu|in)$/, COLOUR = /^(black|white|grey|gray|silver|pink|red|blue|green|purple|rgb|argb|snow)$/;
-  const MOD = /^(g\d|xl|xxl|mini|micro|pro|plus|max|lite|ultra|se|elite|compact|slim|chroma|v\d|ii|iii|iv|\d+v|e-?atx|white|snow|pink|red|blue|green|purple|silver|rgb|argb)$/;
-  // whole words count ("II" is not "III"); a number may carry a unit ("360" = "360mm"); colours only break ties; fewer extra words wins
-  function bestMatch(kind, text) {
-    const q = toks(text).filter((w) => !FILLER.test(w));
-    const key = q.filter((w) => !COLOUR.test(w));
-    if (!key.length) return null;
-    // a model number ("rm850x", "nf-a12x25") must be there; a year only helps
-    const year = (w) => /^(19|20)\d\d$/.test(w), model = (w) => /[a-z]/.test(w) && /\d/.test(w);
-    const wt = (w) => COLOUR.test(w) || year(w) ? 0.5 : /\d/.test(w) ? 2 : 1;
-    const models = key.filter(model);
-    const need = Math.max(2, Math.ceil(key.reduce((a, w) => a + wt(w), 0) * 0.6));
-    let best = null, bs = -1e9;
-    for (const x of S.parts[kind] || []) {
-      const nt = x._t || (x._t = new Set(toks(x.n)));
-      let hit = 0, keyHit = 0, n = 0;
-      for (const w of q) {
-        if (nt.has(w) || (/\d/.test(w) && [...nt].some((v) => v.startsWith(w) && !/\d/.test(v[w.length] || '')))) { hit += wt(w); n++; if (!COLOUR.test(w)) keyHit += wt(w); }
-      }
-      if (keyHit < need || (models.length && !models.some((w) => nt.has(w)))) continue;
-      // words the answer didn't have: a variant (XL, Pro, 5V…) counts against much more than a plain word (tower, glass)
-      let extra = 0; for (const v of nt) if (!q.includes(v) && !q.some((w) => /\d/.test(w) && v.startsWith(w))) extra += MOD.test(v) ? 0.6 : 0.12;
-      const sc = hit - extra;
-      if (sc > bs) { bs = sc; best = x; }
-    }
-    return best;
-  }
-  async function fillFromAi(txt) {
-    if (S.pick.locked) { S.photoMsg = 'My PC is locked — press Unlock at the bottom first.'; return paintRight(); }
-    if (!String(txt || '').trim()) { S.photoMsg = 'Paste the AI’s answer in the box first.'; return paintRight(); }
-    S.photoMsg = 'Matching the answer with the parts database…'; paintRight();
-    const kinds = ['case', 'cooler', 'fan', 'psu', 'storage', 'other'];
-    kinds.forEach((k) => loadParts(k));
-    for (let n = 0; n < 150 && kinds.some((k) => S.loading[k]); n++) await new Promise((r) => setTimeout(r, 200));
-    const ROWS = [[/^case$/, 'case', 'case', 'case'], [/^(cpu )?cooler$/, 'cooler', 'cooler', 'CPU cooler'], [/^front fans?$/, 'fanFront', 'fan', 'front fans', 'front'],
-      [/^top fans?$/, 'fanTop', 'fan', 'top fans', 'top'], [/^rear fans?$/, 'fanRear', 'fan', 'rear fan', 'rear'], [/^(power supply|psu)$/, 'psu', 'psu', 'power supply']];
-    const done = [], miss = [];
-    for (const raw of String(txt).split(/\r?\n/)) {
-      const m = /^[-•\s]*([a-z ]+?)\s*:\s*(.+)$/i.exec(raw.replace(/[*_`#>]/g, '').trim()); if (!m) continue;
-      const key = m[1].toLowerCase().trim(); let val = m[2].trim();
-      if (/^(unknown|not (visible|sure|shown|clear)|can.?t|cannot|n\/?a|none|no |-)/i.test(val)) continue;
-      if (key === 'other parts') {
-        for (const one of val.split(/[,;]/)) for (const k of ['storage', 'other']) {
-          const hit = bestMatch(k, one);
-          if (hit && (k !== 'other' || PC_TYPES.includes(hit.t))) { if (!S.pick.other.some((o) => o.n === hit.n)) { const { _l, ...x } = hit; S.pick.other.push({ ...x, k }); done.push(hit.n); } break; }
-        }
-        continue;
-      }
-      const row = ROWS.find(([re]) => re.test(key)); if (!row) continue;
-      const [, id, kind, label, pos] = row;
-      if (pos) { const q = /\b([0-4])\s*[×x*]/i.exec(val) || /^([0-4])\b/.exec(val); if (q) { S.pick.fanQ[pos] = +q[1]; val = val.replace(q[0], ' '); } }
-      const hit = bestMatch(kind, val);
-      if (hit) { const { _l, ...x } = hit; setPick(id, x); done.push(label); } else miss.push(`${label} “${val.trim()}”`);
-    }
-    save('twb-hw-mypick', S.pick);
-    S.photoMsg = done.length || miss.length
-      ? [done.length ? `Filled in: ${done.join(', ')}.` : '', miss.length ? `Not in the parts database — search for ${miss.join('; ')} in the list.` : ''].filter(Boolean).join(' ')
-      : 'No parts in that answer — it should have lines like “Case: Lian Li O11 Dynamic”.';
-    if (done.length) { S.aiFill = false; S.aiAns = ''; }
-    paint();
   }
 
   /* ---- Recommended upgrade ---- */
@@ -1002,7 +891,8 @@ Windows already tells me: processor ${m.cpu.name}, graphics ${m.gpu ? m.gpu.name
       <span>Graphics</span><b>${esc(g ? g.name : 'Built-in')}</b><span class="hw-sc">games ${g ? g.score : '—'}${bar(g ? g.score : 0, 380)}</span>
       <span>Memory</span><b>${ram.gb} GB ${esc(ram.type)}</b><span class="hw-sc">${ram.sticks} stick${ram.sticks === 1 ? '' : 's'}${ram.mhz ? ' · ' + ram.mhz + ' MT/s' : ''}</span>
       <span>Storage</span><b>${esc(dk.map((x) => x.label).join(', ') || '—')}</b><span class="hw-sc">${esc(dk.map((x) => gb(x.size)).join(' + '))}</span>
-    </div><small class="muted-s">Scores: Ryzen 5 5600X = 100 (processors), RTX 4060 = 100 (graphics).</small>`;
+      ${myPcLines().map(([k, v]) => `<span>${esc(k)}</span><b class="hw-nowl">${esc(v)}</b><span></span>`).join('')}
+    </div>${S.pick.case && S.pick.psu ? '' : '<small class="muted-s">Add your case, power supply and cooler in My PC — the advice checks they fit.</small>'}<small class="muted-s">Scores: Ryzen 5 5600X = 100 (processors), RTX 4060 = 100 (graphics).</small>`;
   }
   function upRight() {
     if (!S.mine || !S.parts.gpu || !S.parts.cpu || !S.parts.ram || !S.parts.storage || !S.parts.board) {
@@ -1036,7 +926,7 @@ Windows already tells me: processor ${m.cpu.name}, graphics ${m.gpu ? m.gpu.name
     return `<section class="pane grow"><div class="pane-head"><h3>Pick your parts</h3><button class="chip hw-dclear">Clear all</button></div>
       <div class="hw-filt"><label class="tg-row"><input type="checkbox" class="hw-recent" ${S.recentOnly ? 'checked' : ''}> Last 5 years only</label>
         <label class="tg-row"><input type="checkbox" class="hw-fit" ${S.fitOnly ? 'checked' : ''}> Only parts that fit</label></div>
-      <div class="pane-body hw-slots">${SLOTS.map(([slot, kind, label]) => (slot === DESK ? '<h4 class="ws-sub hw-deskh">At the desk</h4>' : '') + slotHtml(slot, kind, label)).join('')}</div></section>`;
+      <div class="pane-body hw-slots">${SLOTS.map(([slot, kind, label]) => (slot === DESK ? dreamExtras('parts') + '<h4 class="ws-sub hw-deskh">At the desk</h4>' : '') + slotHtml(slot, kind, label)).join('')}${dreamExtras('gear')}</div></section>`;
   }
   function slotHtml(slot, kind, label) {
     const p = dr[slot], open = S.slot === slot;
@@ -1083,17 +973,18 @@ Windows already tells me: processor ${m.cpu.name}, graphics ${m.gpu ? m.gpu.name
     return '';
   }
   function dreamSum() {
-    const c = checks(), t = total(), n = SLOTS.filter(([s]) => dr[s]).length;
+    const c = checks(), t = total(), n = SLOTS.filter(([s]) => dr[s]).length + dr.parts.length + dr.gear.length;
     return `<div class="pane-head"><h3>Your build</h3><span class="hw-total">${n ? `≈ ${money(t)}` : ''}</span></div>
       <div class="pane-body"><ul class="hw-checks">${c.length ? c.map(([k, t2]) => `<li class="${k}"><i>${k === 'ok' ? '✓' : k === 'bad' ? '✕' : '!'}</i>${esc(t2)}</li>`).join('') : '<li class="warn"><i>!</i>Pick parts on the left — the book checks that they fit together.</li>'}</ul>
       ${n ? `<div class="seg hw-dbtns"><button class="chip hw-copy">Copy the list</button>${[['chatgpt', 'ChatGPT'], ['claude', 'Claude'], ['grok', 'Grok']].map(([k, nm]) => `<button class="chip hw-dai" data-ai="${k}">Ask ${nm} about it</button>`).join('')}</div>` : ''}
       <small class="muted-s">Prices are estimates — the parts database has none.</small></div>`;
   }
-  const buildText = () => SLOTS.filter(([s]) => dr[s]).map(([s, k, label]) => { const p = D().price(k, dr[s]); return `${label}: ${dr[s].n}${p ? ` (≈ ${money(p)})` : ''}`; }).join('\n') + `\nTotal ≈ ${money(total())}`;
+  const buildText = () => [...SLOTS.filter(([s]) => dr[s]).map(([s, k, label]) => { const p = D().price(k, dr[s]); return `${label}: ${dr[s].n}${p ? ` (≈ ${money(p)})` : ''}`; }),
+    ...[...dr.parts, ...dr.gear].map((o) => `${KIND_NAME[o.k] || o.t || 'Other'}: ${(o.q2 || 1) > 1 ? o.q2 + '× ' : ''}${o.n}${extraPrice(o) ? ` (≈ ${money(extraPrice(o))})` : ''}`)].join('\n') + `\nTotal ≈ ${money(total())}`;
 
   /* ---------- events ---------- */
   function setTab(t) {
-    S.tab = t; save('twb-hw-tab', t); S.slot = ''; S.crop = null; S.fixMsg = '';
+    S.tab = t; save('twb-hw-tab', t); S.slot = ''; S.fixMsg = '';
     if (viewer) { viewer.dispose(); viewer = null; viewerFor = ''; }
     R.querySelector('.hw-right').innerHTML = '';
     needFor(); paint();
@@ -1135,7 +1026,6 @@ Windows already tells me: processor ${m.cpu.name}, graphics ${m.gpu ? m.gpu.name
       if (ox) { S.pick[ox.dataset.list === 'gear' ? 'gear' : 'other'].splice(+ox.dataset.i, 1); save('twb-hw-mypick', S.pick); paintLeft(); return paintRight(); }
       const lock = t.closest('.hw-lock');
       if (lock) { const f = lock.dataset.which === 'rig' ? 'rigLocked' : 'locked'; S.pick[f] = !S.pick[f]; save('twb-hw-mypick', S.pick); S.my = ''; S.slot = ''; paintLeft(); paintSrc(); return paintRight(); }
-      if (t.closest('.hw-photo-up')) return pickPhotos();
       const sb = t.closest('[data-sub]');
       if (sb && (S.my || S.slot)) { S.sub = sb.dataset.sub; paintLeft(); const q = L.querySelector('.hw-myq, .hw-q'); if (q) q.focus({ preventScroll: true }); return showCombo(); }
       const myp = t.closest('[data-mypick]');
@@ -1148,21 +1038,26 @@ Windows already tells me: processor ${m.cpu.name}, graphics ${m.gpu ? m.gpu.name
       // dream build
       const slot = t.closest('.hw-slot');
       if (t.closest('.hw-unpick') && slot) { delete dr[slot.dataset.slot]; save('twb-hw-dream', dr); paintLeft(); return paintRight(); }
-      if (t.closest('.hw-pick') && slot) {
+      if (t.closest('.hw-pick') && slot && slot.dataset.slot) {
         const s = slot.dataset.slot;
         S.slot = S.slot === s ? '' : s; S.slotQ = ''; S.sub = '';
-        if (S.slot) loadParts(baseKind(kindOf(s)));
+        if (S.slot === 'dparts' || S.slot === 'dgear') ['other', ...(S.slot === 'dgear' ? GEAR_KINDS : PC_KINDS)].forEach((x) => loadParts(x));
+        else if (S.slot) loadParts(baseKind(kindOf(s)));
         paintLeft();
         const q = L.querySelector('.hw-q'); if (q) q.focus();
         return;
       }
+      const dox = t.closest('[data-dother]');
+      if (dox && (S.slot === 'dparts' || S.slot === 'dgear')) { const [k, i] = dox.dataset.dother.split(':'); const { _l, ...x } = S.parts[k][+i]; dr[S.slot.slice(1)].push({ ...x, k }); save('twb-hw-dream', dr); S.slot = ''; S.slotQ = ''; paintLeft(); return paintRight(); }
+      if (t.closest('[data-dfree]') && (S.slot === 'dparts' || S.slot === 'dgear') && S.slotQ.trim()) { dr[S.slot.slice(1)].push({ n: S.slotQ.trim().slice(0, 120), k: 'free', free: true }); save('twb-hw-dream', dr); S.slot = ''; S.slotQ = ''; paintLeft(); return paintRight(); }
+      const exd = t.closest('.hw-exdel'); if (exd) { const [w, i] = exd.dataset.ex.split(':'); dr[w].splice(+i, 1); save('twb-hw-dream', dr); paintLeft(); return paintRight(); }
       const pick = t.closest('[data-pick]');
       if (pick && S.slot) {
         dr[S.slot] = itemOf(kindOf(S.slot), pick.dataset.pick); save('twb-hw-dream', dr);
         S.slot = ''; S.slotQ = ''; paintLeft(); return paintRight();
       }
       if (t.closest('[data-free]') && S.slot && S.slotQ.trim()) { dr[S.slot] = { n: S.slotQ.trim().slice(0, 120), free: true }; save('twb-hw-dream', dr); S.slot = ''; S.slotQ = ''; paintLeft(); return paintRight(); }
-      if (t.closest('.hw-dclear')) { SLOTS.forEach(([s]) => delete dr[s]); save('twb-hw-dream', dr); paintLeft(); return paintRight(); }
+      if (t.closest('.hw-dclear')) { SLOTS.forEach(([s]) => delete dr[s]); dr.parts = []; dr.gear = []; save('twb-hw-dream', dr); paintLeft(); return paintRight(); }
     });
     L.addEventListener('input', (e) => {
       if (e.target.classList.contains('hw-q')) { S.slotQ = e.target.value; return paintLeft(); }
@@ -1175,13 +1070,15 @@ Windows already tells me: processor ${m.cpu.name}, graphics ${m.gpu ? m.gpu.name
       if (t.classList.contains('hw-budget')) { S.budget = +t.value; save('twb-hw-budget', S.budget); return paint(); }
       if (t.classList.contains('hw-recent')) { S.recentOnly = t.checked; save('twb-hw-recent', S.recentOnly); return paintLeft(); }
       if (t.classList.contains('hw-fit')) { S.fitOnly = t.checked; save('twb-hw-fit', S.fitOnly); return paintLeft(); }
+      if (t.classList.contains('hw-exq')) { const [w, i] = t.dataset.ex.split(':'); if (dr[w][+i]) dr[w][+i].q2 = +t.value; save('twb-hw-dream', dr); paintLeft(); return paintRight(); }
+      if (t.classList.contains('hw-ramq')) { const x = S.pick.ramSets[+t.dataset.i]; if (x) x.kits = +t.value; save('twb-hw-mypick', S.pick); paintLeft(); return paintRight(); }
       if (t.classList.contains('hw-fanq')) { S.pick.fanQ[t.dataset.pos] = +t.value; save('twb-hw-mypick', S.pick); paintLeft(); return paintRight(); }
     });
     // typing ← → in a search box must not turn the page
     L.addEventListener('keydown', (e) => {
       if (!e.target.matches('input')) return;
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') e.stopPropagation();
-      if (e.key === 'Enter' && e.target.classList.contains('hw-q')) { const f = L.querySelector('.hw-opts [data-pick]') || L.querySelector('.hw-opts [data-free]'); if (f) f.click(); }
+      if (e.key === 'Enter' && e.target.classList.contains('hw-q')) { const f = L.querySelector('.hw-opts [data-pick]') || L.querySelector('.hw-opts [data-dother]') || L.querySelector('.hw-opts [data-free]') || L.querySelector('.hw-opts [data-dfree]'); if (f) f.click(); }
       if (e.key === 'Enter' && e.target.classList.contains('hw-myq')) { const f = L.querySelector('[data-mypick], [data-myother], [data-myfree]'); if (f) f.click(); }
       if (e.key === 'Escape' && (S.slot || S.my)) { e.stopPropagation(); S.slot = ''; S.my = ''; paintLeft(); }
     });
@@ -1197,20 +1094,13 @@ Windows already tells me: processor ${m.cpu.name}, graphics ${m.gpu ? m.gpu.name
       const go = t.closest('.hw-go');
       if (go) { const i = (window.HawkzyMenus || []).findIndex((m) => m.name === go.dataset.go); if (i >= 0) window.HawkzyGo(i); return; }
       if (t.closest('.hw-copy')) { navigator.clipboard && navigator.clipboard.writeText(buildText()); t.closest('.hw-copy').textContent = 'Copied'; return; }
+      if (t.closest('.hw-dkbuild')) { S.deskEdit = !S.deskEdit; if (S.deskEdit && !(S.pick.desk && S.pick.desk.custom)) { deskSet('w', (deskSize(S.pick.desk).w)); paintLeft(); } return paintRight(); }
+      if (t.closest('.hw-dkdone')) { S.deskEdit = false; return paintRight(); }
+      const shp = t.closest('[data-shape]'); if (shp) { deskSet('shape', shp.dataset.shape); paintLeft(); return paintRight(); }
       if (t.closest('.hw-rcopy')) { navigator.clipboard && navigator.clipboard.writeText(rigText()); t.closest('.hw-rcopy').textContent = 'Copied'; return; }
       const rai = t.closest('.hw-rai');
       if (rai && S.mine) return askAi(rai.dataset.ai, `This is my desk setup for ${USE_TXT[S.use] || 'gaming'}:\n${rigText()}\nWhat would improve it the most — for comfort, for my eyes and posture, and for ${USE_TXT[S.use] || 'gaming'}? Suggest upgrades with today’s typical prices (US dollars), most worthwhile first.`);
       // pictures
-      const pc = t.closest('.hw-pcrop'); if (pc) { S.crop = +pc.dataset.i; return paintRight(); }
-      const pd = t.closest('.hw-pdel'); if (pd) { S.photos.splice(+pd.dataset.i, 1); photosSave(); S.photoMsg = ''; return paintRight(); }
-      if (t.closest('.hw-photo-on')) { S.photoOn = !S.photoOn; save('twb-hw-photoon', S.photoOn); return paintRight(); }
-      const pai = t.closest('.hw-pai'); if (pai) return photosToAi(pai.dataset.ai);
-      if (t.closest('.hw-aido')) return fillFromAi(S.aiAns);
-      if (t.closest('.hw-aino')) { S.aiFill = false; S.aiAns = ''; return paintRight(); }
-      if (t.closest('.hw-pmirror')) { const p = S.photos[S.crop]; p.mirror = !p.mirror; t.closest('.hw-pmirror').classList.toggle('on', p.mirror); return; }
-      if (t.closest('.hw-pfull')) { S.photos[S.crop].c = [[0, 0], [1, 0], [1, 1], [0, 1]]; return paintCrop(R.querySelector('.hw-right')); }
-      if (t.closest('.hw-pprev')) return cropGo(-1);
-      if (t.closest('.hw-pdone')) return cropGo(1);
       // My rig: put a screen right (Windows' own display change, which goes back by itself unless kept)
       const fx = t.closest('.hw-fix');
       if (fx && window.hawkzy && window.hawkzy.winset) {
@@ -1230,30 +1120,8 @@ Windows already tells me: processor ${m.cpu.name}, graphics ${m.gpu ? m.gpu.name
     });
     R.addEventListener('change', (e) => {
       const t = e.target;
-      if (t.classList.contains('hw-pside')) {
-        // two pictures can't be the same side: they swap
-        const p = S.photos[+t.dataset.i], other = S.photos.find((x) => x !== p && x.side === t.value);
-        if (other) other.side = p.side;
-        p.side = t.value; photosSave(); paintRight();
-      }
+      if (t.classList.contains('hw-dk')) { deskSet(t.dataset.dk, t.type === 'checkbox' ? t.checked : t.value); paintLeft(); paintRight(); }
     });
-    R.addEventListener('input', (e) => { if (e.target.classList.contains('hw-aians')) S.aiAns = e.target.value; });
-    // dragging a corner
-    R.addEventListener('pointerdown', (e) => {
-      const h = e.target.closest('.hw-h'); if (!h) return;
-      e.preventDefault();
-      const box = h.closest('.hw-cropbox'), k = +h.dataset.k, p = S.photos[S.crop], poly = box.querySelector('polygon');
-      h.setPointerCapture(e.pointerId);
-      const move = (ev) => {
-        const r = box.getBoundingClientRect();
-        p.c[k] = [Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height))];
-        h.style.left = p.c[k][0] * 100 + '%'; h.style.top = p.c[k][1] * 100 + '%';
-        poly.setAttribute('points', p.c.map(([x, y]) => (x * 100).toFixed(2) + ',' + (y * 100).toFixed(2)).join(' '));
-      };
-      const up = () => { h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); };
-      h.addEventListener('pointermove', move); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
-    });
-    if (S.photos == null) photosLoad().then(() => { if (S.photos.length) paintRight(); });
     paint(); needFor();
     // leaving the chapter: let go of the parts lists (several MB) after a minute away; they load again when needed
     const away = setInterval(() => {

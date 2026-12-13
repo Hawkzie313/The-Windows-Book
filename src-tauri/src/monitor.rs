@@ -773,7 +773,7 @@ fn start() {
                 let h = read_health();
                 with(|s| s.health = Some(h));
             }
-            std::thread::sleep(Duration::from_millis(2000));
+            std::thread::sleep(Duration::from_millis(500));   // twice a second while the page is open
         }
         RUNNING.store(false, Ordering::SeqCst);
     }).ok();

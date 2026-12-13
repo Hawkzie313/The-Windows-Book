@@ -18,6 +18,8 @@
   let evMode = 'day';
   let events = load('hawkzy-events', []);
   let todos = load('hawkzy-todos', []);
+  let todoDone = load('hawkzy-todos-done', []);     // finished things to do, kept for the History list
+  let tdHist = false;
 
   function isoWeek(d) {
     const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
@@ -235,7 +237,7 @@
         <section class="pane">
           <div class="pane-head">
             <button class="ico cal-prev" title="Previous month">‹</button>
-            <h3 class="cal-title"></h3>
+            <h3 class="cal-title" title="Pick a year, month and day" tabindex="0"></h3>
             <button class="ico cal-next" title="Next month">›</button>
             <button class="chip cal-today">Today</button>
           </div>
@@ -262,7 +264,7 @@
         <section class="pane">
           <div class="pane-head">
             <h3>Events</h3>
-            <div class="tabs"><button class="chip ev-tab" data-m="day">Day</button><button class="chip ev-tab" data-m="up">Upcoming</button></div>
+            <div class="tabs"><button class="chip ev-tab" data-m="day">Day</button><button class="chip ev-tab" data-m="up">Upcoming</button><button class="chip ev-tab" data-m="past" title="Events you had before today">History</button></div>
           </div>
           <div class="pane-sub ev-sub"></div>
           <div class="pane-body"><ul class="list ev-list"></ul></div>
@@ -278,6 +280,7 @@
           <div class="pane-head">
             <h3>Things to do</h3>
             <span class="todo-count"></span>
+            <button class="chip todo-hist" title="Things you finished, and when">History</button>
             <button class="chip todo-clear">Clear done</button>
           </div>
           <div class="pane-body"><ul class="list todo-list"></ul></div>
@@ -335,6 +338,34 @@
       evMode = 'day';
       renderCal(); renderEvents();
     });
+    // the month title: a small picker to jump to any year, month and day
+    const calPane = title.closest('.pane'); calPane.classList.add('cal-pane');
+    let pk = null;
+    function pickerHtml() {
+      const ty = new Date().getFullYear(), d0 = new Date(pk.y, pk.m, 1), days = new Date(pk.y, pk.m + 1, 0).getDate(), lead = (d0.getDay() + 6) % 7;
+      const years = []; for (let y = ty + 10; y >= ty - 100; y--) years.push(y);
+      return `<div class="cal-pick" role="dialog" aria-label="Pick a date">
+        <div class="cal-pk-y"><button class="ico cal-pk-yp" title="Year before">‹</button><select class="cal-pk-ys">${years.map((y) => `<option ${y === pk.y ? 'selected' : ''}>${y}</option>`).join('')}</select><button class="ico cal-pk-yn" title="Year after">›</button></div>
+        <div class="cal-pk-ms">${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((n, i) => `<button class="chip ${i === pk.m ? 'on' : ''}" data-pm="${i}">${n}</button>`).join('')}</div>
+        <div class="cal-pk-ds">${['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((d) => `<i>${d}</i>`).join('')}${'<span></span>'.repeat(lead)}${Array.from({ length: days }, (_, i) => { const k = iso(new Date(pk.y, pk.m, i + 1)); return `<button class="${k === selected ? 'on' : ''} ${k === iso(new Date()) ? 'today' : ''}" data-pd="${k}">${i + 1}</button>`; }).join('')}</div>
+        <div class="cal-pk-foot"><button class="chip cal-pk-go">Show ${d0.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</button><button class="chip cal-pk-x">Close</button></div></div>`;
+    }
+    function paintPick() { const old = calPane.querySelector('.cal-pick'); if (old) old.remove(); if (pk) calPane.insertAdjacentHTML('beforeend', pickerHtml()); }
+    const openPick = () => { pk = pk ? null : { y: viewY, m: viewM }; paintPick(); };
+    title.addEventListener('click', openPick);
+    title.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPick(); } });
+    calPane.addEventListener('click', (e) => {
+      const t = e.target; if (!pk || !t.closest('.cal-pick')) return;
+      if (t.closest('.cal-pk-yp')) { pk.y--; return paintPick(); }
+      if (t.closest('.cal-pk-yn')) { pk.y++; return paintPick(); }
+      const pm = t.closest('[data-pm]'); if (pm) { pk.m = +pm.dataset.pm; return paintPick(); }
+      const pd = t.closest('[data-pd]');
+      if (pd) { selected = pd.dataset.pd; viewY = pk.y; viewM = pk.m; evMode = 'day'; pk = null; paintPick(); renderCal(); return renderEvents(); }
+      if (t.closest('.cal-pk-go')) { viewY = pk.y; viewM = pk.m; pk = null; paintPick(); return renderCal(); }
+      if (t.closest('.cal-pk-x')) { pk = null; return paintPick(); }
+    });
+    calPane.addEventListener('change', (e) => { if (pk && e.target.classList.contains('cal-pk-ys')) { pk.y = +e.target.value; paintPick(); } });
+    calPane.addEventListener('keydown', (e) => { if (pk && e.key === 'Escape') { e.stopPropagation(); pk = null; paintPick(); } });
     L.querySelector('.cal-prev').onclick = () => { viewM--; if (viewM < 0) { viewM = 11; viewY--; } renderCal(); };
     L.querySelector('.cal-next').onclick = () => { viewM++; if (viewM > 11) { viewM = 0; viewY++; } renderCal(); };
     L.querySelector('.cal-today').onclick = () => {
@@ -353,6 +384,9 @@
       if (evMode === 'day') {
         list = sorted.filter((e) => e.date === selected);
         evSub.textContent = new Date(selected).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+      } else if (evMode === 'past') {
+        list = sorted.filter((e) => e.date < iso(new Date())).reverse();
+        evSub.textContent = list.length ? `${list.length} past event${list.length === 1 ? '' : 's'} — newest first · click one to open its day` : 'Past events';
       } else {
         list = sorted.filter((e) => e.date >= iso(new Date())).slice(0, 30);
         evSub.textContent = 'Coming up';
@@ -360,13 +394,15 @@
       evList.innerHTML = list.length ? list.map((e) => `
         <li data-id="${e.id}">
           <span class="badge">${e.time || 'All day'}</span>
-          <span class="txt">${esc(e.title)}${evMode === 'up' ? `<small>${new Date(e.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</small>` : ''}</span>
+          <span class="txt ${evMode === 'past' ? 'ev-go' : ''}" ${evMode === 'past' ? `data-d="${e.date}" title="Open this day"` : ''}>${esc(e.title)}${evMode !== 'day' ? `<small>${new Date(e.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', ...(evMode === 'past' ? { year: 'numeric' } : {}) })}</small>` : ''}</span>
           <button class="del" title="Delete">×</button>
         </li>`).join('')
-        : `<li class="empty">No events ${evMode === 'day' ? 'this day' : 'coming up'}</li>`;
+        : `<li class="empty">No events ${evMode === 'day' ? 'this day' : evMode === 'past' ? 'before today' : 'coming up'}</li>`;
     }
     R.querySelectorAll('.ev-tab').forEach((t) => t.onclick = () => { evMode = t.dataset.m; renderEvents(); });
     evList.addEventListener('click', (e) => {
+      const go = e.target.closest('.ev-go');
+      if (go) { selected = go.dataset.d; const d = new Date(selected); viewY = d.getFullYear(); viewM = d.getMonth(); evMode = 'day'; renderCal(); return renderEvents(); }
       if (!e.target.classList.contains('del')) return;
       const id = e.target.closest('li').dataset.id;
       events = events.filter((x) => x.id !== id); save('hawkzy-events', events);
@@ -384,7 +420,19 @@
 
     // todos
     const tdList = R.querySelector('.todo-list');
+    const day = (t) => new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
     function renderTodos() {
+      R.querySelector('.todo-hist').classList.toggle('on', tdHist);
+      R.querySelector('.todo-clear').textContent = tdHist ? 'Clear history' : 'Clear done';
+      R.querySelector('.todo-form').hidden = tdHist;
+      if (tdHist) {
+        const all = [...todos.filter((t) => t.done).map((t) => ({ ...t, open: true })), ...todoDone].sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
+        tdList.innerHTML = all.length ? all.map((t) => `<li data-hid="${t.id}" class="done"><span class="badge">${t.doneAt ? day(t.doneAt) : 'Done'}</span>
+            <span class="txt">${esc(t.text)}${t.at ? `<small>added ${day(t.at)}</small>` : ''}</span>${t.open ? '' : '<button class="chip td-back" title="Put it back on the list">Again</button>'}</li>`).join('')
+          : '<li class="empty">Nothing finished yet — ticked things show up here with their date</li>';
+        R.querySelector('.todo-count').textContent = `${all.length} done`;
+        return;
+      }
       tdList.innerHTML = todos.length ? todos.map((t) => `
         <li data-id="${t.id}" class="${t.done ? 'done' : ''}">
           <button class="check" title="Done"><span>${t.done ? '✓' : ''}</span></button>
@@ -395,20 +443,28 @@
       R.querySelector('.todo-count').textContent = `${left} left`;
     }
     tdList.addEventListener('click', (e) => {
+      const hb = e.target.closest('.td-back');
+      if (hb) { const h = todoDone.find((x) => x.id === hb.closest('li').dataset.hid); if (h) { todos.push({ id: uid(), text: h.text, done: false, at: Date.now() }); save('hawkzy-todos', todos); tdHist = false; renderTodos(); } return; }
       const li = e.target.closest('li[data-id]'); if (!li) return;
       const t = todos.find((x) => x.id === li.dataset.id);
-      if (e.target.classList.contains('check')) t.done = !t.done;
-      else if (e.target.classList.contains('del')) todos = todos.filter((x) => x !== t);
+      if (e.target.classList.contains('check')) { t.done = !t.done; t.doneAt = t.done ? Date.now() : undefined; }
+      else if (e.target.classList.contains('del')) { if (t.done) archive([t]); todos = todos.filter((x) => x !== t); }
       else return;
       save('hawkzy-todos', todos); renderTodos();
     });
     R.querySelector('.todo-form').addEventListener('submit', (e) => {
       e.preventDefault();
       const inp = R.querySelector('.todo-text');
-      todos.push({ id: uid(), text: inp.value.trim(), done: false });
+      todos.push({ id: uid(), text: inp.value.trim(), done: false, at: Date.now() });
       save('hawkzy-todos', todos); inp.value = ''; renderTodos();
     });
-    R.querySelector('.todo-clear').onclick = () => { todos = todos.filter((t) => !t.done); save('hawkzy-todos', todos); renderTodos(); };
+    // finished things move to the history when cleared (the newest 500 are kept)
+    const archive = (list) => { todoDone = [...list.map((t) => ({ id: t.id, text: t.text, at: t.at, doneAt: t.doneAt || Date.now() })), ...todoDone].slice(0, 500); save('hawkzy-todos-done', todoDone); };
+    R.querySelector('.todo-clear').onclick = () => {
+      if (tdHist) { if (!todoDone.length) return; const b = R.querySelector('.todo-clear'); if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = 'Click again to clear'; setTimeout(() => { b.classList.remove('armed'); renderTodos(); }, 3000); return; } todoDone = []; save('hawkzy-todos-done', todoDone); return renderTodos(); }
+      archive(todos.filter((t) => t.done)); todos = todos.filter((t) => !t.done); save('hawkzy-todos', todos); renderTodos();
+    };
+    R.querySelector('.todo-hist').onclick = () => { tdHist = !tdHist; renderTodos(); };
 
     renderCal(); renderEvents(); renderTodos();
   }

@@ -13,7 +13,7 @@ use once_cell::sync::Lazy;
 use regex::Regex;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
-use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, AtomicU8, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
@@ -561,6 +561,8 @@ mod input {
     pub static PAUSED: AtomicBool = AtomicBool::new(false);
     pub static STATE: AtomicU8 = AtomicU8::new(0); // 0 idle, 1 clicking, 2 recording, 3 playing
     pub static COUNT: AtomicI64 = AtomicI64::new(0);
+    /// real mouse clicks sent since the book started (timer clicks, and the clicks a macro plays back)
+    pub static CLICKS: AtomicU64 = AtomicU64::new(0);
     pub static WHY: Lazy<Mutex<String>> = Lazy::new(|| Mutex::new(String::new()));
     pub static GUARD: Lazy<Mutex<(bool, Vec<String>, Vec<String>)>> = Lazy::new(|| Mutex::new((true, vec![], vec![])));
     pub static REC: Lazy<Mutex<Vec<[i64; 5]>>> = Lazy::new(|| Mutex::new(Vec::new()));
@@ -694,6 +696,7 @@ mod input {
                 for m in 0..multi {
                     if !RUN.load(Ordering::Relaxed) { break; }
                     send_one(button, true);
+                    CLICKS.fetch_add(1, Ordering::Relaxed);
                     timer.until(&sw, sw.elapsed().as_secs_f64() * 1000.0 + hold);
                     send_one(button, false);
                     if m < multi - 1 { timer.until(&sw, sw.elapsed().as_secs_f64() * 1000.0 + hold); }
@@ -765,6 +768,7 @@ mod input {
                     PAUSED.store(false, Ordering::Relaxed);
                     if !RUN.load(Ordering::Relaxed) { break 'outer; }
                     let mut v = vec![];
+                    if ty == 1 { CLICKS.fetch_add(1, Ordering::Relaxed); }
                     if ty == 1 || ty == 2 { unsafe { let _ = SetCursorPos(x as i32, y as i32); } btn(if a == 2 { 1 } else if a == 4 { 2 } else { 0 }, ty == 1, &mut v); }
                     else { key(a, ty == 3, &mut v); }
                     send(&v);
@@ -793,9 +797,19 @@ struct Clk {
 }
 static CLK: Lazy<Mutex<Clk>> = Lazy::new(|| Mutex::new(Clk { mode: String::new(), rate: 0.0, last_timer: None, last_macro: None, tab: "timer".into() }));
 static POLLING: AtomicBool = AtomicBool::new(false);
+/// all clicks ever made with the autoclicker (kept in clk-total.json; goes into backups too)
+static CLK_BASE: Lazy<u64> = Lazy::new(|| std::fs::read_to_string(util::data_file("clk-total.json")).ok()
+    .and_then(|t| serde_json::from_str::<Value>(&t).ok()).and_then(|v| v["total"].as_u64()).unwrap_or(0));
+static CLK_SAVED: AtomicU64 = AtomicU64::new(0);
 fn clk_status(extra: Option<&str>) -> Value {
     let (mode, rate) = CLK.lock().map(|c| (c.mode.clone(), c.rate)).unwrap_or_default();
-    let mut v = json!({ "state": input::state_name(), "count": input::COUNT.load(Ordering::Relaxed), "paused": input::PAUSED.load(Ordering::Relaxed),
+    let sess = input::CLICKS.load(Ordering::Relaxed);
+    let total = *CLK_BASE + sess;
+    // save the total once a run has stopped
+    if input::state_name() == "idle" && sess > 0 && CLK_SAVED.swap(total, Ordering::Relaxed) != total {
+        let _ = std::fs::write(util::data_file("clk-total.json"), json!({ "total": total }).to_string());
+    }
+    let mut v = json!({ "state": input::state_name(), "count": input::COUNT.load(Ordering::Relaxed), "sess": sess, "total": total, "paused": input::PAUSED.load(Ordering::Relaxed),
         "why": input::WHY.lock().map(|w| w.clone()).unwrap_or_default(), "mode": mode, "rate": rate, "hotkey": cfg()["clk"]["hotkey"] });
     if let Some(e) = extra { v["error"] = json!(e); }
     v

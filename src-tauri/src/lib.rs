@@ -25,6 +25,7 @@ mod winsec;
 mod router;
 mod capture;
 mod cleaner;
+mod files;
 mod games;
 mod monitor;
 mod notify;
@@ -148,6 +149,31 @@ pub fn run() {
         about::sys_health_open,
         winset::ws_read,
         winset::ws_set,
+        winset::ws_batch,
+        files::fx_places,
+        files::fx_quick,
+        files::fx_list,
+        files::fx_dirs,
+        files::fx_stamp,
+        files::fx_open,
+        files::fx_new,
+        files::fx_rename,
+        files::fx_delete,
+        files::fx_transfer,
+        files::fx_clip_get,
+        files::fx_clip_set,
+        files::fx_search,
+        files::fx_search_stop,
+        files::fx_thumb,
+        files::fx_peek,
+        files::fx_size,
+        files::fx_zip,
+        files::fx_unzip,
+        files::fx_bin,
+        files::fx_bin_restore,
+        files::fx_bin_empty,
+        files::fx_network,
+        files::fx_pin,
         winset::ws_act,
         winset::ws_open,
         winx::ws_icons,

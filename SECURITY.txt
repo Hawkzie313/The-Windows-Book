@@ -1,4 +1,4 @@
-THE WINDOWS BOOK - SECURITY & FAIR PLAY            (version 0.6.11)  
+THE WINDOWS BOOK - SECURITY & FAIR PLAY            (version 0.6.12)  
 ==========================================
 
 HOW IT IS PROTECTED
@@ -31,7 +31,7 @@ HOW IT IS PROTECTED
 
 FAIR PLAY (NOT A CHEATING BRIDGE)
 - Never injects into games, never reads or writes their memory.
-- Opens no network ports - unless YOU turn on Remote (chapter X, below).
+- Opens no network ports - unless YOU turn on Remote (chapter XI, below).
   With Remote off, nothing can connect to it, so no other program can use it
   to cheat. Remote only connects two copies of The Windows Book that you
   paired yourself with a code; it never touches a game's files or memory.
@@ -63,7 +63,7 @@ Both do nothing until YOU press Start (or their hotkey), and stop with the book.
   picked" back to the app - the overlay can send nothing at all.
 
 TEST IT
-About page (chapter XIV) > "Run security check".
+About page (chapter XV) > "Run security check".
 
 UPDATING FROM A ZIP (About > Install)
 - Nothing happens until you press Install. The page only gets a random
@@ -77,7 +77,7 @@ UPDATING FROM A ZIP (About > Install)
   touched after the build worked. Your windowsbook.config.json is kept.
 - The zip is not signed: only install zips you got from the maker.
 
-REMOTE & COUCH GAMING (chapter X)
+REMOTE & COUCH GAMING (chapter XI)
 - OFF until you switch on "Allow connections". Only then does the book listen
   (TCP 47821, plus UDP 47820 so PCs on the same network can find it). Windows
   asks once to allow it through the firewall, for private/home networks only.
@@ -85,7 +85,7 @@ REMOTE & COUCH GAMING (chapter X)
   with SPAKE2: a wrong code can't be tested offline and someone listening on
   the network learns nothing. 5 wrong codes lock out new PCs for 5 minutes;
   each code works once. Paired PCs get a long random key, stored encrypted
-  with your Windows account; "Remove" in chapter X makes it useless.
+  with your Windows account; "Remove" in chapter XI makes it useless.
 - Everything sent (picture, sound, mouse, keyboard, controller) is encrypted
   with ChaCha20-Poly1305. No outside server is used.
 - The host gets a Windows notice when someone connects and can stop them at
@@ -106,13 +106,22 @@ HARDWARE (chapter VIII)
   https only, max 150 MB), reads only the part files' text and keeps a small index in hw-parts\.
   Nothing from the download is run or written as a file of its own.
 - The 3D view (three.js, MIT licence) is part of the app; nothing is loaded from the internet.
-- Upload pictures: the 2-5 pictures you choose are shrunk and kept in the app's own storage on this PC
-  (never uploaded). Only when you press "Ask ..." next to them are they copied to the clipboard as one image,
-  for you to paste into that AI's chat yourself. Remove a picture with its x.
 - My rig: "Set to ... Hz" / "Use ..." change a screen with Windows' own display settings call (the same as
   Settings > Display); it goes back by itself after 15 seconds unless you press Keep.
 
-AI (chapter XI)
+MY FILES (chapter X)
+- Folders are read on this PC only, straight from Windows; nothing is sent anywhere.
+- Copy, move and delete use Windows' own file operation (the same as File Explorer: progress window,
+  "replace or skip", deletes go to the Recycle Bin unless you choose Delete for good and confirm).
+- Names you type are checked (no \ / : * ? " < > |) before anything is renamed or made.
+- Thumbnails and icons come from Windows' own thumbnail cache and are kept in memory only.
+
+BACKUP & WINDOWS SETTINGS
+- The backup file holds the ids and values of the switches and settings you chose - no passwords, no files.
+- Putting them back only happens when you press "Yes, do it all"; a restore point is made first, and every
+  value is checked against that setting's own list before it is written (the same as pressing it yourself).
+
+AI (chapter XII)
 - ChatGPT, Copilot, Claude, Gemini and Grok show their own websites (https only)
   in a separate view laid over the book's right page (or their own window). The book does not talk to them itself, and never sees
   what you type there or your password.

@@ -329,12 +329,18 @@
             <small>Made with version ${esc(p.version)}${p.pc ? ' on ' + esc(p.pc) : ''} · ${p.files} files · ${p.keys} saved choices</small>
             <div class="bk-btns"><button class="gold-btn bk-restore" ${bkBusy ? 'disabled' : ''}>Restore and restart</button><button class="chip bk-cancel">Cancel</button></div></div>`
           : `<button class="chip bk-import" ${!own || bkBusy ? 'disabled' : ''}>Choose backup file…</button>`}
+        <p class="tool-note">The backup also remembers how Windows was set up (Advanced tweaks, dark mode, taskbar, privacy, power, updates, security, Windows features). After a restore the book asks once if it should put all of that on this Windows for you.</p>
+        ${hasSnap() ? '<button class="chip bk-winsnap">Put Windows settings from the backup on this PC…</button>' : ''}
         <p class="tool-note">Saved passwords and AI keys are locked to your Windows account, so after a new Windows you type them in once more.</p></div>
       ${own ? '' : '<p class="tool-note">Backups work in the Windows app.</p>'}`;
   }
+  const hasSnap = () => { try { return !!JSON.parse(localStorage.getItem('twb-win-snap') || 'null'); } catch { return false; } };
   async function backupExport() {
     const b = hz().backup; if (!b || bkBusy) return;
     captureKeys(active()); save();
+    bkBusy = true; paint(); msg('Reading how Windows is set up (Advanced tweaks and settings)…');
+    try { const snap = window.TwbWinSnap && await window.TwbWinSnap.take(); if (snap) localStorage.setItem('twb-win-snap', JSON.stringify(snap)); } catch {}
+    bkBusy = false;
     const storage = {};
     for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && !BK_SKIP.test(k)) storage[k] = localStorage.getItem(k); }
     bkBusy = true; paint(); msg('Saving the backup…');
@@ -361,6 +367,7 @@
       localStorage.clear();
       Object.entries(keep).forEach(([k, v]) => writeLS(k, v));
       Object.entries((r && r.storage) || {}).forEach(([k, v]) => { if (typeof v === 'string' && !BK_SKIP.test(k)) writeLS(k, v); });
+      if ((r && r.storage || {})['twb-win-snap']) writeLS('twb-win-snap-ask', '1');   // asked once the book is back up
       window.__twbRestoring = true;   // nothing may save over the restored choices before the restart
       msg('Restored — starting the book again…');
       setTimeout(() => b.restart(), 400);
@@ -449,15 +456,23 @@
     const L = active().look;
     root.querySelectorAll('.aps-nav button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
     root.querySelector('.aps-body').innerHTML = tab === 'look' ? lookHtml(L) : tab === 'start' ? startHtml() : tab === 'backup' ? backupHtml() : profilesHtml();
-    root.querySelector('.aps-who').innerHTML = `${avatar(active(), 34)}<span>${esc(active().name)}</span>`;
+    root.querySelector('.aps-who').innerHTML = `${avatar(active(), 34)}<span>${esc(active().name)}</span><i class="aps-caret">▾</i>
+      ${whoOpen ? `<div class="aps-whomenu" role="menu">${S.profiles.map((q) => `<button class="aps-whoi ${q.id === active().id ? 'on' : ''}" data-switch="${q.id}" role="menuitem">${avatar(q, 26)}<span>${esc(q.name)}</span>${q.id === active().id ? '<b>✓</b>' : ''}</button>`).join('')}
+        <button class="aps-whoi aps-whoall">All profiles…</button></div>` : ''}`;
     msg(note.text, note.bad);
   }
 
   function setLook(k, v) { const p = active(); p.look[k] = v; save(); applyLook(p.look); paint(); }
 
+  let whoOpen = false;
   function onClick(e) {
     const t = e.target;
     if (t.closest('.aps-close') || t === root) return close();
+    // the profile at the top: a quick list to switch to another
+    if (t.closest('.aps-whoall')) { whoOpen = false; tab = 'profiles'; return paint(); }
+    if (t.closest('.aps-whoi.on')) { whoOpen = false; return paint(); }
+    if (t.closest('.aps-who') && !t.closest('[data-switch]')) { whoOpen = !whoOpen; return paint(); }
+    if (whoOpen && !t.closest('[data-switch]')) { whoOpen = false; paint(); }
     const nav = t.closest('.aps-nav button'); if (nav) { tab = nav.dataset.tab; note = { text: '', bad: false }; delArm = ''; armed = null; return paint(); }
     const th = t.closest('[data-theme]'); if (th) return setLook('theme', th.dataset.theme);
     const md = t.closest('[data-mode]'); if (md) return setLook('mode', md.dataset.mode);
@@ -468,6 +483,7 @@
     if (t.closest('.bk-export')) return backupExport();
     if (t.closest('.bk-import')) return backupPick();
     if (t.closest('.bk-restore')) return backupRestore();
+    if (t.closest('.bk-winsnap')) return window.TwbWinSnap && window.TwbWinSnap.show();
     if (t.closest('.bk-cancel')) { picked = null; return paint(); }
     const swb = t.closest('[data-switch]'); if (swb) return switchTo(swb.dataset.switch);
     if (t.closest('.pf-add')) {
@@ -528,7 +544,7 @@
   }
   function onKey(e) {
     if (!root) return;
-    if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); return close(); }
+    if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); if (whoOpen) { whoOpen = false; return paint(); } return close(); }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') e.stopPropagation();   // the book must not turn pages behind the panel
   }
 
@@ -547,6 +563,7 @@
           </div>
         </div>`;
       (document.querySelector('.app') || document.body).appendChild(root);
+      movable(root.querySelector('.aps'));
       root.addEventListener('click', onClick);
       root.addEventListener('change', onChange);
       root.addEventListener('input', onInput);
@@ -557,8 +574,49 @@
     paint();
     try { const a = hz().app; if (a) { app = await a.settings(); if (tab === 'start') paint(); } } catch {}
   }
+  /* the panel can be dragged by its top bar and resized from its corner; it remembers where you left it */
+  function movable(box) {
+    const KEY = 'twb-aps-box';
+    let st = {}; try { st = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch {}
+    const host = box.parentElement;
+    const clamp = () => {
+      // keep at least the top bar (and 120 px of the panel) on screen
+      const W = host.clientWidth, H = host.clientHeight, w = box.offsetWidth, h = box.offsetHeight, l0 = (W - w) / 2, t0 = (H - h) / 2;
+      st.x = Math.max(-(l0 + w - 120), Math.min(W - 120 - l0, st.x || 0)); st.y = Math.max(-t0, Math.min(H - 60 - t0, st.y || 0));
+      box.style.translate = `${Math.round(st.x)}px ${Math.round(st.y)}px`;
+    };
+    if (st.w > 300 && st.h > 240) { box.style.width = Math.min(st.w, host.clientWidth - 8) + 'px'; box.style.height = Math.min(st.h, host.clientHeight - 8) + 'px'; }
+    requestAnimationFrame(clamp);
+    const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+    const head = box.querySelector('.aps-head');
+    head.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || e.target.closest('button, input, select, .aps-who')) return;
+      e.preventDefault();
+      const sx = e.clientX - (st.x || 0), sy = e.clientY - (st.y || 0);
+      head.setPointerCapture(e.pointerId); head.classList.add('dragging');
+      const mv = (ev) => { st.x = ev.clientX - sx; st.y = ev.clientY - sy; clamp(); };
+      const up = () => { head.removeEventListener('pointermove', mv); head.removeEventListener('pointerup', up); head.removeEventListener('pointercancel', up); head.classList.remove('dragging'); keep(); };
+      head.addEventListener('pointermove', mv); head.addEventListener('pointerup', up); head.addEventListener('pointercancel', up);
+    });
+    head.addEventListener('dblclick', (e) => { if (e.target.closest('button, .aps-who')) return; st = {}; box.style.width = ''; box.style.height = ''; box.style.translate = ''; keep(); });
+    // resizing: the corner grip
+    const grip = document.createElement('div'); grip.className = 'aps-grip'; grip.title = 'Drag to resize'; box.appendChild(grip);
+    grip.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); grip.setPointerCapture(e.pointerId);
+      const r = box.getBoundingClientRect(), sx = e.clientX, sy = e.clientY, ox = st.x || 0, oy = st.y || 0;
+      const mv = (ev) => {
+        const w = Math.max(560, Math.min(host.clientWidth - 8, r.width + ev.clientX - sx)), h = Math.max(380, Math.min(host.clientHeight - 8, r.height + ev.clientY - sy));
+        // the panel is centred: move it by half the growth, so the top-left corner stays put
+        st.x = ox + (w - r.width) / 2; st.y = oy + (h - r.height) / 2; st.w = w; st.h = h;
+        box.style.width = w + 'px'; box.style.height = h + 'px'; box.style.translate = `${Math.round(st.x)}px ${Math.round(st.y)}px`;
+      };
+      const up = () => { grip.removeEventListener('pointermove', mv); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up); keep(); };
+      grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
+    });
+  }
   function close() {
     if (!root) return;
+    whoOpen = false;
     document.removeEventListener('keydown', onKey, true);
     const r = root; root = null; armed = null; delArm = '';
     r.classList.remove('show'); setTimeout(() => r.remove(), 220);

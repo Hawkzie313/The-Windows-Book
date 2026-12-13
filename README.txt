@@ -1,7 +1,7 @@
 THE WINDOWS BOOK
 ================
 Your PC, bound in gold - made by Hawkzy
-TEST VERSION 0.6.11 - Pictures on your PC, your desk drawn to scale
+TEST VERSION 0.6.12 - My files, Windows settings in your backup
 
 FIRST TIME (one-time setup)
 1. Install Node.js (LTS) from https://nodejs.org
@@ -12,7 +12,7 @@ MAKE ONE INSTALLER (.exe)
 1. Fill in windowsbook.config.json FIRST (PayPal link, update repo) - after building
    it is locked inside the protected app.
 2. Double-click  Build-Installer.bat
-   -> installer\The Windows Book Setup 0.6.11.exe   (this ONE file is all you share)
+   -> installer\The Windows Book Setup 0.6.12.exe   (this ONE file is all you share)
    The installer: choose folder, Desktop + Start menu shortcuts, shows up in
    Windows "Apps" with an uninstaller, no admin needed. People who install it
    do NOT need Node.js - only you need it once, to build.
@@ -51,6 +51,24 @@ To publish a new version (for you, the maker):
   your releases are what everyone installs.
   Never upload %USERPROFILE%\.tauri\the-windows-book.key - it stays only on your PC
   (and in your backup).
+
+MY FILES (chapter X)
+- The book's own file explorer: tabs (Ctrl+T / Ctrl+W, middle-click a folder for a new tab), back / forward / up,
+  an address bar you can click to type in, search inside the folder you are in, and a folder tree on the
+  left page that opens itself down to where you are: your folders, Recycle Bin, pinned Quick access folders,
+  This PC with every drive, and Network.
+- Details, icons or large icons with real thumbnails; sort by name, date, type or size; hidden items and
+  file name extensions on or off; details and a text preview of the file you click on the left page.
+- New folder / text document, rename (F2), cut / copy / paste (shares the clipboard with File Explorer),
+  delete to the Recycle Bin (Shift+Del for good), drag and drop, ZIP / unzip, open with, run as admin,
+  properties, open a terminal here, pin to Quick access. Recycle Bin: put back or empty.
+
+BACKUP TO A NEW WINDOWS
+- Export a backup (gear > Backup) also saves your Windows settings: the Advanced switches you turned on or off and
+  the Settings chapter's choices (privacy, power, updates, display, sound, boot, security, firewall, features).
+- Import it on a new Windows and the book asks "Put your Windows settings back?" - Yes makes a restore point and
+  puts them all back by itself (one admin prompt), then offers the restart some of them need.
+  Things that belong to one PC (screens, sound devices, Wi-Fi, page file, drive letters) are left alone.
 
 WINDOWS WARNING ON FIRST RUN
 - The installer isn't code-signed (a signing certificate costs money), so Windows
@@ -116,12 +134,11 @@ HARDWARE (Menu VIII) - four tabs
   in the parts list (fans: front, top and rear, with how many). The 3D view uses their real sizes.
   Add a part: anything that goes inside (sound card, network card, an extra drive, memory...) from the
   database or as you type it; a drive goes with the drives. Lock PC (bottom left) hides the search boxes.
-  Upload pictures: 2-5 pictures of your PC; drag the four corners onto the case's front, glass side or top
-  and the 3D model wears them (Open side panel still shows the parts). Ask an AI which case, cooler, fans
-  and power supply they show, paste its answer back, and the book fills in those parts.
+  Memory: add more than one set of sticks (mixed kits), each with how many. Locked, fans and kits show their count.
 - My rig: everything at the desk - screens Windows sees (matched to their model), keyboard, mouse, desk,
   chair, headset, speakers, webcam and anything else. Chairs: gaming, office, ergonomic, recliner;
-  desks: gaming, office, L-shaped, standing. The right page draws your desk to scale (real screen sizes,
+  desks: gaming, office, L-shaped, standing - or Build my own desk: straight, L (wing left or right) or U-shaped
+  with your own sizes in cm, height and standing. The right page draws your desk to scale (real screen sizes,
   chair, PC) and checks it: a screen below its best refresh rate or resolution gets a button that fixes it,
   how far to sit, whether the screens fit the desk, tips for your chair - and asks an AI to improve it.
 - Ask an AI uses the town you set for the weather on the Main page: prices in your currency, shops in your country.
@@ -145,7 +162,7 @@ ADVANCED (Menu IX) - debloat, optimise, clean
 - Settings changed with policies make Windows say "managed by your organization" - that is normal.
 - History of changes: %APPDATA%\The Windows Book\tweaks-log.json, original values: tweaks-backup.json
 
-AI (Menu XI)
+AI (Menu XII)
 - ChatGPT, Copilot, Claude, Gemini and Grok on their own websites, right on the book's page.
 - The sixth is your own local AI: press "Add your own local AI" and give its address on this PC or your
   home network (e.g. Open WebUI on http://localhost:3000) and/or choose its program (LM Studio, Jan...).
@@ -153,7 +170,7 @@ AI (Menu XI)
 - Only the AI you look at is kept open (each is a whole web page); it closes 20 s after you leave the chapter.
   Pop out keeps one in its own window instead.
 
-NOTIFICATIONS (Menu XIII)
+NOTIFICATIONS (Menu XIV)
 - Messages: Discord, Messenger, TeamSpeak, WhatsApp... read from Windows' own notification
   centre (read-only, nothing leaves your PC). Pick which apps show, highlight words (your name),
   hide words ("is now playing"). The apps must have Windows notifications turned on.
@@ -162,7 +179,7 @@ NOTIFICATIONS (Menu XIII)
   Steam updated a game on your PC. Checked every 3 hours or with Check now.
 - New items show a purple number on the menu and a small pop-up inside the app.
 
-ABOUT (Menu XIV)
+ABOUT (Menu XV)
 - About the app, about the maker, version history, Check for updates and Donate.
 - To switch on the two buttons, open windowsbook.config.json (in the app folder) BEFORE building and fill in:
     "paypal":     your PayPal link   e.g. https://www.paypal.com/paypalme/YourName
@@ -210,7 +227,7 @@ COUNTING GAME HOURS IN THE BACKGROUND
 UPDATING (from version 0.3.0-test.3 on)
   1. Save the new The-Windows-Book-x.y.z.zip in your Downloads folder - or in your
      own update folder (About > Updates > "Choose folder...").
-  2. Open the book > About (chapter XIV) > press "Install x.y.z".
+  2. Open the book > About (chapter XV) > press "Install x.y.z".
      (Or "Choose zip..." if it is somewhere else.)
   3. Wait a minute or two - it builds and installs, then opens again.
   Needs Node.js (same as Build-Installer.bat) - this way is for YOU (the builder).

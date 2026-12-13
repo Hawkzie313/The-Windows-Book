@@ -6,7 +6,7 @@
    (engine: monitor.js — only runs while this page is open)
    ========================================================= */
 (function () {
-  const HIST = 60;                                  // points in the history graph (2 s each)
+  const HIST = 240;                                 // points in the history graph (0.5 s each = 2 minutes)
   const hist = { cpu: [], gpu: [], ram: [] };
   let L = null, R = null, timer = null, last = null, lastStaticKey = '';
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -649,7 +649,7 @@
       }
     });
     onTabs(L); onTabs(R);
-    stop(); tick(); timer = setInterval(tick, 2000);
+    stop(); tick(); timer = setInterval(tick, 500);     // twice a second
   }
 
   window.MenuThree = { left, right, mount };

@@ -15,6 +15,17 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.6.12', date: '2026-12-13', title: 'My files, Windows settings in your backup', items: [
+      'New chapter X · My files — the book’s own file explorer: tabs, a folder tree that opens down to where you are, your folders, pinned Quick access, every drive and Network; details, icons and large icons with thumbnails; search; preview; copy, move, rename, delete to the Recycle Bin, drag and drop, ZIP; right-click for more',
+      'Backup: Export now also saves your Windows settings (Advanced switches and Settings choices); import it on a new Windows, press Yes, do it all and the book makes a restore point and puts them all back, then offers the restart they need',
+      'My rig: Build my own desk — straight, L with the wing left or right, or U-shaped, with your own sizes, height and standing; drawn to scale',
+      'My PC: more than one set of memory with how many sticks each; fan and stick counts show when the PC is locked; the count boxes follow light and dark; Upload pictures is gone for now',
+      'Dream build: add parts inside the PC and gear for the desk, with how many, the same way as My PC',
+      'Recommended upgrade: Your PC now lists everything you set in My PC and the AI is asked to make every suggestion fit your case, board, power supply and cooler',
+      'PC Monitor updates twice a second; Autoclicker counts clicks this session and in total; Armoury picks classes, roles and levels from a list for your game',
+      'Keybinds use the keyboard you chose in My rig (size and layout); chapter names light up in your theme’s colour; the gear window can be moved and resized and its profile button switches profiles',
+      'Calendar: click the month to jump to any year, month and day; History for events and for things to do'
+    ] },
     { v: '0.6.11', date: '2026-12-13', title: 'Pictures on your PC, your desk drawn to scale', items: [
       'My PC: Upload pictures — 2 to 5 pictures of your PC; drag four corners onto the case and the 3D model wears them, straightened (Open side panel still shows the parts)',
       'My PC: ask an AI which case, cooler, fans and power supply your pictures show, paste its answer back, and the book fills in those parts',
@@ -499,7 +510,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV'];
   const api = () => (window.hawkzy && window.hawkzy.about) || {
-    info: async () => ({ version: '0.6.11', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
+    info: async () => ({ version: '0.6.12', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
     installUpdate: async () => ({ error: 'dev' }),
     security: async () => null,
     checkUpdate: async () => ({ state: 'preview' }), open: async () => {}

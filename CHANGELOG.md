@@ -2,6 +2,20 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 0.6.12 — My files, Windows settings in your backup
+
+*2026-12-13*
+
+- New chapter X · My files — the book’s own file explorer: tabs, a folder tree that opens down to where you are, your folders, pinned Quick access, every drive and Network; details, icons and large icons with thumbnails; search; preview; copy, move, rename, delete to the Recycle Bin, drag and drop, ZIP; right-click for more
+- Backup: Export now also saves your Windows settings (Advanced switches and Settings choices); import it on a new Windows, press Yes, do it all and the book makes a restore point and puts them all back, then offers the restart they need
+- My rig: Build my own desk — straight, L with the wing left or right, or U-shaped, with your own sizes, height and standing; drawn to scale
+- My PC: more than one set of memory with how many sticks each; fan and stick counts show when the PC is locked; the count boxes follow light and dark; Upload pictures is gone for now
+- Dream build: add parts inside the PC and gear for the desk, with how many, the same way as My PC
+- Recommended upgrade: Your PC now lists everything you set in My PC and the AI is asked to make every suggestion fit your case, board, power supply and cooler
+- PC Monitor updates twice a second; Autoclicker counts clicks this session and in total; Armoury picks classes, roles and levels from a list for your game
+- Keybinds use the keyboard you chose in My rig (size and layout); chapter names light up in your theme’s colour; the gear window can be moved and resized and its profile button switches profiles
+- Calendar: click the month to jump to any year, month and day; History for events and for things to do
+
 ## 0.6.11 — Pictures on your PC, your desk drawn to scale
 
 *2026-12-13*

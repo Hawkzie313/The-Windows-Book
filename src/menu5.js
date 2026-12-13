@@ -328,6 +328,67 @@
   if (!ar.chars.length) { const c = newChar(); ar.chars.push(c); ar.sel = c.id; }
   ar.chars.forEach((c) => AR_SECTS.forEach(([k]) => { if (!Array.isArray(c[k])) c[k] = []; c[k].forEach((r) => { if (r.slot == null) r.slot = ''; if (r.note == null) r.note = ''; }); }));
   let arGames = null, arTypeGame = false;   // the games in Gaming, for the Game list
+  /* classes, roles, levels and ranks of well-known games, for the Class / role and Level / rank lists */
+  const tiers = (names, n) => names.flatMap((r, i) => (n && i < names.length - (n.top || 0) ? [...Array(n.t || n)].map((_, k) => `${r} ${k + 1}`) : [r]));
+  const AR_GAMES = [
+    [/world of warcraft|\bwow\b/i, { roles: ['Tank', 'Healer', 'Damage'], classes: ['Death Knight', 'Demon Hunter', 'Druid', 'Evoker', 'Hunter', 'Mage', 'Monk', 'Paladin', 'Priest', 'Rogue', 'Shaman', 'Warlock', 'Warrior'], max: 80 }],
+    [/diablo (iv|4)/i, { classes: ['Barbarian', 'Druid', 'Necromancer', 'Rogue', 'Sorcerer', 'Spiritborn'], max: 60, extra: ['Paragon 50', 'Paragon 100', 'Paragon 150', 'Paragon 200', 'Paragon 250', 'Paragon 300'] }],
+    [/diablo (iii|3)/i, { classes: ['Barbarian', 'Crusader', 'Demon Hunter', 'Monk', 'Necromancer', 'Witch Doctor', 'Wizard'], max: 70 }],
+    [/diablo (ii|2)/i, { classes: ['Amazon', 'Assassin', 'Barbarian', 'Druid', 'Necromancer', 'Paladin', 'Sorceress'], max: 99 }],
+    [/path of exile (ii|2)|poe ?2/i, { classes: ['Druid', 'Huntress', 'Mercenary', 'Monk', 'Ranger', 'Sorceress', 'Warrior', 'Witch'], max: 100 }],
+    [/path of exile|\bpoe\b/i, { classes: ['Duelist', 'Marauder', 'Ranger', 'Scion', 'Shadow', 'Templar', 'Witch'], max: 100 }],
+    [/star citizen/i, { roles: ['Pilot', 'Fighter pilot', 'Gunner', 'Bounty hunter', 'Mercenary / FPS', 'Trader / hauler', 'Miner', 'Salvager', 'Explorer', 'Medic', 'Engineer', 'Refuel & repair', 'Data runner', 'Racer', 'Pirate', 'Org leader'],
+      ranks: ['Rookie', 'Junior', 'Member', 'Senior', 'Officer', 'Commander', 'Founder'] }],
+    [/final fantasy xiv|ffxiv/i, { roles: ['Tank', 'Healer', 'Melee DPS', 'Ranged DPS', 'Caster DPS', 'Crafter', 'Gatherer'], classes: ['Paladin', 'Warrior', 'Dark Knight', 'Gunbreaker', 'White Mage', 'Scholar', 'Astrologian', 'Sage', 'Monk', 'Dragoon', 'Ninja', 'Samurai', 'Reaper', 'Viper', 'Bard', 'Machinist', 'Dancer', 'Black Mage', 'Summoner', 'Red Mage', 'Pictomancer'], max: 100 }],
+    [/elder scrolls online|\beso\b/i, { roles: ['Tank', 'Healer', 'Damage'], classes: ['Arcanist', 'Dragonknight', 'Necromancer', 'Nightblade', 'Sorcerer', 'Templar', 'Warden'], max: 50, extra: ['CP 160', 'CP 300', 'CP 810', 'CP 1000', 'CP 2000', 'CP 3600'] }],
+    [/guild wars 2|gw2/i, { classes: ['Elementalist', 'Engineer', 'Guardian', 'Mesmer', 'Necromancer', 'Ranger', 'Revenant', 'Thief', 'Warrior'], max: 80 }],
+    [/lost ark/i, { classes: ['Aeromancer', 'Arcanist', 'Artillerist', 'Artist', 'Bard', 'Berserker', 'Breaker', 'Deadeye', 'Deathblade', 'Destroyer', 'Glaivier', 'Gunlancer', 'Gunslinger', 'Machinist', 'Paladin', 'Reaper', 'Scrapper', 'Shadowhunter', 'Sharpshooter', 'Slayer', 'Sorceress', 'Soulfist', 'Souleater', 'Striker', 'Summoner', 'Wardancer', 'Wildsoul'], max: 70 }],
+    [/baldur/i, { classes: ['Barbarian', 'Bard', 'Cleric', 'Druid', 'Fighter', 'Monk', 'Paladin', 'Ranger', 'Rogue', 'Sorcerer', 'Warlock', 'Wizard'], max: 12 }],
+    [/elden ring/i, { classes: ['Astrologer', 'Bandit', 'Confessor', 'Hero', 'Prisoner', 'Prophet', 'Samurai', 'Vagabond', 'Warrior', 'Wretch'], levels: [10, 50, 100, 125, 150, 200, 300, 713] }],
+    [/skyrim|oblivion/i, { classes: ['Warrior', 'Mage', 'Thief', 'Archer', 'Assassin', 'Battlemage', 'Spellsword', 'Nightblade', 'Paladin', 'Healer'], levels: [10, 20, 30, 40, 50, 60, 70, 81] }],
+    [/destiny/i, { classes: ['Hunter', 'Titan', 'Warlock'], levels: [1800, 1900, 1950, 1990, 2000, 2010] }],
+    [/overwatch/i, { roles: ['Tank', 'Damage', 'Support'], ranks: [...tiers(['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Master', 'Grandmaster', 'Champion'], 5), 'Top 500'] }],
+    [/valorant/i, { roles: ['Duelist', 'Initiator', 'Controller', 'Sentinel'], ranks: tiers(['Iron', 'Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Ascendant', 'Immortal', 'Radiant'], { t: 3, top: 1 }) }],
+    [/league of legends|\blol\b/i, { roles: ['Top', 'Jungle', 'Mid', 'Bot (ADC)', 'Support'], ranks: tiers(['Iron', 'Bronze', 'Silver', 'Gold', 'Platinum', 'Emerald', 'Diamond', 'Master', 'Grandmaster', 'Challenger'], { t: 4, top: 3 }).map((r) => r.replace(/ (\d)$/, (m, d) => ' ' + ['IV', 'III', 'II', 'I'][d - 1])) }],
+    [/dota/i, { roles: ['Carry', 'Mid', 'Offlane', 'Soft support', 'Hard support'], ranks: tiers(['Herald', 'Guardian', 'Crusader', 'Archon', 'Legend', 'Ancient', 'Divine', 'Immortal'], { t: 5, top: 1 }) }],
+    [/counter[- ]?strike|\bcs ?2\b|cs:?go/i, { roles: ['Entry fragger', 'AWPer', 'Rifler', 'Support', 'Lurker', 'In-game leader'], ranks: ['Silver I', 'Silver II', 'Silver III', 'Silver IV', 'Silver Elite', 'Silver Elite Master', 'Gold Nova I', 'Gold Nova II', 'Gold Nova III', 'Gold Nova Master', 'Master Guardian I', 'Master Guardian II', 'Master Guardian Elite', 'Distinguished Master Guardian', 'Legendary Eagle', 'Legendary Eagle Master', 'Supreme Master First Class', 'Global Elite', 'Premier 5,000', 'Premier 10,000', 'Premier 15,000', 'Premier 20,000', 'Premier 25,000', 'Premier 30,000'] }],
+    [/apex/i, { roles: ['Assault', 'Skirmisher', 'Recon', 'Support', 'Controller'], ranks: [...tiers(['Rookie', 'Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond'], { t: 4 }).map((r) => r.replace(/ (\d)$/, (m, d) => ' ' + (5 - d))), 'Master', 'Apex Predator'] }],
+    [/rainbow six|siege|\br6\b/i, { roles: ['Attacker', 'Defender', 'Entry', 'Support', 'Anchor', 'Roamer', 'Hard breacher', 'Intel'], ranks: [...tiers(['Copper', 'Bronze', 'Silver', 'Gold', 'Platinum', 'Emerald', 'Diamond'], { t: 5 }).map((r) => r.replace(/ (\d)$/, (m, d) => ' ' + ['V', 'IV', 'III', 'II', 'I'][d - 1])), 'Champion'] }],
+    [/rocket league/i, { roles: ['Striker', 'Midfield', 'Goalkeeper'], ranks: [...tiers(['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Champion', 'Grand Champion'], { t: 3 }).map((r) => r.replace(/ (\d)$/, (m, d) => ' ' + ['I', 'II', 'III'][d - 1])), 'Supersonic Legend'] }],
+    [/fortnite/i, { roles: ['Builder', 'Fragger', 'IGL', 'Support'], ranks: [...tiers(['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond'], { t: 3 }).map((r) => r.replace(/ (\d)$/, (m, d) => ' ' + ['I', 'II', 'III'][d - 1])), 'Elite', 'Champion', 'Unreal'] }],
+    [/marvel rivals/i, { roles: ['Vanguard', 'Duelist', 'Strategist'], ranks: [...tiers(['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Grandmaster', 'Celestial'], { t: 3 }).map((r) => r.replace(/ (\d)$/, (m, d) => ' ' + ['III', 'II', 'I'][d - 1])), 'Eternity', 'One Above All'] }],
+    [/helldivers/i, { roles: ['Assault', 'Anti-tank', 'Support', 'Medic', 'Demolition', 'Scout'], ranks: ['Cadet', 'Space Cadet', 'Sergeant', 'Master Sergeant', 'Chief', 'Space Chief Prime', 'Death Captain', 'Marshal', 'Star Marshal', 'Admiral', 'Skull Admiral', 'Fleet Admiral', 'Admirable Admiral', 'Commander', 'Galactic Commander', 'Hell Commander', 'General', '5-Star General', '10-Star General', 'Private', 'Super Private'] }],
+    [/escape from tarkov|tarkov/i, { roles: ['PMC (BEAR)', 'PMC (USEC)', 'Scav'], max: 79 }],
+    [/runescape|osrs/i, { classes: ['Melee', 'Ranged', 'Magic', 'Hybrid', 'Skiller', 'Ironman', 'Pure'], levels: [3, 50, 70, 90, 100, 110, 126, 138] }]
+  ];
+  const AR_ANY = { roles: ['Tank', 'Healer', 'Damage / DPS', 'Support', 'Warrior', 'Mage', 'Ranger / archer', 'Rogue / assassin', 'Priest / cleric', 'Paladin', 'Pilot', 'Sniper', 'Medic', 'Engineer', 'Scout', 'Leader'],
+    ranks: ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Master', 'Grandmaster', 'Legend'], max: 100 };
+  const arInfo = (game) => (AR_GAMES.find(([re]) => re.test(game || '')) || [, null])[1];
+  let arTypePick = {};                       // Class / role or Level / rank being typed instead of picked
+  function arRenderPick(f) {
+    const box = L.querySelector(`.ar-pickbox[data-f="${f}"]`); if (!box) return;
+    const c = curChar(), cur = c[f] || '', info = arInfo(c.game), use = info || AR_ANY;
+    if (arTypePick[f]) {
+      box.innerHTML = `<span class="ar-gtype"><input class="ar-ptype" data-f="${f}" value="${esc(cur)}" placeholder="${f === 'role' ? 'Type the class or role' : 'Type the level or rank'}" spellcheck="false"><button class="chip ar-plist" data-f="${f}" title="Back to the list">List</button></span>`;
+      return;
+    }
+    const groups = [];
+    if (f === 'role') {
+      if (use.classes) groups.push(['Classes', use.classes]);
+      if (use.roles) groups.push(['Roles', use.roles]);
+    } else {
+      if (use.ranks) groups.push(['Ranks', use.ranks]);
+      const lv = use.levels || (use.max ? Array.from({ length: use.max }, (_, i) => i + 1) : null);
+      if (lv) groups.push(['Level', lv.map((n) => 'Level ' + n)]);
+      if (use.extra) groups.push(['Beyond max level', use.extra]);
+    }
+    const all = groups.flatMap(([, l]) => l.map(String));
+    const o = (v) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(v)}</option>`;
+    box.innerHTML = `<select class="ar-pick" data-f="${f}"><option value="" ${cur ? '' : 'selected'}>${f === 'role' ? 'Choose…' : 'Choose…'}</option>
+      ${cur && !all.includes(cur) ? `<optgroup label="Yours">${o(cur)}</optgroup>` : ''}
+      ${groups.map(([n, l]) => `<optgroup label="${esc(info ? n : n + ' (any game)')}">${l.map((v) => o(String(v))).join('')}</optgroup>`).join('')}
+      <optgroup label="Custom"><option value="__type">Type your own…</option></optgroup></select>`;
+  }
   const curChar = () => ar.chars.find((c) => c.id === ar.sel) || ar.chars[0];
   const arSave = () => save('hawkzy-armoury', ar);
 
@@ -347,8 +408,8 @@
           </div>
         </div>
         <div class="frm two">
-          <label>Class / role<input class="ar-f" data-f="role"></label>
-          <label>Level / rank<input class="ar-f" data-f="level"></label>
+          <label>Class / role<span class="ar-pickbox" data-f="role"></span></label>
+          <label>Level / rank<span class="ar-pickbox" data-f="level"></span></label>
         </div>
         <div class="frm"><label>Notes<textarea class="ar-f" data-f="notes" rows="3"></textarea></label></div>
         <input type="file" class="ar-file" accept="image/*" hidden>
@@ -371,7 +432,7 @@
   }
   function arRenderId() {
     const c = curChar();
-    arRenderGame();
+    arRenderGame(); arTypePick = {}; arRenderPick('role'); arRenderPick('level');
     L.querySelectorAll('.ar-f').forEach((f) => (f.value = c[f.dataset.f] || ''));
     const p = L.querySelector('.ar-portrait');
     p.style.backgroundImage = c.portrait ? `url(${c.portrait})` : '';
@@ -400,7 +461,7 @@
     arRenderGame();
   }
   function arSetGame(v) {
-    const c = curChar(); c.game = String(v || '').slice(0, 100); arSave(); arRenderList(); arRenderGame();
+    const c = curChar(); c.game = String(v || '').slice(0, 100); arSave(); arRenderList(); arRenderGame(); arRenderPick('role'); arRenderPick('level');
   }
   function arSlotCell(k, r) {
     if (r.own || (r.slot && !arInList(k, r.slot))) return `<input class="f-slot" data-f="slot" value="${esc(r.slot)}" placeholder="Your own slot" title="Empty it to go back to the list">`;
@@ -462,6 +523,17 @@
     gbox.addEventListener('input', (e) => { if (e.target.classList.contains('ar-gname')) { curChar().game = e.target.value.slice(0, 100); arSave(); arRenderList(); } });
     gbox.addEventListener('keydown', (e) => { if (e.target.classList.contains('ar-gname') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) e.stopPropagation(); });
     gbox.addEventListener('click', (e) => { if (e.target.closest('.ar-glist')) { arTypeGame = false; arRenderGame(); } });
+    L.querySelectorAll('.ar-pickbox').forEach((pb) => {
+      const f = pb.dataset.f;
+      pb.addEventListener('change', (e) => {
+        if (!e.target.classList.contains('ar-pick')) return;
+        if (e.target.value === '__type') { arTypePick[f] = true; arRenderPick(f); const i = pb.querySelector('.ar-ptype'); if (i) { i.focus(); i.select(); } return; }
+        curChar()[f] = e.target.value; arSave(); arRenderList();
+      });
+      pb.addEventListener('input', (e) => { if (e.target.classList.contains('ar-ptype')) { curChar()[f] = e.target.value.slice(0, 80); arSave(); arRenderList(); } });
+      pb.addEventListener('keydown', (e) => { if (e.target.classList.contains('ar-ptype') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) e.stopPropagation(); });
+      pb.addEventListener('click', (e) => { if (e.target.closest('.ar-plist')) { arTypePick[f] = false; arRenderPick(f); } });
+    });
     L.querySelector('.ar-new').onclick = () => { const c = newChar(); ar.chars.push(c); ar.sel = c.id; arTypeGame = false; arSave(); arRenderList(); arRenderId(); arRenderGear(); L.querySelector('.ar-f[data-f=name]').select(); };
     L.querySelector('.ar-del').onclick = () => {
       const c = curChar();
@@ -607,7 +679,7 @@
     ctx.textBaseline = 'alphabetic'; ctx.fillStyle = goldGrad(ctx, tx, 120, 300, 80);
     ctx.font = `600 56px ${SERIF}`; ctx.fillText(fitText(ctx, c.name || 'Unnamed', tw), tx, 175);
     ctx.fillStyle = '#eadfc8'; ctx.font = `28px ${BODY}`;
-    ctx.fillText(fitText(ctx, [c.role, c.level && `Level ${c.level}`].filter(Boolean).join('  ·  ') || ' ', tw), tx, 225);
+    ctx.fillText(fitText(ctx, [c.role, c.level && (/^\d+$/.test(c.level) ? `Level ${c.level}` : c.level)].filter(Boolean).join('  ·  ') || ' ', tw), tx, 225);
     ctx.fillStyle = '#a593b8'; ctx.font = `22px ${SERIF}`;
     ctx.fillText(fitText(ctx, (c.game || '').toUpperCase(), tw), tx, 268);
     drawSymbol(ctx, 'divider', W / 2 - 260, 345, 520, 42);
