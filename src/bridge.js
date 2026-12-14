@@ -53,12 +53,14 @@
     uiFit: (size) => fire('ui_fit', { size }),
     maximize: () => fire('win_maximize'),
     close:    () => fire('win_close'),
+    tray:     () => fire('win_tray'),
     sys:      () => call('sys'),
     sysSmart: () => call('sys_smart'),
     procs: {
       list: () => call('proc_list'), info: (pid) => call('proc_info', { pid }), end: (pids, tree) => call('proc_end', { pids, tree: !!tree }),
       priority: (pid, level) => call('proc_priority', { pid, level }), act: (what, exe, name) => call('proc_do', { what, exe: exe || '', name: name || '' })
     },
+    hwcheck: { tools: () => call('hw_tools'), install: (id) => call('hw_install', { id }), run: (id) => call('hw_run', { id }), site: (id) => call('hw_site', { id }) },
     stress: {
       start: (opts) => call('stress_start', { opts }), stop: () => call('stress_stop'), state: (since) => call('stress_state', { since: since || 0 }),
       gpuError: (what) => call('stress_gpu_error', { what })

@@ -2,6 +2,14 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 0.7.4 — HW Checker, and a new Close book
+
+*2026-12-14*
+
+- PC Monitor › HW Checker: MemTest86 / Windows' memory test, Prime95, FurMark 2, OCCT, the OCCT power test, CrystalDiskInfo and CrystalDiskMark in one place — what each one checks, how long it takes, how to use it and how to read its result
+- HW Checker: all optional — Install puts a tool on through Windows' own installer (the makers' own packages) only when you press it, Start opens it, Site goes to the maker; Windows' own memory test needs no install
+- Close book is now a half-closed book in the menu’s bottom right corner: it shuts the book and sends it to the tray. Your profile picture and the settings gear are big buttons on the same row, on the left
+
 ## 0.7.3 — Interactive map sites inside the book
 
 *2026-12-14*

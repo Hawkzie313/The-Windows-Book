@@ -15,6 +15,11 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.7.4', date: '2026-12-14', title: 'HW Checker, and a new Close book', items: [
+      'PC Monitor › HW Checker: MemTest86 / Windows\' memory test, Prime95, FurMark 2, OCCT, the OCCT power test, CrystalDiskInfo and CrystalDiskMark in one place — what each one checks, how long it takes, how to use it and how to read its result',
+      'HW Checker: all optional — Install puts a tool on through Windows\' own installer (the makers\' own packages) only when you press it, Start opens it, Site goes to the maker; Windows\' own memory test needs no install',
+      'Close book is now a half-closed book in the menu’s bottom right corner: it shuts the book and sends it to the tray. Your profile picture and the settings gear are big buttons on the same row, on the left'
+    ] },
     { v: '0.7.3', date: '2026-12-14', title: 'Interactive map sites inside the book', items: [
       'Gaming Tools › Map: interactive map sites show right inside the book — Map Genie, TH.GL or any https map site, with its own filters, ticks and sign-in; back, reload and home on top',
       'Map: + Add map, and ready-made maps to add with one click (Conan Exiles first, from Map Genie, with a slide switch between The Exiled Lands and Isle of Siptah); switch each map between its interactive site and your own picture with pins',
@@ -635,7 +640,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI'];
   const api = () => (window.hawkzy && window.hawkzy.about) || {
-    info: async () => ({ version: '0.7.3', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
+    info: async () => ({ version: '0.7.4', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
     installUpdate: async () => ({ error: 'dev' }),
     security: async () => null,
     checkUpdate: async () => ({ state: 'preview' }), open: async () => {}

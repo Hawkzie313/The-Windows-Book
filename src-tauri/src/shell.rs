@@ -454,6 +454,11 @@ pub fn win_maximize(window: tauri::Window) {
 pub fn win_close(window: tauri::Window) {
     let _ = window.close(); // goes through CloseRequested: hides to the tray or quits
 }
+/// the book's own Close button: always to the tray (the window's X follows the user's choice)
+#[tauri::command]
+pub fn win_tray(app: AppHandle) {
+    hide_to_tray(&app);
+}
 #[tauri::command]
 pub fn win_drag(window: tauri::Window) {
     let _ = window.start_dragging(); // the title bar (-webkit-app-region: drag)

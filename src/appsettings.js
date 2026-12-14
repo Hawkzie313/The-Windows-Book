@@ -688,7 +688,7 @@
   /* ---------- the round profile button in the title bar ---------- */
   function paintBar() {
     const b = document.getElementById('btnProfile'); if (!b) return;
-    b.innerHTML = avatar(active(), 24);
+    b.innerHTML = avatar(active(), 40);
     b.title = `Profile: ${active().name}`;
   }
   function init() {

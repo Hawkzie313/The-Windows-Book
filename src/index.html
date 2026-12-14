@@ -74,8 +74,6 @@
     </div>
     <svg class="tb-divider"><use href="#divider"/></svg>
     <div class="tb-controls">
-      <button class="wc gear" id="btnSettings" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/><circle cx="12" cy="12" r="6.5"/></svg></button>
-      <span class="tb-sep"></span>
       <button class="wc" id="btnMin" title="Minimize"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></button>
       <button class="wc" id="btnMax" title="Maximize"><svg viewBox="0 0 12 12"><rect x="2" y="2" width="8" height="8" rx="1.5"/></svg></button>
       <button class="wc close" id="btnClose" title="Close"><svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>
@@ -96,7 +94,13 @@
       </div>
       <ul class="menu" id="menu"></ul>
       <div class="sb-foot">
-        <button class="close-book" id="closeBook" title="Close the book">Close book</button>
+        <div class="sb-tools">
+        <button class="wc gear" id="btnSettings" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/><circle cx="12" cy="12" r="6.5"/></svg></button>
+        </div>
+        <button class="close-book" id="closeBook" title="Close the book — it goes to the tray" aria-label="Close the book to the tray"><svg viewBox="0 0 48 36" aria-hidden="true">
+          <path class="cb-l" d="M23 31.5L4 27.5V24.5L23 28.5Z"/><path class="cb-p" d="M23 28C17 24.2 11 23.2 5.5 24M23 28C17 22.6 10.5 21.7 6 22.4M23 28C17.5 21.2 11 20.2 7 20.8"/>
+          <g class="cb-r"><path class="cb-l" d="M23 31.5L36.5 8.5L39.5 10L25.6 31.8Z"/><path class="cb-p" d="M23 28C25.5 20.5 29.5 14.5 34.5 10.5M23 28C24.6 20 27.6 14 31.8 9.8M23 28C23.8 19.8 25.8 13.8 29.2 9.6"/></g>
+        </svg></button>
       </div>
       <div class="sb-resizer" id="sbResizer" title="Drag to make the menu wider or narrower (double-click: normal width)"></div>
     </nav>
@@ -157,6 +161,7 @@
 <script src="pulse.js"></script>
 <script src="menu1.js"></script>
 <script src="menu3-more.js"></script>
+<script src="menu3-hw.js"></script>
 <script src="menu3.js"></script>
 <script src="settings.js"></script>
 <script src="menu4-calc.js"></script>

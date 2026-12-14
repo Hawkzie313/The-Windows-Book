@@ -12,7 +12,7 @@
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
   // the chapter's three parts: the monitor, Processes (like Task Manager) and Stress test (menu3-more.js)
-  const MODES = [['mon', 'Monitor'], ['procs', 'Processes'], ['stress', 'Stress test']];
+  const MODES = [['mon', 'Monitor'], ['procs', 'Processes'], ['stress', 'Stress test'], ['hw', 'HW Checker']];
   let mode = load('twb-mon-mode', 'mon'); if (!MODES.some((m) => m[0] === mode)) mode = 'mon';
   const M = () => window.MonMore;
   let tabL = load('twb-mon-tabL', 'cpu'), tabR = load('twb-mon-tabR', 'health'), lhmHelp = false, smartBusy = false, smartMsg = '';
@@ -133,6 +133,7 @@
       </div>
       <div class="mon-pane" data-m="procs" ${mode === 'procs' ? '' : 'hidden'}>${M().procs.left()}</div>
       <div class="mon-pane" data-m="stress" ${mode === 'stress' ? '' : 'hidden'}><div class="panes st-split" data-split="st-left">${M().stress.left()}</div></div>
+      <div class="mon-pane" data-m="hw" ${mode === 'hw' ? '' : 'hidden'}><div class="panes">${window.MonHw.left()}</div></div>
     </div>`;
   }
   function right() {
@@ -153,6 +154,7 @@
       </div>
       <div class="mon-pane" data-m="procs" ${mode === 'procs' ? '' : 'hidden'}>${M().procs.right()}</div>
       <div class="mon-pane" data-m="stress" ${mode === 'stress' ? '' : 'hidden'}><div class="panes st-rsplit" data-split="st-right">${M().stress.right()}</div></div>
+      <div class="mon-pane" data-m="hw" ${mode === 'hw' ? '' : 'hidden'}><div class="panes">${window.MonHw.right()}</div></div>
     </div>`;
   }
 
@@ -680,7 +682,7 @@
       }
     });
     onTabs(L); onTabs(R);
-    M().procs.mount(L, R); M().stress.mount(L, R);
+    M().procs.mount(L, R); M().stress.mount(L, R); window.MonHw.mount(L, R);
     window.HawkzySplit && window.HawkzySplit(L.querySelector('.st-split'));
     window.HawkzySplit && window.HawkzySplit(R.querySelector('.st-rsplit'));
     L.querySelector('.mon-modes').addEventListener('click', (e) => {
@@ -695,7 +697,7 @@
 
   function showMode() {
     [L, R].forEach((p) => p.querySelectorAll('.mon-pane').forEach((x) => { x.hidden = x.dataset.m !== mode; }));
-    M().procs.show(mode === 'procs'); M().stress.show(mode === 'stress');
+    M().procs.show(mode === 'procs'); M().stress.show(mode === 'stress'); window.MonHw.show(mode === 'hw');
     if (mode === 'mon') tick();
   }
 
