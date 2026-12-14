@@ -2,6 +2,13 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 0.7.5 — Themed search fields and a book that shuts all the way
+
+*2026-12-14*
+
+- Gaming Tools › Wiki and Map: the search and link fields are taller and in the book’s style — black on dark mode, light on light mode, a gold edge and a magnifier on search
+- Close book: the book is mirrored, so its open cover swings over to the right, shuts all the way, then the closed book slides off to the tray
+
 ## 0.7.4 — HW Checker, and a new Close book
 
 *2026-12-14*

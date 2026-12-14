@@ -312,7 +312,7 @@ closeBtn.addEventListener('click', () => {
   const open = current >= 0;
   closeBtn.classList.add('going');
   closeBook();
-  setTimeout(() => { closeBtn.classList.remove('going'); if (window.hawkzy && window.hawkzy.tray) window.hawkzy.tray(); }, open ? COVER_MS + 120 : 260);
+  setTimeout(() => { if (window.hawkzy && window.hawkzy.tray) window.hawkzy.tray(); setTimeout(() => closeBtn.classList.remove('going'), 400); }, Math.max(open ? COVER_MS + 120 : 0, 1000));
 });
 window.HawkzyGo = go;
 // the app core can open a page (e.g. clicking "update ready" opens About)
@@ -379,7 +379,7 @@ function localStorageSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
 /* ---------- "TEST VERSION" label in the title bar ---------- */
 (async () => {
   try {
-    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.7.4' };
+    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.7.5' };
     if (/test|beta|alpha/i.test(i.version)) {
       const b = document.createElement('span'); b.className = 'tb-test'; b.textContent = 'Test version ' + i.version; b.title = 'This is a test build — please report anything strange';
       document.querySelector('.tb-left').appendChild(b);

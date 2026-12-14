@@ -15,6 +15,10 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.7.5', date: '2026-12-14', title: 'Themed search fields and a book that shuts all the way', items: [
+      'Gaming Tools › Wiki and Map: the search and link fields are taller and in the book’s style — black on dark mode, light on light mode, a gold edge and a magnifier on search',
+      'Close book: the book is mirrored, so its open cover swings over to the right, shuts all the way, then the closed book slides off to the tray'
+    ] },
     { v: '0.7.4', date: '2026-12-14', title: 'HW Checker, and a new Close book', items: [
       'PC Monitor › HW Checker: MemTest86 / Windows\' memory test, Prime95, FurMark 2, OCCT, the OCCT power test, CrystalDiskInfo and CrystalDiskMark in one place — what each one checks, how long it takes, how to use it and how to read its result',
       'HW Checker: all optional — Install puts a tool on through Windows\' own installer (the makers\' own packages) only when you press it, Start opens it, Site goes to the maker; Windows\' own memory test needs no install',
@@ -640,7 +644,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI'];
   const api = () => (window.hawkzy && window.hawkzy.about) || {
-    info: async () => ({ version: '0.7.4', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
+    info: async () => ({ version: '0.7.5', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
     installUpdate: async () => ({ error: 'dev' }),
     security: async () => null,
     checkUpdate: async () => ({ state: 'preview' }), open: async () => {}

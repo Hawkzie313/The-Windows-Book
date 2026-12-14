@@ -184,14 +184,15 @@ body { font-family: var(--body); color: var(--text); user-select: none; }
 .sb-foot { padding: 10px 16px 18px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 /* Close book: a book half closed, on its way shut — it sends the book to the tray */
 .close-book { width: 64px; height: 50px; padding: 0; border: none; background: none; cursor: pointer; display: grid; place-items: center; border-radius: 12px; transition: background .2s; }
-.close-book svg { width: 60px; height: 45px; overflow: visible; filter: drop-shadow(0 0 6px rgba(var(--gold-rgb),.25)); }
+.close-book svg { width: 60px; height: 45px; overflow: visible; filter: drop-shadow(0 0 6px rgba(var(--gold-rgb),.25)); transform: scaleX(-1); }   /* mirrored: the open cover is on the left and shuts over to the right */
 .close-book .cb-l { fill: url(#gold); stroke: var(--gold-lo); stroke-width: .6; stroke-linejoin: round; }
 .close-book .cb-p { fill: none; stroke: var(--gold-hi); stroke-width: 1.1; stroke-linecap: round; opacity: .85; }
-.close-book .cb-r { transform-origin: 23px 31px; transform: rotate(0deg); transition: transform .35s cubic-bezier(.3,.7,.3,1); }
+.close-book .cb-r { transform-box: view-box; transform-origin: 23px 31px; transform: rotate(0deg); transition: transform .35s cubic-bezier(.3,.7,.3,1); }
 .close-book:hover { background: rgba(var(--violet-rgb),.3); }
 .close-book:hover .cb-r { transform: rotate(-22deg); }
-.close-book.going .cb-r { transform: rotate(-58deg); transition-duration: .5s; }
-.close-book.going svg { transition: transform .5s .25s, opacity .5s .25s; transform: translateX(14px) scale(.85); opacity: .4; }
+/* closing: the cover comes all the way down onto the other half (−108°), then the shut book slides away right */
+.close-book.going .cb-r { transform: rotate(-108deg); transition: transform .5s cubic-bezier(.5,0,.6,1); }
+.close-book.going svg { transition: transform .45s .5s ease-in, opacity .45s .5s; transform: translateX(16px) scale(-.85, .85); opacity: 0; }
 
 .sb-resizer {
   position: absolute; top: 16px; bottom: 16px; right: -12px; width: 18px; cursor: ew-resize; z-index: 6; touch-action: none;
@@ -3949,3 +3950,22 @@ body.sb-resizing .sidebar { transition: none; }
 .sb-tools .wc.pf-bar .pf-av { border-width: 2px; }
 :root.sb-icons .sb-tools { flex-direction: column; gap: 8px; }
 :root.sb-icons .sb-tools .wc { width: 40px; height: 40px; }
+
+/* Gaming Tools › Wiki and Map: proper book fields — black on dark, light on light, a little taller */
+.wk-url, .wk-q, .mp-row input:not([type="checkbox"]):not([type="color"]), .mp-set input:not([type="checkbox"]):not([type="color"]), .mp-plabel, .mp-newcat, .mp-pickmap {
+  box-sizing: border-box; height: 36px; min-width: 0; padding: 0 13px; border-radius: 11px;
+  background: rgba(var(--ink-rgb),.82); color: var(--text); color-scheme: light dark;
+  border: 1px solid rgba(var(--gold-rgb),.38); box-shadow: inset 0 1px 3px rgba(0,0,0,.25);
+  font-family: var(--body); font-size: 14px; letter-spacing: 0; text-transform: none;
+  transition: border-color .2s, box-shadow .25s, background .2s;
+}
+:root[data-twb-mode="light"] :is(.wk-url, .wk-q, .mp-row input, .mp-set input, .mp-plabel, .mp-newcat, .mp-pickmap):not([type="checkbox"]):not([type="color"]) { background-color: rgba(var(--ink-rgb),.95); box-shadow: inset 0 1px 2px rgba(0,0,0,.08); }
+:is(.wk-url, .wk-q, .mp-row input, .mp-set input, .mp-plabel, .mp-newcat)::placeholder { color: var(--muted); opacity: .8; }
+:is(.wk-url, .wk-q, .mp-row input, .mp-set input, .mp-plabel, .mp-newcat, .mp-pickmap):not([type="checkbox"]):not([type="color"]):hover { border-color: rgba(var(--gold-rgb),.6); }
+:is(.wk-url, .wk-q, .mp-row input, .mp-set input, .mp-plabel, .mp-newcat, .mp-pickmap):not([type="checkbox"]):not([type="color"]):focus { outline: none; border-color: var(--gold); box-shadow: inset 0 1px 3px rgba(0,0,0,.2), 0 0 0 3px rgba(var(--gold-rgb),.16); }
+.wk-url, .wk-q, .mp-plabel { width: 100%; }
+/* search fields carry a small gold magnifier */
+.wk-q { padding-left: 36px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c9a94f' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6'/%3E%3Cpath d='M15 15l5 5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: 12px 50%; background-size: 16px; }
+.mp-row { gap: 8px; }
+.mp-row .chip { height: 36px; padding: 0 14px; display: inline-flex; align-items: center; }
+.mp-pickmap { height: 30px; padding: 0 10px; }
