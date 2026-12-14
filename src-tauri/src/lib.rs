@@ -36,6 +36,8 @@ mod drivers;
 mod games;
 mod gtools;
 mod monitor;
+mod procs;
+mod stress;
 mod notify;
 mod ps;
 mod rates;
@@ -181,6 +183,8 @@ pub fn run() {
         about::app_security,
         about::sys_lhm_help,
         monitor::sys,
+        procs::proc_list, procs::proc_info, procs::proc_end, procs::proc_priority, procs::proc_do,
+        stress::stress_start, stress::stress_stop, stress::stress_state, stress::stress_gpu_error,
         monitor::sys_smart,
         monitor::sys_health_events,
         about::sys_health_open,
@@ -432,7 +436,7 @@ pub fn run() {
                 api.prevent_exit();
             }
         }
-        RunEvent::Exit => { recorder::shutdown(); remote::shutdown(); tools::shutdown(); games::flush(); }
+        RunEvent::Exit => { stress::shutdown(); recorder::shutdown(); remote::shutdown(); tools::shutdown(); games::flush(); }
         _ => {}
     });
 }

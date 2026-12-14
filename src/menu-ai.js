@@ -271,6 +271,7 @@
   /* ---------- mount ---------- */
   function mount(l, r) {
     L = l; R = r; shown = null;
+    if (exp && exp !== pick) exp = pick;     // the card that's open always belongs to the AI that's showing
     L.addEventListener('click', async (e) => {
       const b = e.target.closest('button');
       const a = api();
@@ -278,8 +279,10 @@
         const id = b.dataset.ai;
         if (LOCALS.includes(id) && !localSet(id)) { exp = id; editLocal = editLocal ? null : { id, name: '', url: '', exe: '' }; if (editLocal) hideNow(); localStorage.setItem('twb-ai-exp', exp); renderCards(); if (!editLocal) sync(); return; }
         if (editLocal) editLocal = null;
-        exp = exp === id ? '' : id; localStorage.setItem('twb-ai-exp', exp);
-        if (exp && (!LOCALS.includes(id) || local(id).url)) choose(id);
+        // a new AI: pick it and show its card. The one already showing: its card folds away or back out.
+        if (id !== pick) exp = id; else exp = exp === id ? '' : id;
+        localStorage.setItem('twb-ai-exp', exp);
+        if (!LOCALS.includes(id) || local(id).url) choose(id);
         return renderCards();
       }
       const slot = (b && b.closest('.ai-card') && LOCALS.includes(b.closest('.ai-card').dataset.id) && b.closest('.ai-card').dataset.id) || (editLocal && editLocal.id) || 'local';

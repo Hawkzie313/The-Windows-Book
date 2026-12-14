@@ -15,6 +15,16 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.7.2', date: '2026-12-14', title: 'Processes, a stress test, a new seal and coloured chapter icons', items: [
+      'Logo: a new seal — THE WINDOWS BOOK around the top, rings and stars; the standard theme has eight petals and rays around an open book, every other theme its own emblem inside the same seal',
+      'Menu: each chapter\'s symbol has its own soft colour, blended with the theme (⚙ Look › Coloured chapter icons turns it off)',
+      'PC Monitor: a new Processes part, like Task Manager — every program with its CPU, memory and disk use, sorted by any column, grouped by name, searchable, updating every 0.5, 1 or 2 seconds (or paused)',
+      'Processes: End task, End process tree, set priority, open file location, search online, properties and copy name or path — from the buttons or a right-click; Windows\' vital processes and the book itself are protected',
+      'PC Monitor: a new Stress test part — load the CPU, the FPU (AVX), the cache, the memory, a disk and the graphics card, on the threads you pick',
+      'Stress test: every answer is checked, so a wrong one shows which thread made it; live temperature and load graphs, clock, power and throttling',
+      'Stress test: stops by itself at your CPU or graphics temperature limit, after the time you set, or at the first error — and ends with a verdict',
+      'AI: clicking an AI\'s icon always picks it and shows its card; clicking the one that\'s showing folds its card away'
+    ] },
     { v: '0.7.1', date: '2026-12-14', title: 'Two local AIs, Writy and Mathy, and every title in the middle', items: [
       'Menu: the theme\'s own emblem is back above The Windows Book, changing with every theme; the Windows account picture and its card are gone',
       'AI: the icons are a little bigger, and you can add a second local AI of your own; only one + shows at a time',
@@ -620,7 +630,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI'];
   const api = () => (window.hawkzy && window.hawkzy.about) || {
-    info: async () => ({ version: '0.7.1', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
+    info: async () => ({ version: '0.7.2', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
     installUpdate: async () => ({ error: 'dev' }),
     security: async () => null,
     checkUpdate: async () => ({ state: 'preview' }), open: async () => {}

@@ -66,6 +66,10 @@ let busy = false;   // prevents clicks during animations
 MENUS.forEach((m, i) => {
   const li = document.createElement('li');
   li.dataset.chapter = m.name;   // badges find their chapter by name, not by position
+  // each chapter's symbol has its own soft colour (a hue, blended with the theme's colour in themes.css)
+  const HUE = { 'Main': 250, 'PC Monitor': 160, 'Gaming': 25, 'Gaming Tools': 300, 'Keybinds': 75, 'Handy Tools': 200, 'My files': 95, 'Software': 340,
+    'Hardware': 130, 'AI': 275, 'Handy Links': 220, 'Settings': 50, 'Advanced': 0, 'Remote': 180, 'Notifications': 110, 'About': 315 };
+  if (HUE[m.name] != null) li.style.setProperty('--ci-hue', HUE[m.name]);
   // the chapter's icon in the theme's own frame (themes.js); the chapter number shows on hover
   const ico = window.TwbThemes ? window.TwbThemes.iconId(m.name) : '';
   li.title = `${m.name} · Chapter ${ROMAN[i]}`;
@@ -369,7 +373,7 @@ function localStorageSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
 /* ---------- "TEST VERSION" label in the title bar ---------- */
 (async () => {
   try {
-    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.7.1' };
+    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.7.2' };
     if (/test|beta|alpha/i.test(i.version)) {
       const b = document.createElement('span'); b.className = 'tb-test'; b.textContent = 'Test version ' + i.version; b.title = 'This is a test build — please report anything strange';
       document.querySelector('.tb-left').appendChild(b);

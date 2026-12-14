@@ -55,6 +55,14 @@
     close:    () => fire('win_close'),
     sys:      () => call('sys'),
     sysSmart: () => call('sys_smart'),
+    procs: {
+      list: () => call('proc_list'), info: (pid) => call('proc_info', { pid }), end: (pids, tree) => call('proc_end', { pids, tree: !!tree }),
+      priority: (pid, level) => call('proc_priority', { pid, level }), act: (what, exe, name) => call('proc_do', { what, exe: exe || '', name: name || '' })
+    },
+    stress: {
+      start: (opts) => call('stress_start', { opts }), stop: () => call('stress_stop'), state: (since) => call('stress_state', { since: since || 0 }),
+      gpuError: (what) => call('stress_gpu_error', { what })
+    },
     sysLhm:   () => call('sys_lhm_help'),
     sens:     { status: () => call('sens_status'), setup: (driver) => call('sens_setup', { driver }), remove: () => call('sens_remove'), retry: () => call('sens_retry') },
     sysHealthEvents: () => call('sys_health_events'),

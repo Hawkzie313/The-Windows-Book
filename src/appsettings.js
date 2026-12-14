@@ -62,7 +62,7 @@
   };
   if (!hasFont('Choco cooky') && !hasFont('ChocoCooky')) FONTS.choco.title = 'Choco Cooky isn’t installed on this PC, so this uses Segoe Print';
   const sizeOf = (v) => Math.min(200, Math.max(10, Math.round(+v / 5) * 5 || 100));   // Size: 10–200 %
-  const DEF_LOOK = { theme: 'royal', mode: 'dark', font: 'theme', size: 100, text: 100, motion: true, frames: true, sound: true, vol: 0.5, nsound: true, nvol: 0.6, asound: true, avol: 0.8, akind: 'bells' };
+  const DEF_LOOK = { theme: 'royal', mode: 'dark', font: 'theme', size: 100, text: 100, motion: true, frames: true, icols: true, sound: true, vol: 0.5, nsound: true, nvol: 0.6, asound: true, avol: 0.8, akind: 'bells' };
 
   /* ---------- Text Scale: every font size in the style sheets is multiplied by --ts ----------
      Done once: each rule's font-size (px, clamp(), calc() with px) becomes calc(<size> * var(--ts, 1)).
@@ -127,6 +127,7 @@
     r.dataset.twbTheme = look.theme;
     r.classList.toggle('calm', !look.motion);
     r.classList.toggle('twb-noframes', look.frames === false);   // the theme's fancy frames, or the plain thin outlines
+    r.classList.toggle('twb-plainicons', look.icols === false);  // each chapter icon in its own soft colour, or all in the theme's
     // Size zooms the whole page like Ctrl + / −. The app window zooms itself down to 25 %; below that (and in a
     // plain browser) the page is zoomed too, and made bigger by the same amount so it still fills the window.
     const size = sizeOf(look.size), own = window.hawkzy && window.hawkzy.uiFit;
@@ -337,6 +338,7 @@
       <div class="aps-sec aps-two">
         <div><h4>Animations</h4><label class="tg-row aps-tg"><span>Page turns, glows and button effects</span>${sw('aps-motion', L.motion)}</label></div>
         <div><h4>Fancy frames</h4><label class="tg-row aps-tg"><span>The theme's own decorated frames around the window, menu, pages and boxes</span>${sw('aps-frames', L.frames !== false)}</label></div>
+        <div><h4>Coloured chapter icons</h4><label class="tg-row aps-tg"><span>Each chapter's symbol in the menu gets its own soft colour, blended with the theme</span>${sw('aps-icols', L.icols !== false)}</label></div>
       </div>
       <div class="aps-sec aps-two">
         <div><h4>Sounds</h4><label class="tg-row aps-tg"><span>Soft page and click sounds</span>${sw('aps-sound', L.sound !== false)}</label></div>
@@ -572,6 +574,7 @@
     const t = e.target, p = active();
     if (t.classList.contains('aps-motion')) return setLook('motion', t.checked);
     if (t.classList.contains('aps-frames')) return setLook('frames', t.checked);
+    if (t.classList.contains('aps-icols')) return setLook('icols', t.checked);
     if (t.classList.contains('aps-sound')) return setLook('sound', t.checked);
     if (t.classList.contains('aps-sizer')) return setLook('size', sizeOf(t.value));
     if (t.classList.contains('aps-texter')) return setLook('text', sizeOf(t.value));

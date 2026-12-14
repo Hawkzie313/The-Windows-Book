@@ -11,6 +11,10 @@
   let L = null, R = null, timer = null, last = null, lastStaticKey = '';
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+  // the chapter's three parts: the monitor, Processes (like Task Manager) and Stress test (menu3-more.js)
+  const MODES = [['mon', 'Monitor'], ['procs', 'Processes'], ['stress', 'Stress test']];
+  let mode = load('twb-mon-mode', 'mon'); if (!MODES.some((m) => m[0] === mode)) mode = 'mon';
+  const M = () => window.MonMore;
   let tabL = load('twb-mon-tabL', 'cpu'), tabR = load('twb-mon-tabR', 'health'), lhmHelp = false, smartBusy = false, smartMsg = '';
 
   const GB = (b) => b / 1073741824;
@@ -103,6 +107,8 @@
     return `
     <div class="planner mon">
       <div class="pl-head"><span class="chap-num">Chapter III</span><h2 class="chap-title small">PC Monitor</h2></div>
+      <div class="seg mon-modes">${MODES.map(([k, n]) => `<button class="chip ${k === mode ? 'on' : ''}" data-mode="${k}">${n}</button>`).join('')}</div>
+      <div class="mon-pane" data-m="mon" ${mode === 'mon' ? '' : 'hidden'}>
       <div class="panes" data-split="mon-left">
         <section class="pane">
           <div class="pane-head"><h3>Usage &amp; temperature</h3><span class="mon-host"></span></div>
@@ -124,11 +130,15 @@
         </section>
       </div>
       <div class="mon-foot"></div>
+      </div>
+      <div class="mon-pane" data-m="procs" ${mode === 'procs' ? '' : 'hidden'}>${M().procs.left()}</div>
+      <div class="mon-pane" data-m="stress" ${mode === 'stress' ? '' : 'hidden'}><div class="panes st-split" data-split="st-left">${M().stress.left()}</div></div>
     </div>`;
   }
   function right() {
     return `
     <div class="planner mon">
+      <div class="mon-pane" data-m="mon" ${mode === 'mon' ? '' : 'hidden'}>
       <div class="panes" data-split="mon-right">
         <section class="pane">
           <div class="pane-head">${tabs('R', [['health', 'Health'], ['mem', 'Memory'], ['board', 'Board & power'], ['all', 'All sensors']], tabR)}<span class="mon-meta-r"></span></div>
@@ -140,6 +150,9 @@
           <div class="pane-body"><div class="drives"></div><div class="disks"></div></div>
         </section>
       </div>
+      </div>
+      <div class="mon-pane" data-m="procs" ${mode === 'procs' ? '' : 'hidden'}>${M().procs.right()}</div>
+      <div class="mon-pane" data-m="stress" ${mode === 'stress' ? '' : 'hidden'}><div class="panes st-rsplit" data-split="st-right">${M().stress.right()}</div></div>
     </div>`;
   }
 
@@ -616,7 +629,7 @@
 
   async function tick() {
     if (!L || !L.querySelector('.gauge')) return stop();       // you turned to another page
-    if (document.hidden || reading) return;                    // hidden in the tray, or the last read is still running
+    if (document.hidden || reading || mode !== 'mon') return;  // hidden in the tray, on another part, or the last read is still running
     reading = true;
     try { render(await getData()); } catch (e) { console.error(e); } finally { reading = false; }
   }
@@ -667,7 +680,23 @@
       }
     });
     onTabs(L); onTabs(R);
+    M().procs.mount(L, R); M().stress.mount(L, R);
+    window.HawkzySplit && window.HawkzySplit(L.querySelector('.st-split'));
+    window.HawkzySplit && window.HawkzySplit(R.querySelector('.st-rsplit'));
+    L.querySelector('.mon-modes').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-mode]'); if (!b || b.dataset.mode === mode) return;
+      mode = b.dataset.mode; save('twb-mon-mode', mode);
+      b.parentElement.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === b));
+      showMode();
+    });
+    showMode();
     stop(); tick(); timer = setInterval(tick, 500);     // twice a second, only while this page is open
+  }
+
+  function showMode() {
+    [L, R].forEach((p) => p.querySelectorAll('.mon-pane').forEach((x) => { x.hidden = x.dataset.m !== mode; }));
+    M().procs.show(mode === 'procs'); M().stress.show(mode === 'stress');
+    if (mode === 'mon') tick();
   }
 
   window.MenuThree = { left, right, mount };

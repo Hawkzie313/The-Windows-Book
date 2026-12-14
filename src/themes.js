@@ -436,6 +436,34 @@
   const DEFAULT = 'royal';
   const pack = (t) => P[t] || P[DEFAULT];
 
+  /* ---------- the seal: The Windows Book's logo ----------
+     rings with THE WINDOWS BOOK along the top and stars beneath. The standard theme (Royal) has the logo itself inside —
+     eight petals, eight rays with a ring at the end, and the open book in the middle; every other theme puts its own
+     emblem inside the same seal, and the words take the theme's own font. */
+  const f1 = (n) => +n.toFixed(2);
+  const STAR4 = (x, y, r) => `M${x} ${y - r} Q${x} ${y} ${x + r * .55} ${y} Q${x} ${y} ${x} ${y + r} Q${x} ${y} ${x - r * .55} ${y} Q${x} ${y} ${x} ${y - r} Z`;
+  const BOOK = 'M87.4 94.4 Q93.8 91.4 100 96.2 Q106.2 91.4 112.6 94.4 V105.6 Q106.2 103 100 107.6 Q93.8 103 87.4 105.6 Z';
+  const FLOWER = (() => {
+    let g = '';
+    for (let i = 0; i < 8; i++) {
+      const a = i * 45, diag = i % 2 === 1, w = diag ? 10.5 : 7.2, r1 = 18.2, r2 = diag ? 61 : 58.8, m = (r1 + r2) / 2;
+      // a petal (a lens with a line down its middle), drawn pointing right, then turned
+      g += `<g transform="rotate(${a} 100 100)"><path d="M${100 + r1} 100 Q${100 + m} ${100 - w * 2} ${100 + r2} 100 Q${100 + m} ${100 + w * 2} ${100 + r1} 100 Z" stroke-width="1.15"/>`
+        + `<path d="M${100 + r1 + 5} 100 H${100 + r2 - 7}" stroke-width="1.3" stroke-linecap="round"/></g>`;
+      const ra = (a + 22.5) * Math.PI / 180, c = Math.cos(ra), sn = Math.sin(ra);
+      g += `<path d="M${f1(100 + 19 * c)} ${f1(100 + 19 * sn)} L${f1(100 + 51 * c)} ${f1(100 + 51 * sn)}" stroke-width=".55"/><circle cx="${f1(100 + 54.8 * c)}" cy="${f1(100 + 54.8 * sn)}" r="3.7" stroke-width="1.05"/>`;
+    }
+    return `<g fill="none" stroke="${G}">${g}<circle cx="100" cy="100" r="17.2" stroke-width="1.15"/></g><path d="${BOOK}" fill="${G}"/>`;
+  })();
+  function seal(t, own) {
+    const inner = t === DEFAULT ? FLOWER : `<g transform="translate(100 100) scale(.56) translate(-100 -100)">${own}</g>`;
+    return `<defs><path id="seal-arc-${t}" d="M21.5 100 A78.5 78.5 0 0 1 178.5 100"/></defs>
+      <g fill="none" stroke="${G}"><circle cx="100" cy="100" r="92" stroke-width="1.1"/><circle cx="100" cy="100" r="71.6" stroke-width="1.1"/><circle cx="100" cy="100" r="66.6" stroke-width=".45"/></g>
+      <text fill="${G}" style="font-family:var(--serif);font-size:13.2px;letter-spacing:2.6px" text-anchor="middle"><textPath href="#seal-arc-${t}" startOffset="50%">THE WINDOWS BOOK</textPath></text>
+      <path fill="${G}" d="${STAR4(100, 181.3, 5.6)} ${STAR4(66.8, 174.3, 3.2)} ${STAR4(133.2, 174.3, 3.2)} ${STAR4(39.8, 155, 2.3)} ${STAR4(160.2, 155, 2.3)}"/>
+      ${inner}`;
+  }
+
   /* ---------- putting a pack in the page ---------- */
   let defs = null, current = '';
   function sym(id, viewBox, html) {
@@ -457,7 +485,7 @@
     const p = pack(t);
     sym('corner', '0 0 120 120', p.corner);
     sym('divider', '0 0 300 24', p.divider);
-    sym('emblem', '0 0 200 200', p.emblem);
+    sym('emblem', '0 0 200 200', seal(t, p.emblem));
     sym('ci-frame', '0 0 32 32', FRAMES[p.frame] || FRAMES.circle);
     document.documentElement.dataset.twbTurn = p.turn || 'gilt';
     frames(t);

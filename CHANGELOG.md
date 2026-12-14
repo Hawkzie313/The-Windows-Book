@@ -2,6 +2,19 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 0.7.2 — Processes, a stress test, a new seal and coloured chapter icons
+
+*2026-12-14*
+
+- Logo: a new seal — THE WINDOWS BOOK around the top, rings and stars; the standard theme has eight petals and rays around an open book, every other theme its own emblem inside the same seal
+- Menu: each chapter's symbol has its own soft colour, blended with the theme (⚙ Look › Coloured chapter icons turns it off)
+- PC Monitor: a new Processes part, like Task Manager — every program with its CPU, memory and disk use, sorted by any column, grouped by name, searchable, updating every 0.5, 1 or 2 seconds (or paused)
+- Processes: End task, End process tree, set priority, open file location, search online, properties and copy name or path — from the buttons or a right-click; Windows' vital processes and the book itself are protected
+- PC Monitor: a new Stress test part — load the CPU, the FPU (AVX), the cache, the memory, a disk and the graphics card, on the threads you pick
+- Stress test: every answer is checked, so a wrong one shows which thread made it; live temperature and load graphs, clock, power and throttling
+- Stress test: stops by itself at your CPU or graphics temperature limit, after the time you set, or at the first error — and ends with a verdict
+- AI: clicking an AI's icon always picks it and shows its card; clicking the one that's showing folds its card away
+
 ## 0.7.1 — Two local AIs, Writy and Mathy, and every title in the middle
 
 *2026-12-14*
