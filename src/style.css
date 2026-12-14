@@ -195,7 +195,7 @@ body { font-family: var(--body); color: var(--text); user-select: none; }
 .close-book.going svg { transition: transform .45s .5s ease-in, opacity .45s .5s; transform: translateX(16px) scale(-.85, .85); opacity: 0; }
 
 .sb-resizer {
-  position: absolute; top: 16px; bottom: 16px; right: -12px; width: 18px; cursor: ew-resize; z-index: 6; touch-action: none;
+  position: relative; flex: none; align-self: stretch; width: 18px; margin: 40px -15px 40px -3px; cursor: ew-resize; z-index: 6; touch-action: none;
 }
 /* a small gold grip in the middle of the edge, always there so you can find it */
 .sb-resizer::after {
@@ -3537,7 +3537,7 @@ body.sb-resizing .sidebar { transition: none; }
 :root.sb-icons .sb-mini { right: 50%; transform: translateX(50%); top: 8px; }
 :root.sb-icons .sb-head { padding: 40px 6px 4px; }
 :root.sb-icons .sb-emblem { width: 48px; height: 48px; }
-:root.sb-icons .sb-name, :root.sb-icons .sb-div, :root.sb-icons .menu li .label, :root.sb-icons .sb-resizer { display: none; }
+:root.sb-icons .sb-name, :root.sb-icons .sb-div, :root.sb-icons .menu li .label { display: none; }
 :root.sb-icons .menu { padding: 6px 8px; }
 :root.sb-icons .menu li { justify-content: center; padding: 6px 0; }
 :root.sb-icons .menu li:hover { transform: none; }
@@ -3969,3 +3969,37 @@ body.sb-resizing .sidebar { transition: none; }
 .mp-row { gap: 8px; }
 .mp-row .chip { height: 36px; padding: 0 14px; display: inline-flex; align-items: center; }
 .mp-pickmap { height: 30px; padding: 0 10px; }
+
+/* icons-only menu: a big seal and big chapter icons, easy to spot (0.7.6) */
+:root.sb-icons .sidebar { width: 96px; }
+:root.sb-icons .sb-head { padding: 38px 4px 6px; }
+:root.sb-icons .sb-emblem { width: 76px; height: 76px; }
+:root.sb-icons .menu { padding: 4px 6px; }
+:root.sb-icons .menu li { padding: 5px 0; }
+:root.sb-icons .menu li .num { width: 52px; height: 52px; }
+:root.sb-icons .menu li.active::before { left: -6px; }
+:root.sb-icons .menu li .menu-badge { top: 0; right: 4px; }
+:root.sb-icons .sb-tools .wc { width: 44px; height: 44px; }
+:root.sb-icons .close-book { width: 56px; height: 44px; }
+:root.sb-icons .close-book svg { width: 50px; height: 38px; }
+/* the bottom row: profile · gear · report on the left, the book on the right; narrow menus get slightly smaller buttons */
+.sb-foot { container-type: inline-size; }
+.sb-report svg { width: 24px; height: 24px; fill: none; stroke: var(--gold); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform .3s; }
+.sb-tools + .sb-report { margin-right: auto; margin-left: -2px; }
+.sb-foot .sb-report { width: 46px; height: 46px; border-radius: 50%; flex: none; }
+.sb-report:hover svg { transform: rotate(-8deg) scale(1.06); }
+@container (max-width: 236px) {
+  .sb-tools { gap: 6px; }
+  .sb-tools .wc, .sb-foot .sb-report { width: 38px !important; height: 38px !important; }
+  .sb-tools .wc.gear svg { width: 22px; height: 22px; }
+  .sb-report svg { width: 20px; height: 20px; }
+  .close-book { width: 52px; }
+  .close-book svg { width: 50px; height: 38px; }
+}
+:root.sb-icons .sb-foot .sb-report { width: 44px; height: 44px; margin: 0; }
+.rp-toast .rp-ico { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--gold); }
+.rp-toast .rp-ico svg { width: 20px; height: 20px; fill: none; stroke: var(--gold); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+/* Handy Links import: "Needs attention" stands out */
+.hl-mine { font-weight: 500; }
+.hl-prow.hl-need { background: rgba(var(--gold-rgb),.08); border-radius: 8px; }
+.hl-prow.hl-need > span { color: var(--gold-hi); }

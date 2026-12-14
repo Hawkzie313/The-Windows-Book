@@ -412,14 +412,51 @@
     ['Learn & look up', /wikipedia|wikihow|khanacademy|coursera|udemy|duolingo|edx\.org|translate\.google|wolframalpha/]
   ];
   const ROOTS = /^(bookmarks bar|other bookmarks|mobile bookmarks|bookmarks toolbar|bookmarks menu|favorites bar|favourites bar|other favorites|speed dials?|bookmarks|trash)$/i;
-  const normUrl = (u) => { try { const x = new URL(u); return (x.hostname.replace(/^www\./, '') + x.pathname.replace(/\/+$/, '') + x.search).toLowerCase(); } catch { return String(u).toLowerCase(); } };
+  // the same link however it was saved: http or https, www or not, a trailing / or index.html, #parts and tracking codes don't count
+  const TRACK = /^(utm_\w+|fbclid|gclid|dclid|msclkid|mc_[ce]id|igshid|ref|ref_src|si|spm|_ga|yclid)$/i;
+  const normUrl = (u) => {
+    try {
+      const x = new URL(u);
+      [...x.searchParams.keys()].forEach((k) => { if (TRACK.test(k)) x.searchParams.delete(k); });
+      x.searchParams.sort();
+      const path = x.pathname.replace(/\/(index|default)\.(html?|php|aspx?)$/i, '/').replace(/\/+$/, '');
+      return (x.hostname.replace(/^(www|m)\./, '') + (x.port ? ':' + x.port : '') + path + (x.searchParams.toString() ? '?' + x.searchParams : '')).toLowerCase();
+    } catch { return String(u).trim().toLowerCase(); }
+  };
+  const NEEDS = 'Needs attention';
   const tidyName = (n, h) => {
     n = String(n || '').replace(/\s+/g, ' ').trim();
     if (n.length > 40) { const p = n.split(/\s[|–—-]\s/); if (p[0].length >= 3) n = p[0]; }
     return (n || h || 'Link').slice(0, 80);
   };
+  // one of your own categories with this name (or very close to it: "Game" → "Gaming", "Shops" → "Shopping")
+  function ownCat(name) {
+    const clean = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9æøå]+/g, ' ').trim();
+    const stem = (x) => clean(x).split(' ').map((w) => w.length >= 4 ? w.replace(/(ing|ers|er|es|e|s)$/, '') : w).join(' ');
+    const n = clean(name), ns = stem(name); if (!n) return null;
+    const cats = lib.filter((c) => c.name !== NEEDS);
+    return cats.find((c) => clean(c.name) === n) || cats.find((c) => stem(c.name) === ns)
+      || (ns.length >= 4 ? cats.find((c) => { const m = stem(c.name); return m.length >= 4 && (m.startsWith(ns) || ns.startsWith(m)); }) : null) || null;
+  }
   // where an imported link goes: next to a link of the same site, else by what it is, else its browser folder
-  function sortLink(b, byKind) {
+  // mine = only your own categories — whatever fits none waits in "Needs attention"
+  function sortLink(b, byKind, mine) {
+    if (mine) {
+      const h = host(b.url);
+      const shared = /(^|\.)(github\.com|github\.io|gitlab\.com|sourceforge\.net|google\.com|microsoft\.com|apple\.com|huggingface\.co|codeberg\.org|itch\.io|reddit\.com|youtube\.com)$/.test(h);
+      if (!shared) for (const c of lib) {
+        if (c.name === NEEDS) continue;
+        const same = c.apps.find((a) => host(a.url) === h);
+        if (same) return { sec: c.name, plat: same.plat.slice() };
+      }
+      if (byKind) {
+        const txt = h + ' ' + (b.url || '').toLowerCase().slice(0, 200) + ' ' + String(b.name || '').toLowerCase();
+        for (const [sec, re] of SORT) if (re.test(h) || re.test(txt)) { const c = ownCat(sec); if (c) return { sec: c.name, plat: ['web'] }; }
+      }
+      const f = (b.folder || []).filter((x) => x && !ROOTS.test(x));
+      for (let i = f.length - 1; i >= 0; i--) { const c = ownCat(f[i]); if (c) return { sec: c.name, plat: ['web'] }; }
+      return { sec: NEEDS, plat: ['web'] };
+    }
     const h = host(b.url);
     // sites that host many different projects say nothing about the link (github.com/x is not github.com/y)
     const shared = /(^|\.)(github\.com|github\.io|gitlab\.com|sourceforge\.net|google\.com|microsoft\.com|apple\.com|huggingface\.co|codeberg\.org|itch\.io|reddit\.com|youtube\.com)$/.test(h);
@@ -454,7 +491,7 @@
     const close = () => { document.removeEventListener('keydown', key, true); el.remove(); };
     const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
     const msg = (m) => { q('.hl-msg').textContent = m; };
-    let sources = [], on = new Set(), byKind = load('twb-hl-imp-kind', true), plan = null;
+    let sources = [], on = new Set(), byKind = load('twb-hl-imp-kind', true), mine = load('twb-hl-imp-mine', true), plan = null;
 
     function makePlan() {
       const have = new Set(lib.flatMap((c) => c.apps.map((a) => normUrl(a.url))));
@@ -465,7 +502,7 @@
           const k = normUrl(b.url);
           if (have.has(k)) { skipped++; continue; }
           have.add(k);
-          const { sec, plat } = sortLink(b, byKind), h = host(b.url);
+          const { sec, plat } = sortLink(b, byKind, mine), h = host(b.url);
           const where = (b.folder || []).filter((x) => x && !ROOTS.test(x)).join(' › ');
           const item = { id: uid(), name: tidyName(b.name, h), url: b.url, plat, note: `From ${s.browser}${s.profile ? ' (' + s.profile + ')' : ''}${where ? ' · ' + where : ''}`.slice(0, 300) };
           if (!groups.has(sec)) groups.set(sec, []);
@@ -481,9 +518,10 @@
       q('.hl-imp-body').innerHTML = (sources.length ? `<div class="hl-lbl">Your browsers <small>— choose which to import</small></div>
         <div class="hl-srcs">${sources.map((s) => `<label class="hl-src"><input type="checkbox" data-id="${esc(s.id)}" ${on.has(s.id) ? 'checked' : ''}><b>${esc(s.browser)}</b>${s.profile ? `<small>${esc(s.profile)}</small>` : ''}<span class="muted-s">${s.items.length} link${s.items.length === 1 ? '' : 's'}</span></label>`).join('')}</div>`
         : '<div class="note">No bookmarks found in Chrome, Edge, Brave, Vivaldi or Opera on this PC. Firefox and other browsers: export your bookmarks as an HTML file and choose <b>From a file…</b></div>') +
-        `<label class="hl-kind"><input type="checkbox" class="hl-bykind" ${byKind ? 'checked' : ''}> Sort them by what they are <small>(Gaming, Coding, Shopping…) — off: keep your browser's folders as sections</small></label>
+        `<label class="hl-kind hl-mine"><input type="checkbox" class="hl-bymine" ${mine ? 'checked' : ''}> Put them in my own categories <small>— links that fit none wait in “${NEEDS}” for you; no new sections are made</small></label>
+        <label class="hl-kind"><input type="checkbox" class="hl-bykind" ${byKind ? 'checked' : ''}> Sort them by what they are <small>(Gaming, Coding, Shopping…)${mine ? '' : ' — off: keep your browser’s folders as sections'}</small></label>
         ${rows.length ? `<div class="hl-lbl">Where they go <small>— ${plan.total} new${plan.skipped ? ` · ${plan.skipped} you already have are skipped` : ''}</small></div>
-        <div class="hl-plan">${rows.map(([sec, l]) => `<div class="hl-prow"><span>${esc(sec)}${lib.some((c) => low(c.name) === low(sec)) ? '' : ' <i class="hl-newtag">new section</i>'}</span><small>${l.slice(0, 3).map((a) => esc(a.name)).join(', ')}${l.length > 3 ? '…' : ''}</small><b>+${l.length}</b></div>`).join('')}</div>`
+        <div class="hl-plan">${rows.map(([sec, l]) => `<div class="hl-prow ${sec === NEEDS ? 'hl-need' : ''}"><span>${esc(sec)}${sec === NEEDS ? ' <i class="hl-newtag">check these</i>' : lib.some((c) => low(c.name) === low(sec)) ? '' : ' <i class="hl-newtag">new section</i>'}</span><small>${l.slice(0, 3).map((a) => esc(a.name)).join(', ')}${l.length > 3 ? '…' : ''}</small><b>+${l.length}</b></div>`).join('')}</div>`
           : (on.size ? `<div class="note">Nothing new to add${plan.skipped ? ` — you already have all ${plan.skipped}` : ''}.</div>` : '')}`;
       q('.hl-go').disabled = !plan.total;
       q('.hl-go').textContent = plan.total ? `Import ${plan.total}` : 'Import';
@@ -491,6 +529,7 @@
     el.addEventListener('change', (e) => {
       const c = e.target.closest('.hl-src input'); if (c) { c.checked ? on.add(c.dataset.id) : on.delete(c.dataset.id); paint(); return; }
       if (e.target.closest('.hl-bykind')) { byKind = e.target.checked; save('twb-hl-imp-kind', byKind); paint(); }
+      if (e.target.closest('.hl-bymine')) { mine = e.target.checked; save('twb-hl-imp-mine', mine); paint(); }
     });
     q('.hl-ifile').onclick = async () => {
       if (!api) return msg('Works in the app');
@@ -503,11 +542,12 @@
       if (!plan || !plan.total) return;
       const low = (x) => x.toLowerCase();
       let first = null;
+      const need = plan.groups.has(NEEDS);
       for (const [sec, l] of plan.groups) {
         let c = lib.find((x) => low(x.name) === low(sec));
         if (!c) { c = { id: uid(), name: sec, apps: [] }; lib.push(c); }
         c.apps.push(...l);
-        if (!first) first = c;
+        if (!first || (need && sec === NEEDS)) first = c;
       }
       saveLib();
       if (first) { st.chap = first.id; st.q = ''; save('hawkzy-lib-st', st); if (L && L.querySelector('.lib-search')) L.querySelector('.lib-search').value = ''; }

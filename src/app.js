@@ -334,7 +334,45 @@ document.addEventListener('keydown', (e) => {
     b.title = on ? 'Show the chapter names' : 'Show only the icons';
   };
   set(localStorageGet('hawkzy-sb-mini') === '1');
-  b.addEventListener('click', () => { const on = !document.documentElement.classList.contains('sb-icons'); set(on); localStorageSet('hawkzy-sb-mini', on ? '1' : '0'); });
+  window.__twbSbMini = (on) => { set(on); localStorageSet('hawkzy-sb-mini', on ? '1' : '0'); };
+  b.addEventListener('click', () => window.__twbSbMini(!document.documentElement.classList.contains('sb-icons')));
+})();
+
+/* ---------- mouse wheel inside the book: the 3D pages can keep the wheel from reaching a list, so the book scrolls it itself
+   (whatever uses the wheel for its own thing — map zoom, picture zoom — has already taken it and is left alone) ---------- */
+addEventListener('wheel', (e) => {
+  if (e.defaultPrevented || e.ctrlKey || !(e.target instanceof Element) || !e.target.closest('.book')) return;
+  const unit = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 400 : 1;
+  const dy = e.deltaY * unit, dx = (e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX) * unit;
+  for (let el = e.target; el && !el.classList.contains('book'); el = el.parentElement) {
+    const c = getComputedStyle(el);
+    if (dy && !e.shiftKey && /auto|scroll/.test(c.overflowY) && el.scrollHeight > el.clientHeight + 1) {
+      const max = el.scrollHeight - el.clientHeight;
+      if ((dy > 0 && el.scrollTop < max - 0.5) || (dy < 0 && el.scrollTop > 0.5)) { e.preventDefault(); el.scrollTop += dy; return; }
+    }
+    if (dx && /auto|scroll/.test(c.overflowX) && el.scrollWidth > el.clientWidth + 1) {
+      const max = el.scrollWidth - el.clientWidth;
+      if ((dx > 0 && el.scrollLeft < max - 0.5) || (dx < 0 && el.scrollLeft > 0.5)) { e.preventDefault(); el.scrollLeft += dx; return; }
+    }
+  }
+}, { passive: false });
+
+/* ---------- Report: bugs and feedback (still being made — for now it says so) ---------- */
+(() => {
+  const b = $('btnReport'); if (!b) return;
+  b.addEventListener('click', () => {
+    const box = $('app') || document.body;
+    let wrap = box.querySelector('.hz-toasts');
+    if (!wrap) { wrap = document.createElement('div'); wrap.className = 'hz-toasts'; box.appendChild(wrap); }
+    wrap.querySelectorAll('.rp-toast').forEach((x) => x.remove());
+    const el = document.createElement('div');
+    el.className = 'hz-toast rp-toast';
+    el.innerHTML = '<span class="rp-ico">' + b.innerHTML + '</span><div><small>Report &amp; feedback</small><b>Work in progress</b><span>Bug reports and feedback come in a later update — thank you!</span></div>';
+    el.onclick = () => el.remove();
+    wrap.appendChild(el);
+    setTimeout(() => el.classList.add('out'), 5000); setTimeout(() => el.remove(), 5600);
+    if (window.HawkzyFx && window.HawkzyFx.chime) window.HawkzyFx.chime();
+  });
 })();
 
 /* ---------- resizable menu: drag the gold grip on its right edge (or use the arrow keys on it) ---------- */
@@ -346,7 +384,17 @@ document.addEventListener('keydown', (e) => {
   if (saved) setW(saved);
   handle.setAttribute('role', 'separator'); handle.setAttribute('aria-orientation', 'vertical'); handle.setAttribute('aria-label', 'Menu width');
   handle.setAttribute('aria-valuemin', MIN); handle.setAttribute('aria-valuemax', MAX); handle.tabIndex = 0;
-  const keep = () => localStorageSet('hawkzy-sidebar', $('sidebar').offsetWidth);
+  const mini = () => document.documentElement.classList.contains('sb-icons');
+  const width = () => parseInt(getComputedStyle(document.documentElement).getPropertyValue('--sidebar')) || 270;
+  // the width you chose is kept (never the narrow icons-only width)
+  const keep = () => { if (!mini()) localStorageSet('hawkzy-sidebar', width()); };
+  // one slide covers both: narrower than the smallest menu → icons only; wider again → names back
+  const SNAP = 150;
+  const slideTo = (w) => {
+    if (mini()) { if (w > SNAP) { window.__twbSbMini && window.__twbSbMini(false); setW(w); } }
+    else if (w < SNAP) window.__twbSbMini && window.__twbSbMini(true);
+    else setW(w);
+  };
   // the press is caught for the whole window (capture phase), by position: nothing on the page can swallow it,
   // and the moves are followed on the window itself, so it works even if pointer capture is refused
   const onGrip = (x, y) => { const r = handle.getBoundingClientRect(); return x >= r.left - 4 && x <= r.right + 4 && y >= r.top && y <= r.bottom; };
@@ -355,21 +403,21 @@ document.addEventListener('keydown', (e) => {
     if (drag || e.button !== 0 || !onGrip(e.clientX, e.clientY)) return;
     e.preventDefault(); e.stopPropagation();
     const now = Date.now();
-    if (now - lastPress < 400 && !moved) { lastPress = 0; setW(270); keep(); return; }    // double-click: back to the normal width
+    if (now - lastPress < 400 && !moved) { lastPress = 0; if (mini() && window.__twbSbMini) window.__twbSbMini(false); setW(270); keep(); return; }    // double-click: back to the normal width
     lastPress = now; moved = false;
     drag = { x: e.clientX, w: $('sidebar').offsetWidth };
     try { if (e.pointerId != null) handle.setPointerCapture(e.pointerId); } catch {}
     try { handle.focus({ preventScroll: true }); } catch {}
     document.body.classList.add('sb-resizing');
   };
-  const moveDrag = (e) => { if (drag) { if (Math.abs(e.clientX - drag.x) > 3) moved = true; setW(drag.w + e.clientX - drag.x); if (e.cancelable) e.preventDefault(); } };
+  const moveDrag = (e) => { if (drag) { if (Math.abs(e.clientX - drag.x) > 3) moved = true; if (moved) slideTo(drag.w + e.clientX - drag.x); if (e.cancelable) e.preventDefault(); } };
   const endDrag = () => { if (!drag) return; drag = null; document.body.classList.remove('sb-resizing'); keep(); };
   addEventListener('pointerdown', startDrag, true); addEventListener('mousedown', startDrag, true);
   addEventListener('pointermove', moveDrag, true); addEventListener('mousemove', moveDrag, true);
   addEventListener('pointerup', endDrag, true); addEventListener('mouseup', endDrag, true); addEventListener('pointercancel', endDrag, true); addEventListener('blur', endDrag);
   handle.addEventListener('keydown', (e) => {
     const d = e.key === 'ArrowLeft' ? -10 : e.key === 'ArrowRight' ? 10 : 0;
-    if (!d) return; e.preventDefault(); e.stopPropagation(); setW($('sidebar').offsetWidth + d); keep();
+    if (!d) return; e.preventDefault(); e.stopPropagation(); slideTo(mini() ? (d > 0 ? MIN : 0) : width() + d); keep();
   });
 })();
 
@@ -379,7 +427,7 @@ function localStorageSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
 /* ---------- "TEST VERSION" label in the title bar ---------- */
 (async () => {
   try {
-    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.7.5' };
+    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.7.6' };
     if (/test|beta|alpha/i.test(i.version)) {
       const b = document.createElement('span'); b.className = 'tb-test'; b.textContent = 'Test version ' + i.version; b.title = 'This is a test build — please report anything strange';
       document.querySelector('.tb-left').appendChild(b);

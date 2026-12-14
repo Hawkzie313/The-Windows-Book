@@ -2,6 +2,16 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 0.7.6 — A menu you can slide in every theme, a Report button and smarter bookmark imports
+
+*2026-12-15*
+
+- The menu’s width slider works in every theme (Cyber and Sci-fi hid it behind their cut corners) and keeps your width; slide it all the way in for icons only, and back out for the names
+- Icons-only menu: a bigger seal and bigger chapter icons, easy to spot
+- New Report button between the gear and Close book, for bug reports and feedback — for now it tells you it’s a work in progress
+- The mouse wheel scrolls every list in the book again (the 3D pages kept it from Handy Links and others)
+- Handy Links › Import: “Put them in my own categories” — each link goes into one of your categories, and links that fit none wait in a “Needs attention” section; links you already have are skipped even when saved a little differently (http/https, www, tracking codes)
+
 ## 0.7.5 — Themed search fields and a book that shuts all the way
 
 *2026-12-14*

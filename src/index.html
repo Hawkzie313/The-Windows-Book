@@ -97,13 +97,15 @@
         <div class="sb-tools">
         <button class="wc gear" id="btnSettings" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/><circle cx="12" cy="12" r="6.5"/></svg></button>
         </div>
+        <button class="wc sb-report" id="btnReport" title="Report a bug or give feedback" aria-label="Report a bug or give feedback"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5h15a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V17.5h-1A1.5 1.5 0 0 1 3 16V7a1.5 1.5 0 0 1 1.5-1.5z"/><path d="M12 8.8v3.6"/><circle cx="12" cy="14.9" r=".35" fill="currentColor"/></svg></button>
         <button class="close-book" id="closeBook" title="Close the book — it goes to the tray" aria-label="Close the book to the tray"><svg viewBox="0 0 48 36" aria-hidden="true">
           <path class="cb-l" d="M23 31.5L4 27.5V24.5L23 28.5Z"/><path class="cb-p" d="M23 28C17 24.2 11 23.2 5.5 24M23 28C17 22.6 10.5 21.7 6 22.4M23 28C17.5 21.2 11 20.2 7 20.8"/>
           <g class="cb-r"><path class="cb-l" d="M23 31.5L36.5 8.5L39.5 10L25.6 31.8Z"/><path class="cb-p" d="M23 28C25.5 20.5 29.5 14.5 34.5 10.5M23 28C24.6 20 27.6 14 31.8 9.8M23 28C23.8 19.8 25.8 13.8 29.2 9.6"/></g>
         </svg></button>
       </div>
-      <div class="sb-resizer" id="sbResizer" title="Drag to make the menu wider or narrower (double-click: normal width)"></div>
     </nav>
+    <!-- outside the menu, so no theme's cut corners can hide it -->
+    <div class="sb-resizer" id="sbResizer" title="Drag to make the menu wider or narrower — all the way in for icons only (double-click: normal width)"></div>
 
     <!-- ===== BOOK STAGE ===== -->
     <main class="stage" id="stage">

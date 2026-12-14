@@ -15,6 +15,13 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.7.6', date: '2026-12-15', title: 'A menu you can slide in every theme, a Report button and smarter bookmark imports', items: [
+      'The menu’s width slider works in every theme (Cyber and Sci-fi hid it behind their cut corners) and keeps your width; slide it all the way in for icons only, and back out for the names',
+      'Icons-only menu: a bigger seal and bigger chapter icons, easy to spot',
+      'New Report button between the gear and Close book, for bug reports and feedback — for now it tells you it’s a work in progress',
+      'The mouse wheel scrolls every list in the book again (the 3D pages kept it from Handy Links and others)',
+      'Handy Links › Import: “Put them in my own categories” — each link goes into one of your categories, and links that fit none wait in a “Needs attention” section; links you already have are skipped even when saved a little differently (http/https, www, tracking codes)'
+    ] },
     { v: '0.7.5', date: '2026-12-14', title: 'Themed search fields and a book that shuts all the way', items: [
       'Gaming Tools › Wiki and Map: the search and link fields are taller and in the book’s style — black on dark mode, light on light mode, a gold edge and a magnifier on search',
       'Close book: the book is mirrored, so its open cover swings over to the right, shuts all the way, then the closed book slides off to the tray'
@@ -644,7 +651,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI'];
   const api = () => (window.hawkzy && window.hawkzy.about) || {
-    info: async () => ({ version: '0.7.5', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
+    info: async () => ({ version: '0.7.6', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
     installUpdate: async () => ({ error: 'dev' }),
     security: async () => null,
     checkUpdate: async () => ({ state: 'preview' }), open: async () => {}
