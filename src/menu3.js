@@ -667,7 +667,7 @@
       }
     });
     onTabs(L); onTabs(R);
-    stop(); tick(); timer = setInterval(tick, 240);     // about 4 times a second, only while this page is open
+    stop(); tick(); timer = setInterval(tick, 500);     // twice a second, only while this page is open
   }
 
   window.MenuThree = { left, right, mount };

@@ -2,6 +2,18 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 0.7.1 — Two local AIs, Writy and Mathy, and every title in the middle
+
+*2026-12-14*
+
+- Menu: the theme's own emblem is back above The Windows Book, changing with every theme; the Windows account picture and its card are gone
+- AI: the icons are a little bigger, and you can add a second local AI of your own; only one + shows at a time
+- Software: Word is now Writy and Excel is now Mathy
+- Handy Links: a small Undo button under New link takes back the last change (up to 30 steps)
+- PC Monitor: updates twice a second instead of about four times, so it stays lighter on the PC
+- Boxes: every box title sits in the middle under its divider, whatever buttons are beside it
+- Software › Screenshots: everything on the left page is centred, including the wait choice and the keybind line
+
 ## 0.7.0 — Themes that change everything, your Windows account and a lighter book
 
 *2026-12-14*

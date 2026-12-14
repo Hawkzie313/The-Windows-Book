@@ -1,7 +1,7 @@
 /* =========================================================
    CHAPTER — Software: the book's own programs
    Recorder and Video editing (moved here from Handy Tools, unchanged), Coding,
-   Photo edit, Screenshots, PDF reader, Word and Excel.
+   Photo edit, Screenshots, PDF reader, Writy and Mathy.
    Left page: the tabs and each tool's panel (files, tools, settings).
    Right page: the work itself. "⤢ Full page" spreads the work over both pages.
    Each tool registers itself in window.SoftTools[id] = { left, right, mount, shown }.
@@ -173,7 +173,7 @@
 
   /* ---------- the chapter ---------- */
   const TABS = [['rec', '●', 'Recorder'], ['cut', '✂', 'Video editing'], ['code', '⌨', 'Coding'], ['photo', '◐', 'Photo edit'], ['snip', '⛶', 'Screenshots'],
-    ['pdf', '▤', 'PDF reader'], ['word', '¶', 'Word'], ['excel', '▦', 'Excel']];
+    ['pdf', '▤', 'PDF reader'], ['word', '¶', 'Writy'], ['excel', '▦', 'Mathy']];
   const tools = () => window.SoftTools || {};
   let tool = load('twb-soft-tool', 'code'), L = null, R = null;
   if (!TABS.some((t) => t[0] === tool)) tool = 'code';

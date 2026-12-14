@@ -116,7 +116,6 @@
 :root[data-twb-theme="cyberpunk"] .gold-btn { clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px)); }
 :root[data-twb-theme="cyberpunk"] .pane-head { border-bottom-color: rgba(var(--gold-rgb),.45); background: linear-gradient(90deg, rgba(var(--gold-rgb),.08), transparent 60%); }
 :root[data-twb-theme="cyberpunk"] .menu li .num .ci { --ci-sw: 1.8; }
-:root[data-twb-theme="cyberpunk"] .sb-me .me-face, :root[data-twb-theme="cyberpunk"] .me-big { border-radius: 0; clip-path: polygon(0 0, 80% 0, 100% 20%, 100% 100%, 20% 100%, 0 80%); }
 
 /* ---------- Rose: blush satin ---------- */
 :root[data-twb-theme="rose"] .app { background: radial-gradient(1100px 700px at 70% 30%, var(--glow1), transparent 60%), radial-gradient(700px 500px at 0% 100%, rgba(var(--gold-rgb),.07), transparent 60%), var(--black); }
@@ -211,7 +210,6 @@
 :root[data-twb-theme="western"] .menu li, :root[data-twb-theme="western"] .chip, :root[data-twb-theme="western"] .card, :root[data-twb-theme="western"] .pane { border-radius: 3px; }
 :root[data-twb-theme="western"] .sidebar { border-radius: 6px; border-width: 2px; }
 :root[data-twb-theme="western"] .menu li.active::before { width: 10px; height: 10px; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); transform: translateY(-50%); }
-:root[data-twb-theme="western"] .sb-me .me-face, :root[data-twb-theme="western"] .me-big { border-radius: 6px; }
 
 /* ---------- Fantasy: elven night, starlit, arcane glow ---------- */
 :root[data-twb-theme="fantasy"] .app { background: var(--scene) center bottom / 100% auto no-repeat,

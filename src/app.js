@@ -12,7 +12,7 @@ const MENUS = [
   { name: 'Keybinds',   intro: 'Every shortcut key on your PC — what is taken, what it does, what is free — and your own.', ...window.MenuKeys },
   { name: 'Handy Tools', intro: 'Converters and everyday computing helpers.', ...window.MenuFour },
   { name: 'My files',   intro: 'Your folders and drives, in tabs — copy, move, search and preview.', ...window.MenuFiles },
-  { name: 'Software',   intro: 'The book’s own programs: recorder, video editor, coding, photo edit, screenshots, PDF, Word and Excel.', ...window.MenuSoftware },
+  { name: 'Software',   intro: 'The book’s own programs: recorder, video editor, coding, photo edit, screenshots, PDF, Writy and Mathy.', ...window.MenuSoftware },
   { name: 'Hardware',   intro: 'Your PC in 3D, the best upgrade for your money, and your dream build.', ...window.MenuHW },
   { name: 'AI',         intro: 'ChatGPT, Copilot, Claude, Gemini and Grok — chat, pictures, music and video.', ...window.MenuAI },
   { name: 'Handy Links', intro: 'Links to the official sites of software — and your own links.', ...window.MenuSeven },
@@ -369,7 +369,7 @@ function localStorageSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
 /* ---------- "TEST VERSION" label in the title bar ---------- */
 (async () => {
   try {
-    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.7.0' };
+    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.7.1' };
     if (/test|beta|alpha/i.test(i.version)) {
       const b = document.createElement('span'); b.className = 'tb-test'; b.textContent = 'Test version ' + i.version; b.title = 'This is a test build — please report anything strange';
       document.querySelector('.tb-left').appendChild(b);
@@ -384,3 +384,30 @@ if (window.hawkzy) {
   $('btnClose').onclick = () => window.hawkzy.close();
   window.hawkzy.onState((max) => $('app').classList.toggle('maximized', max));
 }
+
+/* ---------- every box title sits in the true middle, right under the box's separator ----------
+   The title grows to fill the space between the buttons beside it; padding on its emptier side
+   balances what is on the other side, so the text is centred on the whole box, not on the space left.
+   When the box is narrow it simply gets less room and ends with "…". */
+(() => {
+  const SEL = '.pane-head > h3, .sw-bar > .sw-title';
+  const balance = (h) => {
+    const head = h.parentElement; if (!head || !h.isConnected || getComputedStyle(h).flexGrow === '0') return;
+    const hs = getComputedStyle(head), hr = head.getBoundingClientRect(), r = h.getBoundingClientRect();
+    if (!hr.width) return;
+    const inL = hr.left + parseFloat(hs.paddingLeft), inR = hr.right - parseFloat(hs.paddingRight);
+    let d = (inR - r.right) - (r.left - inL);              // how much more is beside it on the right than on the left
+    // never so much that the words would be cut: with many buttons on one side it moves as near the middle as fits
+    const rg = document.createRange(); rg.selectNodeContents(h); const textW = rg.getBoundingClientRect().width;
+    const room = Math.max(0, r.width - textW - 4); d = Math.sign(d) * Math.min(Math.abs(d), room);
+    const pl = Math.max(0, Math.round(d)) + 'px', pr = Math.max(0, Math.round(-d)) + 'px';
+    if (h.style.paddingLeft !== pl) h.style.paddingLeft = pl;
+    if (h.style.paddingRight !== pr) h.style.paddingRight = pr;
+  };
+  const seen = new WeakSet();
+  const ro = new ResizeObserver((es) => es.forEach((e) => e.target.querySelectorAll(':scope > h3, :scope > .sw-title').forEach(balance)));
+  let t = 0;
+  const scan = () => { t = 0; document.querySelectorAll(SEL).forEach((h) => { const head = h.parentElement; if (!seen.has(head)) { seen.add(head); ro.observe(head); } balance(h); }); };
+  new MutationObserver(() => { if (!t) t = requestAnimationFrame(scan); }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  scan();
+})();

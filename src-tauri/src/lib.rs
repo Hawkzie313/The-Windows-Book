@@ -52,7 +52,6 @@ mod util;
 mod videocut;
 mod winx;
 mod thumbs;
-mod account;
 mod weather;
 mod winset;
 
@@ -216,7 +215,7 @@ pub fn run() {
         files::fx_bin_empty,
         files::fx_network,
         files::fx_props, files::fx_set_attr, files::fx_unblock, files::fx_label, files::fx_mount, files::fx_eject, files::fx_pin,
-        account::account_info, account::account_do,
+       
         winset::ws_act,
         winset::ws_open,
         winx::ws_icons,

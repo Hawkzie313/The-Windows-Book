@@ -4749,7 +4749,7 @@ dependencies = [
 
 [[package]]
 name = "the-windows-book"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "aes",
  "base64 0.23.1",

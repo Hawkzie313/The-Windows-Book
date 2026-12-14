@@ -40,8 +40,8 @@
       ['code', 'Coding', 'code editor notepad++ text editor programming syntax highlight find replace html css javascript python rust json'],
       ['photo', 'Photo edit', 'picture image editor photoshop paint filters adjust brightness contrast saturation crop rotate resize'],
       ['snip', 'Screenshots', 'snipping tool screenshot print screen capture area clipboard history keybind'],
-      ['pdf', 'PDF reader', 'pdf read fill form print document'], ['word', 'Word', 'word processor document docx write letter print'],
-      ['excel', 'Excel', 'spreadsheet sheet xlsx csv formulas sum table cells']]
+      ['pdf', 'PDF reader', 'pdf read fill form print document'], ['word', 'Writy', 'word processor document docx write letter print'],
+      ['excel', 'Mathy', 'excel spreadsheet sheet xlsx csv formulas sum table cells']]
       .forEach(([k, t, w]) => add(t, 'Software', w, sw, `.soft-tabs .tool-tab[data-t="${k}"]`));
     add('New link', 'Handy Links', 'add link website bookmark url notes platform', chapter('Handy Links'), '.hl-new');
     const gt = chapter('Gaming Tools');
@@ -142,7 +142,7 @@
     ['Handy Tools', 'Everyday helpers: units, currency, calculator, data, downloads, OCR and clocks.', ['Tabs at the top switch tools.', 'Right-click a currency to pin it to the top.']],
     ['Gaming Tools', 'Profit split, dice, armoury, timers, names and DPS for your gaming sessions.', ['Profit split shares a reward fairly after costs.', 'Timers keep running when you switch chapters.']],
     ['Gaming', 'Your games, hours played and each game’s own stats.', ['Add a game with the + box; the book counts its hours while it runs.', 'The Game stats tab shows kills, missions, achievements and more that the game keeps — checked again each time you close the game.', 'Hours found in a game’s own files count as playtime from before the book.']],
-    ['Software', 'The book’s own programs: recorder, video editor, coding, photo edit, screenshots, PDF reader, Word and Excel.', ['The recorder and video editor work together: record, then trim.', 'Screenshots: pick a keybind for it on the Keybinds page (Set keybind takes you there).', '⤢ Full page spreads Coding, Photo edit, PDF, Word and Excel over both pages.']],
+    ['Software', 'The book’s own programs: recorder, video editor, coding, photo edit, screenshots, PDF reader, Writy and Mathy.', ['The recorder and video editor work together: record, then trim.', 'Screenshots: pick a keybind for it on the Keybinds page (Set keybind takes you there).', '⤢ Full page spreads Coding, Photo edit, PDF, Word and Excel over both pages.']],
     ['Handy Links', 'Links to the official sites of software — and your own links.', ['+ New link adds your own: name, platform, link and notes.', 'Every built-in link goes to the maker’s own page.']],
     ['Hardware', 'Your PC in 3D, upgrades and dream builds.', ['My PC: choose your case, cooler, power supply and fans in the list — the 3D view uses their real sizes. Point at a part for its specs.', 'Add a part (sound card, an extra drive…) and press Lock PC when the list is right.', 'My rig: your desk — screens, keyboard, mouse, desk, chair, headset, speakers, webcam.', 'Recommended upgrade: pick what the PC is for and a budget — the best gain per dollar comes first.', 'Dream build: every part from an online database that updates itself once a month; the book checks that the parts fit together.']],
     ['Advanced', 'Debloat, optimise and clean Windows.', ['Make a restore point first — the button is at the top.', 'Each tweak says how safe it is and what it changes; most can be turned back off.', 'Startup apps shows what slows down your PC’s start.']],

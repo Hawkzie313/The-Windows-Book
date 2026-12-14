@@ -53,10 +53,10 @@ const SERVICES: [Service; 5] = [
 #[derive(Clone)]
 struct Svc { id: String, name: String, home: String, ask: Option<String>, local: bool }
 fn service(id: &str) -> Option<Svc> {
-    if id == "local" {
-        let l = local_get();
+    if id == "local" || id == "local2" {
+        let l = local_get(id);
         let home = l["url"].as_str().unwrap_or("").to_string();
-        return Some(Svc { id: "local".into(), name: l["name"].as_str().filter(|n| !n.is_empty()).unwrap_or("Local AI").to_string(), home, ask: None, local: true });
+        return Some(Svc { id: id.into(), name: l["name"].as_str().filter(|n| !n.is_empty()).unwrap_or("Local AI").to_string(), home, ask: None, local: true });
     }
     SERVICES.iter().find(|s| s.id == id).map(|s| Svc { id: s.id.into(), name: s.name.into(), home: s.home.into(), ask: s.ask.map(String::from), local: false })
 }
@@ -72,8 +72,11 @@ fn local_ok(u: &url::Url) -> bool {
         None => false,
     }
 }
-fn local_get() -> Value {
-    std::fs::read(util::data_file("local-ai.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(json!({}))
+/// up to two local AIs: "local" (local-ai.json) and "local2" (local-ai-2.json)
+fn slot(id: Option<String>) -> &'static str { if id.as_deref() == Some("local2") { "local2" } else { "local" } }
+fn local_file(id: &str) -> PathBuf { util::data_file(if id == "local2" { "local-ai-2.json" } else { "local-ai.json" }) }
+fn local_get(id: &str) -> Value {
+    std::fs::read(local_file(id)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(json!({}))
 }
 /// a program: an existing .exe or shortcut, by its full path
 fn exe_ok(p: &str) -> bool {
@@ -83,14 +86,15 @@ fn exe_ok(p: &str) -> bool {
 }
 /// save your local AI: a name, and a web address on this PC / home network and/or a program. Empty = remove it.
 #[tauri::command]
-pub fn ai_local_set(app: AppHandle, name: String, url: String, exe: String) -> Result<Value, String> {
+pub fn ai_local_set(app: AppHandle, name: String, url: String, exe: String, id: Option<String>) -> Result<Value, String> {
+    let id = slot(id);
     let name: String = name.trim().chars().filter(|c| !c.is_control()).take(40).collect();
     let url = url.trim().to_string();
     let exe = exe.trim().to_string();
     if url.is_empty() && exe.is_empty() {
-        let _ = std::fs::remove_file(util::data_file("local-ai.json"));
-        if let Some(v) = app.get_webview(&format!("{VIEW}local")) { let _ = v.close(); }
-        if let Some(w) = app.get_webview_window(&format!("{PREFIX}local")) { let _ = w.destroy(); }
+        let _ = std::fs::remove_file(local_file(id));
+        if let Some(v) = app.get_webview(&format!("{VIEW}{id}")) { let _ = v.close(); }
+        if let Some(w) = app.get_webview_window(&format!("{PREFIX}{id}")) { let _ = w.destroy(); }
         emit_main(&app);
         return Ok(json!({}));
     }
@@ -100,11 +104,11 @@ pub fn ai_local_set(app: AppHandle, name: String, url: String, exe: String) -> R
         if !local_ok(&u) { return Err("Only an address on this PC or your home network (localhost, 127.0.0.1, 192.168.x.x…)".into()); }
     }
     if !exe.is_empty() && !exe_ok(&exe) { return Err("Choose the AI program (.exe or shortcut)".into()); }
-    let logo = local_get()["logo"].clone();
+    let logo = local_get(id)["logo"].clone();
     let v = json!({ "name": if name.is_empty() { "Local AI".to_string() } else { name }, "url": url, "exe": exe, "logo": logo });
-    util::write_atomic(&util::data_file("local-ai.json"), v.to_string().as_bytes()).map_err(|e| e.to_string())?;
+    util::write_atomic(&local_file(id), v.to_string().as_bytes()).map_err(|e| e.to_string())?;
     // an open view still shows the old address
-    if let Some(x) = app.get_webview(&format!("{VIEW}local")) { let _ = x.close(); }
+    if let Some(x) = app.get_webview(&format!("{VIEW}{id}")) { let _ = x.close(); }
     *SHOWN.lock().unwrap() = None;
     emit_main(&app);
     Ok(v)
@@ -130,8 +134,9 @@ fn image_mime(b: &[u8]) -> Option<&'static str> {
 }
 /// your own logo for the local AI: a picture you choose (up to 512 KB), kept in local-ai.json. clear = back to the letter
 #[tauri::command]
-pub async fn ai_local_logo(app: AppHandle, clear: bool) -> Result<Value, String> {
-    let mut v = local_get();
+pub async fn ai_local_logo(app: AppHandle, clear: bool, id: Option<String>) -> Result<Value, String> {
+    let id = slot(id);
+    let mut v = local_get(id);
     if !v.is_object() || (v["url"].as_str().unwrap_or("").is_empty() && v["exe"].as_str().unwrap_or("").is_empty()) { return Err("Add your local AI first".into()); }
     if clear {
         v["logo"] = Value::Null;
@@ -147,14 +152,14 @@ pub async fn ai_local_logo(app: AppHandle, clear: bool) -> Result<Value, String>
         use base64::Engine;
         v["logo"] = json!(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(&b)));
     }
-    util::write_atomic(&util::data_file("local-ai.json"), v.to_string().as_bytes()).map_err(|e| e.to_string())?;
+    util::write_atomic(&local_file(id), v.to_string().as_bytes()).map_err(|e| e.to_string())?;
     emit_main(&app);
     Ok(v)
 }
 /// start the local AI's program
 #[tauri::command]
-pub fn ai_local_run() -> Result<(), String> {
-    let exe = local_get()["exe"].as_str().unwrap_or("").to_string();
+pub fn ai_local_run(id: Option<String>) -> Result<(), String> {
+    let exe = local_get(slot(id))["exe"].as_str().unwrap_or("").to_string();
     if !exe_ok(&exe) { return Err("The program is not there any more — choose it again".into()); }
     util::shell_open(&exe, "")
 }
@@ -365,7 +370,7 @@ fn read_signed(app: &AppHandle) -> Value {
 
 #[tauri::command]
 pub async fn ai_state(app: AppHandle) -> Value {
-    let open: Vec<&str> = SERVICES.iter().map(|s| s.id).chain(std::iter::once("local")).filter(|id| app.get_webview_window(&format!("{PREFIX}{id}")).is_some()).collect();
+    let open: Vec<&str> = SERVICES.iter().map(|s| s.id).chain(["local", "local2"]).filter(|id| app.get_webview_window(&format!("{PREFIX}{id}")).is_some()).collect();
     let signed = read_signed(&app);
     json!({
         "open": open,
@@ -374,7 +379,8 @@ pub async fn ai_state(app: AppHandle) -> Value {
         "signedIn": profile_dir().exists() && !forget_marker().exists(),
         "signed": signed,
         "last": LAST.lock().ok().and_then(|l| l.clone()),
-        "local": local_get(),
+        "local": local_get("local"),
+        "local2": local_get("local2"),
     })
 }
 
@@ -383,7 +389,7 @@ pub async fn ai_state(app: AppHandle) -> Value {
 #[tauri::command]
 pub async fn ai_open(app: AppHandle, id: String, q: Option<String>) -> Result<Value, String> {
     let s = service(&id).ok_or("Unknown service")?;
-    if s.local && s.home.is_empty() { ai_local_run()?; return Ok(json!({ "filled": false, "program": true })); }
+    if s.local && s.home.is_empty() { ai_local_run(Some(s.id.clone()))?; return Ok(json!({ "filled": false, "program": true })); }
     if s.home.is_empty() { return Err("Add your local AI first".into()); }
     let q = q.unwrap_or_default().trim().chars().take(4000).collect::<String>();
     let (url, filled) = match (&s.ask, q.is_empty()) {

@@ -182,7 +182,11 @@
 
   const fromDefaults = () => DEFAULTS.map(([name, apps]) => ({ id: uid(), name, apps: apps.map(([n, url, p, note]) => ({ id: uid(), name: n, url, plat: p.split(' '), note: note || '' })) }));
   let lib = load('hawkzy-lib', null) || fromDefaults();
-  const saveLib = () => save('hawkzy-lib', lib);
+  // every change to the links can be undone, one step at a time (the last 30, kept while the book is open)
+  let lastSaved = JSON.stringify(lib); const undoStack = [];
+  const undoBtn = () => { try { const b = L && L.querySelector('.hl-undo'); if (b) b.disabled = !undoStack.length; } catch {} };   // (L is set up further down)
+  const saveLib = () => { const now = JSON.stringify(lib); if (now !== lastSaved) { undoStack.push(lastSaved); if (undoStack.length > 30) undoStack.shift(); lastSaved = now; } save('hawkzy-lib', lib); undoBtn(); };
+  const undoLib = () => { if (!undoStack.length) return; lastSaved = undoStack.pop(); lib = JSON.parse(lastSaved); save('hawkzy-lib', lib); undoBtn(); renderToc(); renderRight(); };
   // books that already have a saved library get each update once: new apps are added to the
   // chapter with the same name (never twice), and moved apps leave their old chapter.
   // What you added or edited yourself is left alone.
@@ -222,6 +226,7 @@
     }
     save('hawkzy-lib-v', LIB_UPDATES[LIB_UPDATES.length - 1].v);
   })();
+  undoStack.length = 0;   // the book's own link updates are not something to undo
   let st = load('hawkzy-lib-st', { chap: null, plat: '', q: '' });
   if (!lib.some((c) => c.id === st.chap)) st.chap = lib[0] && lib[0].id;
   let editing = null;        // app id being edited, or 'new'
@@ -236,7 +241,7 @@
     return `
     <div class="planner lib">
       <div class="pl-head"><span class="chap-num">Chapter VII</span><h2 class="chap-title small">Handy Links</h2></div>
-      <div class="hl-top"><input class="lib-search" placeholder="Search all links…"><button class="chip hl-imp" title="Import the bookmarks of your browsers (Chrome, Edge, Brave, Vivaldi, Opera — or a file from Firefox)">⇩ Import</button><button class="gold-btn hl-new" title="Add a link of your own">+ New link</button></div>
+      <div class="hl-top"><input class="lib-search" placeholder="Search all links…"><button class="chip hl-imp" title="Import the bookmarks of your browsers (Chrome, Edge, Brave, Vivaldi, Opera — or a file from Firefox)">⇩ Import</button><span class="hl-newcol"><button class="gold-btn hl-new" title="Add a link of your own">+ New link</button><button class="chip hl-undo" title="Undo the last change to your links (adding, editing, moving, deleting, importing)" disabled>↶ Undo</button></span></div>
       <div class="lib-plats"><button class="chip lp" data-p="">All</button>${Object.keys(PLAT).map((p) => `<button class="chip lp" data-p="${p}" title="${PLAT[p]}">${PSHORT[p]}</button>`).join('')}</div>
       <section class="pane grow">
         <div class="pane-head"><h3>Contents</h3><span class="muted-s lib-total"></span></div>
@@ -527,6 +532,7 @@
   function mount(l, r) {
     L = l; R = r; editing = null;
     L.querySelector('.hl-new').onclick = () => linkWin(null, curChap());
+    L.querySelector('.hl-undo').onclick = undoLib; undoBtn();
     L.querySelector('.hl-imp').onclick = () => importWin();
     const q = L.querySelector('.lib-search');
     q.value = st.q;

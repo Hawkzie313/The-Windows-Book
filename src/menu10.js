@@ -15,6 +15,15 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.7.1', date: '2026-12-14', title: 'Two local AIs, Writy and Mathy, and every title in the middle', items: [
+      'Menu: the theme\'s own emblem is back above The Windows Book, changing with every theme; the Windows account picture and its card are gone',
+      'AI: the icons are a little bigger, and you can add a second local AI of your own; only one + shows at a time',
+      'Software: Word is now Writy and Excel is now Mathy',
+      'Handy Links: a small Undo button under New link takes back the last change (up to 30 steps)',
+      'PC Monitor: updates twice a second instead of about four times, so it stays lighter on the PC',
+      'Boxes: every box title sits in the middle under its divider, whatever buttons are beside it',
+      'Software › Screenshots: everything on the left page is centred, including the wait choice and the keybind line'
+    ] },
     { v: '0.7.0', date: '2026-12-14', title: 'Themes that change everything, your Windows account and a lighter book', items: [
       'Themes: every theme now changes everything — its own corner pieces, dividers and emblem, chapter icons in its own frame, fonts, sounds, background, the shape of the pages, cover and buttons, and an effect while a page turns (a glitch in Cyberpunk, bats in Dracula, dust in Western, a warp in Space…)',
       'Themes: eight new ones — Dracula, Sci-fi, Space, Western, Fantasy, Modern, Medieval and Devil; Sapphire, Crimson and Ocean are gone (if you used one, the book moves you to Fantasy, Medieval or Modern)',
@@ -611,7 +620,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI'];
   const api = () => (window.hawkzy && window.hawkzy.about) || {
-    info: async () => ({ version: '0.7.0', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
+    info: async () => ({ version: '0.7.1', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
     installUpdate: async () => ({ error: 'dev' }),
     security: async () => null,
     checkUpdate: async () => ({ state: 'preview' }), open: async () => {}
