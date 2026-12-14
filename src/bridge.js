@@ -11,6 +11,43 @@
   const fire = (cmd, args) => { call(cmd, args).catch(() => {}); };
   const on = (event) => (cb) => { T.event.listen(event, (e) => cb(e.payload)); };
 
+  /* ---- a copy of the saved data, kept by the app core (see backup.rs): the page's storage is written to disk
+     lazily, so a hard stop (an update, a shutdown) could lose the last changes — like a calendar event just added.
+     At start anything the storage lost is put back from the copy; after every change the copy is renewed. ---- */
+  const BIG = 1500000;             // drafts of big documents stay out of the copy (they have their own files)
+  const SEQ = 'twb-keep-seq';      // the same number is in the storage and in the copy: the storage is only behind if its number is smaller
+  let keepT = 0, rawSet = null;
+  const snapshot = () => {
+    const o = {}; let total = 0;
+    try {
+      const n = String((+localStorage.getItem(SEQ) || 0) + 1);
+      (rawSet || Storage.prototype.setItem).call(localStorage, SEQ, n);
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i), v = localStorage.getItem(k);
+        if (k == null || v == null || v.length > BIG || k.length > 200) continue;
+        if ((total += v.length) > 6e6) break;
+        o[k] = v;
+      }
+    } catch {}
+    return o;
+  };
+  const keepNow = () => { clearTimeout(keepT); keepT = 0; return call('keep_save', { data: snapshot() }).catch(() => {}); };
+  try {
+    const K = window.__twbKeep; delete window.__twbKeep;
+    // the storage lost changes the copy has (a hard stop before WebView2 wrote them): put the copy back
+    if (K && typeof K === 'object' && (+K[SEQ] || 0) > (+localStorage.getItem(SEQ) || 0))
+      for (const [k, v] of Object.entries(K)) if (typeof v === 'string') localStorage.setItem(k, v);
+    const S = Storage.prototype, set = S.setItem, del = S.removeItem, clr = S.clear;
+    rawSet = set;
+    const soon = (st) => { if (st === localStorage && !keepT) keepT = setTimeout(keepNow, 800); };
+    S.setItem = function (k, v) { set.call(this, k, v); soon(this); };
+    S.removeItem = function (k) { del.call(this, k); soon(this); };
+    S.clear = function () { clr.call(this); soon(this); };
+    addEventListener('pagehide', () => { if (keepT) keepNow(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden && keepT) keepNow(); });
+    if (!localStorage.getItem(SEQ)) keepNow();      // first start with this version: make the first copy now
+  } catch {}
+
   window.hawkzy = Object.freeze({
     minimize: () => fire('win_minimize'),
     uiFit: (size) => fire('ui_fit', { size }),
@@ -30,7 +67,7 @@
       setExe: (id) => call('games_set_exe', { id }), addFolder: () => call('games_add_folder'), setFolder: (id) => call('games_set_folder', { id }), update: (id, patch) => call('games_update', { id, patch }),
       remove: (id) => call('games_remove', { id }), reorder: (ids) => call('games_reorder', { ids }), launch: (id) => call('games_launch', { id }),
       stats: (id) => call('games_stats', { id }), extra: (id, fresh) => call('games_extra', { id, fresh: !!fresh }), openFolder: (id) => call('games_open_folder', { id }),
-      platforms: () => call('games_platforms'), platPlay: (plat, id) => call('games_plat_play', { plat, id }), platFav: (plat, id) => call('games_plat_fav', { plat, id }),
+      platforms: () => call('games_platforms'), onCovers: on('games:covers'), platPlay: (plat, id) => call('games_plat_play', { plat, id }), platFav: (plat, id) => call('games_plat_fav', { plat, id }),
       updates: () => call('games_updates'), update: (plat, id) => call('games_update_game', { plat, id }), notesList: () => call('games_notes_list'), notes: (plat, id) => call('games_notes', { plat, id }),
       platFolders: () => call('games_plat_folders'), platFolderAdd: (plat) => call('games_plat_folder_add', { plat }), platFolderRemove: (plat, path) => call('games_plat_folder_remove', { plat, path })
     },
@@ -57,7 +94,7 @@
       view: (p, go) => call('rt_view', { x: p.x, y: p.y, w: p.w, h: p.h, go: go || null }), move: (p) => call('rt_view_move', { x: p.x, y: p.y, w: p.w, h: p.h }), hide: () => call('rt_view_hide')
     },
     rec: {
-      get: () => call('rec_get'), set: (p) => call('rec_set', { p }), pickFolder: () => call('rec_pick_folder'), toggle: () => call('rec_toggle'),
+      get: () => call('rec_get'), cams: () => call('rec_cams'), set: (p) => call('rec_set', { p }), pickFolder: () => call('rec_pick_folder'), toggle: () => call('rec_toggle'),
       list: () => call('rec_list'), show: (name) => call('rec_show', { name }), cut: (name) => call('rec_cut', { name }),
       onState: on('rec:state'), onSaved: on('rec:saved')
     },
@@ -106,7 +143,7 @@
       onProgress: on('clean:progress')
     },
     video: {
-      pick: () => call('vcut_pick'), openDropped: () => call('vcut_open_dropped'), cut: (p) => call('vcut_cut', { p }), cancel: () => call('vcut_cancel'),
+      pick: () => call('vcut_pick'), openDropped: () => call('vcut_open_dropped'), cut: (p) => call('vcut_cut', { p }), render: (p) => call('vedit_render', { p }), cancel: () => call('vcut_cancel'),
       recent: () => call('vcut_recent'), show: (i) => call('vcut_show', { i }), status: () => call('vcut_status'), prefs: () => call('vcut_prefs'),
       pickSaveDir: () => call('vcut_pick_save_dir'), sameFolder: () => call('vcut_same_folder'), onDropped: on('vcut:dropped'), dropsNative: true,
       onProgress: on('vcut:progress')
@@ -116,7 +153,7 @@
       apps: () => call('kb_apps'), pickFile: () => call('kb_pick_file'), pause: (on) => call('kb_pause', { on: !!on }),
       games: { list: () => call('gk_list'), add: () => call('gk_add'), remove: (id) => call('gk_remove', { id }), rename: (id, name) => call('gk_rename', { id, name }), read: (id) => call('gk_read', { id }) }
     },
-    drivers: { devices: () => call('drv_devices'), wu: () => call('drv_wu'), wuInstall: (ids) => call('drv_wu_install', { ids }), nvidia: () => call('drv_nvidia'),
+    drivers: { devices: () => call('drv_devices'), peripherals: () => call('drv_peripherals'), wu: () => call('drv_wu'), wuInstall: (ids) => call('drv_wu_install', { ids }), nvidia: () => call('drv_nvidia'),
       apps: (located) => call('drv_apps', { located: located || [] }), open: (url) => call('drv_open', { url }),
       locate: (name) => call('drv_locate', { name }), run: (path) => call('drv_run', { path }), upgrade: (id) => call('notify_upgrade', { id }) },
     freeGames: { list: (force) => call('fg_list', { force: !!force }), open: (id, page) => call('fg_open', { id, page: !!page }),
@@ -165,24 +202,25 @@
       export:  (storage) => call('backup_export', { storage }),
       pick:    () => call('backup_pick'),
       restore: () => call('backup_restore'),
-      restart: () => fire('backup_restart')
+      restart: async () => { await keepNow(); fire('backup_restart'); }
     },
     about: {
       info:          () => call('app_info'),
       checkUpdate:   () => call('app_check_update'),
       open:          (what) => call('app_open', { what }),
       security:      () => call('app_security'),
-      installUpdate: () => call('app_install_update'),
+      installUpdate: async () => { await keepNow(); return call('app_install_update'); },
       onUpdateProgress: on('update:progress'),
       onUpdateFound:    on('update:found'),
       // an installer (+ .sig) waiting on this PC
       localScan:       () => call('upd_scan'),
       localPick:       () => call('upd_pick'),
       localPickFolder: () => call('upd_pick_folder'),
-      localInstall:    (token) => call('upd_install', { token }),
+      localInstall:    async (token) => { await keepNow(); return call('upd_install', { token }); },
       onLocalProgress: on('upd:local'),
       onLocalFound:    on('upd:found')
     },
+    bookmarks: { scan: () => call('bm_scan'), file: () => call('bm_file') },
     onState: on('win-state'),
     onGoto:  on('nav:goto')
   });

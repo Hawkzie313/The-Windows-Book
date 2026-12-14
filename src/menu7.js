@@ -236,7 +236,7 @@
     return `
     <div class="planner lib">
       <div class="pl-head"><span class="chap-num">Chapter VII</span><h2 class="chap-title small">Handy Links</h2></div>
-      <div class="hl-top"><input class="lib-search" placeholder="Search all links…"><button class="gold-btn hl-new" title="Add a link of your own">+ New link</button></div>
+      <div class="hl-top"><input class="lib-search" placeholder="Search all links…"><button class="chip hl-imp" title="Import the bookmarks of your browsers (Chrome, Edge, Brave, Vivaldi, Opera — or a file from Firefox)">⇩ Import</button><button class="gold-btn hl-new" title="Add a link of your own">+ New link</button></div>
       <div class="lib-plats"><button class="chip lp" data-p="">All</button>${Object.keys(PLAT).map((p) => `<button class="chip lp" data-p="${p}" title="${PLAT[p]}">${PSHORT[p]}</button>`).join('')}</div>
       <section class="pane grow">
         <div class="pane-head"><h3>Contents</h3><span class="muted-s lib-total"></span></div>
@@ -376,6 +376,149 @@
     document.body.appendChild(el);
     setTimeout(() => q('.hl-name').focus(), 30);
   }
+
+  /* ---------- Import bookmarks: from the browsers on this PC (or an exported file), sorted into sections ---------- */
+  // what a link is, from its address (and name): [section, test]. The first that fits wins.
+  const SORT = [
+    ['Games Modding', /nexusmods|curseforge|moddb|thunderstore|modrinth|overwolf|mod\.io/],
+    ['Emulators', /emulat|retroarch|libretro|pcsx2|rpcs3|ryujinx|dolphin-emu|cemu|ppsspp|duckstation|bluestacks/],
+    ['Gaming', /steampowered|steamcommunity|steamdb|epicgames|gog\.com|battle\.net|blizzard|\bea\.com|ubisoft|xbox\.com|playstation|nintendo|itch\.io|humblebundle|fanatical|greenmangaming|robertsspaceindustries|starcitizen|ign\.com|pcgamer|gamespot|polygon\.com|eurogamer|rockpapershotgun|kotaku|howlongtobeat|isthereanydeal|gg\.deals|protondb|wowhead|icy-veins|raider\.io|warcraftlogs|gamerpower|game/],
+    ['AI Chat', /chatgpt|openai|claude\.ai|anthropic|gemini\.google|copilot\.microsoft|perplexity|poe\.com|mistral\.ai|deepseek|character\.ai|grok/],
+    ['AI Checkpoints & LoRAs', /civitai|huggingface/],
+    ['AI Picture', /midjourney|leonardo\.ai|stability\.ai|dreamstudio|ideogram|playgroundai|runwayml|krea\.ai|nightcafe|comfy/],
+    ['Coding', /github|gitlab|bitbucket|codeberg|stackoverflow|stackexchange|npmjs|crates\.io|rust-lang|python\.org|pypi|developer\.mozilla|w3schools|codepen|jsfiddle|replit|vercel|netlify|docker|devdocs|leetcode|learn\.microsoft|visualstudio|jetbrains/],
+    ['Designing', /figma|canva|adobe\.com|behance|dribbble|unsplash|pexels|freepik|fonts\.google|dafont|coolors|blender\.org/],
+    ['Editing', /blackmagicdesign|davinci|capcut|audacity|handbrake|kdenlive|shotcut|gimp\.org|photopea|remove\.bg/],
+    ['Notetaking', /notion\.|evernote|obsidian|onenote|keep\.google|joplin|trello|todoist/],
+    ['Office', /office\.com|microsoft365|outlook|docs\.google|drive\.google|onedrive|dropbox|libreoffice|zoho|gmail|mail\.google|proton\.me/],
+    ['Drivers', /nvidia|amd\.com|intel\.com|realtek|driver/],
+    ['Monitoring', /hwinfo|cpuid|techpowerup|speedtest|downdetector|3dmark|userbenchmark/],
+    ['Remote Desktop', /teamviewer|anydesk|parsec|rustdesk|remotedesktop|moonlight-stream|lizardbyte/],
+    ['Operating Systems', /ubuntu|debian|fedora|archlinux|linuxmint|manjaro|pop\.system76|kali\.org|microsoft\.com\/.*windows/],
+    ['Bootable USB', /rufus|ventoy|balena|etcher/],
+    ['Local Media', /plex\.tv|jellyfin|emby\.media|kodi\.tv|videolan/],
+    ['DNS Server', /nextdns|adguard|quad9|pi-hole|1\.1\.1\.1/],
+    ['Streaming', /obsproject|streamlabs|streamelements|restream/],
+    ['Watch & listen', /youtube|youtu\.be|netflix|twitch|spotify|soundcloud|disneyplus|hbomax|\bmax\.com|primevideo|viaplay|crunchyroll|deezer|tidal\.com|vimeo|kick\.com|nrk\.no\/tv|tv\.nrk/],
+    ['Social & chat', /facebook|instagram|reddit|twitter|\bx\.com|discord|tiktok|linkedin|snapchat|whatsapp|telegram|messenger|threads\.net|bsky|mastodon|pinterest|tumblr/],
+    ['Shopping', /amazon\.|ebay\.|aliexpress|temu|etsy|komplett|elkjop|power\.no|proshop|prisjakt|pricerunner|finn\.no|blocket|newegg|bestbuy|ikea|zalando|shein|webhallen|inet\.se|netonnet|dustin|cdon|multicom|tradera|kjell|clasohlson|jula|biltema/],
+    ['Money', /bank|dnb\.no|nordea|paypal|revolut|klarna|vipps|sparebank|coinbase|binance/],
+    ['News', /vg\.no|dagbladet|aftenposten|nrk\.no|bbc\.|cnn\.com|nytimes|theguardian|reuters|e24\.no|tek\.no|theverge|arstechnica|wired\.com|engadget|techcrunch|tomshardware|anandtech|news/],
+    ['Learn & look up', /wikipedia|wikihow|khanacademy|coursera|udemy|duolingo|edx\.org|translate\.google|wolframalpha/]
+  ];
+  const ROOTS = /^(bookmarks bar|other bookmarks|mobile bookmarks|bookmarks toolbar|bookmarks menu|favorites bar|favourites bar|other favorites|speed dials?|bookmarks|trash)$/i;
+  const normUrl = (u) => { try { const x = new URL(u); return (x.hostname.replace(/^www\./, '') + x.pathname.replace(/\/+$/, '') + x.search).toLowerCase(); } catch { return String(u).toLowerCase(); } };
+  const tidyName = (n, h) => {
+    n = String(n || '').replace(/\s+/g, ' ').trim();
+    if (n.length > 40) { const p = n.split(/\s[|–—-]\s/); if (p[0].length >= 3) n = p[0]; }
+    return (n || h || 'Link').slice(0, 80);
+  };
+  // where an imported link goes: next to a link of the same site, else by what it is, else its browser folder
+  function sortLink(b, byKind) {
+    const h = host(b.url);
+    // sites that host many different projects say nothing about the link (github.com/x is not github.com/y)
+    const shared = /(^|\.)(github\.com|github\.io|gitlab\.com|sourceforge\.net|google\.com|microsoft\.com|apple\.com|huggingface\.co|codeberg\.org|itch\.io|reddit\.com|youtube\.com)$/.test(h);
+    if (!shared) for (const c of lib) {
+      const same = c.apps.find((a) => host(a.url) === h);
+      if (same) return { sec: c.name, plat: same.plat.slice() };
+    }
+    if (byKind) {
+      const txt = h + ' ' + (b.url || '').toLowerCase().slice(0, 200) + ' ' + String(b.name || '').toLowerCase();
+      const hit = SORT.find(([, re]) => re.test(h) || re.test(txt));
+      if (hit) return { sec: hit[0], plat: ['web'] };
+    }
+    const f = (b.folder || []).filter((x) => x && !ROOTS.test(x));
+    return { sec: f.length ? f[f.length - 1].slice(0, 40) : 'Bookmarks', plat: ['web'] };
+  }
+  const DEMO_BM = { browsers: [{ id: 'Vivaldi|', browser: 'Vivaldi', profile: '', items: [
+    { name: 'GitHub', url: 'https://github.com/', folder: ['Bookmarks bar'] }, { name: 'YouTube', url: 'https://www.youtube.com/', folder: ['Bookmarks bar'] },
+    { name: 'Reddit - Dive into anything', url: 'https://www.reddit.com/', folder: ['Bookmarks bar', 'Social'] }, { name: 'Komplett', url: 'https://www.komplett.no/', folder: ['Bookmarks bar'] },
+    { name: 'Wowhead', url: 'https://www.wowhead.com/', folder: ['Bookmarks bar', 'WoW'] }, { name: 'My router', url: 'http://192.168.1.1/', folder: ['Bookmarks bar', 'Home'] },
+    { name: 'Steam', url: 'https://store.steampowered.com/about/', folder: ['Bookmarks bar'] }] }] };
+
+  async function importWin() {
+    document.querySelectorAll('.hl-win').forEach((x) => x.remove());
+    const api = window.hawkzy && window.hawkzy.bookmarks;
+    const el = document.createElement('div');
+    el.className = 'twb-ask hl-win';
+    el.innerHTML = `<div class="twb-ask-card hl-card hl-imp-card" role="dialog" aria-modal="true" aria-label="Import bookmarks">
+      <div class="fx-phead"><span class="hl-ico">⇩</span><h3>Import bookmarks</h3><button class="ico hl-x" title="Close (Esc)">×</button></div>
+      <div class="hl-imp-body"><div class="note">Looking for your browsers…</div></div>
+      <div class="fx-pfoot hl-foot"><button class="chip hl-ifile" title="Firefox and other browsers: export your bookmarks as an HTML file first">From a file…</button><span class="hl-msg"></span><span><button class="chip hl-cancel">Cancel</button> <button class="gold-btn sm hl-go" disabled>Import</button></span></div></div>`;
+    const q = (c) => el.querySelector(c);
+    const close = () => { document.removeEventListener('keydown', key, true); el.remove(); };
+    const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+    const msg = (m) => { q('.hl-msg').textContent = m; };
+    let sources = [], on = new Set(), byKind = load('twb-hl-imp-kind', true), plan = null;
+
+    function makePlan() {
+      const have = new Set(lib.flatMap((c) => c.apps.map((a) => normUrl(a.url))));
+      const groups = new Map(); let skipped = 0;
+      for (const s of sources) {
+        if (!on.has(s.id)) continue;
+        for (const b of s.items) {
+          const k = normUrl(b.url);
+          if (have.has(k)) { skipped++; continue; }
+          have.add(k);
+          const { sec, plat } = sortLink(b, byKind), h = host(b.url);
+          const where = (b.folder || []).filter((x) => x && !ROOTS.test(x)).join(' › ');
+          const item = { id: uid(), name: tidyName(b.name, h), url: b.url, plat, note: `From ${s.browser}${s.profile ? ' (' + s.profile + ')' : ''}${where ? ' · ' + where : ''}`.slice(0, 300) };
+          if (!groups.has(sec)) groups.set(sec, []);
+          groups.get(sec).push(item);
+        }
+      }
+      return { groups, skipped, total: [...groups.values()].reduce((a, l) => a + l.length, 0) };
+    }
+    function paint() {
+      plan = makePlan();
+      const low = (x) => x.toLowerCase();
+      const rows = [...plan.groups.entries()].sort((a, b) => b[1].length - a[1].length);
+      q('.hl-imp-body').innerHTML = (sources.length ? `<div class="hl-lbl">Your browsers <small>— choose which to import</small></div>
+        <div class="hl-srcs">${sources.map((s) => `<label class="hl-src"><input type="checkbox" data-id="${esc(s.id)}" ${on.has(s.id) ? 'checked' : ''}><b>${esc(s.browser)}</b>${s.profile ? `<small>${esc(s.profile)}</small>` : ''}<span class="muted-s">${s.items.length} link${s.items.length === 1 ? '' : 's'}</span></label>`).join('')}</div>`
+        : '<div class="note">No bookmarks found in Chrome, Edge, Brave, Vivaldi or Opera on this PC. Firefox and other browsers: export your bookmarks as an HTML file and choose <b>From a file…</b></div>') +
+        `<label class="hl-kind"><input type="checkbox" class="hl-bykind" ${byKind ? 'checked' : ''}> Sort them by what they are <small>(Gaming, Coding, Shopping…) — off: keep your browser's folders as sections</small></label>
+        ${rows.length ? `<div class="hl-lbl">Where they go <small>— ${plan.total} new${plan.skipped ? ` · ${plan.skipped} you already have are skipped` : ''}</small></div>
+        <div class="hl-plan">${rows.map(([sec, l]) => `<div class="hl-prow"><span>${esc(sec)}${lib.some((c) => low(c.name) === low(sec)) ? '' : ' <i class="hl-newtag">new section</i>'}</span><small>${l.slice(0, 3).map((a) => esc(a.name)).join(', ')}${l.length > 3 ? '…' : ''}</small><b>+${l.length}</b></div>`).join('')}</div>`
+          : (on.size ? `<div class="note">Nothing new to add${plan.skipped ? ` — you already have all ${plan.skipped}` : ''}.</div>` : '')}`;
+      q('.hl-go').disabled = !plan.total;
+      q('.hl-go').textContent = plan.total ? `Import ${plan.total}` : 'Import';
+    }
+    el.addEventListener('change', (e) => {
+      const c = e.target.closest('.hl-src input'); if (c) { c.checked ? on.add(c.dataset.id) : on.delete(c.dataset.id); paint(); return; }
+      if (e.target.closest('.hl-bykind')) { byKind = e.target.checked; save('twb-hl-imp-kind', byKind); paint(); }
+    });
+    q('.hl-ifile').onclick = async () => {
+      if (!api) return msg('Works in the app');
+      try {
+        const f = await api.file(); if (!f) return;
+        f.id = 'file:' + Date.now(); sources.push(f); on.add(f.id); msg(''); paint();
+      } catch (e) { msg(String(e.message || e)); }
+    };
+    q('.hl-go').onclick = () => {
+      if (!plan || !plan.total) return;
+      const low = (x) => x.toLowerCase();
+      let first = null;
+      for (const [sec, l] of plan.groups) {
+        let c = lib.find((x) => low(x.name) === low(sec));
+        if (!c) { c = { id: uid(), name: sec, apps: [] }; lib.push(c); }
+        c.apps.push(...l);
+        if (!first) first = c;
+      }
+      saveLib();
+      if (first) { st.chap = first.id; st.q = ''; save('hawkzy-lib-st', st); if (L && L.querySelector('.lib-search')) L.querySelector('.lib-search').value = ''; }
+      renderToc(); renderRight(); close();
+    };
+    el.addEventListener('mousedown', (e) => { if (e.target === el) close(); });
+    q('.hl-x').onclick = close; q('.hl-cancel').onclick = close;
+    document.addEventListener('keydown', key, true);
+    document.body.appendChild(el);
+    try {
+      const r = api ? await api.scan() : DEMO_BM;
+      sources = (r && r.browsers) || [];
+      sources.forEach((s) => on.add(s.id));
+    } catch (e) { msg(String(e.message || e)); }
+    if (el.isConnected) paint();
+  }
   const curChap = () => (lib.find((c) => c.id === st.chap) || lib[0] || {}).id;
 
   function findApp(id) { for (const c of lib) { const a = c.apps.find((x) => x.id === id); if (a) return { a, c }; } return {}; }
@@ -384,6 +527,7 @@
   function mount(l, r) {
     L = l; R = r; editing = null;
     L.querySelector('.hl-new').onclick = () => linkWin(null, curChap());
+    L.querySelector('.hl-imp').onclick = () => importWin();
     const q = L.querySelector('.lib-search');
     q.value = st.q;
     q.oninput = () => { st.q = q.value.trim(); save('hawkzy-lib-st', st); renderToc(); renderRight(); };

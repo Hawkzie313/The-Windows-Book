@@ -262,62 +262,6 @@ fn has_idr(b: &[u8]) -> bool {
     false
 }
 
-/* ---------- recording to a file ---------- */
-pub struct Recording {
-    pub child: Child,
-    pub with_sound: bool,
-    pub stop_sound: Arc<AtomicBool>,
-}
-pub fn start_recording(o: &VideoOpts, file: &std::path::Path, sound: bool) -> Result<Recording, String> {
-    let ff = ffmpeg().ok_or("ffmpeg is missing or changed — reinstall the book")?;
-    let fmt = if sound { loopback_format() } else { None };
-    let mut args = video_args(o, false);
-    let mut stdin_audio = false;
-    if let Some((rate, ch)) = fmt {
-        // the PC's sound arrives on ffmpeg's input pipe as 32-bit float
-        args.extend(["-f", "f32le", "-ar", &rate.to_string(), "-ac", &ch.to_string(), "-thread_queue_size", "1024", "-i", "pipe:0",
-            "-map", "0:v", "-map", "1:a", "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-shortest"].map(String::from));
-        stdin_audio = true;
-    } else {
-        args.push("-an".into());
-    }
-    args.extend(["-movflags", "+faststart", "-y"].map(String::from));
-    args.push(file.display().to_string());
-    let mut child = cmd(&ff).args(&args).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map_err(|e| e.to_string())?;
-    let stop = Arc::new(AtomicBool::new(false));
-    if stdin_audio {
-        let mut pipe = child.stdin.take().ok_or("no input")?;
-        let st = stop.clone();
-        std::thread::Builder::new().name("twb-rec-sound".into()).spawn(move || {
-            use std::io::Write;
-            loopback(st, |pcm, _, _| {
-                let bytes: &[u8] = unsafe { std::slice::from_raw_parts(pcm.as_ptr() as *const u8, pcm.len() * 4) };
-                pipe.write_all(bytes).is_ok()
-            });
-            drop(pipe); // end of sound → ffmpeg finishes the file (-shortest)
-        }).map_err(|e| e.to_string())?;
-    }
-    Ok(Recording { child, with_sound: stdin_audio, stop_sound: stop })
-}
-/// stop and let ffmpeg finish the file properly; waits up to 20 s
-pub fn stop_recording(mut r: Recording) -> bool {
-    if r.with_sound {
-        r.stop_sound.store(true, Ordering::SeqCst);
-    } else if let Some(mut i) = r.child.stdin.take() {
-        use std::io::Write;
-        let _ = i.write_all(b"q");
-        let _ = i.flush();
-    }
-    let t = Instant::now();
-    loop {
-        match r.child.try_wait() {
-            Ok(Some(s)) => return s.success() || s.code() == Some(255),
-            Ok(None) if t.elapsed() < Duration::from_secs(20) => std::thread::sleep(Duration::from_millis(100)),
-            _ => { let _ = r.child.kill(); return false; }
-        }
-    }
-}
-
 /* ---------- the PC's sound (WASAPI loopback) ---------- */
 /// (sample rate, channels) of the default playback device
 pub fn loopback_format() -> Option<(u32, u16)> {
@@ -449,5 +393,219 @@ mod tests {
         std::thread::spawn(move || { std::thread::sleep(Duration::from_millis(1500)); st.store(true, Ordering::SeqCst); });
         loopback(stop, |p, r, c| { total += p.len(); let _ = (r, c); true });
         println!("loopback samples in 1.5 s: {total}");
+    }
+}
+
+/* ---------- the screen recorder: the picture, any number of sounds and a webcam corner, to a file ---------- */
+pub struct RecSound { pub label: &'static str, pub src: crate::audiosrc::Src, pub vol: f32 }
+pub struct RecPlan {
+    pub video: VideoOpts,
+    pub sounds: Vec<RecSound>,
+    /// webcam: (device name, corner tl/tr/bl/br, height as a share of the screen's)
+    pub cam: Option<(String, String, f32)>,
+    /// mp4 · mkv · mov · webm
+    pub format: String,
+    /// each sound on its own track (for editing) instead of mixed into one
+    pub separate: bool,
+}
+pub struct Recording2 { pub child: Child, pub stop: Arc<AtomicBool>, sound: bool, pub sounds: Vec<&'static str>, pub cam: bool }
+
+static CAN: Lazy<Mutex<std::collections::HashMap<String, bool>>> = Lazy::new(|| Mutex::new(std::collections::HashMap::new()));
+/// can this PC encode with that codec (tried once)
+pub fn can_encode(codec: &str) -> bool {
+    if let Some(v) = CAN.lock().ok().and_then(|c| c.get(codec).copied()) { return v; }
+    let ok = ffmpeg().is_some_and(|ff| run_for(&ff, &["-f", "lavfi", "-i", "color=c=black:s=256x144:r=10", "-frames:v", "3", "-c:v", codec, "-f", "null", "-"], 8));
+    if let Ok(mut c) = CAN.lock() { c.insert(codec.to_string(), ok); }
+    ok
+}
+
+/// the webcams (DirectShow video devices), by name
+pub fn webcams() -> Vec<String> {
+    let Some(ff) = ffmpeg() else { return vec![] };
+    let Ok(out) = cmd(&ff).args(["-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy"]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped()).output() else { return vec![] };
+    let re = regex::Regex::new(r#""([^"]{1,120})"\s*\(video\)"#).unwrap();
+    let t = String::from_utf8_lossy(&out.stderr);
+    let mut v: Vec<String> = re.captures_iter(&t).map(|c| c[1].to_string()).collect();
+    v.dedup();
+    v
+}
+/// is the webcam free to use (another program may hold it)
+pub fn webcam_ok(name: &str) -> bool {
+    ffmpeg().is_some_and(|ff| run_for(&ff, &["-f", "dshow", "-i", &format!("video={name}"), "-frames:v", "1", "-f", "null", "-"], 8))
+}
+
+pub fn record(p: &RecPlan, file: &Path) -> Result<Recording2, String> {
+    use crate::audiosrc;
+    let ff = ffmpeg().ok_or("ffmpeg is missing or changed — reinstall the book")?;
+    let o = &p.video;
+    let e = encoder();
+    let hw = dda_ok(o.screen);
+    let mut a: Vec<String> = ["-hide_banner", "-loglevel", "error", "-nostats"].map(String::from).to_vec();
+    // 0: the screen
+    if hw {
+        a.extend(["-f".into(), "lavfi".into(), "-i".into(), format!("ddagrab=output_idx={}:framerate={}:draw_mouse={}", o.screen, o.fps, if o.mouse { 1 } else { 0 })]);
+    } else {
+        let sc = screen(o.screen).or_else(|| screen(0));
+        a.extend(["-f", "gdigrab", "-framerate"].map(String::from));
+        a.push(o.fps.min(60).to_string());
+        a.extend(["-draw_mouse".into(), if o.mouse { "1" } else { "0" }.into()]);
+        if let Some(sc) = sc { a.extend(["-offset_x".into(), sc.x.to_string(), "-offset_y".into(), sc.y.to_string(), "-video_size".into(), format!("{}x{}", sc.w, sc.h)]); }
+        a.extend(["-i", "desktop"].map(String::from));
+    }
+    // 1: the sounds, side by side in one stream on ffmpeg's input (source k = channels 2k, 2k+1)
+    let sounds: Vec<&RecSound> = p.sounds.iter().filter(|s| audiosrc::available(&s.src)).take(4).collect();
+    let mut next = 1;
+    if !sounds.is_empty() {
+        a.extend(["-f", "f32le", "-ar", &audiosrc::RATE.to_string(), "-ac", &(sounds.len() * 2).to_string(), "-thread_queue_size", "1024", "-i", "pipe:0"].map(String::from));
+        next = 2;
+    }
+    // the webcam
+    let cam_i = p.cam.as_ref().map(|(name, _, _)| {
+        a.extend(["-f", "dshow", "-thread_queue_size", "512", "-rtbufsize", "256M", "-i"].map(String::from));
+        a.push(format!("video={name}"));
+        next
+    });
+
+    // the video codec (its own filter is replaced by the one built here)
+    let webm = p.format == "webm";
+    let (vcodec, sw_fmt): (Vec<String>, &str) = {
+        let mut c = codec_args(vec![], "", e, o, false, hw);
+        if let Some(i) = c.iter().position(|x| x == "-vf") { c.drain(i..i + 2); }
+        if !webm { (c, if matches!(e, Enc::X264) { "yuv420p" } else { "nv12" }) }
+        else {
+            let av1 = match e { Enc::Nvenc => Some("av1_nvenc"), Enc::Amf => Some("av1_amf"), Enc::X264 => None }.filter(|c| can_encode(c));
+            if let (Some(av1), Some(i)) = (av1, c.iter().position(|x| x == "h264_nvenc" || x == "h264_amf")) {
+                c[i] = av1.to_string();
+                if let Some(j) = c.iter().position(|x| x == "-profile:v") { c.drain(j..j + 2); }
+                (c, "nv12")
+            } else {
+                let g = (o.fps * 2).to_string();
+                let crf = ["28", "32", "36", "40"][o.quality.min(3) as usize];
+                (["-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "8", "-row-mt", "1", "-b:v", "0", "-crf", crf, "-g", &g].map(String::from).to_vec(), "yuv420p")
+            }
+        }
+    };
+    let gpu_enc = vcodec.iter().any(|x| x.contains("nvenc") || x.contains("amf"));
+
+    let mut fc: Vec<String> = vec![];
+    let vmap = if let (Some(ci), Some((_, pos, size))) = (cam_i, p.cam.as_ref()) {
+        let h = screen(o.screen).or_else(|| screen(0)).map(|s| s.h).unwrap_or(1080);
+        let ch = ((h as f32 * size.clamp(0.1, 0.5)) as i32 / 2 * 2).max(90);
+        let (x, y) = match pos.as_str() { "tl" => ("24", "24"), "tr" => ("main_w-overlay_w-24", "24"), "bl" => ("24", "main_h-overlay_h-24"), _ => ("main_w-overlay_w-24", "main_h-overlay_h-24") };
+        let dl = if hw { "hwdownload,format=bgra" } else { "format=bgra" };
+        fc.push(format!("[0:v]{dl}[scr];[{ci}:v]scale=-2:{ch},pad=iw+6:ih+6:3:3:color=0xC9A44C,format=bgra[cam];[scr][cam]overlay={x}:{y}:eof_action=pass,format={sw_fmt}[v]"));
+        "[v]".to_string()
+    } else if hw && !gpu_enc {
+        fc.push(format!("[0:v]hwdownload,format=bgra,format={sw_fmt}[v]"));
+        "[v]".to_string()
+    } else if !hw {
+        fc.push(format!("[0:v]format={sw_fmt}[v]"));
+        "[v]".to_string()
+    } else { "0:v".to_string() };
+
+    // the sounds: mixed into one track, or each on its own
+    let mut amaps: Vec<String> = vec![];
+    let n = sounds.len();
+    if n > 0 && p.separate && n > 1 {
+        let outs: String = (0..n).map(|k| format!("[s{k}]")).collect();
+        fc.push(format!("[1:a]asplit={n}{outs}"));
+        for (k, s) in sounds.iter().enumerate() {
+            fc.push(format!("[s{k}]pan=stereo|c0={v:.3}*c{l}|c1={v:.3}*c{r}[a{k}]", v = s.vol, l = 2 * k, r = 2 * k + 1));
+            amaps.push(format!("[a{k}]"));
+        }
+    } else if n > 0 {
+        // mixed: every source with its own volume, added together; the limiter keeps loud moments from crackling
+        let side = |o: usize| sounds.iter().enumerate().map(|(k, s)| format!("{:.3}*c{}", s.vol, 2 * k + o)).collect::<Vec<_>>().join("+");
+        fc.push(format!("[1:a]pan=stereo|c0={}|c1={}{}[a]", side(0), side(1), if n > 1 { ",alimiter=limit=0.97:level=0" } else { "" }));
+        amaps.push("[a]".into());
+    }
+    if !fc.is_empty() { a.push("-filter_complex".into()); a.push(fc.join(";")); }
+    a.extend(["-map".into(), vmap]);
+    for m in &amaps { a.extend(["-map".into(), m.clone()]); }
+    a.extend(vcodec);
+    if !amaps.is_empty() {
+        if webm { a.extend(["-c:a", "libopus", "-b:a", "160k"].map(String::from)); } else { a.extend(["-c:a", "aac", "-b:a", "192k"].map(String::from)); }
+        a.extend(["-ac", "2"].map(String::from));
+        if p.separate && sounds.len() > 1 {
+            for (k, s) in sounds.iter().enumerate() {
+                // mkv/webm keep "title"; mp4/mov name a track by its handler
+                a.extend([format!("-metadata:s:a:{k}"), format!("title={}", s.label), format!("-metadata:s:a:{k}"), format!("handler_name={}", s.label)]);
+            }
+        }
+    }
+    if !amaps.is_empty() { a.push("-shortest".into()); } // the sound ending (stop) ends the file
+    if ["mp4", "mov"].contains(&p.format.as_str()) { a.extend(["-movflags", "+faststart"].map(String::from)); }
+    a.push("-y".into());
+    a.push(file.display().to_string());
+
+    #[cfg(test)]
+    let errlog = Stdio::from(std::fs::File::create(std::env::temp_dir().join("twb-rec-ff.log")).map_err(|e| e.to_string())?);
+    #[cfg(not(test))]
+    let errlog = Stdio::null();
+    #[cfg(test)]
+    { if let Some(i) = a.iter().position(|x| x == "error") { a[i] = "verbose".into(); } eprintln!("ffmpeg {}", a.join(" ")); }
+    let mut child = cmd(&ff).args(&a).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(errlog).spawn().map_err(|e| e.to_string())?;
+    let stop = Arc::new(AtomicBool::new(false));
+    let labels: Vec<&'static str> = sounds.iter().map(|x| x.label).collect();
+    if n > 0 {
+        let pipe = child.stdin.take().ok_or("no input")?;
+        let (srcs, st) = (sounds.iter().map(|s| s.src.clone()).collect::<Vec<_>>(), stop.clone());
+        std::thread::Builder::new().name("twb-rec-sound".into()).spawn(move || audiosrc::mix_into(pipe, srcs, st)).map_err(|e| e.to_string())?;
+    }
+    Ok(Recording2 { child, stop, sound: n > 0, sounds: labels, cam: cam_i.is_some() })
+}
+/// stop and let ffmpeg finish the file properly; waits up to 20 s
+pub fn finish(mut r: Recording2) -> bool {
+    // with sound: ending it ends the file (-shortest); without: ffmpeg's own "q"
+    r.stop.store(true, Ordering::SeqCst);
+    if !r.sound { if let Some(mut i) = r.child.stdin.take() {
+        use std::io::Write;
+        let _ = i.write_all(b"q");
+        let _ = i.flush();
+    } }
+    let t = Instant::now();
+    let res = loop {
+        match r.child.try_wait() {
+            Ok(Some(s)) => break s.success() || s.code() == Some(255),
+            Ok(None) if t.elapsed() < Duration::from_secs(20) => std::thread::sleep(Duration::from_millis(100)),
+            _ => { let _ = r.child.kill(); break false; }
+        }
+    };
+    res
+}
+
+#[cfg(test)]
+mod rec_live {
+    use super::*;
+    /// cargo test --lib rec_live -- --ignored --nocapture : 4 s with every sound on separate tracks
+    #[test]
+    #[ignore]
+    fn record_four_seconds() {
+        use crate::audiosrc::{running_voice_apps, Src};
+        let apps = running_voice_apps();
+        println!("voice apps: {apps:?}");
+        let mut sounds = vec![];
+        if let Some((_, pid)) = apps.first() {
+            sounds.push(RecSound { label: "Game & PC", src: Src::AllBut(*pid), vol: 1.0 });
+            sounds.push(RecSound { label: "Voice chat", src: Src::App(*pid), vol: 1.0 });
+        } else { sounds.push(RecSound { label: "Game & PC", src: Src::Pc, vol: 1.0 }); }
+        sounds.push(RecSound { label: "Microphone", src: Src::Mic, vol: 1.0 });
+        sounds.push(RecSound { label: "Whole PC", src: Src::Pc, vol: 1.0 });
+        if let Ok(pid) = std::env::var("TWB_EXCL").map(|v| v.parse::<u32>().unwrap_or(0)) { sounds.push(RecSound { label: "All but X", src: Src::AllBut(pid), vol: 1.0 }); }
+        let cams = webcams();
+        println!("webcams: {cams:?}");
+        let cam: Option<(String, String, f32)> = None;   // the camera is not switched on in a test
+        for (fmt, sep) in [("mp4", true), ("webm", false)] {
+            let p = RecPlan { video: VideoOpts { screen: 0, fps: 30, kbps: 0, quality: 2, max_w: 0, max_h: 0, mouse: true }, sounds: sounds.iter().map(|s| RecSound { label: s.label, src: s.src.clone(), vol: s.vol }).collect(), cam: cam.clone(), format: fmt.into(), separate: sep };
+            let f = std::env::temp_dir().join(format!("twb-rec-test.{fmt}"));
+            let r = record(&p, &f).expect("start");
+            std::thread::sleep(Duration::from_millis(1200));
+            let tone = std::env::temp_dir().join("twb-tone.wav");
+            if tone.is_file() { let _ = std::process::Command::new("powershell").args(["-NoProfile", "-Command", &format!("(New-Object Media.SoundPlayer '{}').PlaySync()", tone.display())]).status(); }
+            std::thread::sleep(Duration::from_secs(2));
+            let ok = finish(r);
+            println!("{fmt}: finished {ok}, {} bytes → {}", std::fs::metadata(&f).map(|m| m.len()).unwrap_or(0), f.display());
+            assert!(ok && f.is_file());
+        }
     }
 }

@@ -1,6 +1,6 @@
 [package]
 name = "the-windows-book"
-version = "0.6.18"
+version = "0.6.19"
 description = "The Windows Book - your PC, bound in gold"
 authors = ["Hawkzy"]
 edition = "2021"
@@ -22,6 +22,8 @@ tauri = { version = "2", features = ["tray-icon", "image-ico", "image-png", "uns
 tauri-plugin-single-instance = "2"
 webview2-com = "0.39"
 wcore = { package = "windows-core", version = "0.62" }
+# the same windows-core the `windows` crate uses: its #[implement] macro (audiosrc.rs) names it
+windows-core = "0.101"
 tauri-plugin-notification = "2"
 tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }

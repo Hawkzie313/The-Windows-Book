@@ -15,6 +15,21 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.6.19', date: '2026-12-14', title: 'Video editing, a recorder that hears each sound apart and your own devices', items: [
+      'Software › Video editing (was Video cutter): join several parts with transitions (fade, dissolve, wipes, slides, circle, pixelize, zoom…), the same looks and colour sliders as Photo edit, speed, turn / mirror / flip, fade in / out, sound volume, text on the video, and save as MP4, MKV, MOV, WebM or GIF in the size you want',
+      'Recorder: game sound, voice chat (Discord, TeamSpeak, Teams…) and your microphone each have their own switch and volume — the game sound can leave out the voice chat even when both play on the same speakers',
+      'Recorder: your webcam in a corner of the video (pick the camera, corner and size), and the sounds mixed together or each on its own track for editing later',
+      'Recorder: choose the file format — MP4, MKV, MOV or WebM',
+      'Handy Links: Import bookmarks — brings in the bookmarks from Chrome, Edge, Brave, Opera or Vivaldi (or a bookmarks file exported from Firefox), sorted into the right sections with their names and links',
+      'Hardware › Drivers: a new "Plugged in" list of what Windows finds on your PC — keyboard, mouse, wireless receiver, headset, microphone, webcam, controller, sound card and lighting — each with its driver, the maker\'s app (G HUB, Synapse, iCUE, NGENUITY, Armoury Crate, Realtek Audio Console, Xbox Accessories…) or a search for that exact model',
+      'Keybinds: the keyboard drawing follows the keyboard plugged into your PC — its size and its macro keys (G1–G5 on a G815…), with Look it up to see it online',
+      'Handy Tools: the Timer tab moved here from Gaming Tools',
+      'Gaming › This PC: Epic Games and Battle.net games show their real cover art instead of a logo',
+      'Fixed: Calendar events and reminders were forgotten after an update',
+      'Fixed: the chapter menu could no longer be dragged wider or narrower',
+      'Fixed: PC Monitor › Health flickered when you clicked the errors',
+      'Fixed: the profile picture in Settings › Profile was stretched into an oval — it is round again'
+    ] },
     { v: '0.6.18', date: '2026-12-13', title: 'Several platforms per link, a wider menu and a lighter book', items: [
       'Handy Links › + New link: pick one or more platforms (Windows, macOS, Linux, Android, iOS, Xbox, Raspberry Pi, Web) — or All',
       'Chapter menu: a gold grip on its right edge — drag it to make the menu wider or narrower (double-click: normal width, arrow keys work too); numbers on the menu are never cut off any more, long names end in …',
@@ -559,7 +574,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI'];
   const api = () => (window.hawkzy && window.hawkzy.about) || {
-    info: async () => ({ version: '0.6.18', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
+    info: async () => ({ version: '0.6.19', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
     installUpdate: async () => ({ error: 'dev' }),
     security: async () => null,
     checkUpdate: async () => ({ state: 'preview' }), open: async () => {}

@@ -33,13 +33,13 @@ fn is_video(p: &Path) -> bool {
     p.extension().is_some_and(|e| EXTS.contains(&e.to_string_lossy().to_lowercase().as_str()))
 }
 
-struct Clip {
-    file: PathBuf,
+pub(crate) struct Clip {
+    pub(crate) file: PathBuf,
     size: u64,
 }
-static CLIPS: Lazy<Mutex<Vec<(String, Clip)>>> = Lazy::new(|| Mutex::new(Vec::new()));
+pub(crate) static CLIPS: Lazy<Mutex<Vec<(String, Clip)>>> = Lazy::new(|| Mutex::new(Vec::new()));
 static CANCEL: Lazy<tokio::sync::Notify> = Lazy::new(tokio::sync::Notify::new);
-static RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub(crate) static RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /* ---------- remembered folders ---------- */
 fn prefs() -> Value {
@@ -54,7 +54,7 @@ fn ok_dir(d: &str) -> Option<PathBuf> {
     let p = PathBuf::from(d);
     (!d.is_empty() && p.is_absolute() && p.is_dir()).then_some(p)
 }
-fn save_dir() -> Option<PathBuf> {
+pub(crate) fn save_dir() -> Option<PathBuf> {
     ok_dir(prefs()["saveDir"].as_str().unwrap_or(""))
 }
 fn prefs_view() -> Value {
@@ -63,7 +63,7 @@ fn prefs_view() -> Value {
         None => json!({ "saveDir": "", "saveName": "" }),
     }
 }
-fn videos() -> PathBuf {
+pub(crate) fn videos() -> PathBuf {
     dirs::video_dir().unwrap_or_else(util::data_dir)
 }
 /// a file name you typed, made safe for Windows (no folders, no forbidden characters)
@@ -166,7 +166,7 @@ pub fn dropped(app: &AppHandle, paths: &[PathBuf]) {
     }
 }
 
-fn out_name(file: &Path, fast: bool, wanted: &str, dir: Option<PathBuf>) -> PathBuf {
+pub(crate) fn out_name(file: &Path, fast: bool, wanted: &str, dir: Option<PathBuf>) -> PathBuf {
     let dir = dir.unwrap_or_else(|| file.parent().map(Path::to_path_buf).unwrap_or_else(videos));
     let base0 = file.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "clip".into());
     let ext = if fast { file.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or(".mp4".into()) } else { ".mp4".into() };
@@ -178,11 +178,11 @@ fn out_name(file: &Path, fast: bool, wanted: &str, dir: Option<PathBuf>) -> Path
     while dest.exists() { dest = dir.join(format!("{base} {n}{ext}")); n += 1; } // never overwrites
     dest
 }
-fn fmt(s: f64) -> String {
+pub(crate) fn fmt(s: f64) -> String {
     let m = (s / 60.0).floor();
     format!("{}:{:04.1}", m as u64, s - m * 60.0)
 }
-fn writable(dir: &Path) -> bool {
+pub(crate) fn writable(dir: &Path) -> bool {
     let t = dir.join(format!(".twb-write-{}", util::now_ms()));
     let ok = std::fs::write(&t, b"").is_ok();
     let _ = std::fs::remove_file(&t);
@@ -226,8 +226,13 @@ async fn cut(app: &AppHandle, p: &Value) -> Value {
     if dest.extension().is_some_and(|e| ["mp4", "m4v", "mov"].contains(&e.to_string_lossy().to_lowercase().as_str())) { args.extend(["-movflags".into(), "+faststart".into()]); }
     args.extend(["-progress".into(), "pipe:1".into(), "-nostats".into(), dest.display().to_string()]);
 
+    run_job(&ff, &args, dur, &dest, fmt(start), fmt(end)).await
+}
+
+/// runs ffmpeg with progress (0–99 %, 100 when saved); Esc cancels; the result goes to "Recent"
+pub(crate) async fn run_job(ff: &Path, args: &[String], dur: f64, dest: &Path, from: String, to: String) -> Value {
     let mut cmd = util::hidden_cmd(&ff.display().to_string());
-    cmd.args(&args).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).stdin(std::process::Stdio::null()).kill_on_drop(true);
+    cmd.args(args).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).stdin(std::process::Stdio::null()).kill_on_drop(true);
     let mut child = match cmd.spawn() { Ok(c) => c, Err(e) => return json!({ "error": format!("Could not start the cutting tool: {e}") }) };
     let out = child.stdout.take();
     let errp = child.stderr.take();
@@ -254,13 +259,13 @@ async fn cut(app: &AppHandle, p: &Value) -> Value {
     let _ = prog.await;
     let err = errt.await.unwrap_or_default();
     if code != Some(0) || cancelled {
-        let _ = std::fs::remove_file(&dest);
+        let _ = std::fs::remove_file(dest);
         return if cancelled { json!({ "cancelled": true }) } else { json!({ "error": "Cutting failed", "log": err.lines().rev().take(6).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join("\n") }) };
     }
-    let size = std::fs::metadata(&dest).map(|m| m.len()).unwrap_or(0);
+    let size = std::fs::metadata(dest).map(|m| m.len()).unwrap_or(0);
     let item = json!({ "file": dest.display().to_string(), "name": dest.file_name().map(|n| n.to_string_lossy().to_string()),
         "folder": dest.parent().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
-        "from": fmt(start), "to": fmt(end), "secs": (dur * 10.0).round() / 10.0, "mb": (size as f64 / 1048576.0 * 10.0).round() / 10.0, "at": util::now_ms() });
+        "from": from, "to": to, "secs": (dur * 10.0).round() / 10.0, "mb": (size as f64 / 1048576.0 * 10.0).round() / 10.0, "at": util::now_ms() });
     let mut recent = vec![item.clone()];
     recent.extend(read_recent().into_iter().filter(|r| r["file"] != item["file"]));
     recent.truncate(10);

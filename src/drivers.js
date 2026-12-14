@@ -52,11 +52,21 @@
     keychron: ['Keychron Launcher (in the browser)', null, 'https://launcher.keychron.com/'],
     nvapp: ['NVIDIA App', /nvidia app|geforce experience/i, 'https://www.nvidia.com/en-us/software/nvidia-app/'],
     amdsw: ['AMD Software: Adrenalin Edition', /amd software|adrenalin|radeon software/i, 'https://www.amd.com/en/support/download/drivers.html'],
+    realtek: ['Realtek Audio Console', /realtek audio console/i, 'https://apps.microsoft.com/detail/9p2b8mcsvpln'],
+    xboxacc: ['Xbox Accessories', /xbox accessories/i, 'https://apps.microsoft.com/detail/9nblggh30xj3'],
+    psfw: ['PlayStation controller updater', /wireless controller firmware updater|dualsense/i, 'https://controller.dl.playstation.net/controller/lang/en/fwupdater.html'],
+    bitdo: ['8BitDo Ultimate Software', /8bitdo/i, 'https://www.8bitdo.com/software/'],
+    focusrite: ['Focusrite Control 2', /focusrite control/i, 'https://downloads.focusrite.com/'],
+    rode: ['RØDE Central', /r(ø|o)de central/i, 'https://rode.com/en/apps/rode-central'],
+    shure: ['Shure MOTIV Mix', /motiv/i, 'https://www.shure.com/en-US/products/software/motiv_desktop'],
     intelda: ['Intel Driver & Support Assistant', /driver & support assistant|driver and support assistant/i, 'https://www.intel.com/content/www/us/en/support/detect.html']
   };
   // brand in the part's name → its software (per kind of part)
   const BRANDS = [
-    [/logitech|logi\b/i, (k) => (/mouse|keyboard|headset|speaker|webcam|wheel/.test(k) ? 'ghub' : 'options')],
+    [/logitech|logi\b/i, (k) => (/mouse|keyboard|headset|speaker|webcam|wheel|receiver|mic|input|controller|lighting/.test(k) ? 'ghub' : 'options')],
+    [/\bblue\b|yeti/i, (k) => (/mic|sound/.test(k) ? 'ghub' : null)], [/realtek/i, (k) => (k === 'sound' ? 'realtek' : null)],
+    [/xbox|microsoft/i, (k) => (k === 'controller' ? 'xboxacc' : null)], [/sony|dualsense|playstation/i, (k) => (k === 'controller' ? 'psfw' : null)],
+    [/8bitdo/i, () => 'bitdo'], [/focusrite|scarlett/i, () => 'focusrite'], [/r(ø|o)de\b/i, (k) => (/mic|sound/.test(k) ? 'rode' : null)], [/shure/i, (k) => (/mic|sound/.test(k) ? 'shure' : null)],
     [/razer/i, () => 'synapse'], [/corsair/i, () => 'icue'], [/steelseries|arctis/i, () => 'gg'], [/hyperx/i, () => 'ngenuity'],
     [/\basus\b|\brog\b|tuf gaming/i, () => 'armoury'], [/\bmsi\b/i, () => 'msicenter'], [/gigabyte|aorus/i, () => 'gcc'],
     [/glorious/i, () => 'glorious'], [/turtle beach|roccat/i, () => 'swarm'], [/wooting/i, () => 'wootility'], [/nzxt/i, () => 'cam'],
@@ -87,6 +97,7 @@
   let busy = {}, seen = new Set(load('twb-drv-seen', [])), sel = load('twb-drv-sel', ''), picked = new Set(), msg = '';
   const subs = new Set();
   const changed = () => { save('twb-drv', { devices: D.devices, wu: D.wu, nv: D.nv, apps: D.apps, at: D.at, wuAt: D.wuAt, err: D.err }); badge(); subs.forEach((f) => f()); };
+  let periphAsked = false;
   const DEMO = {
     devices: { list: [
       { n: 'NVIDIA GeForce RTX 3060', c: 'DISPLAY', m: 'NVIDIA', p: 'NVIDIA', v: '32.0.15.6094', d: '2026-08-14' },
@@ -97,6 +108,12 @@
       { n: 'AMD GPIO Controller', c: 'SYSTEM', m: 'Advanced Micro Devices, Inc', p: 'Advanced Micro Devices, Inc', v: '2.2.0.130', d: '2023-04-12' },
       { n: 'Samsung Odyssey G5', c: 'MONITOR', m: 'Samsung', p: 'Samsung', v: '3.1.0.0', d: '2021-06-01' },
       { n: 'Standard NVM Express Controller', c: 'SCSIADAPTER', m: 'Standard NVM Express Controller', p: 'Microsoft', v: '10.0.26100.1', d: '2006-06-21' }] },
+    periph: [{ kind: 'keyboard', label: 'Keyboard', name: 'Logitech G815 RGB MECHANICAL GAMING KEYBOARD', maker: 'Logitech', vid: '046D', pid: 'C33F' },
+      { kind: 'receiver', label: 'Wireless mouse', name: 'Logitech LIGHTSPEED Receiver', maker: 'Logitech', vid: '046D', pid: 'C547' },
+      { kind: 'mic', label: 'Microphone', name: 'HyperX QuadCast S', maker: 'HyperX', vid: '03F0', pid: '028C' },
+      { kind: 'webcam', label: 'Webcam', name: 'Trust QHD Webcam', maker: 'Trust', vid: '145F', pid: '02E7' },
+      { kind: 'controller', label: 'Controller', name: 'ASUS ROG RAIKIRI PRO', maker: 'ASUS', vid: '0B05', pid: '1A3C' },
+      { kind: 'sound', label: 'Sound card', name: 'Realtek(R) Audio', maker: 'Realtek', vid: '', pid: '' }],
     wu: { list: [{ id: '00000000-0000-0000-0000-000000000001', t: 'Realtek Semiconductor Corp. - Net - 10.72.1007.2025', m: 'Realtek Semiconductor Corp.', model: 'Realtek Gaming 2.5GbE Family Controller', c: 'Net', d: '2025-10-07', size: 2.4e6 }], at: Date.now() },
     nv: { version: '621.47', date: 'Tue Dec 01, 2026', name: 'GeForce Game Ready Driver', size: '1.04 GB', url: 'https://us.download.nvidia.com/', details: 'https://www.nvidia.com/' },
     apps: { apps: [{ name: 'Logitech G HUB', ver: '2025.3.680000', pub: 'Logitech' }, { name: 'Corsair iCUE5 Software', ver: '5.20.89', pub: 'Corsair' }],
@@ -110,9 +127,10 @@
   }
   async function check(full) {
     const a = api();
-    if (!a) { Object.assign(D, { devices: DEMO.devices.list, wu: DEMO.wu, nv: DEMO.nv, apps: DEMO.apps, at: Date.now(), wuAt: Date.now() }); return changed(); }
+    if (!a) { Object.assign(D, { devices: DEMO.devices.list, periph: DEMO.periph, wu: DEMO.wu, nv: DEMO.nv, apps: DEMO.apps, at: Date.now(), wuAt: Date.now() }); return changed(); }
     await Promise.all([
       run('devices', async () => { D.devices = (await a.devices()).list; }),
+      run('periph', async () => { D.periph = a.peripherals ? (await a.peripherals()).list : []; }),
       run('nv', async () => { D.nv = await a.nvidia(); }),
       run('apps', async () => { D.apps = await a.apps(locPaths()); fromLocated(); })
     ]);
@@ -144,6 +162,8 @@
   // which Windows devices belong to a part
   function devicesFor(p) {
     const L = devs(), n = `${p.maker || ''} ${p.name || ''}`.toLowerCase();
+    if (p.vid) return L.filter((d) => (d.hw || '').toUpperCase().includes(`VID_${p.vid}&PID_${p.pid}`));
+    if (p.group === 'found' && p.kind === 'sound') return L.filter((d) => d.c === 'MEDIA' && d.n.toLowerCase() === p.name.toLowerCase());
     if (p.kind === 'gpu') return L.filter((d) => d.c === 'DISPLAY' && (/nvidia/i.test(n) ? /nvidia/i.test(d.n) : /amd|radeon/i.test(n) ? /amd|radeon/i.test(d.n) : /intel/i.test(n) ? /intel/i.test(d.n) : true));
     if (p.kind === 'cpu') return L.filter((d) => d.c === 'SYSTEM');
     if (p.kind === 'board') return L.filter((d) => /^(NET|MEDIA|BLUETOOTH)$/.test(d.c) && !/nvidia|virtual|voicemod|usb audio/i.test(d.n));
@@ -225,12 +245,24 @@
   /* ---------- the pages ---------- */
   const fmtDate = (s) => { const t = Date.parse(s); return isNaN(t) || t < Date.parse('1990-01-01') ? '' : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
   const ago = (t) => { if (!t) return 'never'; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
+  // what Windows found plugged in, except what My rig already lists
+  function withFound(parts) {
+    const words = (s) => String(s || '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2);
+    const found = (D.periph || []).filter((d) => !parts.some((p) => {
+      const pw = words(p.name), dw = words(d.name);
+      return dw.filter((w) => pw.includes(w)).length >= 2 || (p.name || '').toLowerCase() === d.name.toLowerCase();
+    })).map((d) => ({ key: `found:${d.vid || 'pci'}:${d.pid || ''}:${d.name}`.slice(0, 120), group: 'found', kind: d.kind, label: d.label, name: d.name, maker: d.maker || '', vid: d.vid, pid: d.pid }));
+    return parts.concat(found);
+  }
   function left(parts) {
+    parts = withFound(parts);
     lastParts = parts.map((p) => ({ key: p.key, kind: p.kind, label: p.label, name: p.name, maker: p.maker }));
     save('twb-drv-parts', lastParts);
     if (!D.at && !busy.devices) setTimeout(() => check(true), 0);
+    // what is plugged in is read on every visit (it changes more often than drivers do)
+    if (!periphAsked && !busy.periph) { periphAsked = true; setTimeout(() => { const a = api(); if (!a) { D.periph = DEMO.periph; changed(); } else run('periph', async () => { D.periph = (await a.peripherals()).list; }); }, 0); }
     if (!sel || !parts.some((p) => p.key === sel)) sel = parts[0] ? parts[0].key : '';
-    const groups = [['pc', 'In the PC'], ['rig', 'At the desk']];
+    const groups = [['pc', 'In the PC'], ['rig', 'At the desk'], ['found', 'Plugged in — found by Windows']];
     const n = (s) => parts.filter((p) => status(p) === s).length;
     return `<section class="pane grow"><div class="pane-head"><h3>Drivers</h3><span class="muted-s">${D.at ? `checked ${ago(D.at)}` : busy.devices ? 'reading…' : ''}</span></div>
       <div class="drv-sum"><span class="drv-pill s-update">${n('update')} to update</span><span class="drv-pill s-get">${n('get')} without its software</span><span class="drv-pill s-ok">${n('ok') + n('windows') + n('none')} fine</span></div>
@@ -248,6 +280,7 @@
     return sw ? SW[sw][0] : '';
   }
   function right(parts) {
+    parts = withFound(parts);
     const p = parts.find((x) => x.key === sel), ups = updates(parts);
     const wuBusy = busy.wu, anyBusy = Object.values(busy).some(Boolean);
     const upRows = ups.map((x) => `<li class="drv-up">
@@ -275,6 +308,8 @@
     if (p.kind === 'cpu') links.push(/amd|ryzen/i.test(p.name) ? ['AMD chipset driver', 'https://www.amd.com/en/support/download/drivers.html'] : ['Intel Driver & Support Assistant', SW.intelda[2]]);
     if (p.kind === 'board') { const u = boardPage(p.maker, p.model || p.name); if (u) links.push(['Drivers & BIOS for this board', u]); }
     if (sw && SW[sw][2] && (app || !SW[sw][1])) links.push([app ? `${SW[sw][0]} website` : `Open ${SW[sw][0]}`, SW[sw][2]]);
+    // no driver of its own and no known app: look for the maker's driver or software for exactly this model
+    if (!sw && (p.group !== 'pc' || p.kind === 'part') && !/desk|chair|pad|stand|mount|case|fan|cooler/i.test(p.kind)) links.push([`Find the driver or app for ${p.name.length > 34 ? p.name.slice(0, 32) + '…' : p.name}`, `https://duckduckgo.com/?q=${q(p.name + ' driver software download')}`]);
     return `${nv ? `<div class="drv-nv ${nv.newer ? 'new' : ''}"><b>NVIDIA ${esc(nv.info.name || 'driver')}</b>
         <span>${nv.have ? `You have <b>${esc(nv.have)}</b> · ` : ''}newest <b>${esc(nv.latest)}</b>${nv.info.date ? ` (${esc(nv.info.date)})` : ''}</span>
         ${nv.newer && nv.info.url ? `<button class="gold-btn sm" data-dl="${esc(nv.info.url)}">Download ${esc(nv.latest)} · ${esc(nv.info.size || '')}</button>` : nv.have ? '<span class="ok">Up to date</span>' : ''}</div>` : ''}

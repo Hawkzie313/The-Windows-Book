@@ -1,6 +1,6 @@
 /* =========================================================
    MENU FOUR — Handy Tools
-   Units, data units, currency, calculator, download time, OCR, autoclicker, video cutter
+   Units, data units, currency, calculator, download time, OCR, autoclicker, timer
    Each unit: [id, label, system, factor to base unit]
    system: 'm' = metric, 'i' = imperial / US customary
    ========================================================= */
@@ -153,6 +153,7 @@
         <button class="tool-tab" data-t="dl"><span>⇣</span> Download time</button>
         <button class="tool-tab" data-t="ocr"><span>文</span> OCR translator</button>
         <button class="tool-tab" data-t="clk"><span>⊙</span> Autoclicker</button>
+        <button class="tool-tab" data-t="timer"><span>⧗</span> Timer</button>
       </div>
       <section class="pane cv-main only-units">
         <div class="pane-head"><h3>Imperial ⇄ Metric</h3><span class="cv-catname"></span></div>
@@ -200,6 +201,7 @@
       </section>
       ${window.HandyCalc ? window.HandyCalc.left() : ''}
       ${window.HandyExtra ? window.HandyExtra.left() : ''}
+      ${window.HandyTimer ? window.HandyTimer.left() : ''}
     </div>`;
   }
 
@@ -222,6 +224,7 @@
       </div>
       ${window.HandyCalc ? window.HandyCalc.right() : ''}
       ${window.HandyExtra ? window.HandyExtra.right() : ''}
+      ${window.HandyTimer ? window.HandyTimer.right() : ''}
     </div>`;
   }
 
@@ -369,11 +372,12 @@
   }
 
   function setTool(t) {
-    if (!['units', 'data', 'cur', 'calc', 'dl', 'ocr', 'clk'].includes(t)) t = 'units';
+    if (!['units', 'data', 'cur', 'calc', 'dl', 'ocr', 'clk', 'timer'].includes(t)) t = 'units';
     cur.tool = t; save('hawkzy-cur', cur);
     [L, R].forEach((p) => p.querySelector('.conv').dataset.tool = t);
     L.querySelectorAll('.tool-tab').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
     window.HandyCalc && window.HandyCalc.shown(t);
+    window.HandyTimer && window.HandyTimer.shown(t);
     if (t === 'cur' && (!rates || Date.now() - (ratesInfo.fetched || 0) > 3 * 3600 * 1000)) loadRates(false);
   }
 
@@ -481,6 +485,7 @@
     fillCurSelects(); renderCur(false);
     window.HandyCalc && window.HandyCalc.mount(L, R);
     window.HandyExtra && window.HandyExtra.mount(L, R);
+    window.HandyTimer && window.HandyTimer.mount(L, R);
     setTool(cur.tool || 'units');
   }
 

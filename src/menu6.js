@@ -340,6 +340,11 @@
   }
 
   /* ---------- the launchers' tabs ---------- */
+  // new covers arrived (looked up in the background for Epic, Battle.net, GOG… games): show them
+  if (window.hawkzy && window.hawkzy.games && window.hawkzy.games.onCovers) window.hawkzy.games.onCovers(() => {
+    platAt = 0;
+    if (L && L.isConnected) { loadPlats(true); refresh(true); }
+  });
   async function loadPlats(force) {
     if (platBusy || (!force && platData && Date.now() - platAt < 120000)) return;
     platBusy = true; renderLeft();

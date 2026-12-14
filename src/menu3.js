@@ -551,6 +551,22 @@
   }
 
   /* ---------- rendering ---------- */
+  /* update a part of the page in place: nodes that did not change are left alone (no flashing, no replayed animations) */
+  function morph(el, html) { const t = document.createElement('div'); t.innerHTML = html; patchKids(el, t); }
+  const sameNode = (x, y) => x.nodeType === y.nodeType && (x.nodeType !== 1 || (x.tagName === y.tagName && (x.dataset.h || '') === (y.dataset.h || '')));
+  function patchKids(a, b) {
+    const an = [...a.childNodes], bn = [...b.childNodes];
+    bn.forEach((y, i) => { const x = an[i]; if (!x) a.appendChild(y); else if (sameNode(x, y)) patchNode(x, y); else a.replaceChild(y, x); });
+    for (let i = bn.length; i < an.length; i++) an[i].remove();
+  }
+  function patchNode(x, y) {
+    if (x.nodeType !== 1) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; return; }
+    if (x.isEqualNode(y)) return;
+    for (const at of [...x.attributes]) if (!y.hasAttribute(at.name)) x.removeAttribute(at.name);
+    for (const at of [...y.attributes]) if (x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value);
+    if (x.tagName === 'INPUT' || x.tagName === 'SELECT' || x.tagName === 'TEXTAREA') { if (document.activeElement !== x && x.tagName === 'INPUT') x.value = y.getAttribute('value') || ''; return; }
+    patchKids(x, y);
+  }
   function render(d) {
     if (!L || !L.querySelector('.mon') || !R.querySelector('.mon')) return stop();
     last = d;
@@ -580,8 +596,10 @@
     } else L.querySelector('.mon-meta-l').textContent = g && g.source === 'windows' ? 'usage from Windows' : '';
 
     // right tab (keep scroll + open help)
+    // the same tab is updated in place (only what changed), so an opened list doesn't flash every second
     const rb = R.querySelector('.mon-r'), sc = rb.scrollTop;
-    rb.innerHTML = tabR === 'mem' ? memTab(d) : tabR === 'board' ? boardTab(d) : tabR === 'all' ? allTab(d) : healthTab(d);
+    const rh = tabR === 'mem' ? memTab(d) : tabR === 'board' ? boardTab(d) : tabR === 'all' ? allTab(d) : healthTab(d);
+    if (rb.dataset.tab === tabR) morph(rb, rh); else { rb.innerHTML = rh; rb.dataset.tab = tabR; }
     rb.scrollTop = sc;
     R.querySelector('.mon-meta-r').textContent = tabR === 'mem' && d.mem ? size(d.mem.total) + ' total' : tabR === 'health' ? healthSummary(d) : '';
     drivesHtml(d);

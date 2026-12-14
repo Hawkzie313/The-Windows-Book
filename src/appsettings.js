@@ -383,7 +383,7 @@
   /* ---------- tray icon double-click: open a chosen page or tool ---------- */
   const TRAY_TOOLS = [['calc', 'Calculator'], ['units', 'Unit converter'], ['cur', 'Currency'], ['data', 'Data sizes'], ['dl', 'Download time'],
     ['ocr', 'OCR translator'], ['clk', 'Autoclicker']];
-  const TRAY_SOFT = [['rec', 'Recorder'], ['cut', 'Video cutter'], ['code', 'Coding'], ['photo', 'Photo edit'], ['snip', 'Screenshots'], ['pdf', 'PDF reader'], ['word', 'Word'], ['excel', 'Excel']];
+  const TRAY_SOFT = [['rec', 'Recorder'], ['cut', 'Video editing'], ['code', 'Coding'], ['photo', 'Photo edit'], ['snip', 'Screenshots'], ['pdf', 'PDF reader'], ['word', 'Word'], ['excel', 'Excel']];
   function trayOptions(sel) {
     const menus = window.HawkzyMenus || [];
     const o = (v, n) => `<option value="${v}" ${sel === v ? 'selected' : ''}>${esc(n)}</option>`;

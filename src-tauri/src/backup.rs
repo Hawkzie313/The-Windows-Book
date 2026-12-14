@@ -213,3 +213,52 @@ mod tests {
         assert!(check(&json!({ "app": APP_ID, "format": 9, "files": {}, "storage": {} })).is_err());
     }
 }
+
+/* ---------- a copy of the page's saved data, kept by the app core ----------
+   The page's own storage (WebView2) is written to disk lazily: when the book is stopped hard — an update
+   closes it, Windows shuts down, the installer replaces it — the last changes (a calendar event you just
+   added) could be lost. So the page also sends its saved data here (a moment after every change and right
+   before an update), and at the next start anything the page's storage lost is put back. */
+const KEEP_FILE: &str = "page-keep.json";
+const KEEP_MAX: usize = 8 * 1024 * 1024;
+
+fn keep_ok(v: &Value) -> bool {
+    v.as_object().is_some_and(|o| o.len() <= 5000 && o.iter().all(|(k, v)| k.len() <= 200 && v.is_string()))
+}
+
+#[tauri::command]
+pub fn keep_save(data: Value) -> Result<(), String> {
+    if !keep_ok(&data) {
+        return Err("Invalid".into());
+    }
+    let s = data.to_string();
+    if s.len() > KEEP_MAX {
+        return Err("Too big".into());
+    }
+    util::write_atomic(&util::data_file(KEEP_FILE), s.as_bytes()).map_err(|e| e.to_string())
+}
+
+/// the start-up script for the page: the kept copy, or nothing
+pub fn keep_script() -> String {
+    let v = std::fs::read(util::data_file(KEEP_FILE))
+        .ok()
+        .filter(|b| b.len() <= KEEP_MAX)
+        .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+        .filter(keep_ok);
+    match v {
+        Some(v) => format!("window.__twbKeep = {};", v),
+        None => String::new(),
+    }
+}
+
+#[cfg(test)]
+mod keep_tests {
+    use super::*;
+    #[test]
+    fn keep_only_takes_plain_text_values() {
+        assert!(keep_ok(&json!({ "hawkzy-events": "[]", "a": "1" })));
+        assert!(!keep_ok(&json!({ "a": 1 })));
+        assert!(!keep_ok(&json!(["a"])));
+        assert!(!keep_ok(&json!({ "a": { "b": "c" } })));
+    }
+}

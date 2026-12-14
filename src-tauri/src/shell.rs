@@ -144,6 +144,8 @@ fn create_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .always_on_top(false) // the book itself never sits on top of games
         .visible(false)
         .center()
+        // the kept copy of the page's saved data, so the page can put back anything its storage lost
+        .initialization_script(crate::backup::keep_script())
         .on_navigation(|u| {
             let ok = is_app_url(u);
             if !ok {
@@ -182,7 +184,7 @@ fn create_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
             send_state(&app2);
             if let Some(w) = main_window(&app2) { crate::webtune::away(&app2, w.is_minimized().unwrap_or(false)); }
         }
-        // a clip dropped onto the book opens in the video cutter (the path never goes through the page)
+        // a clip dropped onto the book opens in the video editor (the path never goes through the page)
         WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) => crate::videocut::dropped(&app2, paths),
         _ => {}
     });

@@ -13,7 +13,7 @@
   /* ---------- what a keybind can do ---------- */
   const TOOLS = [['calc', 'Calculator'], ['units', 'Unit converter'], ['cur', 'Currency'], ['data', 'Data sizes'], ['dl', 'Download time'],
     ['ocr', 'OCR translator'], ['clk', 'Autoclicker']];
-  const SOFT = [['rec', 'Recorder'], ['cut', 'Video cutter'], ['code', 'Coding'], ['photo', 'Photo edit'], ['snip', 'Screenshots'], ['pdf', 'PDF reader'], ['word', 'Word'], ['excel', 'Excel']];
+  const SOFT = [['rec', 'Recorder'], ['cut', 'Video editing'], ['code', 'Coding'], ['photo', 'Photo edit'], ['snip', 'Screenshots'], ['pdf', 'PDF reader'], ['word', 'Word'], ['excel', 'Excel']];
   const DO = [['book:toggle', 'Show / hide the book'], ['book:show', 'Show the book'], ['app:profiles', 'Open Profiles'],
     ['ocr:start', 'OCR translator: start'], ['ocr:stop', 'OCR translator: stop'], ['ocr:area', 'OCR translator: pick an area'],
     ['rec:toggle', 'Recorder: start / stop'], ['clk:toggle', 'Autoclicker: start / stop'], ['snip:area', 'Screenshots: take a screenshot']];
@@ -146,6 +146,13 @@
       bottom
     ];
     const blocks = [main];
+    // macro keys down the left (G1–G5 on a G815 …): drawn, but set in the maker's app, not shortcut keys
+    if (KB.macro) {
+      const mk = Array.from({ length: Math.min(KB.macro, 9) }, (_, i) => [['#G' + (i + 1), 1]]);
+      const rows = main.length, col = [];
+      for (let r = 0; r < rows; r++) col.push(mk[r - (rows - Math.min(mk.length, rows))] || [['~', 1]]);
+      blocks.unshift(col);
+    }
     if (size === '100' || size === '80') {
       blocks.push([[['PrintScreen', 1], ['ScrollLock', 1], ['Pause', 1]], [['Insert', 1], ['Home', 1], ['PageUp', 1]], [['Delete', 1], ['End', 1], ['PageDown', 1]],
         [['~', 3]], [['~', 1], ['Up', 1], ['~', 1]], [['Left', 1], ['Down', 1], ['Right', 1]]]);
@@ -183,7 +190,45 @@
     return `<div class="kb-board s${KB.size}" style="--units:${across};--blocks:${blocks.length}">${blocks.map((b, i) => { total = units(b); return `<div class="kb-blk b${i}" style="flex:${total} 1 0">${b.map((row) => `<div class="kb-row">${row.map(one).join('')}</div>`).join('')}</div>`; }).join('')}</div>
       ${hidden ? `<small class="kb-hidden">${esc(hidden)}</small>` : ''}`;
   }
-  /* the keyboard you chose in Hardware › My rig: its size and layout (ANSI / ISO) set the drawing */
+  /* the keyboard plugged into this PC (Windows tells its name) or the one chosen in Hardware › My rig:
+     its real shape (size, macro keys) comes from what is known about that model */
+  // model → [size, macro keys down the left, what is special]   (the makers' own spec sheets)
+  const KB_MODELS = [
+    [/g915\s*x?\s*tkl|g pro x tkl|g ?pro\b.*keyboard|g413 tkl|g715|g713|k835/i, '80'], [/g915|g815/i, '100', 5, 'G1–G5 macro keys'], [/g910/i, '100', 9, 'G1–G9 macro keys'],
+    [/g613/i, '100', 6, 'G1–G6 macro keys'], [/g513|g512|g413|g213|g810|k845|k120|k270|mx keys(?! mini)/i, '100'], [/mx keys mini|pop keys/i, '75'],
+    [/huntsman mini|blackwidow v3 mini|deathstalker v2 pro tkl/i, '60'], [/blackwidow v4 75/i, '75'], [/huntsman (v[23] )?(te|tournament)|blackwidow .*(te|tkl)|huntsman v3 pro tkl|deathstalker v2 pro tkl/i, '80'],
+    [/blackwidow v4 pro/i, '100', 8, '8 macro keys'], [/blackwidow v3 pro|blackwidow elite/i, '100'], [/huntsman|blackwidow|ornata|cynosa|deathstalker/i, '100'],
+    [/k65 plus/i, '75'], [/k65|k70 pro mini/i, '60'], [/k70 (rgb )?tkl|k60 pro tkl|k70 core tkl/i, '80'], [/k95|k100/i, '100', 6, 'G1–G6 macro keys'], [/k70|k60|k55|k57|k68/i, '100'],
+    [/apex (pro|9) mini/i, '60'], [/apex (pro|9|7) tkl/i, '80'], [/apex/i, '100'],
+    [/alloy origins 60/i, '60'], [/alloy origins 65/i, '65'], [/alloy origins core|alloy fps pro|alloy rise 75/i, '80'], [/alloy/i, '100'],
+    [/falchion/i, '65'], [/azoth/i, '75'], [/strix scope (nx |rx |ii )?(tkl|96)/i, '80'], [/strix scope|claymore|strix flare/i, '100'],
+    [/wooting 60|60he/i, '60'], [/80he/i, '75'], [/wooting two|two he|wooting one/i, '100'],
+    [/keychron (k2|q1|v1|k3|c1)\b/i, '75'], [/keychron (k6|q2|v2|k7)\b/i, '65'], [/keychron (k8|q3|v3|c1)\b/i, '80'], [/keychron (k4|k10|q6|v6|c2|k5)\b/i, '100'], [/keychron (k12|q4|v4)\b/i, '60'],
+    [/ducky .*mini|one ?[23] mini/i, '60'], [/ducky .*sf\b/i, '65'], [/ducky .*tkl/i, '80'], [/ducky/i, '100'],
+    [/glorious gmmk ?(pro|2 65)|gmmk 2 compact/i, '75'], [/gmmk compact/i, '60'], [/gmmk tkl/i, '80'], [/gmmk/i, '100'],
+    [/magic keyboard with numeric|surface keyboard/i, '100'], [/magic keyboard/i, '75'],
+  ];
+  function modelOf(name) {
+    const m = KB_MODELS.find(([re]) => re.test(name || ''));
+    return m ? { sz: m[1], macro: m[2] || 0, note: m[3] || '' } : null;
+  }
+  // the keyboard Windows sees (read once a visit; kept for a day so the page opens fast)
+  let foundKb = (() => { try { const x = JSON.parse(localStorage.getItem('twb-kb-found') || 'null'); return x && Date.now() - x.at < 864e5 ? x.kb : null; } catch { return null; } })();
+  let foundAsked = false;
+  function askFound() {
+    if (foundAsked) return; foundAsked = true;
+    const d = window.hawkzy && window.hawkzy.drivers;
+    if (!d || !d.peripherals) return;
+    d.peripherals().then((r) => {
+      const kbs = (r.list || []).filter((x) => x.kind === 'keyboard' || x.kind === 'input');
+      // the one with a real model name wins over "USB keyboard"
+      const kb = kbs.find((x) => modelOf(x.name)) || kbs.find((x) => !/^usb /i.test(x.name)) || kbs[0] || null;
+      const was = foundKb && foundKb.name;
+      foundKb = kb ? { name: kb.name, maker: kb.maker } : null;
+      try { localStorage.setItem('twb-kb-found', JSON.stringify({ at: Date.now(), kb: foundKb })); } catch {}
+      if ((foundKb && foundKb.name) !== was && typeof paintRight === 'function') paintRight();
+    }).catch(() => {});
+  }
   function rigKb() { try { const k = (JSON.parse(localStorage.getItem('twb-hw-mypick') || '{}') || {}).keyboard; return k && k.n ? k : null; } catch { return null; } }
   function rigKbSize(k) {
     const t = `${k.size || ''} ${k.n}`.toLowerCase();
@@ -191,8 +236,12 @@
       : /tkl|tenkeyless|\b80\s?%|\b87-?key|\b88-?key/.test(t) ? '80' : /full|\b100\s?%|\b96\s?%|\b1800|\b10[4-9]-?key|\b98-?key/.test(t) ? '100' : '';
   }
   function useRigKb() {
-    const k = rigKb(); if (!k) return null;
-    const sz = rigKbSize(k);
+    askFound();
+    // the plugged-in keyboard first (it is the one on your desk), else the one chosen in My rig
+    const k = foundKb ? { n: foundKb.name, found: true } : rigKb(); if (!k) return null;
+    const mod = modelOf(k.n);
+    const sz = (mod && mod.sz) || rigKbSize(k);
+    KB.macro = mod ? mod.macro : 0;
     if (localStorage.getItem('twb-kb-rig') !== k.n) {          // a new keyboard in My rig: follow it once (you can still change it here)
       localStorage.setItem('twb-kb-rig', k.n);
       if (sz) { KB.size = sz; localStorage.setItem('twb-kb-size', sz); }
@@ -200,11 +249,12 @@
       if (k.layout === 'ANSI' && iso) { KB.region = 'us'; localStorage.setItem('twb-kb-region', 'us'); }
       else if (k.layout === 'ISO' && !iso) { KB.region = 'uk'; localStorage.setItem('twb-kb-region', 'uk'); }
     }
-    return { k, sz };
+    return { k, sz, mod };
   }
   function kbSetup() {
     const rk = useRigKb();
-    return `${rk ? `<div class="kb-rig"><small>Your keyboard (from Hardware › My rig): <b>${esc(rk.k.n)}</b>${rk.sz ? ` · ${esc((SIZES.find((x) => x[0] === rk.sz) || [, ''])[1])}` : ''}${rk.k.layout ? ` · ${esc(rk.k.layout)}` : ''}</small></div>` : ''}<div class="kb-setup"><label>Keyboard <select class="kb-size">${SIZES.map(([v, n]) => `<option value="${v}" ${KB.size === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+    return `${rk ? `<div class="kb-rig"><small>Your keyboard (${rk.k.found ? 'plugged into this PC' : 'from Hardware › My rig'}): <b>${esc(rk.k.n)}</b>${rk.sz ? ` · ${esc((SIZES.find((x) => x[0] === rk.sz) || [, ''])[1])}` : ' · size not known — pick it below'}${rk.mod && rk.mod.note ? ` · ${esc(rk.mod.note)}` : ''}${rk.k.layout ? ` · ${esc(rk.k.layout)}` : ''}</small>
+      <button class="chip kb-lookup" data-q="${esc(rk.k.n)}" title="See this keyboard online to check its size and layout">Look it up ↗</button></div>` : ''}<div class="kb-setup"><label>Keyboard <select class="kb-size">${SIZES.map(([v, n]) => `<option value="${v}" ${KB.size === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
       <label>Layout <select class="kb-region">${REGIONS.map(([v, n]) => `<option value="${v}" ${region()[0] === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label></div>`;
   }
   // every key name drawn on this keyboard
@@ -406,7 +456,7 @@
       own.innerHTML = `<ul class="kb-ownlist">${st.own.map((o) => `<li><span class="kb-keys">${keysHtml(o.keys)}</span><span>${esc(o.what)}</span><i class="kb-tag">anywhere</i></li>`).join('')}
         <li><span class="kb-keys">${keysHtml('Left')} ${keysHtml('Right')}</span><span>Turn the pages</span><i class="kb-tag local">in the book</i></li>
         <li><span class="kb-keys">${keysHtml('Esc')}</span><span>Close the book</span><i class="kb-tag local">in the book</i></li>
-        <li><span class="kb-keys">${keysHtml('Space')} ${keysHtml('I')} ${keysHtml('O')} ${keysHtml('P')}</span><span>Video cutter: play, set in, set out, preview</span><i class="kb-tag local">in the cutter</i></li></ul>
+        <li><span class="kb-keys">${keysHtml('Space')} ${keysHtml('I')} ${keysHtml('O')} ${keysHtml('P')}</span><span>Video editing: play, set start, set end, preview</span><i class="kb-tag local">in the cutter</i></li></ul>
         <small class="kb-own-note">The OCR keys can be switched off in Handy Tools → OCR, the autoclicker key is chosen there too.</small>`;
     }
     const m = L.querySelector('.kb-msg');
@@ -685,6 +735,8 @@
     });
     R.addEventListener('click', (e) => {
       const t = e.target;
+      const lk = t.closest('.kb-lookup');
+      if (lk) { const d = window.hawkzy && window.hawkzy.drivers; const u = 'https://duckduckgo.com/?q=' + encodeURIComponent(lk.dataset.q + ' keyboard layout size'); if (d && d.open) d.open(u); else window.open(u, '_blank', 'noopener'); return; }
       const src = t.closest('.kb-src');
       if (src) { if (src.classList.contains('kb-src-add')) return addGame(); S.src = src.dataset.src; localStorage.setItem('twb-kb-src', S.src); S.gpick = ''; S.gdelArm = ''; return paintRight(); }
       if (S.src !== 'pc') {

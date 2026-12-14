@@ -146,12 +146,13 @@ pub fn drv_run(app: tauri::AppHandle, path: String) -> bool {
     is_exe(&path) && std::path::Path::new(&path).is_file() && app.opener().open_path(path, None::<&str>).is_ok()
 }
 
-const HOSTS: [&str; 44] = ["www.nvidia.com", "us.download.nvidia.com", "international.download.nvidia.com", "www.amd.com", "www.intel.com", "www.asus.com", "rog.asus.com",
+const HOSTS: [&str; 52] = ["www.nvidia.com", "us.download.nvidia.com", "international.download.nvidia.com", "www.amd.com", "www.intel.com", "www.asus.com", "rog.asus.com",
     "www.msi.com", "www.gigabyte.com", "www.asrock.com", "www.logitechg.com", "www.logitech.com", "www.razer.com", "www.corsair.com", "steelseries.com", "hyperx.com",
     "www.gloriousgaming.com", "www.turtlebeach.com", "wooting.io", "nzxt.com", "lian-li.com", "www.elgato.com", "www.samsung.com", "semiconductor.samsung.com", "www.lg.com",
     "www.dell.com", "www.benq.com", "www.coolermaster.com", "www.deepcool.com", "www.thermaltake.com", "www.kingston.com", "www.westerndigital.com", "www.crucial.com",
     "www.seagate.com", "www.gskill.com", "www.creative.com", "www.epos.com", "www.jabra.com", "support.thrustmaster.com", "www.fanatec.com", "www.realtek.com",
-    "launcher.keychron.com", "www.aoc.com", "www.acer.com"];
+    "launcher.keychron.com", "www.aoc.com", "www.acer.com", "apps.microsoft.com", "controller.dl.playstation.net", "www.8bitdo.com", "downloads.focusrite.com",
+    "rode.com", "www.shure.com", "www.trust.com", "duckduckgo.com"];
 /// open a maker's driver or software page (only the makers' own sites)
 #[tauri::command]
 pub fn drv_open(app: tauri::AppHandle, url: String) -> bool {

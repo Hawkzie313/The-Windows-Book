@@ -14,6 +14,8 @@
 
 mod about;
 mod backup;
+mod bookmarks;
+mod covers;
 mod scstats;
 mod gamestats;
 mod hardware;
@@ -24,6 +26,9 @@ mod sensors;
 mod winsec;
 mod router;
 mod capture;
+mod audiosrc;
+mod videoedit;
+mod peripherals;
 mod cleaner;
 mod files;
 mod freegames;
@@ -105,6 +110,14 @@ fn local_image(label: &str, path: &str) -> tauri::http::Response<Vec<u8>> {
         let Some(f) = snip::image_file(thumb, n) else { return not_found() };
         (f, "image/png")
     } else {
+        if let Some(k) = path.strip_prefix("/cover/") {
+            let Some((f, mime)) = covers::served(k) else { return not_found() };
+            return match std::fs::read(&f) {
+                Ok(b) if b.len() < 8 * 1024 * 1024 => tauri::http::Response::builder().header("Content-Type", mime).header("Cache-Control", "max-age=86400")
+                    .header("X-Content-Type-Options", "nosniff").body(b).unwrap(),
+                _ => not_found(),
+            };
+        }
         let Some(appid) = path.strip_prefix("/steam/") else { return not_found() };
         let Some(file) = games::steam_cover_file(appid) else { return not_found() };
         (file, "image/jpeg")
@@ -164,7 +177,8 @@ pub fn run() {
         winset::ws_set,
         winset::ws_batch,
         freegames::fg_list, freegames::fg_open, freegames::sales_list, freegames::sales_open, freegames::fg_apps, freegames::fg_claim, freegames::fg_info, freegames::fg_steam_page, freegames::fg_key_site, games::games_platforms, games::games_plat_play, games::games_plat_fav, games::games_plat_folders, games::games_updates, games::games_update_game, snip::snip_state, snip::snip_take, snip::snip_set, snip::snip_pick_folder, snip::snip_open_folder, snip::snip_copy, snip::snip_delete, snip::snip_save_as, snip::snip_reveal, snip::snip_data, softfiles::sw_open, softfiles::sw_reopen, softfiles::sw_recent, softfiles::sw_forget, softfiles::sw_save, softfiles::sw_reveal, games::games_notes_list, games::games_notes, games::games_plat_folder_add, games::games_plat_folder_remove,
-        drivers::drv_devices, drivers::drv_wu, drivers::drv_wu_install, drivers::drv_nvidia, drivers::drv_apps, drivers::drv_open, drivers::drv_locate, drivers::drv_run,
+        drivers::drv_devices,
+        peripherals::drv_peripherals, drivers::drv_wu, drivers::drv_wu_install, drivers::drv_nvidia, drivers::drv_apps, drivers::drv_open, drivers::drv_locate, drivers::drv_run,
         files::fx_places,
         files::fx_quick,
         files::fx_list,
@@ -280,6 +294,7 @@ pub fn run() {
         router::rt_view_move,
         router::rt_view_hide,
         recorder::rec_get,
+        recorder::rec_cams,
         recorder::rec_set,
         recorder::rec_pick_folder,
         recorder::rec_toggle,
@@ -328,6 +343,7 @@ pub fn run() {
         videocut::vcut_pick_save_dir,
         videocut::vcut_same_folder,
         videocut::vcut_cut,
+        videoedit::vedit_render,
         videocut::vcut_cancel,
         videocut::vcut_recent,
         videocut::vcut_show,
@@ -341,6 +357,9 @@ pub fn run() {
         backup::backup_pick,
         backup::backup_restore,
         backup::backup_restart,
+        backup::keep_save,
+        bookmarks::bm_scan,
+        bookmarks::bm_file,
     ];
 
     let app = tauri::Builder::default()
@@ -353,7 +372,7 @@ pub fn run() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         // local pictures for the page (Steam covers). Only files the app core picks are served.
         .register_uri_scheme_protocol("twbimg", |ctx, req| local_image(ctx.webview_label(), req.uri().path()))
-        // the video cutter's chosen clip, with seeking (only tickets the app core handed out)
+        // the video editor's chosen clip, with seeking (only tickets the app core handed out)
         .register_asynchronous_uri_scheme_protocol("twbvideo", |ctx, req, responder| {
             let label = ctx.webview_label().to_string();
             let path = req.uri().path().to_string();

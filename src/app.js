@@ -11,7 +11,7 @@ const MENUS = [
   { name: 'Handy Tools', intro: 'Converters and everyday computing helpers.', ...window.MenuFour },
   { name: 'Gaming Tools', intro: 'Profit split, dice, armoury, timers, names and DPS.', ...window.MenuFive },
   { name: 'Gaming',     intro: 'Your favourite games and hours played.', ...window.MenuSix },
-  { name: 'Software',   intro: 'The book’s own programs: recorder, video cutter, coding, photo edit, screenshots, PDF, Word and Excel.', ...window.MenuSoftware },
+  { name: 'Software',   intro: 'The book’s own programs: recorder, video editor, coding, photo edit, screenshots, PDF, Word and Excel.', ...window.MenuSoftware },
   { name: 'Handy Links', intro: 'Links to the official sites of software — and your own links.', ...window.MenuSeven },
   { name: 'Hardware',   intro: 'Your PC in 3D, the best upgrade for your money, and your dream build.', ...window.MenuHW },
   { name: 'Advanced',   intro: 'Debloat, optimise and clean Windows.', ...window.MenuEight },
@@ -313,20 +313,26 @@ document.addEventListener('keydown', (e) => {
   handle.setAttribute('role', 'separator'); handle.setAttribute('aria-orientation', 'vertical'); handle.setAttribute('aria-label', 'Menu width');
   handle.setAttribute('aria-valuemin', MIN); handle.setAttribute('aria-valuemax', MAX); handle.tabIndex = 0;
   const keep = () => localStorageSet('hawkzy-sidebar', $('sidebar').offsetWidth);
-  handle.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
+  // the press is caught for the whole window (capture phase), by position: nothing on the page can swallow it,
+  // and the moves are followed on the window itself, so it works even if pointer capture is refused
+  const onGrip = (x, y) => { const r = handle.getBoundingClientRect(); return x >= r.left - 4 && x <= r.right + 4 && y >= r.top && y <= r.bottom; };
+  let drag = null, lastPress = 0, moved = false;
+  const startDrag = (e) => {
+    if (drag || e.button !== 0 || !onGrip(e.clientX, e.clientY)) return;
     e.preventDefault(); e.stopPropagation();
-    const startX = e.clientX, startW = $('sidebar').offsetWidth;
-    handle.setPointerCapture(e.pointerId);              // keeps following the mouse even over the book or outside the window
+    const now = Date.now();
+    if (now - lastPress < 400 && !moved) { lastPress = 0; setW(270); keep(); return; }    // double-click: back to the normal width
+    lastPress = now; moved = false;
+    drag = { x: e.clientX, w: $('sidebar').offsetWidth };
+    try { if (e.pointerId != null) handle.setPointerCapture(e.pointerId); } catch {}
+    try { handle.focus({ preventScroll: true }); } catch {}
     document.body.classList.add('sb-resizing');
-    const move = (ev) => setW(startW + ev.clientX - startX);
-    const up = () => {
-      handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', up); handle.removeEventListener('pointercancel', up);
-      document.body.classList.remove('sb-resizing'); keep();
-    };
-    handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', up); handle.addEventListener('pointercancel', up);
-  });
-  handle.addEventListener('dblclick', () => { setW(270); keep(); });                       // back to the normal width
+  };
+  const moveDrag = (e) => { if (drag) { if (Math.abs(e.clientX - drag.x) > 3) moved = true; setW(drag.w + e.clientX - drag.x); if (e.cancelable) e.preventDefault(); } };
+  const endDrag = () => { if (!drag) return; drag = null; document.body.classList.remove('sb-resizing'); keep(); };
+  addEventListener('pointerdown', startDrag, true); addEventListener('mousedown', startDrag, true);
+  addEventListener('pointermove', moveDrag, true); addEventListener('mousemove', moveDrag, true);
+  addEventListener('pointerup', endDrag, true); addEventListener('mouseup', endDrag, true); addEventListener('pointercancel', endDrag, true); addEventListener('blur', endDrag);
   handle.addEventListener('keydown', (e) => {
     const d = e.key === 'ArrowLeft' ? -10 : e.key === 'ArrowRight' ? 10 : 0;
     if (!d) return; e.preventDefault(); e.stopPropagation(); setW($('sidebar').offsetWidth + d); keep();
@@ -339,7 +345,7 @@ function localStorageSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
 /* ---------- "TEST VERSION" label in the title bar ---------- */
 (async () => {
   try {
-    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.6.18' };
+    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.6.19' };
     if (/test|beta|alpha/i.test(i.version)) {
       const b = document.createElement('span'); b.className = 'tb-test'; b.textContent = 'Test version ' + i.version; b.title = 'This is a test build — please report anything strange';
       document.querySelector('.tb-left').appendChild(b);

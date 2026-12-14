@@ -738,7 +738,7 @@ pub async fn games_list() -> Value {
         let local = if steam && steam_cover_file(s(g, "appid")).is_some() { format!("http://twbimg.localhost/steam/{}", s(g, "appid")) } else { String::new() };
         json!({
             "id": g["id"], "name": g["name"], "kind": g["kind"], "appid": g["appid"], "exe": g["exe"], "procName": g["procName"],
-            "cover": if !s(g, "cover").is_empty() { s(g, "cover").to_string() } else { local },
+            "cover": if !s(g, "cover").is_empty() { s(g, "cover").to_string() } else if steam { local } else { crate::covers::cached(s(g, "name")) },
             "coverWeb": if steam { format!("https://cdn.cloudflare.steamstatic.com/steam/apps/{}/library_600x900.jpg", s(g, "appid")) } else { String::new() },
             "icon": s(g, "icon"), "running": g["running"].as_bool() == Some(true), "manualHours": f(g, "manualHours"),
             "steamHours": steam_h, "trackedHours": tracked_h,
@@ -1421,7 +1421,9 @@ pub async fn games_platforms() -> Value {
             "cover": if steam_cover_file(&a).is_some() { format!("http://twbimg.localhost/steam/{a}") } else { String::new() },
             "coverWeb": format!("https://cdn.cloudflare.steamstatic.com/steam/apps/{a}/library_600x900.jpg"), "fav": favs.contains(&a) })
     }).collect();
-    let mut rest: Vec<Value> = other.iter().map(|g| json!({ "plat": g.plat, "id": g.id, "name": g.name, "hours": 0, "cover": "", "coverWeb": "",
+    // covers for the games that are not on Steam: looked up once in the background (covers.rs)
+    crate::covers::fill(other.iter().map(|g| (g.plat.to_string(), g.name.clone())).collect());
+    let mut rest: Vec<Value> = other.iter().map(|g| json!({ "plat": g.plat, "id": g.id, "name": g.name, "hours": 0, "cover": crate::covers::cached(&g.name), "coverWeb": "",
         "icon": g.exe.as_ref().and_then(|e| icons.get(&e.display().to_string()).cloned()).unwrap_or_default(),
         "fav": fav_ids.contains(&format!("{}:{}", g.plat, g.id)) })).collect();
     rest.sort_by_key(|g| s(g, "name").to_lowercase());
