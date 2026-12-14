@@ -26,7 +26,13 @@
      ======================================================= */
   const COLORS = ['#f3c14b', '#e2574c', '#4cb6e2', '#6fd36a', '#c77dff', '#ff9a3c', '#f2f2f2', '#ff6fb5'];
   const STARTER = ['Collectibles', 'Chests & loot', 'Bosses', 'Quests', 'Resources', 'Points of interest'];
-  const newMap = () => ({ id: uid(), name: 'New map', game: '', site: '', img: '', hideDone: false,
+  // ready-made interactive map sites: one click adds the game, its site shows inside the book (add more here)
+  const MAP_SITES = [
+    { name: 'Conan Exiles', game: 'Conan Exiles', site: 'https://mapgenie.io/conan-exiles/maps/exiled-lands', about: 'Map Genie: The Exiled Lands and Isle of Siptah — resources, ores, thralls, dungeons, chests, with its own filters and ticks',
+      sites: [{ name: 'The Exiled Lands', url: 'https://mapgenie.io/conan-exiles/maps/exiled-lands' }, { name: 'Isle of Siptah', url: 'https://mapgenie.io/conan-exiles/maps/isle-of-siptah' }] },
+    { name: 'Conan Exiles (TH.GL)', game: 'Conan Exiles', site: 'https://conanexiles.th.gl/', about: 'TH.GL: The Exiled Lands and Isle of Siptah — nearly 20,000 locations' }
+  ];
+  const newMap = () => ({ id: uid(), name: 'New map', game: '', site: '', img: '', hideDone: false, show: 'pic',
     cats: STARTER.map((n, i) => ({ id: uid(), name: n, color: COLORS[i], on: true })), pins: [] });
   let mp = load('hawkzy-maps', null) || { sel: '', maps: [] };
   let view = { z: 1, x: 0, y: 0 }, placing = false, curCat = '', selPin = '';
@@ -35,16 +41,19 @@
 
   const mapLeft = () => `
     <section class="pane">
-      <div class="pane-head"><h3>Maps</h3><button class="chip mp-new">+ New map</button></div>
-      <div class="pane-body"><div class="mp-list"></div></div>
+      <div class="pane-head"><h3>Maps</h3><button class="chip mp-new" title="Add a map: an interactive map site, your own picture with pins, or both">+ Add map</button></div>
+      <div class="pane-body"><div class="mp-list"></div>
+        <div class="mp-presets"><span class="muted-s">Ready-made:</span>${MAP_SITES.map((x, i) => `<button class="chip mp-pre" data-pre="${i}" title="${esc(x.about)}">+ ${esc(x.name)}</button>`).join('')}</div></div>
     </section>
     <section class="pane mp-set">
       <div class="pane-head"><h3>Map</h3><button class="chip mp-del" title="Delete this map">Delete</button></div>
       <div class="pane-body">
-        <div class="frm two"><label>Name<input class="mp-name" placeholder="Stanton system"></label><label>Game<input class="mp-game" placeholder="Star Citizen"></label></div>
-        <label class="frm-row">Map site link<span class="mp-row"><input class="mp-site" placeholder="https://… the game's interactive map site"><button class="chip mp-open" title="Open the map site in the browser">Open</button></span></label>
+        <div class="frm two"><label>Game<input class="mp-game" placeholder="Conan Exiles, Palworld, Elden Ring…"></label><label>Name<input class="mp-name" placeholder="the game's name"></label></div>
+        <div class="mp-findrow"><button class="gold-btn sm mp-find" title="Opens the game's detailed interactive map (resources, collectibles, filters) inside the book">🔎 Find its map</button><span class="muted-s">Map Genie, TH.GL or a web search — click the map you want and the book keeps it</span></div>
+        <label class="frm-row">Interactive map site<span class="mp-row"><input class="mp-site" placeholder="https://… the game's interactive map site — it shows right in the book"><button class="chip mp-open" title="Open the map site in your own browser">In browser</button></span></label>
+        <div class="mp-sites"></div>
         <label class="frm-row">Map picture<span class="mp-row"><input class="mp-img" placeholder="https://… a picture link, or choose a file"><button class="chip mp-pick">Choose…</button></span></label>
-        <div class="note">Tip: on the map site, right-click the map picture and copy its picture link, or save a screenshot of the map and choose it here.</div>
+        <div class="note">The site shows on the right page with everything it has (resources, filters, its own ticks). Want your own pins too? Add a picture of the map and switch to “My picture”.</div>
       </div>
     </section>
     <section class="pane grow">
@@ -59,10 +68,17 @@
   const mapRight = () => `
     <section class="pane grow mp-pane">
       <div class="pane-head"><h3 class="mp-title">Map</h3>
+        <label class="mp-slide" hidden><span class="mp-s0"></span><span class="sw"><input type="checkbox" class="mp-sw"><i></i></span><span class="mp-s1"></span></label>
+        <span class="seg mp-show"><button class="chip" data-show="web">Interactive site</button><button class="chip" data-show="pic">My picture</button></span>
+        <select class="mp-pickmap" hidden title="This game's maps"></select>
+        <span class="mp-webtools"><button class="chip mp-keep" title="Keep the page that's showing as one of this game's maps">📌 Keep this map</button><button class="ico mp-wback" title="Back">←</button><button class="ico mp-wre" title="Reload">⟳</button><button class="chip mp-whome" title="Back to the map's start page">Home</button></span>
         <span class="mp-tools"><button class="chip mp-place" title="Click on the map to put pins of the chosen category">+ Place pins</button><button class="ico mp-zin" title="Zoom in">+</button><button class="ico mp-zout" title="Zoom out">−</button><button class="chip mp-fit">Fit</button></span></div>
       <div class="pane-body mp-body">
         <div class="mp-view"><div class="mp-stage"><img class="mp-pic" alt="" draggable="false"><div class="mp-pins"></div></div><div class="mp-empty note">Choose a map picture on the left to start.</div></div>
         <div class="mp-pin"></div>
+        <div class="mp-finder" hidden><span>Pick the map you want — the book keeps it for this game.</span>
+          <span class="mp-fsrc"><button class="chip" data-src="mg">Map Genie</button><button class="chip" data-src="th">TH.GL</button><button class="chip" data-src="web">Search the web</button><button class="chip mp-fdone">Cancel</button></span></div>
+        <div class="mp-web"><div class="mp-webwait"></div></div>
       </div>
     </section>`;
 
@@ -77,6 +93,7 @@
     L.querySelector('.mp-name').value = m.name; L.querySelector('.mp-game').value = m.game;
     L.querySelector('.mp-site').value = m.site; const own = !/^https:/.test(m.img); L.querySelector('.mp-img').value = own ? '' : m.img; L.querySelector('.mp-img').placeholder = own && m.img ? 'A picture from a file is in use (or paste a picture link)' : 'https://… a picture link, or choose a file';
     L.querySelector('.mp-hidedone').checked = !!m.hideDone;
+    L.querySelector('.mp-sites').innerHTML = (m.sites || []).map((x, i) => `<span class="mp-sitechip ${x.url === m.site ? 'on' : ''}"><button class="mp-sgo" data-i="${i}" title="${esc(x.url)}">${esc(x.name)}</button><button class="mp-sdel" data-i="${i}" title="Remove this map">×</button></span>`).join('');
   }
   function mpRenderCats() {
     const m = curMap(); const box = L.querySelector('.mp-cats');
@@ -112,6 +129,95 @@
       <label class="chk"><input type="checkbox" class="mp-pdone" ${p.done ? 'checked' : ''}> Collected</label>
       <button class="chip mp-pdel">Delete pin</button>` : `<span class="muted-s">${placing ? 'Click on the map to place a pin. Click "Place pins" again when you are done.' : 'Click a pin to tick it off as collected. Scroll to zoom, drag to move.'}</span>`;
   }
+  // which side shows: the map site inside the book, or your own picture with pins
+  const showWeb = (m) => !!(m && (m.finding || (httpsUrl(m.site) && (m.show === 'web' || !m.img))));
+  const webUrl = (m) => (m.finding ? httpsUrl(m.finder) : httpsUrl(m.site));
+  // finding a game's map: its page on Map Genie, on TH.GL, or a web search — shown inside the book
+  const slug = (g) => String(g || '').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const FINDERS = {
+    mg: (g) => `https://mapgenie.io/${slug(g)}`,
+    th: (g) => `https://${slug(g).replace(/-/g, '')}.th.gl/`,
+    web: (g) => `https://www.bing.com/search?q=${encodeURIComponent(g + ' interactive map')}`
+  };
+  const title = (t) => t.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  // a page that is a game's map: Map Genie's /<game>/maps/<map>, a TH.GL map, Gamer Guides' /maps/ …
+  function mapOf(url) {
+    let u; try { u = new URL(url); } catch { return null; }
+    if (u.protocol !== 'https:') return null;
+    const h = u.hostname.replace(/^www\./, '');
+    let m = h === 'mapgenie.io' && u.pathname.match(/^\/([^/]+)\/maps\/([^/?#]+)/);
+    if (m) return { name: title(m[2]), url: `https://mapgenie.io/${m[1]}/maps/${m[2]}` };
+    if (h.endsWith('.th.gl') && h !== 'www.th.gl' && h !== 'th.gl') return { name: 'TH.GL' + (u.pathname.length > 1 ? ' · ' + title(u.pathname.split('/').filter(Boolean)[0] || '') : ''), url: u.origin + u.pathname };
+    m = /gamerguides\.com$/.test(h) && u.pathname.match(/\/maps\/([^/?#]+)/);
+    if (m) return { name: title(m[1]), url: u.origin + u.pathname };
+    return null;
+  }
+  function keepMap(url, byHand) {
+    const m = curMap(); if (!m) return false;
+    let k = mapOf(url);
+    if (!k && byHand && httpsUrl(url) && !/bing\.com\/search|google\.[a-z.]+\/search|duckduckgo/.test(url)) { let h = ''; try { h = new URL(url).hostname.replace(/^www\./, ''); } catch {} k = { name: h, url: httpsUrl(url) }; }
+    if (!k) return false;
+    m.sites = m.sites || [];
+    const have = m.sites.find((x) => x.url === k.url);
+    if (!have) m.sites.push(k);
+    const was = m.site;
+    m.site = k.url; m.show = 'web';
+    if (m.finding) { m.finding = false; m.finder = ''; }
+    if (!byHand && webShown) webShown = { ...webShown, url: k.url };   // it is already showing: don't load it again
+    mpSave(); mpRenderList(); mpRenderShow();
+    return !have || was !== k.url;
+  }
+  function mpRenderShow() {
+    const m = curMap(), web = showWeb(m), site = !!(m && httpsUrl(m.site));
+    R.querySelector('.mp-show').hidden = !site || (m && m.finding);
+    R.querySelectorAll('.mp-show [data-show]').forEach((b) => { b.classList.toggle('on', (b.dataset.show === 'web') === web); b.disabled = b.dataset.show === 'pic' ? false : !site; });
+    R.querySelector('.mp-webtools').hidden = !web;
+    R.querySelector('.mp-finder').hidden = !(m && m.finding);
+    R.querySelector('.mp-keep').hidden = !(m && (m.finding || !(m.sites || []).some((x) => x.url === m.site)));
+    // three or more maps for a game: a list to pick from
+    const many = web && !m.finding && m.sites && m.sites.length > 2, pm = R.querySelector('.mp-pickmap');
+    pm.hidden = !many;
+    if (many) pm.innerHTML = m.sites.map((x) => `<option value="${esc(x.url)}" ${x.url === m.site ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
+    // a game with two maps (Conan Exiles: The Exiled Lands / Isle of Siptah): a slide switch between them
+    const two = web && !m.finding && m.sites && m.sites.length === 2, sl = R.querySelector('.mp-slide');
+    sl.hidden = !two;
+    if (two) {
+      const i = Math.max(0, m.sites.findIndex((x) => x.url === m.site));
+      sl.querySelector('.mp-s0').textContent = m.sites[0].name; sl.querySelector('.mp-s1').textContent = m.sites[1].name;
+      sl.querySelector('.mp-sw').checked = i === 1; sl.querySelector('.sw').classList.toggle('on', i === 1);
+      sl.querySelector('.mp-s0').classList.toggle('on', i === 0); sl.querySelector('.mp-s1').classList.toggle('on', i === 1);
+    }
+    R.querySelector('.mp-tools').hidden = web;
+    R.querySelector('.mp-web').hidden = !web;
+    R.querySelector('.mp-view').hidden = web; R.querySelector('.mp-pin').hidden = web;
+    const catPane = L.querySelector('.mp-cats').closest('.pane'); if (catPane) catPane.hidden = web;   // the site has its own filters and ticks
+    R.querySelector('.mp-webwait').innerHTML = hz() ? `Opening <b>${esc(m && m.name || 'the map')}</b>…<small>If nothing shows, press ⟳ or “In browser”.</small>` : `<b>${esc(m && m.name || 'The map site')}</b> shows here in the app.<small>(This is the browser preview.)</small>`;
+    webSync(true);
+  }
+  /* keep the site exactly over the right page (a view of its own, like the AI chapter) */
+  let webShown = null, webBusy = false, webWant = null, webTimer = null;
+  function webSpot() {
+    const box = R && R.isConnected && R.querySelector('.mp-web');
+    if (!box || box.hidden || document.hidden) return null;
+    const r = box.getBoundingClientRect();
+    if (r.width < 60 || r.height < 60) return null;
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);   // a menu or dialog on top: step aside
+    if (!hit || !box.contains(hit)) return null;
+    const k = window.devicePixelRatio || 1;
+    return { x: (r.left + 1) * k, y: (r.top + 1) * k, w: (r.width - 2) * k, h: (r.height - 2) * k };
+  }
+  async function webSync(force) {
+    const api = hz() && hz().web; if (!api || webBusy) return;
+    const m = curMap(), url = m && showWeb(m) ? webUrl(m) : '';
+    const p = url ? webSpot() : null;
+    webBusy = true;
+    try {
+      if (!p) { if (webShown) { webShown = null; await api.hide(!R || !R.isConnected); } }
+      else if (!webShown || webShown.url !== url || webWant || force) { const go = webWant; webWant = null; await api.view(url, p, go); webShown = { url, ...p }; }
+      else if (Math.abs(webShown.x - p.x) + Math.abs(webShown.y - p.y) + Math.abs(webShown.w - p.w) + Math.abs(webShown.h - p.h) > 1) { await api.move(p); webShown = { url, ...p }; }
+    } catch { webShown = null; }
+    webBusy = false;
+  }
   function mpRenderPic() {
     const m = curMap(), img = R.querySelector('.mp-pic');
     R.querySelector('.mp-title').textContent = m ? (m.name || 'Map') : 'Map';
@@ -133,12 +239,14 @@
     const z = Math.min(12, Math.max(.05, view.z * f)); const k = z / view.z;
     view = { z, x: cx - (cx - view.x) * k, y: cy - (cy - view.y) * k }; mpApply();
   }
-  const mpAll = () => { mpRenderList(); mpRenderCats(); mpRenderPic(); mpRenderPins(); };
+  const mpAll = () => { mpRenderList(); mpRenderCats(); mpRenderPic(); mpRenderPins(); mpRenderShow(); };
 
   function mapInit() {
     if (!mp.maps.length) { mp.maps.push(newMap()); mp.sel = mp.maps[0].id; }
+    // a map added from a ready-made one before it had more than one map: give it the others too
+    mp.maps.forEach((m) => { const x = MAP_SITES.find((q) => q.sites && q.sites.some((y) => y.url === m.site)); if (x && !m.sites) m.sites = x.sites; });
     const m0 = () => curMap();
-    L.querySelector('.mp-new').onclick = () => { const m = newMap(); mp.maps.push(m); mp.sel = m.id; selPin = ''; mpSave(); mpAll(); L.querySelector('.mp-name').select(); };
+    L.querySelector('.mp-new').onclick = () => { const m = newMap(); mp.maps.push(m); mp.sel = m.id; selPin = ''; mpSave(); mpAll(); L.querySelector('.mp-game').focus(); };
     L.querySelector('.mp-list').onclick = (e) => { const b = e.target.closest('.mp-item'); if (!b) return; mp.sel = b.dataset.id; selPin = ''; mpSave(); mpAll(); setTimeout(mpFit, 60); };
     L.querySelector('.mp-del').onclick = (e) => {
       const b = e.target; if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'Sure?'; setTimeout(() => { b.classList.remove('sure'); b.textContent = 'Delete'; }, 2500); return; }
@@ -147,8 +255,41 @@
     };
     const bind = (cls, key, after) => (L.querySelector(cls).oninput = (e) => { const m = m0(); if (!m) return; m[key] = e.target.value; mpSave(); after && after(); });
     bind('.mp-name', 'name', () => { mpRenderPic(); L.querySelector(`.mp-item[data-id="${mp.sel}"] b`).textContent = m0().name || 'Map'; });
-    bind('.mp-game', 'game');
-    bind('.mp-site', 'site');
+    bind('.mp-game', 'game', () => { const m = m0(); if (m && (!m.name || m.name === 'New map' || m.name === m._autoName)) { m.name = m.game; m._autoName = m.game; L.querySelector('.mp-name').value = m.name; mpRenderPic(); const it = L.querySelector(`.mp-item[data-id="${mp.sel}"] b`); if (it) it.textContent = m.name || 'Map'; mpSave(); } });
+    L.querySelector('.mp-game').onkeydown = (e) => { if (e.key === 'Enter') L.querySelector('.mp-find').click(); };
+    bind('.mp-site', 'site', () => { const m = m0(); if (m && httpsUrl(m.site) && !m.img) m.show = 'web'; mpRenderShow(); });
+    L.querySelector('.mp-presets').onclick = (e) => {
+      const b = e.target.closest('.mp-pre'); if (!b) return;
+      const x = MAP_SITES[+b.dataset.pre];
+      const have = mp.maps.find((q) => q.site === x.site);
+      const have2 = have || mp.maps.find((q) => x.sites && x.sites.some((y) => y.url === q.site));
+      if (have2) { mp.sel = have2.id; if (x.sites) have2.sites = x.sites; } else { const m = { ...newMap(), name: x.name, game: x.game, site: x.site, show: 'web', sites: x.sites }; mp.maps.push(m); mp.sel = m.id; }
+      selPin = ''; mpSave(); mpAll();
+    };
+    R.querySelector('.mp-show').onclick = (e) => { const b = e.target.closest('[data-show]'); const m = m0(); if (!b || !m || b.disabled) return; m.show = b.dataset.show; mpSave(); mpRenderShow(); if (m.show === 'pic') setTimeout(mpFit, 60); };
+    const find = (src) => { const m = m0(); if (!m) return; const g = (m.game || m.name || '').trim(); if (!g || g === 'New map') { L.querySelector('.mp-game').focus(); L.querySelector('.mp-game').classList.add('need'); setTimeout(() => L.querySelector('.mp-game').classList.remove('need'), 1500); return; }
+      if (!m.name || m.name === 'New map') m.name = g;
+      m.finding = true; m.finder = FINDERS[src](g); m.show = 'web'; mpSave(); mpRenderList(); mpRenderShow(); };
+    L.querySelector('.mp-find').onclick = () => find('mg');
+    R.querySelector('.mp-finder').onclick = (e) => { const b = e.target.closest('[data-src]'); if (b) return find(b.dataset.src); if (e.target.closest('.mp-fdone')) { const m = m0(); if (m) { m.finding = false; mpSave(); mpRenderShow(); } } };
+    R.querySelector('.mp-keep').onclick = async () => { const a = hz() && hz().web; const u = a ? await a.url().catch(() => '') : (m0() && m0().finder); if (u && !keepMap(u, true)) { const m = m0(); if (m && m.finding) { m.finding = false; mpSave(); mpRenderShow(); } } };
+    R.querySelector('.mp-pickmap').onchange = (e) => { const m = m0(); if (!m) return; m.site = e.target.value; mpSave(); mpRenderList(); mpRenderShow(); };
+    L.querySelector('.mp-sites').onclick = (e) => {
+      const m = m0(); if (!m || !m.sites) return;
+      const g = e.target.closest('.mp-sgo'), d = e.target.closest('.mp-sdel');
+      if (g) { m.site = m.sites[+g.dataset.i].url; m.show = 'web'; m.finding = false; }
+      if (d) { const x = m.sites.splice(+d.dataset.i, 1)[0]; if (x && m.site === x.url) m.site = (m.sites[0] || {}).url || ''; }
+      mpSave(); mpRenderList(); mpRenderShow();
+    };
+    // the site went to another page: a map page is kept for this game by itself
+    if (!window.__twbMapUrl && hz() && hz().web && hz().web.onUrl) { window.__twbMapUrl = true; hz().web.onUrl((p) => { const m = curMap(); if (m && showWeb(m) && p && p.url) keepMap(p.url, false); }); }
+    R.querySelector('.mp-sw').onchange = (e) => { const m = m0(); if (!m || !m.sites) return; m.site = m.sites[e.target.checked ? 1 : 0].url; mpSave(); mpRenderList(); mpRenderShow(); };
+    R.querySelector('.mp-wback').onclick = () => { webWant = 'back'; webSync(); };
+    R.querySelector('.mp-wre').onclick = () => { webWant = 'reload'; webSync(); };
+    R.querySelector('.mp-whome').onclick = () => { webWant = 'home'; webSync(); };
+    clearInterval(webTimer);
+    webTimer = setInterval(() => { if (!R || !R.isConnected) { clearInterval(webTimer); webSync(); return; } webSync(); }, 250);
+    if (!window.__twbMapWeb) { window.__twbMapWeb = true; document.addEventListener('click', (e) => { if (e.target.closest('#menu, .close-book, .sb-close') && hz() && hz().web) { webShown = null; hz().web.hide(true).catch(() => {}); } }, true); }
     L.querySelector('.mp-img').onchange = (e) => { const m = m0(); const u = httpsUrl(e.target.value); if (!m || (e.target.value && !u)) return; m.img = u; mpSave(); mpRenderPic(); };
     L.querySelector('.mp-open').onclick = () => { const m = m0(); m && openOut(m.site); };
     L.querySelector('.mp-pick').onclick = async () => {

@@ -3854,3 +3854,41 @@ body.sb-resizing .sidebar { transition: none; }
 .pr-col { padding: 4px 6px 5px; }
 .pr-tools { padding-top: 4px; }
 :root:not(.sb-icons) .sb-emblem { width: 86px; height: 86px; }
+
+/* Gaming Tools › Map: an interactive map site inside the book */
+.mp-presets { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 5px; margin-top: 8px; }
+.mp-presets .chip { font-size: 10.5px; padding: 3px 10px; }
+.mp-pane .pane-head { flex-wrap: wrap; row-gap: 4px; }
+.mp-show { display: flex; gap: 3px; }
+.mp-show .chip { font-size: 10.5px; padding: 3px 10px; }
+.mp-webtools { display: flex; gap: 4px; align-items: center; }
+.mp-show[hidden], .mp-webtools[hidden], .mp-tools[hidden], .mp-web[hidden], .mp-view[hidden], .mp-pin[hidden] { display: none !important; }
+.mp-web { flex: 1; min-height: 0; position: relative; border-radius: 10px; overflow: hidden; border: 1px solid rgba(var(--gold-rgb),.25); background: rgb(20,14,28); display: grid; place-items: center; }
+.mp-webwait { text-align: center; color: var(--muted); font-size: 13px; }
+.mp-webwait b { color: var(--gold-hi); font-weight: 500; }
+.mp-webwait small { display: block; margin-top: 4px; font-size: 12px; }
+.mp-slide { display: flex; align-items: center; gap: 7px; cursor: pointer; font-size: 12px; color: var(--muted); user-select: none; }
+.mp-slide[hidden] { display: none !important; }
+.mp-slide .sw { width: 38px; height: 20px; }
+.mp-slide .sw i::after { width: 13px; height: 13px; top: 2.5px; left: 3px; }
+.mp-slide .sw.on i::after { transform: translateX(17px); }
+/* both ends always look the same: the switch only says which one */
+.mp-slide .sw.on i { background: rgba(var(--ink-rgb),.7); border-color: rgba(var(--gold-rgb),.45); }
+.mp-slide .sw i::after { background: radial-gradient(circle at 35% 30%, #fff8dc, var(--gold-hi)); }
+.mp-slide span.on { color: var(--gold-hi); }
+.mp-findrow { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; margin: 6px 0 2px; text-align: center; }
+.mp-game.need { border-color: #ff7f97 !important; box-shadow: 0 0 0 2px rgba(255,127,151,.35); }
+.mp-sites { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin-top: 6px; }
+.mp-sites:empty { display: none; }
+.mp-sitechip { display: inline-flex; align-items: center; border-radius: 99px; border: 1px solid rgba(var(--gold-rgb),.35); background: rgba(var(--ink-rgb),.4); overflow: hidden; }
+.mp-sitechip.on { border-color: var(--gold); background: rgba(var(--gold-rgb),.15); }
+.mp-sitechip button { all: unset; cursor: pointer; padding: 2px 8px; font-size: 12px; color: var(--text); }
+.mp-sitechip.on .mp-sgo { color: var(--gold-hi); }
+.mp-sitechip .mp-sdel { padding: 2px 7px 2px 2px; color: var(--muted); }
+.mp-sitechip .mp-sdel:hover { color: #ff9fb1; }
+.mp-finder { flex: none; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 6px 8px; border-radius: 10px; border: 1px dashed rgba(var(--gold-rgb),.45); background: rgba(var(--gold-rgb),.07); font-size: 12.5px; color: var(--text); text-align: center; }
+.mp-finder[hidden], .mp-pickmap[hidden], .mp-keep[hidden] { display: none !important; }
+.mp-fsrc { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.mp-fsrc .chip { font-size: 10.5px; padding: 3px 10px; }
+.mp-pickmap { padding: 3px 8px; border-radius: 7px; border: 1px solid rgba(var(--gold-rgb),.4); background: rgba(var(--ink-rgb),.5); color: var(--text); font: inherit; font-size: 12.5px; max-width: 180px; }
+.mp-keep { font-size: 10.5px; padding: 3px 9px; }

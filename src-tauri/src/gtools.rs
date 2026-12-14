@@ -161,3 +161,91 @@ pub fn served(name: &str) -> Option<(std::path::PathBuf, &'static str)> {
     let f = maps_dir().join(name);
     f.is_file().then_some((f, mime))
 }
+
+/* =================== Map: a game's interactive map site, inside the book's right page ===================
+   One child view of the main window (label twb-gtmap), like the AI chapter's. Only https pages; links that
+   open a new window go to your own browser; nothing is downloaded. Its sign-ins (for a map site's own account)
+   are kept apart from the book, in web-maps\. Leaving the map for 20 s closes it so its memory is freed.
+   Careful: it lives in the "main" window, so only ever use it as a Webview — never as a WebviewWindow. */
+const WEB: &str = "twb-gtmap";
+static WEB_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static WEB_URL: Lazy<std::sync::Mutex<String>> = Lazy::new(|| std::sync::Mutex::new(String::new()));
+
+fn web_dir() -> std::path::PathBuf {
+    dirs::data_local_dir().unwrap_or_else(util::data_dir).join("the-windows-book").join("web-maps")
+}
+fn web_ok(u: &url::Url) -> bool {
+    (u.scheme() == "https" && u.username().is_empty() && u.password().is_none()) || u.as_str() == "about:blank"
+}
+
+/// show this map site at this spot (physical pixels of the book's window). go: "back" / "reload" / "home"
+#[tauri::command]
+pub async fn gt_web_view(app: AppHandle, url: String, x: f64, y: f64, w: f64, h: f64, go: Option<String>) -> Result<(), String> {
+    use std::sync::atomic::Ordering;
+    use tauri::Manager;
+    let u: url::Url = url.trim().parse().map_err(|_| "That map link doesn't look right".to_string())?;
+    if u.scheme() != "https" || !web_ok(&u) { return Err("Only https map sites".into()); }
+    let (pos, size) = crate::ai::rect(x, y, w, h)?;
+    WEB_GEN.fetch_add(1, Ordering::Relaxed);           // showing: cancel a pending close
+    let changed = { let mut g = WEB_URL.lock().unwrap(); let c = *g != u.as_str(); *g = u.to_string(); c };
+    if let Some(v) = app.get_webview(WEB) {
+        let _ = v.set_position(pos);
+        let _ = v.set_size(size);
+        let _ = v.show();
+        match go.as_deref() {
+            Some("back") => { let _ = v.eval("history.back()"); }
+            Some("reload") => { let _ = v.reload(); }
+            Some("home") => { let _ = v.navigate(u.clone()); }
+            _ => if changed { let _ = v.navigate(u.clone()); }   // another map picked
+        }
+        return Ok(());
+    }
+    let main = app.get_window("main").ok_or("No book window")?;
+    let (a1, a2) = (app.clone(), app.clone());
+    let b = tauri::webview::WebviewBuilder::new(WEB, tauri::WebviewUrl::External(u))
+        .background_color(tauri::window::Color(20, 14, 28, 255))
+        .data_directory(web_dir())
+        .on_navigation(web_ok)
+        .on_new_window(move |nu, _| { if web_ok(&nu) && nu.scheme() == "https" { crate::about::open_external_safe(&a1, nu.as_str()); } tauri::webview::NewWindowResponse::Deny })
+        .on_download(|_, _| false)
+        // tell the page which map is open, so a map you pick on the site is kept for that game
+        .on_page_load(move |wv, p| if matches!(p.event(), tauri::webview::PageLoadEvent::Finished) {
+            use tauri::Emitter;
+            let _ = a2.emit_to("main", "gt:web-url", json!({ "url": wv.url().map(|u| u.to_string()).unwrap_or_default() }));
+        });
+    let v = main.add_child(b, pos, size).map_err(|e| e.to_string())?;
+    let _ = v.set_auto_resize(false);
+    Ok(())
+}
+#[tauri::command]
+pub async fn gt_web_move(app: AppHandle, x: f64, y: f64, w: f64, h: f64) -> Result<(), String> {
+    use tauri::Manager;
+    let (pos, size) = crate::ai::rect(x, y, w, h)?;
+    let v = app.get_webview(WEB).ok_or("Nothing showing")?;
+    let _ = v.set_position(pos);
+    let _ = v.set_size(size);
+    Ok(())
+}
+/// hide it (a menu over the page, another tab); leave = you left the map: close it after 20 s
+#[tauri::command]
+pub async fn gt_web_hide(app: AppHandle, leave: Option<bool>) {
+    use std::sync::atomic::Ordering;
+    use tauri::Manager;
+    if let Some(v) = app.get_webview(WEB) { let _ = v.hide(); }
+    if leave != Some(true) { return; }
+    let gen = WEB_GEN.fetch_add(1, Ordering::Relaxed) + 1;
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(20)).await;
+        if WEB_GEN.load(Ordering::Relaxed) == gen {
+            if let Some(v) = app.get_webview(WEB) { let _ = v.close(); }
+            WEB_URL.lock().unwrap().clear();
+        }
+    });
+}
+
+/// the address the map site is on now (for "Use this page", and sites that change maps without loading a new page)
+#[tauri::command]
+pub async fn gt_web_url(app: AppHandle) -> Option<String> {
+    use tauri::Manager;
+    app.get_webview(WEB).and_then(|v| v.url().ok()).map(|u| u.to_string())
+}

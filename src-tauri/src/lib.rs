@@ -191,7 +191,7 @@ pub fn run() {
         winset::ws_read,
         winset::ws_set,
         winset::ws_batch,
-        gtools::gt_wiki, gtools::gt_wiki_page, gtools::gt_wiki_search, gtools::gt_open, gtools::gt_map_pick, gtools::gt_map_forget,
+        gtools::gt_wiki, gtools::gt_wiki_page, gtools::gt_wiki_search, gtools::gt_open, gtools::gt_map_pick, gtools::gt_map_forget, gtools::gt_web_view, gtools::gt_web_move, gtools::gt_web_hide, gtools::gt_web_url,
         freegames::fg_list, freegames::fg_open, freegames::sales_list, freegames::sales_open, freegames::fg_apps, freegames::fg_claim, freegames::fg_info, freegames::fg_steam_page, freegames::fg_key_site, games::games_platforms, games::games_plat_play, games::games_plat_fav, games::games_plat_folders, games::games_updates, games::games_update_game, snip::snip_state, snip::snip_take, snip::snip_set, snip::snip_pick_folder, snip::snip_open_folder, snip::snip_copy, snip::snip_delete, snip::snip_save_as, snip::snip_reveal, snip::snip_data, softfiles::sw_open, softfiles::sw_reopen, softfiles::sw_recent, softfiles::sw_forget, softfiles::sw_save, softfiles::sw_reveal, games::games_notes_list, games::games_notes, games::games_plat_folder_add, games::games_plat_folder_remove,
         drivers::drv_devices,
         peripherals::drv_peripherals, drivers::drv_wu, drivers::drv_wu_install, drivers::drv_nvidia, drivers::drv_apps, drivers::drv_open, drivers::drv_locate, drivers::drv_run,

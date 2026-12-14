@@ -15,6 +15,11 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.7.3', date: '2026-12-14', title: 'Interactive map sites inside the book', items: [
+      'Gaming Tools › Map: interactive map sites show right inside the book — Map Genie, TH.GL or any https map site, with its own filters, ticks and sign-in; back, reload and home on top',
+      'Map: + Add map, and ready-made maps to add with one click (Conan Exiles first, from Map Genie, with a slide switch between The Exiled Lands and Isle of Siptah); switch each map between its interactive site and your own picture with pins',
+      'Map: new maps find their own detailed map — type the game, press Find its map, and its Map Genie page opens in the book (or TH.GL, or a web search); every map you open there is kept for that game, with a switch (or a list) between them, and 📌 Keep this map works for any map site'
+    ] },
     { v: '0.7.2', date: '2026-12-14', title: 'Processes, a stress test, a new seal and coloured chapter icons', items: [
       'Logo: a new seal — THE WINDOWS BOOK around the top, rings and stars; the standard theme has eight petals and rays around an open book, every other theme its own emblem inside the same seal',
       'Menu: each chapter\'s symbol has its own soft colour, blended with the theme (⚙ Look › Coloured chapter icons turns it off)',
@@ -630,7 +635,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI'];
   const api = () => (window.hawkzy && window.hawkzy.about) || {
-    info: async () => ({ version: '0.7.2', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
+    info: async () => ({ version: '0.7.3', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
     installUpdate: async () => ({ error: 'dev' }),
     security: async () => null,
     checkUpdate: async () => ({ state: 'preview' }), open: async () => {}

@@ -234,7 +234,8 @@
     },
     bookmarks: { scan: () => call('bm_scan'), file: () => call('bm_file') },
     gtools: { wiki: (url) => call('gt_wiki', { url }), wikiPage: (api, title) => call('gt_wiki_page', { api, title }), wikiSearch: (api, q) => call('gt_wiki_search', { api, q }),
-      open: (url) => call('gt_open', { url }), mapPick: () => call('gt_map_pick'), mapForget: (src) => call('gt_map_forget', { src }) },
+      open: (url) => call('gt_open', { url }), mapPick: () => call('gt_map_pick'), mapForget: (src) => call('gt_map_forget', { src }),
+      web: { view: (url, p, go) => call('gt_web_view', { url, x: p.x, y: p.y, w: p.w, h: p.h, go: go || null }), move: (p) => call('gt_web_move', { x: p.x, y: p.y, w: p.w, h: p.h }), hide: (leave) => call('gt_web_hide', { leave: !!leave }), url: () => call('gt_web_url'), onUrl: on('gt:web-url') } },
     onState: on('win-state'),
     onGoto:  on('nav:goto')
   });

@@ -2,6 +2,14 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 0.7.3 — Interactive map sites inside the book
+
+*2026-12-14*
+
+- Gaming Tools › Map: interactive map sites show right inside the book — Map Genie, TH.GL or any https map site, with its own filters, ticks and sign-in; back, reload and home on top
+- Map: + Add map, and ready-made maps to add with one click (Conan Exiles first, from Map Genie, with a slide switch between The Exiled Lands and Isle of Siptah); switch each map between its interactive site and your own picture with pins
+- Map: new maps find their own detailed map — type the game, press Find its map, and its Map Genie page opens in the book (or TH.GL, or a web search); every map you open there is kept for that game, with a switch (or a list) between them, and 📌 Keep this map works for any map site
+
 ## 0.7.2 — Processes, a stress test, a new seal and coloured chapter icons
 
 *2026-12-14*
