@@ -63,7 +63,7 @@ pub async fn weather_get(force: Option<bool>) -> Result<Value, String> {
     let key = format!("{lat},{lon}");
     let same = s["data"]["key"].as_str() == Some(key.as_str());
     let age = util::now_ms() as f64 - s["data"]["at"].as_f64().unwrap_or(0.0);
-    if same && age < 30.0 * 60000.0 && force != Some(true) {
+    if same && age < 60.0 * 60000.0 && force != Some(true) {
         return Ok(json!({ "place": place, "unit": s["unit"], "data": s["data"] }));
     }
     match fetch(lat, lon).await {

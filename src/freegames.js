@@ -124,15 +124,13 @@
     'Battle.net': ['Battle.net', 'Get it opens the Battle.net app. Find the game in the Shop and press “Get” (signed in to your Blizzard account).']
   };
   const WEB_THEN_APP = { 'GOG': 'GOG Galaxy', 'EA app': 'the EA app', 'Ubisoft Connect': 'Ubisoft Connect' };
-  // more about a game (genre, reviews, screenshots, trailer — from Steam), loaded when it is opened
+  // more about a game (genre, features, reviews and 4 screenshots — from Steam), loaded when it is opened
   const infos = {};
   const DEMO_INFO = {
-    appid: '1086940', keySite: '', genres: ['Adventure', 'RPG', 'Strategy'], tags: ['Single-player', 'Online Co-op'], released: 'Aug 3, 2023', dev: 'Larian Studios', pub: 'Larian Studios', metacritic: 96,
+    appid: '1086940', keySite: '', genres: ['Adventure', 'RPG', 'Strategy'], tags: ['Single-player', 'Online Co-op', 'Steam Achievements', 'Full controller support', 'Steam Cloud'], released: 'Aug 3, 2023', dev: 'Larian Studios', pub: 'Larian Studios', metacritic: 96,
     about: 'Gather your party and return to the Forgotten Realms in a tale of fellowship and betrayal, sacrifice and survival, and the lure of absolute power.',
     reviews: { desc: 'Overwhelmingly Positive', pct: 96, pos: 640000, total: 667000 },
     shots: ['ss_c73bc54415178c07fef85f54ee26621728c77504'].map((h) => ({ t: `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1086940/${h}.600x338.jpg`, f: `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1086940/${h}.1920x1080.jpg` })),
-    trailer: { name: 'Accolades Trailer', thumb: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/256987424/movie.293x165.jpg',
-      hls: 'https://video.akamai.steamstatic.com/store_trailers/1086940/637951/59ca25b847b0e471638d1e2474acf71b068d57f0/1750615003/hls_264_master.m3u8' }
   };
   function infoOf(g) {
     if (infos[g.id]) return infos[g.id];
@@ -173,10 +171,8 @@
   };
   // first time ever: sales that are already on don't count as news
   if (!load('twb-sales-at', 0)) { running().forEach((x) => { salesSeen.add(x.id); toldStart.add(x.id); }); save('twb-sales-seen', [...salesSeen]); save('twb-sales-at', Date.now()); }
-  setTimeout(() => { badge(); check(false); loadSales(); loadApps(); }, 4000);
+  setTimeout(() => { badge(); loadSales(); loadApps(); }, 4000);     // free games are looked up when you open their tab
   setInterval(loadApps, 10 * 60e3);
   setInterval(salesTick, 60e3);
   setInterval(loadSales, 6 * 3600e3);
-  setInterval(() => { if (!document.hidden || Date.now() - checked > 3 * 3600e3) check(false); }, 30 * 60e3);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - checked > 30 * 60e3) check(false); });
 })();

@@ -11,7 +11,7 @@
 (function () {
   const api = () => window.hawkzy || null;
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const SNAP = 'twb-win-snap', ASK = 'twb-win-snap-ask';
+  const SNAP = 'twb-win-snap', ASK = 'twb-win-snap-ask', RUN = 'twb-win-snap-run';
 
   // Settings sections worth carrying to another Windows (screens, sound devices, network adapters and
   // drives differ between PCs and are left out)
@@ -71,7 +71,7 @@
 
   /* ---------- the dialog: ask, then show the work as it happens ---------- */
   let open = false;
-  function dialog(snap, auto) {
+  function dialog(snap, auto, go) {   // go: the user already chose this (a restore of book and Windows, a profile switch) — start at once
     if (open || !snap) return; open = true;
     const a = api();
     const nT = Object.values(snap.tweaks || {}).filter((v) => v === 'on').length, nS = (snap.settings || []).length;
@@ -79,7 +79,7 @@
     el.className = 'twb-ask ws-snap';
     const when = new Date(snap.at).toLocaleString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     el.innerHTML = `<div class="twb-ask-card" role="dialog" aria-modal="true" aria-label="Put your Windows settings back">
-      <h3>Put your Windows settings back?</h3>
+      <h3>${go === 'profile' ? 'Setting Windows up for this profile' : go ? 'Setting Windows up like your backup' : 'Put your Windows settings back?'}</h3>
       <p>Your backup from <b>${esc(when)}</b> also remembers how Windows was set up: <b>${nT} Advanced tweaks</b> that were on and <b>${nS} settings</b>
         (dark mode, taskbar, privacy, power, updates, security, Windows features…).</p>
       <p>Press <b>Yes, do it all</b> and the book makes a restore point, then switches everything to how it was. Windows will ask for admin permission a few times — press <b>Yes</b> each time.</p>
@@ -99,9 +99,12 @@
       const rank = { none: 0, explorer: 1, signout: 2, reboot: 3 };
       const need = (r) => { if (r && rank[r] > rank[restart]) restart = r; };
       try {
-        let li = step('Making a restore point…');
-        const rp = await a.tweaks.run('restorepoint').catch((e) => ({ ok: false, msg: String(e.message || e) }));
-        fin(li, rp && rp.ok ? 'Restore point made' : `Restore point skipped <small>${esc((rp && rp.msg) || '')}</small>`, rp && rp.ok ? 'ok' : 'warn');
+        let li;
+        if (go !== 'profile') {
+          li = step('Making a restore point…');
+          const rp = await a.tweaks.run('restorepoint').catch((e) => ({ ok: false, msg: String(e.message || e) }));
+          fin(li, rp && rp.ok ? 'Restore point made' : `Restore point skipped <small>${esc((rp && rp.msg) || '')}</small>`, rp && rp.ok ? 'ok' : 'warn');
+        }
 
         li = step('Comparing with this Windows…');
         const p = await plan(snap, a);
@@ -130,7 +133,8 @@
           fin(li, `${res.length - bad.length} of ${p.settings.length} settings changed`, bad.length ? 'warn' : 'ok');
         }
         if (failed.length) step(`<details><summary>${failed.length} could not be changed</summary>${failed.slice(0, 40).map((f) => `<div>${esc(f)}</div>`).join('')}</details>`, 'warn');
-        step(nt + p.settings.length ? 'Done — Windows is set up like your backup' : 'Nothing to do — this Windows already matches your backup', 'ok');
+        const what = go === 'profile' ? 'this profile' : 'your backup';
+        step(nt + p.settings.length ? `Done — Windows is set up like ${what}` : `Nothing to do — this Windows already matches ${what}`, 'ok');
       } catch (e) { step(esc(String(e.message || e)), 'bad'); }
       const txt = { reboot: 'Restart the PC now', signout: 'Sign out now', explorer: 'Restart Explorer now' }[restart];
       btns.innerHTML = `${txt ? `<span class="tool-note">Some changes finish after a ${restart === 'reboot' ? 'restart' : restart === 'signout' ? 'sign-out' : 'Explorer restart'}.</span>` : ''}
@@ -139,6 +143,7 @@
       const rb = btns.querySelector('.ws-restart');
       if (rb) rb.onclick = () => { a.tweaks.restart(restart).catch(() => {}); close(); };
     };
+    if (go) el.querySelector('.twb-ask-yes').click();
   }
 
   function saved() { try { return JSON.parse(localStorage.getItem(SNAP) || 'null'); } catch { return null; } }
@@ -148,7 +153,19 @@
     saved,
     show: () => dialog(saved(), false),
     // after a restore the book restarts: ask once, as soon as the book is up
-    check: () => { if (localStorage.getItem(ASK) && saved() && api() && api().winset) setTimeout(() => dialog(saved(), true), 1200); }
+    check: () => {
+      const a = api(); if (!a || !a.winset) return;
+      // a profile switch: put back only what is different, and say nothing when Windows already matches
+      const run = localStorage.getItem(RUN);
+      if (run) {
+        localStorage.removeItem(RUN);
+        let snap = null; try { snap = JSON.parse(run); } catch {}
+        if (snap) setTimeout(async () => { try { const p = await plan(snap, a); if (Object.keys(p.tweaks).length || p.settings.length) dialog(snap, true, 'profile'); } catch {} }, 1500);
+        return;
+      }
+      const ask = localStorage.getItem(ASK);
+      if (ask && saved()) setTimeout(() => dialog(saved(), true, ask === 'go'), 1200);
+    }
   };
   if (document.readyState === 'complete') window.TwbWinSnap.check();
   else window.addEventListener('load', () => window.TwbWinSnap.check());

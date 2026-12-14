@@ -1,0 +1,318 @@
+/* =========================================================
+   THE WINDOWS BOOK — theme skins
+   Each theme changes more than colours: the window's
+   background, the pages and the cover, shapes and borders,
+   titles, the chapter icons and what happens while a page
+   turns. Art comes from themes.js (corners, dividers, emblem,
+   icon frames). Everything here is drawn with CSS gradients:
+   no pictures, sharp at any size, and nothing keeps moving —
+   the page-turn effects run once, for as long as the turn.
+   ========================================================= */
+
+/* ---------- the big titles may have a font of their own (Dracula's blackletter, Western's wood type) ---------- */
+.chap-title, .cover-content h1, .sb-name, .tb-title { font-family: var(--display, var(--serif)); }
+
+/* ---------- chapter icons in the menu (all themes) ---------- */
+.menu li .num { position: relative; border: 0 !important; background: none !important; width: 34px; height: 34px; color: var(--gold); }
+.menu li .num .ci-fr { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; --fr-fill: rgba(var(--ink-rgb),.55); }
+.menu li .num .ci { position: absolute; left: 22%; top: 22%; width: 56%; height: 56%; overflow: visible; color: var(--gold); }
+.menu li:hover .num .ci { color: var(--gold-hi); }
+.menu li.active .num { background: none !important; }
+.menu li.active .num .ci-fr { --fr-fill: var(--gold); }
+.menu li.active .num .ci { color: var(--on-gold); }
+.menu li:hover .num { box-shadow: none; filter: drop-shadow(0 0 6px rgba(var(--gold-rgb),.55)); }
+.menu li.active .num { animation: none; }
+
+/* ---------- the page-turn effects: an overlay on the stage, only while a page turns ---------- */
+.stage.turning::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 30; opacity: 0; }   /* only while a page turns */
+.stage.turning::after { animation: var(--turn-anim, none) var(--turn-ms, 700ms) ease-out 1 both; }
+:root.calm .stage.turning::after { animation: none; }
+
+/* gilt: a soft gold shimmer runs across */
+:root[data-twb-turn="gilt"] .stage.turning::after { --turn-anim: tGilt; background: linear-gradient(105deg, transparent 35%, rgba(var(--goldhi-rgb),.10) 48%, rgba(var(--goldhi-rgb),.18) 50%, rgba(var(--goldhi-rgb),.10) 52%, transparent 65%) no-repeat; background-size: 250% 100%; }
+@keyframes tGilt { 0% { opacity: 1; background-position: 100% 0; } 100% { opacity: 0; background-position: -60% 0; } }
+
+/* glitch: scanlines, split colour bars that jump, then gone */
+:root[data-twb-turn="glitch"] .stage.turning::after { --turn-anim: tGlitch; mix-blend-mode: screen;
+  background:
+    linear-gradient(transparent 0 18%, rgba(0,229,255,.22) 18% 21%, transparent 21% 47%, rgba(255,0,80,.20) 47% 49%, transparent 49% 72%, rgba(243,230,0,.20) 72% 74%, transparent 74%),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.06) 0 1px, transparent 1px 3px); }
+@keyframes tGlitch {
+  0% { opacity: 1; transform: translate(-6px, 0); } 15% { opacity: .2; transform: translate(8px, -4px); } 30% { opacity: 1; transform: translate(-3px, 6px); }
+  45% { opacity: .5; transform: translate(5px, 0) scaleY(1.04); } 60% { opacity: .9; transform: translate(-8px, -2px); } 80% { opacity: .3; transform: translate(2px, 3px); } 100% { opacity: 0; transform: none; } }
+
+/* scan: a HUD scan line sweeps from top to bottom */
+:root[data-twb-turn="scan"] .stage.turning::after { --turn-anim: tScan; background: linear-gradient(180deg, transparent 0, rgba(var(--goldhi-rgb),.0) 44%, rgba(var(--goldhi-rgb),.35) 49.5%, rgba(var(--goldhi-rgb),.9) 50%, rgba(var(--goldhi-rgb),.2) 51%, transparent 56%) no-repeat, repeating-linear-gradient(0deg, rgba(var(--gold-rgb),.05) 0 1px, transparent 1px 4px); background-size: 100% 220%, auto; }
+@keyframes tScan { 0% { opacity: 1; background-position: 0 100%, 0 0; } 90% { opacity: 1; } 100% { opacity: 0; background-position: 0 0%, 0 0; } }
+
+/* warp: stars stretch into streaks from the middle */
+:root[data-twb-turn="warp"] .stage.turning::after { --turn-anim: tWarp;
+  background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(var(--goldhi-rgb),.0) 0deg 5deg, rgba(var(--goldhi-rgb),.22) 5deg 5.4deg, rgba(var(--goldhi-rgb),0) 5.4deg 11deg);
+  -webkit-mask: radial-gradient(circle at 50% 50%, transparent 8%, #000 30%, transparent 75%); mask: radial-gradient(circle at 50% 50%, transparent 8%, #000 30%, transparent 75%); }
+@keyframes tWarp { 0% { opacity: 0; transform: scale(.6); } 35% { opacity: 1; } 100% { opacity: 0; transform: scale(1.8); } }
+
+/* bats: a swarm crosses in the dark, red mist at the edges */
+:root[data-twb-turn="bats"] .stage.turning::after { --turn-anim: tBats;
+  background:
+    radial-gradient(ellipse 3% 1.2% at 20% 40%, rgba(0,0,0,.9) 60%, transparent 62%), radial-gradient(ellipse 2.4% 1% at 28% 46%, rgba(0,0,0,.9) 60%, transparent 62%),
+    radial-gradient(ellipse 2% .8% at 34% 36%, rgba(0,0,0,.9) 60%, transparent 62%), radial-gradient(ellipse 2.8% 1.1% at 42% 50%, rgba(0,0,0,.9) 60%, transparent 62%),
+    radial-gradient(ellipse 1.8% .8% at 50% 42%, rgba(0,0,0,.9) 60%, transparent 62%), radial-gradient(ellipse 2.4% 1% at 58% 34%, rgba(0,0,0,.9) 60%, transparent 62%),
+    radial-gradient(120% 90% at 50% 50%, transparent 55%, rgba(120,8,28,.55) 100%); }
+@keyframes tBats { 0% { opacity: 0; background-position: -60vw 20vh, -60vw 20vh, -60vw 20vh, -60vw 20vh, -60vw 20vh, -60vw 20vh, 0 0; } 25% { opacity: 1; }
+  100% { opacity: 0; background-position: 70vw -30vh, 75vw -25vh, 80vw -35vh, 68vw -20vh, 74vw -28vh, 82vw -22vh, 0 0; } }
+
+/* dust: a dusty, sun-bleached gust */
+:root[data-twb-turn="dust"] .stage.turning::after { --turn-anim: tDust;
+  background: radial-gradient(circle at 20% 70%, rgba(var(--goldhi-rgb),.25) 0 1px, transparent 2px) 0 0 / 23px 19px, radial-gradient(circle at 60% 30%, rgba(var(--goldhi-rgb),.18) 0 1px, transparent 2px) 0 0 / 31px 27px,
+    linear-gradient(90deg, transparent, rgba(var(--gold-rgb),.14) 40%, rgba(var(--gold-rgb),.2) 55%, transparent); }
+@keyframes tDust { 0% { opacity: 0; transform: translateX(-12%); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateX(14%); } }
+
+/* neon: a pink and cyan sweep */
+:root[data-twb-turn="neon"] .stage.turning::after { --turn-anim: tGilt; mix-blend-mode: screen; background: linear-gradient(100deg, transparent 30%, rgba(255,126,219,.25) 45%, rgba(54,249,246,.25) 55%, transparent 70%) no-repeat; background-size: 250% 100%; }
+
+/* leaves / petals: a few drift down */
+:root[data-twb-turn="leaves"] .stage.turning::after, :root[data-twb-turn="petals"] .stage.turning::after { --turn-anim: tFall;
+  background: radial-gradient(ellipse 7px 3px at 30% 30%, rgba(var(--gold-rgb),.6) 60%, transparent 70%) 0 0 / 140px 120px, radial-gradient(ellipse 5px 2.5px at 70% 60%, rgba(var(--goldhi-rgb),.5) 60%, transparent 70%) 0 0 / 190px 160px; }
+@keyframes tFall { 0% { opacity: 0; background-position: 0 -40px, 0 -60px; } 30% { opacity: 1; } 100% { opacity: 0; background-position: 40px 120px, -30px 160px; } }
+
+/* stars: a sparkle of starlight / embers: rising sparks / sparks: a quick flash of sparks / wave: water washes over */
+:root[data-twb-turn="stars"] .stage.turning::after { --turn-anim: tTwinkle; background: radial-gradient(circle, rgba(var(--goldhi-rgb),.8) 0 1px, transparent 1.6px) 0 0 / 37px 41px, radial-gradient(circle, rgba(var(--goldhi-rgb),.5) 0 1px, transparent 1.6px) 11px 17px / 53px 47px; }
+@keyframes tTwinkle { 0% { opacity: 0; } 40% { opacity: 1; } 100% { opacity: 0; } }
+:root[data-twb-turn="embers"] .stage.turning::after { --turn-anim: tRise; background: radial-gradient(circle, rgba(255,150,80,.75) 0 1px, transparent 2px) 0 0 / 61px 53px, radial-gradient(circle, rgba(var(--goldhi-rgb),.6) 0 1px, transparent 2px) 20px 10px / 43px 71px, linear-gradient(0deg, rgba(160,20,30,.25), transparent 45%); }
+@keyframes tRise { 0% { opacity: 0; background-position: 0 40px, 20px 60px, 0 0; } 30% { opacity: 1; } 100% { opacity: 0; background-position: 0 -80px, 20px -100px, 0 0; } }
+:root[data-twb-turn="sparks"] .stage.turning::after { --turn-anim: tTwinkle; background: radial-gradient(circle at 50% 50%, rgba(var(--goldhi-rgb),.25), transparent 30%), radial-gradient(circle, rgba(255,190,120,.9) 0 1px, transparent 1.8px) 0 0 / 29px 31px; -webkit-mask: radial-gradient(circle at 50% 50%, #000 10%, transparent 45%); mask: radial-gradient(circle at 50% 50%, #000 10%, transparent 45%); }
+:root[data-twb-turn="wave"] .stage.turning::after { --turn-anim: tWave; background: linear-gradient(180deg, transparent 30%, rgba(var(--violet-rgb),.35) 50%, rgba(var(--goldhi-rgb),.18) 53%, transparent 70%) no-repeat; background-size: 100% 260%; }
+@keyframes tWave { 0% { opacity: 1; background-position: 0 100%; } 100% { opacity: 0; background-position: 0 0; } }
+
+/* =========================================================
+   The skins
+   ========================================================= */
+
+/* ---------- Royal: velvet, gold leaf ---------- */
+:root[data-twb-theme="royal"] .cover-front::before { opacity: .35; background-image: repeating-radial-gradient(circle at 30% 20%, rgba(255,255,255,.05) 0 1px, transparent 1px 3px), radial-gradient(60% 50% at 50% 40%, rgba(var(--goldhi-rgb),.08), transparent); }
+
+/* ---------- Emerald: forest leather and leaf shade ---------- */
+:root[data-twb-theme="emerald"] .app { background: radial-gradient(1200px 700px at 70% 30%, var(--glow1), transparent 60%), radial-gradient(900px 600px at 10% 90%, rgba(var(--gold-rgb),.05), transparent 60%), repeating-linear-gradient(115deg, rgba(var(--violet-rgb),.05) 0 2px, transparent 2px 22px), var(--black); }
+:root[data-twb-theme="emerald"] .cover-front::before { opacity: .5; background-image: repeating-linear-gradient(90deg, rgba(0,0,0,.18) 0 1px, transparent 1px 7px), repeating-linear-gradient(0deg, rgba(255,255,255,.03) 0 1px, transparent 1px 5px); }
+:root[data-twb-theme="emerald"] .chap-title { text-shadow: 0 2px 0 rgba(0,0,0,.4); }
+
+/* ---------- Cyberpunk: black street HUD, cut corners, neon ---------- */
+:root[data-twb-theme="cyberpunk"] { --radius: 0px; }
+:root[data-twb-theme="cyberpunk"] .app { border-radius: 0; background: var(--scene) center bottom / 100% auto no-repeat, linear-gradient(rgba(var(--violet-rgb),.07) 1px, transparent 1px) 0 0 / 100% 32px, linear-gradient(90deg, rgba(var(--violet-rgb),.07) 1px, transparent 1px) 0 0 / 32px 100%, radial-gradient(900px 600px at 80% 20%, rgba(var(--gold-rgb),.06), transparent 60%), var(--black); }
+:root[data-twb-theme="cyberpunk"] .titlebar { background: linear-gradient(90deg, var(--night), var(--black)); border-bottom: 2px solid var(--gold); }
+:root[data-twb-theme="cyberpunk"] .titlebar::after { content: ""; position: absolute; right: 180px; bottom: -2px; width: 120px; height: 6px; background: repeating-linear-gradient(-45deg, var(--gold) 0 6px, transparent 6px 12px); }
+:root[data-twb-theme="cyberpunk"] .sidebar { border-radius: 0; clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 22px 100%, 0 calc(100% - 22px)); border-width: 1px; }
+:root[data-twb-theme="cyberpunk"] .page.left { clip-path: polygon(0 26px, 26px 0, 100% 0, 100% 100%, 0 100%); }
+:root[data-twb-theme="cyberpunk"] .page.right { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 26px), calc(100% - 26px) 100%, 0 100%); }
+:root[data-twb-theme="cyberpunk"] .page { background: linear-gradient(rgba(var(--violet-rgb),.05) 1px, transparent 1px) 0 0 / 100% 4px, radial-gradient(120% 90% at 50% 40%, var(--glow1) 0%, var(--plum) 55%, var(--black) 100%); }
+:root[data-twb-theme="cyberpunk"] .cover-front { border-radius: 0; clip-path: polygon(0 0, calc(100% - 40px) 0, 100% 40px, 100% 100%, 40px 100%, 0 calc(100% - 40px)); background: linear-gradient(135deg, transparent 0 70%, rgba(var(--gold-rgb),.08) 70% 72%, transparent 72%), radial-gradient(90% 70% at 50% 45%, var(--purple-hi) 0%, var(--glow1) 45%, var(--night) 100%); }
+:root[data-twb-theme="cyberpunk"] .cover-front::before { opacity: 1; background: repeating-linear-gradient(-45deg, var(--gold) 0 10px, transparent 10px 20px) 0 100% / 100% 14px no-repeat, repeating-linear-gradient(0deg, rgba(255,255,255,.03) 0 1px, transparent 1px 3px); }
+:root[data-twb-theme="cyberpunk"] .cover-frame { border-radius: 0; }
+:root[data-twb-theme="cyberpunk"] .chap-title, :root[data-twb-theme="cyberpunk"] .cover-content h1, :root[data-twb-theme="cyberpunk"] .sb-name, :root[data-twb-theme="cyberpunk"] .tb-title { background: none; color: var(--gold); text-shadow: -1.5px 0 rgba(0,229,255,.75), 1.5px 0 rgba(255,0,80,.6), 0 0 14px rgba(var(--gold-rgb),.45); filter: none; }
+:root[data-twb-theme="cyberpunk"] .menu li { border-radius: 0; }
+:root[data-twb-theme="cyberpunk"] .menu li.active { background: linear-gradient(90deg, rgba(var(--gold-rgb),.18), transparent); border-color: var(--gold); box-shadow: inset 3px 0 0 var(--gold); }
+:root[data-twb-theme="cyberpunk"] .menu li.active::before { display: none; }
+:root[data-twb-theme="cyberpunk"] .chip, :root[data-twb-theme="cyberpunk"] .gold-btn, :root[data-twb-theme="cyberpunk"] .card, :root[data-twb-theme="cyberpunk"] .pane, :root[data-twb-theme="cyberpunk"] .me-card, :root[data-twb-theme="cyberpunk"] .me-pw { border-radius: 0; }
+:root[data-twb-theme="cyberpunk"] .gold-btn { clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px)); }
+:root[data-twb-theme="cyberpunk"] .pane-head { border-bottom-color: rgba(var(--gold-rgb),.45); background: linear-gradient(90deg, rgba(var(--gold-rgb),.08), transparent 60%); }
+:root[data-twb-theme="cyberpunk"] .menu li .num .ci { --ci-sw: 1.8; }
+:root[data-twb-theme="cyberpunk"] .sb-me .me-face, :root[data-twb-theme="cyberpunk"] .me-big { border-radius: 0; clip-path: polygon(0 0, 80% 0, 100% 20%, 100% 100%, 20% 100%, 0 80%); }
+
+/* ---------- Rose: blush satin ---------- */
+:root[data-twb-theme="rose"] .app { background: radial-gradient(1100px 700px at 70% 30%, var(--glow1), transparent 60%), radial-gradient(700px 500px at 0% 100%, rgba(var(--gold-rgb),.07), transparent 60%), var(--black); }
+:root[data-twb-theme="rose"] .cover-front::before { opacity: .6; background: linear-gradient(115deg, transparent 30%, rgba(var(--goldhi-rgb),.07) 45%, transparent 60%), repeating-linear-gradient(90deg, rgba(255,255,255,.025) 0 1px, transparent 1px 4px); }
+:root[data-twb-theme="rose"] .chap-title { font-style: italic; letter-spacing: .06em; }
+
+/* ---------- Gunmetal: brushed steel, bolts and copper ---------- */
+:root[data-twb-theme="gunmetal"] { --radius: 6px; }
+:root[data-twb-theme="gunmetal"] .app { background: repeating-linear-gradient(90deg, rgba(255,255,255,.018) 0 1px, transparent 1px 3px), radial-gradient(1000px 700px at 70% 30%, var(--glow1), transparent 60%), var(--black); }
+:root[data-twb-theme="gunmetal"] .page { background: repeating-linear-gradient(90deg, rgba(255,255,255,.02) 0 1px, transparent 1px 3px), radial-gradient(120% 90% at 50% 40%, var(--glow1) 0%, var(--plum) 55%, var(--black) 100%); }
+:root[data-twb-theme="gunmetal"] .cover-front { background: repeating-linear-gradient(90deg, rgba(255,255,255,.035) 0 1px, transparent 1px 2px), linear-gradient(160deg, var(--purple-hi), var(--night)); }
+:root[data-twb-theme="gunmetal"] .cover-front::before { opacity: 1; background: radial-gradient(circle, var(--gold) 0 3px, rgba(0,0,0,.6) 3.5px 4.5px, transparent 5px) 18px 18px / calc(100% - 36px) calc(100% - 36px); }
+:root[data-twb-theme="gunmetal"] .cover-frame { border-radius: 2px; }
+:root[data-twb-theme="gunmetal"] .chap-title, :root[data-twb-theme="gunmetal"] .cover-content h1, :root[data-twb-theme="gunmetal"] .sb-name { letter-spacing: .16em; }
+:root[data-twb-theme="gunmetal"] .menu li, :root[data-twb-theme="gunmetal"] .chip, :root[data-twb-theme="gunmetal"] .card, :root[data-twb-theme="gunmetal"] .pane { border-radius: 4px; }
+:root[data-twb-theme="gunmetal"] .sidebar { border-radius: 6px; }
+
+/* ---------- Blossom: soft, round and light ---------- */
+:root[data-twb-theme="blossom"] { --radius: 26px; }
+:root[data-twb-theme="blossom"] .app { background: radial-gradient(1100px 700px at 70% 30%, var(--glow1), transparent 60%), radial-gradient(circle, rgba(var(--gold-rgb),.10) 0 2px, transparent 2.5px) 0 0 / 70px 64px, var(--black); }
+:root[data-twb-theme="blossom"] .sidebar { border-radius: 26px; }
+:root[data-twb-theme="blossom"] .menu li, :root[data-twb-theme="blossom"] .card, :root[data-twb-theme="blossom"] .pane { border-radius: 20px; }
+:root[data-twb-theme="blossom"] .chip { border-radius: 99px; }
+:root[data-twb-theme="blossom"] .chap-title, :root[data-twb-theme="blossom"] .cover-content h1, :root[data-twb-theme="blossom"] .sb-name, :root[data-twb-theme="blossom"] .tb-title { text-transform: none; letter-spacing: .06em; }
+
+/* ---------- Synthwave '84: sunset, chrome and a grid to the horizon ---------- */
+:root[data-twb-theme="synthwave"] .app { background: var(--scene) center bottom / 100% auto no-repeat,
+    linear-gradient(180deg, transparent 62%, rgba(255,126,219,.10) 62.2%, transparent 64%),
+    linear-gradient(rgba(54,249,246,.10) 1px, transparent 1px) 0 100% / 100% 26px,
+    linear-gradient(90deg, rgba(255,126,219,.08) 1px, transparent 1px) 0 0 / 60px 100%,
+    radial-gradient(700px 360px at 50% 62%, rgba(255,126,219,.20), transparent 70%), linear-gradient(180deg, var(--black), var(--night) 60%, var(--plum)); }
+:root[data-twb-theme="synthwave"] .chap-title, :root[data-twb-theme="synthwave"] .cover-content h1, :root[data-twb-theme="synthwave"] .sb-name, :root[data-twb-theme="synthwave"] .tb-title {
+  background: linear-gradient(180deg, #fff 0%, #ffd1f3 30%, #ff7edb 52%, #36f9f6 53%, #a2fffd 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 8px rgba(255,126,219,.5)); }
+:root[data-twb-theme="synthwave"] .cover-front { background: linear-gradient(180deg, transparent 70%, rgba(54,249,246,.08)), radial-gradient(90% 70% at 50% 40%, var(--purple-hi), var(--glow1) 45%, var(--night)); }
+:root[data-twb-theme="synthwave"] .cover-front::before { opacity: 1; background: linear-gradient(rgba(54,249,246,.18) 1px, transparent 1px) 0 100% / 100% 18px, linear-gradient(90deg, rgba(255,126,219,.14) 1px, transparent 1px) 0 0 / 30px 100%; -webkit-mask: linear-gradient(180deg, transparent 72%, #000); mask: linear-gradient(180deg, transparent 72%, #000); }
+:root[data-twb-theme="synthwave"] .menu li.active { box-shadow: 0 0 18px rgba(255,126,219,.35), inset 0 0 12px rgba(54,249,246,.15); }
+
+/* ---------- Dracula: a gothic castle at night ---------- */
+:root[data-twb-theme="dracula"] { --radius: 8px; }
+:root[data-twb-theme="dracula"] .app { background: var(--scene) center bottom / 100% auto no-repeat,
+    radial-gradient(240px 240px at 84% 14%, rgba(var(--goldhi-rgb),.10), transparent 60%),
+    radial-gradient(1000px 600px at 50% 120%, rgba(140,10,35,.28), transparent 60%),
+    linear-gradient(180deg, var(--black), var(--night)); }
+:root[data-twb-theme="dracula"] .page { background: radial-gradient(130% 100% at 50% 50%, transparent 55%, rgba(0,0,0,.55)), radial-gradient(120% 90% at 50% 40%, var(--glow1) 0%, var(--plum) 55%, var(--black) 100%); }
+:root[data-twb-theme="dracula"] .cover-front { background: radial-gradient(70% 55% at 50% 40%, rgba(160,20,50,.35), transparent 70%), linear-gradient(180deg, var(--plum), var(--black)); border-color: var(--gold-lo); }
+:root[data-twb-theme="dracula"] .cover-front::before { opacity: 1; background: repeating-linear-gradient(90deg, rgba(0,0,0,.25) 0 1px, transparent 1px 5px), radial-gradient(100% 80% at 50% 50%, transparent 50%, rgba(0,0,0,.6)); }
+:root[data-twb-theme="dracula"] .cover-frame { border-radius: 50% 50% 4px 4px / 22% 22% 4px 4px; }
+:root[data-twb-theme="dracula"] .chap-title, :root[data-twb-theme="dracula"] .cover-content h1, :root[data-twb-theme="dracula"] .sb-name { text-transform: none; letter-spacing: .06em; filter: drop-shadow(0 0 10px rgba(180,10,40,.55)); }
+:root[data-twb-theme="dracula"] .page-inner p.drop::first-letter { color: var(--accent); font-size: 3.8em; }
+:root[data-twb-theme="dracula"] .menu li.active { background: linear-gradient(90deg, rgba(140,10,35,.45), transparent); }
+:root[data-twb-theme="dracula"] .menu li.active::before { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+
+/* ---------- Sci-fi: a starship console ---------- */
+:root[data-twb-theme="scifi"] { --radius: 4px; }
+:root[data-twb-theme="scifi"] .app { background: var(--scene) center bottom / 100% auto no-repeat,
+    radial-gradient(circle, rgba(var(--gold-rgb),.10) 0 1px, transparent 1.4px) 0 0 / 24px 24px,
+    radial-gradient(1100px 700px at 70% 30%, var(--glow1), transparent 60%), var(--black); }
+:root[data-twb-theme="scifi"] .sidebar { border-radius: 4px; clip-path: polygon(0 14px, 14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%); }
+:root[data-twb-theme="scifi"] .page { background: linear-gradient(rgba(var(--gold-rgb),.04) 1px, transparent 1px) 0 0 / 100% 28px, linear-gradient(90deg, rgba(var(--gold-rgb),.04) 1px, transparent 1px) 0 0 / 28px 100%, radial-gradient(120% 90% at 50% 40%, var(--glow1) 0%, var(--plum) 55%, var(--black) 100%); }
+:root[data-twb-theme="scifi"] .cover-front { border-radius: 4px; background: linear-gradient(180deg, rgba(var(--gold-rgb),.06) 0 2px, transparent 2px) 0 0 / 100% 46%, linear-gradient(160deg, var(--purple-hi), var(--night)); }
+:root[data-twb-theme="scifi"] .cover-front::before { opacity: 1; background: linear-gradient(90deg, var(--gold) 0 40px, transparent 40px) 34px calc(100% - 34px) / 100% 2px no-repeat, linear-gradient(90deg, rgba(var(--gold-rgb),.5) 0 6px, transparent 6px 10px) calc(100% - 34px) 34px / 60px 4px no-repeat; }
+:root[data-twb-theme="scifi"] .cover-frame { border-radius: 0; }
+:root[data-twb-theme="scifi"] .chap-title, :root[data-twb-theme="scifi"] .cover-content h1, :root[data-twb-theme="scifi"] .sb-name, :root[data-twb-theme="scifi"] .tb-title { background: none; color: var(--gold-hi); text-shadow: 0 0 12px rgba(var(--gold-rgb),.55); filter: none; }
+:root[data-twb-theme="scifi"] .menu li, :root[data-twb-theme="scifi"] .chip, :root[data-twb-theme="scifi"] .card, :root[data-twb-theme="scifi"] .pane, :root[data-twb-theme="scifi"] .me-card { border-radius: 3px; }
+:root[data-twb-theme="scifi"] .menu li.active { box-shadow: inset 0 0 0 1px rgba(var(--gold-rgb),.25), 0 0 16px rgba(var(--gold-rgb),.2); }
+:root[data-twb-theme="scifi"] .menu li.active::before { transform: translateY(-50%); width: 4px; height: 60%; }
+
+/* ---------- Space: deep space and starlight ---------- */
+:root[data-twb-theme="space"] .app { background: var(--scene) center bottom / 100% auto no-repeat,
+    radial-gradient(circle, rgba(255,255,255,.8) 0 .8px, transparent 1.3px) 0 0 / 113px 97px,
+    radial-gradient(circle, rgba(255,240,220,.55) 0 .6px, transparent 1px) 31px 47px / 71px 83px,
+    radial-gradient(circle, rgba(200,200,255,.4) 0 .5px, transparent .9px) 13px 7px / 43px 37px,
+    radial-gradient(700px 420px at 78% 22%, rgba(143,124,255,.22), transparent 65%),
+    radial-gradient(600px 380px at 15% 85%, rgba(255,154,90,.12), transparent 65%), var(--black); }
+:root[data-twb-theme="space"] .page { background: radial-gradient(circle, rgba(255,255,255,.35) 0 .6px, transparent 1px) 0 0 / 61px 53px, radial-gradient(120% 90% at 50% 40%, var(--glow1) 0%, var(--plum) 55%, var(--black) 100%); }
+:root[data-twb-theme="space"] .cover-front { background: radial-gradient(40% 40% at 70% 28%, rgba(143,124,255,.35), transparent 70%), radial-gradient(35% 30% at 25% 75%, rgba(255,154,90,.18), transparent 70%), var(--night); }
+:root[data-twb-theme="space"] .cover-front::before { opacity: 1; background: radial-gradient(circle, rgba(255,255,255,.75) 0 .7px, transparent 1.2px) 0 0 / 37px 41px, radial-gradient(circle, rgba(255,255,255,.4) 0 .5px, transparent 1px) 11px 19px / 23px 29px; }
+:root[data-twb-theme="space"] .chap-title, :root[data-twb-theme="space"] .cover-content h1, :root[data-twb-theme="space"] .sb-name, :root[data-twb-theme="space"] .tb-title { letter-spacing: .28em; filter: drop-shadow(0 0 10px rgba(255,217,160,.35)); }
+:root[data-twb-theme="space"] .cover-frame { border-radius: 50%/8%; }
+
+/* ---------- Western: saddle leather, wanted posters, brass ---------- */
+:root[data-twb-theme="western"] { --radius: 6px; }
+:root[data-twb-theme="western"] .app { background: var(--scene) center bottom / 100% auto no-repeat,
+    repeating-linear-gradient(0deg, rgba(0,0,0,.22) 0 2px, transparent 2px 64px),
+    repeating-linear-gradient(90deg, rgba(255,220,170,.02) 0 1px, transparent 1px 7px),
+    linear-gradient(180deg, var(--night), var(--black)); }
+:root[data-twb-theme="western"] .page { background: radial-gradient(130% 100% at 50% 45%, transparent 50%, rgba(0,0,0,.5)), repeating-linear-gradient(90deg, rgba(255,220,170,.025) 0 1px, transparent 1px 5px), radial-gradient(120% 90% at 50% 40%, var(--glow1) 0%, var(--plum) 55%, var(--black) 100%); }
+:root[data-twb-theme="western"] .cover-front { background: radial-gradient(70% 55% at 50% 42%, rgba(var(--gold-rgb),.14), transparent 70%), linear-gradient(170deg, var(--purple-hi), var(--plum) 60%, var(--night)); border-width: 2px; }
+:root[data-twb-theme="western"] .cover-front::before { opacity: 1; background: radial-gradient(circle, var(--gold) 0 2.5px, rgba(0,0,0,.5) 3px 4px, transparent 4.5px) 16px 16px / calc(100% - 32px) calc(100% - 32px), repeating-radial-gradient(circle at 30% 20%, rgba(0,0,0,.12) 0 1px, transparent 1px 4px); }
+:root[data-twb-theme="western"] .cover-frame { border-radius: 0; border-style: double; border-width: 4px; }
+:root[data-twb-theme="western"] .chap-title, :root[data-twb-theme="western"] .cover-content h1, :root[data-twb-theme="western"] .sb-name, :root[data-twb-theme="western"] .tb-title { letter-spacing: .1em; filter: drop-shadow(0 2px 0 rgba(0,0,0,.6)); }
+:root[data-twb-theme="western"] .menu li, :root[data-twb-theme="western"] .chip, :root[data-twb-theme="western"] .card, :root[data-twb-theme="western"] .pane { border-radius: 3px; }
+:root[data-twb-theme="western"] .sidebar { border-radius: 6px; border-width: 2px; }
+:root[data-twb-theme="western"] .menu li.active::before { width: 10px; height: 10px; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); transform: translateY(-50%); }
+:root[data-twb-theme="western"] .sb-me .me-face, :root[data-twb-theme="western"] .me-big { border-radius: 6px; }
+
+/* ---------- Fantasy: elven night, starlit, arcane glow ---------- */
+:root[data-twb-theme="fantasy"] .app { background: var(--scene) center bottom / 100% auto no-repeat,
+    radial-gradient(circle, rgba(255,255,255,.5) 0 .7px, transparent 1.2px) 0 0 / 89px 79px,
+    radial-gradient(700px 420px at 75% 20%, rgba(95,224,194,.14), transparent 65%),
+    radial-gradient(900px 600px at 20% 90%, rgba(var(--violet-rgb),.30), transparent 65%), var(--black); }
+:root[data-twb-theme="fantasy"] .page { background: radial-gradient(circle at 50% 0%, rgba(95,224,194,.07), transparent 50%), radial-gradient(120% 90% at 50% 40%, var(--glow1) 0%, var(--plum) 55%, var(--black) 100%); }
+:root[data-twb-theme="fantasy"] .cover-front { background: radial-gradient(50% 40% at 50% 40%, rgba(95,224,194,.18), transparent 70%), radial-gradient(90% 70% at 50% 45%, var(--purple-hi), var(--glow1) 45%, var(--night)); }
+:root[data-twb-theme="fantasy"] .cover-front::before { opacity: .8; background: radial-gradient(circle, rgba(255,255,255,.55) 0 .7px, transparent 1.2px) 0 0 / 31px 37px; }
+:root[data-twb-theme="fantasy"] .cover-frame { border-radius: 50% 50% 10px 10px / 14% 14% 10px 10px; }
+:root[data-twb-theme="fantasy"] .chap-title, :root[data-twb-theme="fantasy"] .cover-content h1, :root[data-twb-theme="fantasy"] .sb-name { text-transform: none; letter-spacing: .05em; filter: drop-shadow(0 0 10px rgba(95,224,194,.35)); }
+:root[data-twb-theme="fantasy"] .menu li.active { box-shadow: 0 0 18px rgba(95,224,194,.18); }
+
+/* ---------- Modern: flat, quiet, one clear accent ---------- */
+:root[data-twb-theme="modern"] { --radius: 12px; }
+:root[data-twb-theme="modern"] .app { background: var(--scene) center bottom / 100% auto no-repeat, linear-gradient(180deg, var(--night), var(--black)); box-shadow: none; border-color: rgba(var(--gold-rgb),.18); }
+:root[data-twb-theme="modern"] .titlebar { background: var(--night); border-bottom-color: rgba(var(--gold-rgb),.1); }
+:root[data-twb-theme="modern"] .sidebar { background: var(--plum); border-color: rgba(var(--gold-rgb),.12); box-shadow: 0 8px 30px rgba(0,0,0,.45); border-radius: 14px; }
+:root[data-twb-theme="modern"] .page { background: var(--plum); border-color: rgba(var(--gold-rgb),.12); }
+:root[data-twb-theme="modern"] .spine { background: linear-gradient(90deg, rgba(0,0,0,.35), rgba(var(--gold-rgb),.06) 50%, rgba(0,0,0,.35)); }
+:root[data-twb-theme="modern"] .cover-front { background: linear-gradient(160deg, var(--purple), var(--night)); border-color: rgba(var(--gold-rgb),.25); }
+:root[data-twb-theme="modern"] .cover-front::before { opacity: 1; background: linear-gradient(90deg, var(--accent), var(--accent)) 34px calc(100% - 60px) / 60px 3px no-repeat; }
+:root[data-twb-theme="modern"] .cover-frame { border-color: rgba(var(--gold-rgb),.15); box-shadow: none; }
+:root[data-twb-theme="modern"] .glow { display: none; }
+:root[data-twb-theme="modern"] .chap-title, :root[data-twb-theme="modern"] .cover-content h1, :root[data-twb-theme="modern"] .sb-name, :root[data-twb-theme="modern"] .tb-title { background: none; color: var(--gold-hi); filter: none; letter-spacing: .04em; text-transform: none; font-weight: 800; }
+:root[data-twb-theme="modern"] .menu li.active { background: rgba(var(--accent-rgb),.16); border-color: transparent; box-shadow: inset 3px 0 0 var(--accent); }
+:root[data-twb-theme="modern"] .menu li.active::before { display: none; }
+:root[data-twb-theme="modern"] .menu li.active .num .ci-fr { --fr-fill: var(--accent); }
+:root[data-twb-theme="modern"] .menu li.active .num .ci { color: #fff; }
+:root[data-twb-theme="modern"] .chip.on, :root[data-twb-theme="modern"] .gold-btn { background: var(--accent); border-color: var(--accent); color: #fff; }
+:root[data-twb-theme="modern"] .card, :root[data-twb-theme="modern"] .pane { background: rgba(255,255,255,.025); border-color: rgba(var(--gold-rgb),.12); box-shadow: none; }
+
+/* ---------- Medieval: stone, parchment and torchlight ---------- */
+:root[data-twb-theme="medieval"] { --radius: 4px; }
+:root[data-twb-theme="medieval"] .app { background: var(--scene) center bottom / 100% auto no-repeat,
+    linear-gradient(rgba(0,0,0,.35) 2px, transparent 2px) 0 0 / 100% 44px,
+    linear-gradient(90deg, rgba(0,0,0,.3) 2px, transparent 2px) 0 0 / 88px 44px,
+    linear-gradient(90deg, rgba(0,0,0,.3) 2px, transparent 2px) 44px 22px / 88px 44px,
+    radial-gradient(900px 600px at 50% 100%, rgba(255,140,40,.10), transparent 65%), linear-gradient(180deg, var(--night), var(--black)); }
+:root[data-twb-theme="medieval"] .page { background: radial-gradient(130% 100% at 50% 50%, transparent 50%, rgba(0,0,0,.5)), repeating-radial-gradient(circle at 70% 30%, rgba(255,230,190,.02) 0 2px, transparent 2px 6px), radial-gradient(120% 90% at 50% 40%, var(--glow1) 0%, var(--plum) 55%, var(--black) 100%); }
+:root[data-twb-theme="medieval"] .cover-front { background: radial-gradient(60% 50% at 50% 40%, rgba(var(--gold-rgb),.12), transparent 70%), linear-gradient(170deg, var(--purple-hi), var(--plum) 60%, var(--night)); border-width: 2px; }
+:root[data-twb-theme="medieval"] .cover-front::before { opacity: 1; background:
+    linear-gradient(var(--gold-lo), var(--gold-lo)) 0 22% / 100% 10px no-repeat, linear-gradient(var(--gold-lo), var(--gold-lo)) 0 78% / 100% 10px no-repeat,
+    radial-gradient(circle, rgba(0,0,0,.6) 0 2px, transparent 2.5px) 0 calc(22% + 2px) / 40px 10px repeat-x, repeating-radial-gradient(circle at 30% 20%, rgba(0,0,0,.12) 0 1px, transparent 1px 4px); }
+:root[data-twb-theme="medieval"] .cover-frame { border-radius: 2px; border-style: double; border-width: 4px; }
+:root[data-twb-theme="medieval"] .chap-title, :root[data-twb-theme="medieval"] .cover-content h1, :root[data-twb-theme="medieval"] .sb-name { text-transform: none; letter-spacing: .05em; }
+:root[data-twb-theme="medieval"] .page-inner p.drop::first-letter { color: var(--accent); font-family: var(--display); font-size: 3.6em; }
+:root[data-twb-theme="medieval"] .menu li, :root[data-twb-theme="medieval"] .chip, :root[data-twb-theme="medieval"] .card, :root[data-twb-theme="medieval"] .pane { border-radius: 3px; }
+:root[data-twb-theme="medieval"] .menu li.active::before { background: var(--accent); box-shadow: 0 0 8px var(--accent); border-radius: 50%; }
+
+/* ---------- 666 Devil: brimstone and hellfire ---------- */
+:root[data-twb-theme="devil"] { --radius: 6px; }
+:root[data-twb-theme="devil"] .app { background: var(--scene) center bottom / 100% auto no-repeat,
+    radial-gradient(1200px 420px at 50% 118%, rgba(255,90,20,.30), rgba(160,20,10,.12) 45%, transparent 70%),
+    radial-gradient(circle, rgba(255,140,60,.35) 0 .8px, transparent 1.3px) 0 0 / 67px 59px,
+    linear-gradient(180deg, var(--black), var(--night)); }
+:root[data-twb-theme="devil"] .page { background: radial-gradient(120% 60% at 50% 110%, rgba(255,80,20,.12), transparent 60%), radial-gradient(120% 90% at 50% 40%, var(--glow1) 0%, var(--plum) 55%, var(--black) 100%); }
+:root[data-twb-theme="devil"] .cover-front { background: radial-gradient(70% 50% at 50% 100%, rgba(255,90,20,.35), transparent 70%), radial-gradient(60% 50% at 50% 38%, rgba(160,20,15,.35), transparent 70%), var(--black); border-color: var(--gold-lo); }
+:root[data-twb-theme="devil"] .cover-front::before { opacity: 1; background: repeating-linear-gradient(115deg, rgba(0,0,0,.25) 0 2px, transparent 2px 9px), radial-gradient(100% 80% at 50% 45%, transparent 50%, rgba(0,0,0,.7)); }
+:root[data-twb-theme="devil"] .chap-title, :root[data-twb-theme="devil"] .cover-content h1, :root[data-twb-theme="devil"] .sb-name, :root[data-twb-theme="devil"] .tb-title {
+  background: linear-gradient(180deg, #ffd27a, #ff6a2a 45%, #b3140c); -webkit-background-clip: text; background-clip: text; color: transparent; text-transform: none; letter-spacing: .06em; filter: drop-shadow(0 0 10px rgba(255,60,20,.55)); }
+:root[data-twb-theme="devil"] .menu li.active { background: linear-gradient(90deg, rgba(200,30,10,.4), transparent); }
+:root[data-twb-theme="devil"] .menu li.active::before { background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+
+/* torch: warm light flickers up from below */
+:root[data-twb-turn="torch"] .stage.turning::after { --turn-anim: tTorch; background: radial-gradient(90% 60% at 50% 110%, rgba(255,150,50,.32), rgba(255,90,20,.12) 45%, transparent 70%); }
+@keyframes tTorch { 0% { opacity: 0; } 20% { opacity: 1; } 35% { opacity: .6; } 50% { opacity: .95; } 70% { opacity: .5; } 100% { opacity: 0; } }
+
+/* =========================================================
+   Fancy frames: small corner ornaments in the theme's style
+   on the window, the popups and the panes and cards in the
+   book (made by themes.js as tiny vector pictures in the
+   theme's own colours; they never move)
+   ========================================================= */
+.pane, .card, .hz-toast, .twb-ask-card { position: relative; }
+.app::after, .page::after, .pane::after, .card::after, .hz-toast::after, .twb-ask-card::after, .me-card::after, .fx-menu::after, .aps::after {
+  content: ""; position: absolute; inset: var(--fr-in, 3px); pointer-events: none; z-index: 5; box-sizing: border-box;
+  border: var(--frs, 22px) solid transparent; border-image: var(--frb) 40 / var(--frs, 22px) round; }
+.app::after { --frs: 30px; --fr-in: 4px; z-index: 80; }
+.page::after { --frs: 16px; --fr-in: 5px; border-image-source: var(--frb-e); opacity: .9; z-index: 3; }
+.book.closed .page::after { display: none; }
+.aps::after { --frs: 32px; --fr-in: 5px; }
+.me-card::after, .twb-ask-card::after { --frs: 26px; --fr-in: 4px; }
+.hz-toast::after, .fx-menu::after { --frs: 18px; }
+.pane::after { --frs: 16px; --fr-in: 2px; opacity: .9; }
+.card::after { --frs: 15px; --fr-in: 2px; opacity: .85; }
+
+/* the inner chapter symbols in the theme's second colour */
+.menu li .num .ci { color: var(--ci-col, var(--gold)); }
+.menu li:hover .num .ci { color: var(--ci-col, var(--gold-hi)); filter: brightness(1.2); }
+.menu li.active .num .ci { color: var(--on-gold); filter: none; }
+
+/* the theme's frame is the only frame: the thin plain outlines go, and each frame sits right at the edge */
+:root:not(.twb-noframes) :is(.app, .page, .pane, .card, .hz-toast, .twb-ask-card, .me-card, .aps, .sidebar) { border-color: transparent !important; }
+:root:not(.twb-noframes) .app { box-shadow: none !important; }
+.app::after { --fr-in: 1px; }
+.page::after { --fr-in: 2px; }
+.pane::after, .card::after { --fr-in: 0px; }
+.aps::after, .me-card::after, .twb-ask-card::after, .hz-toast::after, .fx-menu::after { --fr-in: 1px; }
+:root:not(.twb-noframes) .sidebar::after { content: ""; position: absolute; inset: 1px; pointer-events: none; z-index: 3; box-sizing: border-box;
+  border: 16px solid transparent; border-image: var(--frb-e) 40 / 16px round; }
+
+/* Settings › Look › Fancy frames off: no decorated frames, the plain thin outlines come back */
+:root.twb-noframes :is(.app, .page, .pane, .card, .hz-toast, .twb-ask-card, .me-card, .fx-menu, .aps)::after { display: none !important; }

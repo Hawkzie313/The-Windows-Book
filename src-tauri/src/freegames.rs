@@ -214,19 +214,13 @@ pub async fn fg_info(id: String) -> Result<Value, String> {
                 let st = |v: &Value, n: usize| crate::util::cut(v, n);
                 let steam_img = |u: &str| (u.starts_with("https://") && url::Url::parse(u).ok().and_then(|p| p.host_str().map(|h| h.ends_with(".steamstatic.com"))).unwrap_or(false)).then(|| u.to_string());
                 out["genres"] = json!(d["genres"].as_array().into_iter().flatten().filter_map(|x| x["description"].as_str()).take(6).collect::<Vec<_>>());
-                out["tags"] = json!(d["categories"].as_array().into_iter().flatten().filter_map(|x| x["description"].as_str()).filter(|c| ["Single-player", "Multi-player", "Co-op", "Online Co-op", "PvP", "Online PvP", "Full controller support", "Steam Achievements", "Steam Cloud"].contains(c)).take(6).collect::<Vec<_>>());
+                out["tags"] = json!(d["categories"].as_array().into_iter().flatten().filter_map(|x| x["description"].as_str()).filter(|c| !c.starts_with("Includes") && !c.contains("Trading Cards") && !c.contains("Family Sharing")).take(12).collect::<Vec<_>>());
                 out["about"] = json!(st(&d["short_description"], 600));
                 out["released"] = json!(st(&d["release_date"]["date"], 30));
                 out["dev"] = json!(d["developers"].as_array().into_iter().flatten().filter_map(|x| x.as_str()).take(2).collect::<Vec<_>>().join(", "));
                 out["pub"] = json!(d["publishers"].as_array().into_iter().flatten().filter_map(|x| x.as_str()).take(2).collect::<Vec<_>>().join(", "));
                 out["metacritic"] = json!(d["metacritic"]["score"].as_u64());
-                out["shots"] = json!(d["screenshots"].as_array().into_iter().flatten().take(10).filter_map(|x| Some(json!({ "t": steam_img(x["path_thumbnail"].as_str()?)?, "f": steam_img(x["path_full"].as_str()?)? }))).collect::<Vec<_>>());
-                let mv = d["movies"].as_array().and_then(|a| a.iter().find(|m| m["highlight"].as_bool() == Some(true)).or(a.first()).cloned());
-                if let Some(m) = mv {
-                    let vid = |k: &str| m[k].as_str().filter(|u| u.starts_with("https://video.") && u.contains(".steamstatic.com/")).map(String::from)
-                        .or_else(|| m[k]["max"].as_str().filter(|u| u.starts_with("https://") && u.contains(".steamstatic.com/")).map(String::from));
-                    out["trailer"] = json!({ "name": st(&m["name"], 120), "thumb": m["thumbnail"].as_str().and_then(steam_img), "hls": vid("hls_h264"), "mp4": vid("mp4"), "webm": vid("webm") });
-                }
+                out["shots"] = json!(d["screenshots"].as_array().into_iter().flatten().take(4).filter_map(|x| Some(json!({ "t": steam_img(x["path_thumbnail"].as_str()?)?, "f": steam_img(x["path_full"].as_str()?)? }))).collect::<Vec<_>>());
             }
         }
         if let Ok(r) = rev { let q = &r["query_summary"];

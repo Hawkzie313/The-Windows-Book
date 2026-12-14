@@ -610,7 +610,7 @@ fn tick() {
     if db.dirty || db.games.iter().any(|g| g["running"].as_bool() == Some(true)) { save(&mut db); }
 }
 
-/// start the 30-second check (called once at start-up)
+/// start the once-a-minute check (called once at start-up)
 pub fn start() {
     // read every game's own stats once in the background, so the Stats tab opens at once
     // (Star Citizen's logs can take half a minute the very first time; after that only new logs are read)
@@ -640,7 +640,7 @@ pub fn start() {
     }
     std::thread::Builder::new().name("twb-games".into()).spawn(|| {
         std::thread::sleep(Duration::from_secs(3));
-        loop { tick(); std::thread::sleep(Duration::from_secs(30)); }
+        loop { tick(); std::thread::sleep(Duration::from_secs(60)); }
     }).ok();
 }
 

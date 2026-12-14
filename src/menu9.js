@@ -192,7 +192,7 @@
       const visible = L && L.querySelector('.nt-feed') && pref.tab === (item.kind === 'msg' ? 'msgs' : showUpd(item) ? 'updates' : 'notes');
       if (ok && !visible) popup(item);
       if (ok && window.HawkzyFx && window.HawkzyFx.chime) window.HawkzyFx.chime();
-      badge(); renderAll();
+      badge(); feedSoon();
     });
     api().onStatus((s) => { data.status = s; renderRight(); });
     if (api().onApps) api().onApps((list) => { setApps(list); renderAll(); });
@@ -432,14 +432,34 @@
     if (r.ok) data.pc.available = (data.pc.available || []).filter((a) => a.id !== id);
     renderAll();
   }
-  function renderAll() { renderLeft(); renderRight(); badge(); }
+  function renderAll() { drawn = Date.now(); clearTimeout(feedT); feedT = 0; renderLeft(); renderRight(); badge(); }
+  // new messages: the page is drawn again at most once a minute while you look at it (the menu badge and pop-ups are at once);
+  // opening the chapter, a tab or a click draws it straight away
+  let drawn = 0, feedT = 0;
+  function feedSoon() {
+    if (!L || !L.isConnected) return;
+    if (feedT) return;
+    const wait = Math.max(0, drawn + 60e3 - Date.now());
+    feedT = setTimeout(() => { feedT = 0; if (L && L.isConnected) keepScroll(renderAll); }, wait);
+  }
+  function keepScroll(fn) {
+    const f = L && L.querySelector('.nt-feed'), sc = f ? f.scrollTop : 0;
+    fn();
+    const g = L && L.querySelector('.nt-feed'); if (g) g.scrollTop = sc;
+  }
   async function upgradeAll() {
     for (const a of [...(data.pc.available || [])]) { if (L && !L.isConnected && !R.isConnected) break; await upgrade(a.id); }
   }
 
   /* ---------- mount ---------- */
   function mount(l, r) {
-    L = l; R = r;
+    L = l; R = r; drawn = Date.now();
+    // the "5 min ago" times: once a minute while the chapter is open
+    const mine = L;
+    const minute = setInterval(() => {
+      if (!mine.isConnected) return clearInterval(minute);
+      if (!document.hidden && !feedT && Date.now() - drawn > 55e3) keepScroll(renderLeft), drawn = Date.now();
+    }, 60e3);
     L.querySelectorAll('.nt-tabs .tool-tab').forEach((b) => (b.onclick = () => { pref.tab = b.dataset.t; savePref(); renderAll(); }));
     L.querySelector('.nt-readall').onclick = () => markAllRead(pref.tab);
     const qi = L.querySelector('.nt-q'); qi.value = q; qi.oninput = () => { q = qi.value; renderLeft(); };

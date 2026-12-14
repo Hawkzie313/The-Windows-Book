@@ -20,17 +20,23 @@
   const THEMES = {
     royal:    { name: 'Royal',    note: 'Purple & gold', ...GOLD, black: '#07040b', night: '#100818', plum: '#1d0f2c', purple: '#3b1a5c', violet: '#6b34a3', purpleHi: '#4a2172', glow1: '#2a1342', glow2: '#1a0b28', text: '#eadfc8', muted: '#a593b8', accent: '#b77be8' },
     emerald:  { name: 'Emerald',  note: 'Forest green & gold', ...GOLD, black: '#030806', night: '#08140f', plum: '#0e2219', purple: '#16422e', violet: '#227a54', purpleHi: '#1c5a3f', glow1: '#0f3324', glow2: '#0a2118', text: '#e6e2cc', muted: '#9cb8a8', accent: '#6fd6a2' },
-    crimson:  { name: 'Crimson',  note: 'Deep red & gold', ...GOLD, black: '#0a0405', night: '#160709', plum: '#2a0d12', purple: '#5a1622', violet: '#9e2a3c', purpleHi: '#74202e', glow1: '#3a0f18', glow2: '#240a10', text: '#efe0d6', muted: '#c09aa2', accent: '#f07a8c' },
-    sapphire: { name: 'Sapphire', note: 'Midnight blue & silver', ...SILVER, black: '#04060c', night: '#080d1a', plum: '#0f1830', purple: '#1a2d5c', violet: '#2f56a8', purpleHi: '#213a72', glow1: '#13234a', glow2: '#0b1630', text: '#e3e8f0', muted: '#98a6bf', accent: '#7fb2ff' },
     cyberpunk: { name: 'Cyberpunk', note: 'Black, neon yellow & cyan', gold: '#f3e600', goldHi: '#fff78a', goldLo: '#8f8700', orn: ['#fff78a', '#f3e600', '#00e5ff', '#fcee4a'], black: '#040405', night: '#0a0b0e', plum: '#121419', purple: '#1d2129', violet: '#00a6bd', purpleHi: '#16323a', glow1: '#0d2a30', glow2: '#0b1216', text: '#e9f3f5', muted: '#8fa6ab', accent: '#00e5ff' },
     rose:     { name: 'Rose',     note: 'Plum & rose gold', gold: '#e0a88c', goldHi: '#f8dccb', goldLo: '#9a6450', orn: ['#f8dccb', '#e0a88c', '#a86a55', '#f0c2ac'], black: '#0a0507', night: '#170a10', plum: '#2a1220', purple: '#522540', violet: '#8e406b', purpleHi: '#6a2f52', glow1: '#3a1830', glow2: '#241020', text: '#f0e2dc', muted: '#c0a0b2', accent: '#f09cc4' },
     gunmetal: { name: 'Gunmetal', note: 'Steel grey & copper', gold: '#c98a52', goldHi: '#f0c8a0', goldLo: '#7d4c26', orn: ['#f0c8a0', '#c98a52', '#85532c', '#e2ac7c'], black: '#050607', night: '#0b0e11', plum: '#151a1f', purple: '#262e37', violet: '#4a5a6b', purpleHi: '#323d49', glow1: '#1a2129', glow2: '#11161b', text: '#e3e6e9', muted: '#9ba5af', accent: '#e8955a' },
     blossom:  { name: 'Blossom',  note: 'Lilac & pearl pink', gold: '#f0b4cf', goldHi: '#fde3ef', goldLo: '#a86f8a', orn: ['#fde3ef', '#f0b4cf', '#b07890', '#f7cde0'], black: '#0b060b', night: '#170c18', plum: '#271529', purple: '#4a2a52', violet: '#9560a6', purpleHi: '#683d75', glow1: '#381d40', glow2: '#231226', text: '#f5e8f1', muted: '#c9a9c6', accent: '#ff9fd0' },
     synthwave: { name: 'Synthwave ’84', note: 'Deep purple, hot pink & cyan', gold: '#ff7edb', goldHi: '#ffd1f3', goldLo: '#a0407f', orn: ['#ffd1f3', '#ff7edb', '#36f9f6', '#fede5d'], black: '#0d0618', night: '#170d29', plum: '#241b2f', purple: '#34294f', violet: '#7a3fd0', purpleHi: '#4a2f78', glow1: '#3a1c5c', glow2: '#1f1233', text: '#f5ecff', muted: '#b6a2d6', accent: '#36f9f6' },
-    ocean:    { name: 'Ocean',    note: 'Deep teal & sand', gold: '#e0c08a', goldHi: '#f6e6c2', goldLo: '#9a7c48', orn: ['#f6e6c2', '#e0c08a', '#9a7c48', '#ecd4a6'], black: '#030809', night: '#071316', plum: '#0c2226', purple: '#12434a', violet: '#1d7c86', purpleHi: '#175a62', glow1: '#0e3338', glow2: '#092226', text: '#e8e2d4', muted: '#9fbcbf', accent: '#6fd4dc' }
+    dracula:  { name: 'Dracula',  note: 'Black, blood red & bone', gold: '#d6cfc4', goldHi: '#f6f1e8', goldLo: '#7a7168', orn: ['#f6f1e8', '#d6cfc4', '#a01a38', '#e8e0d4'], black: '#060203', night: '#100407', plum: '#1e070d', purple: '#3e0a17', violet: '#8a1530', purpleHi: '#5a0d20', glow1: '#2c0811', glow2: '#18050a', text: '#eee6dc', muted: '#a8949a', accent: '#e0284a' },
+    scifi:    { name: 'Sci-fi',   note: 'Starship grey, ice blue & amber', gold: '#7fd8ff', goldHi: '#dff6ff', goldLo: '#3a7c99', orn: ['#dff6ff', '#7fd8ff', '#3a7c99', '#b8ecff'], black: '#03070b', night: '#081019', plum: '#0e1a26', purple: '#16293a', violet: '#2a6f96', purpleHi: '#1b3a52', glow1: '#0f2638', glow2: '#0a1722', text: '#e4f2fa', muted: '#8eaabb', accent: '#ffb347' },
+    space:    { name: 'Space',    note: 'Deep space, nebula & starlight', gold: '#ffd9a0', goldHi: '#fff3dc', goldLo: '#9c7a4a', orn: ['#fff3dc', '#ffd9a0', '#8f7cff', '#ffe7c2'], black: '#020208', night: '#06061a', plum: '#0d0c2a', purple: '#1c1850', violet: '#4b3fb5', purpleHi: '#28226a', glow1: '#16124a', glow2: '#0b0a26', text: '#ece9ff', muted: '#a09cc8', accent: '#ff9a5a' },
+    western:  { name: 'Western',  note: 'Saddle leather, brass & dust', gold: '#d9a55a', goldHi: '#f6dcaa', goldLo: '#8a5e28', orn: ['#f6dcaa', '#d9a55a', '#8a5e28', '#ecc283'], black: '#0b0704', night: '#170f08', plum: '#26180c', purple: '#4a2e16', violet: '#8a5a2b', purpleHi: '#5e3b1c', glow1: '#33200f', glow2: '#1e1309', text: '#f1e4cc', muted: '#bca383', accent: '#e2703a' },
+    fantasy:  { name: 'Fantasy',  note: 'Elven night, gold runes & arcane light', gold: '#e8c86e', goldHi: '#fbeab5', goldLo: '#8f7432', orn: ['#fbeab5', '#e8c86e', '#5fe0c2', '#f2d98c'], black: '#04060c', night: '#0a0f1e', plum: '#121a32', purple: '#1f2c55', violet: '#3e5bb0', purpleHi: '#283a72', glow1: '#14204a', glow2: '#0c1430', text: '#eef0f6', muted: '#a3acc8', accent: '#5fe0c2' },
+    modern:   { name: 'Modern',   note: 'Graphite, white & a clear blue', gold: '#e9ebef', goldHi: '#ffffff', goldLo: '#7c8290', orn: ['#ffffff', '#e9ebef', '#9aa1ae', '#f4f5f7'], black: '#09090b', night: '#111214', plum: '#18191c', purple: '#24262b', violet: '#3d7bfd', purpleHi: '#2a2d34', glow1: '#1a1c22', glow2: '#131417', text: '#eceef2', muted: '#9a9fab', accent: '#3d7bfd' },
+    medieval: { name: 'Medieval', note: 'Castle stone, iron & a wax seal', gold: '#cfae6a', goldHi: '#f0dcae', goldLo: '#7d6233', orn: ['#f0dcae', '#cfae6a', '#7d6233', '#e2c68a'], black: '#0a0806', night: '#15110c', plum: '#221b13', purple: '#3a2e20', violet: '#6e5638', purpleHi: '#4a3b28', glow1: '#2b2216', glow2: '#1a140d', text: '#efe4cf', muted: '#b6a487', accent: '#b8392c' },
+    devil:    { name: 'Devil', note: 'Hellfire, brimstone & black', gold: '#ff6a2a', goldHi: '#ffc46b', goldLo: '#8a1a0a', orn: ['#ffd27a', '#ff6a2a', '#b3140c', '#ffb04a'], black: '#070101', night: '#120303', plum: '#220506', purple: '#430909', violet: '#a3140f', purpleHi: '#5c0b0a', glow1: '#350706', glow2: '#1d0404', text: '#f3e3d8', muted: '#c09a90', accent: '#ff2a1a' }
   };
   const FONTS = {
-    classic: { name: 'Classic', note: 'Engraved titles, book text', serif: '"Cinzel", "Trajan Pro", "Palatino Linotype", "Book Antiqua", Georgia, serif', body: '"Cormorant Garamond", "Palatino Linotype", "Book Antiqua", Georgia, serif' },
+    theme: { name: 'Theme’s own', note: 'Changes with the theme', serif: 'var(--theme-serif)', body: 'var(--theme-body)' },
+    classic: { name: 'Classic', note: 'Engraved titles, book text', serif: '"TWB Cinzel", "Cinzel", "Trajan Pro", "Palatino Linotype", "Book Antiqua", Georgia, serif', body: '"TWB Cormorant", "Cormorant Garamond", "Palatino Linotype", "Book Antiqua", Georgia, serif' },
     synthwave: { name: 'Synthwave ’84', note: 'Audiowide titles, Saira text', serif: '"TWB Audiowide", "Segoe UI", sans-serif', body: '"TWB Saira", "Segoe UI", sans-serif' },
     scifi: { name: 'Sci-fi', note: 'Oxanium Bold titles, Exo 2 text', serif: '"TWB Oxanium Bold", "Segoe UI Semibold", sans-serif', body: '"TWB Exo 2", "Segoe UI", sans-serif' },
     modern: { name: 'Modern', note: 'Segoe UI, like Windows', serif: '"Segoe UI Semibold", "Segoe UI", system-ui, sans-serif', body: '"Segoe UI", system-ui, sans-serif' },
@@ -38,6 +44,15 @@
     // Samsung's Choco Cooky when it is installed on this PC (it can't be shipped with the book); otherwise Windows' own handwritten Segoe Print
     choco: { name: 'Choco Cooky', note: 'Rounded & Playful', serif: '"Choco cooky", "ChocoCooky", "Segoe Print", "Comic Sans MS", cursive', body: '"Choco cooky", "ChocoCooky", "Segoe Print", "Comic Sans MS", cursive' }
   };
+  // every theme's fonts can also be picked on their own, with any theme (labels, text and big titles)
+  if (window.TwbThemes) [['royal', 'Royal', 'Cinzel titles, Cormorant text'], ['emerald', 'Emerald', 'Marcellus, Cormorant text'], ['rose', 'Rose', 'Great Vibes titles, Playfair'],
+    ['gunmetal', 'Gunmetal', 'Black Ops One titles, Teko'], ['blossom', 'Blossom', 'Pacifico titles, Comfortaa'], ['dracula', 'Dracula', 'Blackletter titles, IM Fell text'],
+    ['space', 'Space', 'Michroma titles, Space Grotesk'], ['western', 'Western', 'Rye titles, Special Elite'], ['fantasy', 'Fantasy', 'Uncial titles, Almendra text'],
+    ['medieval', 'Medieval', 'MedievalSharp titles, IM Fell'], ['devil', 'Devil', 'Metal Mania titles, Grenze text']].forEach(([k, name, note]) => {
+    const f = window.TwbThemes.font(k); if (f && !FONTS['t-' + k]) FONTS['t-' + k] = { name, note, serif: f[0], body: f[1], display: f[2] || f[0] };
+  });
+  FONTS.synthwave.display = '"TWB Monoton", "TWB Audiowide", sans-serif'; FONTS.modern.display = '"TWB Montserrat", "Segoe UI Semibold", sans-serif';
+  FONTS.modern.serif = '"TWB Montserrat", "Segoe UI Semibold", sans-serif'; FONTS.modern.body = '"TWB Inter", "Segoe UI", sans-serif'; FONTS.modern.note = 'Montserrat titles, Inter text';
   // is a font really on this PC? (measure it against a fallback)
   const hasFont = (fam) => {
     try {
@@ -47,7 +62,7 @@
   };
   if (!hasFont('Choco cooky') && !hasFont('ChocoCooky')) FONTS.choco.title = 'Choco Cooky isn’t installed on this PC, so this uses Segoe Print';
   const sizeOf = (v) => Math.min(200, Math.max(10, Math.round(+v / 5) * 5 || 100));   // Size: 10–200 %
-  const DEF_LOOK = { theme: 'royal', mode: 'dark', font: 'classic', size: 100, text: 100, motion: true, sound: true, vol: 0.5, nsound: true, nvol: 0.6, asound: true, avol: 0.8, akind: 'bells' };
+  const DEF_LOOK = { theme: 'royal', mode: 'dark', font: 'theme', size: 100, text: 100, motion: true, frames: true, sound: true, vol: 0.5, nsound: true, nvol: 0.6, asound: true, avol: 0.8, akind: 'bells' };
 
   /* ---------- Text Scale: every font size in the style sheets is multiplied by --ts ----------
      Done once: each rule's font-size (px, clamp(), calc() with px) becomes calc(<size> * var(--ts, 1)).
@@ -103,10 +118,15 @@
     set('--gold-rgb', rgb(p.gold)); set('--goldhi-rgb', rgb(p.goldHi)); set('--goldlo-rgb', rgb(p.goldLo));
     set('--ink-rgb', rgb(p.ink)); set('--violet-rgb', rgb(p.violet)); set('--purple-rgb', rgb(p.purple)); set('--deep-rgb', rgb(p.deep));
     set('--muted-rgb', rgb(p.muted)); set('--text-rgb', rgb(p.text)); set('--accent-rgb', rgb(p.accent));
-    set('--serif', f.serif); set('--body', f.body);
+    // fonts: the theme's own pair, or the one picked in Look
+    const tf = window.TwbThemes ? window.TwbThemes.font(look.theme) : [FONTS.classic.serif, FONTS.classic.body];
+    set('--theme-serif', tf[0]); set('--theme-body', tf[1]);
+    set('--display', look.font === 'theme' || !FONTS[look.font] ? (tf[2] || tf[0]) : (f.display || f.serif));   // the big titles
+    set('--serif', look.font === 'theme' || !FONTS[look.font] ? tf[0] : f.serif); set('--body', look.font === 'theme' || !FONTS[look.font] ? tf[1] : f.body);
     r.dataset.twbMode = resolvedMode(look);
     r.dataset.twbTheme = look.theme;
     r.classList.toggle('calm', !look.motion);
+    r.classList.toggle('twb-noframes', look.frames === false);   // the theme's fancy frames, or the plain thin outlines
     // Size zooms the whole page like Ctrl + / −. The app window zooms itself down to 25 %; below that (and in a
     // plain browser) the page is zoomed too, and made bigger by the same amount so it still fills the window.
     const size = sizeOf(look.size), own = window.hawkzy && window.hawkzy.uiFit;
@@ -132,8 +152,10 @@
       s.active = s.profiles[0].id;
     }
     // 0.6.2: Obsidian became Cyberpunk, Walnut became Synthwave ’84; Storybook, Clean and Palatino became Sci-fi, Cyberpunk and Synthwave ’84
-    const OLD_THEME = { obsidian: 'cyberpunk', walnut: 'synthwave' }, OLD_FONT = { georgia: 'scifi', clean: 'cyberpunk', palatino: 'synthwave' };
+    const OLD_THEME = { obsidian: 'cyberpunk', walnut: 'synthwave', sapphire: 'fantasy', crimson: 'medieval', ocean: 'modern' }, /* 0.7.0: three themes were replaced */ OLD_FONT = { georgia: 'scifi', clean: 'cyberpunk', palatino: 'synthwave' };
     s.profiles.forEach((p) => { if (p.look) { p.look.theme = OLD_THEME[p.look.theme] || p.look.theme; p.look.font = OLD_FONT[p.look.font] || p.look.font; } });
+    // 0.7.0: every theme brings its own fonts — profiles start on the theme's own (another font can still be picked)
+    if (!s.v070) { s.profiles.forEach((p) => { if (p.look) p.look.font = 'theme'; }); s.v070 = true; }
     s.profiles = s.profiles.slice(0, MAX_PROFILES).map((p) => ({ ...blankProfile(p.name || 'Profile'), ...p, look: { ...DEF_LOOK, ...(p.look || {}) }, keep: { ntf: true, set: true, adv: true, ...(p.keep || {}) }, opts: { applyOnSwitch: false, tray: '', ...(p.opts || {}) }, data: p.data || {}, snap: p.snap || {} }));
     if (!s.profiles.some((p) => p.id === s.active)) s.active = s.profiles[0].id;
     return s;
@@ -151,9 +173,34 @@
   const keysOf = (p) => Object.entries(PAGE_KEYS).filter(([k]) => p.keep[k] !== false).flatMap(([, ks]) => ks);
   function captureKeys(p) { keysOf(p).forEach((k) => { p.data[k] = readLS(k); }); }
 
-  function switchTo(id, fromTray) {
+  // keys that belong to the app, not to one profile's book
+  const GLOBAL = /^(twb-app|twb-keep-seq|twb-win-snap(-ask|-run)?|twb-app-open|twb-app-ask|__.*)$/;
+  const bookStorage = () => { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && !GLOBAL.test(k)) o[k] = localStorage.getItem(k); } return o; };
+  let switching = false;
+  async function switchTo(id, fromTray) {
     const from = active(), to = S.profiles.find((p) => p.id === id);
-    if (!to || to.id === from.id) return;
+    if (!to || to.id === from.id || switching) return;
+    const pf = hz().profiles;
+    if (pf) {
+      // the whole book follows the profile: games, hours, planner, notes, tools, every page — and how Windows was set up
+      switching = true;
+      try {
+        msg(`Saving “${from.name}” — the book and how Windows is set up…`); paint();
+        try { const snap = window.TwbWinSnap && await Promise.race([window.TwbWinSnap.take(), new Promise((r) => setTimeout(() => r(null), 45000))]); if (snap) from.snap.full = snap; } catch {}
+        captureKeys(from);
+        S.active = to.id; save();
+        const r = await pf.swap(from.id, bookStorage(), to.id);
+        if (r && r.storage) {
+          for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && !GLOBAL.test(k)) localStorage.removeItem(k); }
+          Object.entries(r.storage).forEach(([k, v]) => { if (typeof v === 'string' && !GLOBAL.test(k)) writeLS(k, v); });
+        }
+        if (to.snap.full && to.opts.windows !== false) writeLS('twb-win-snap-run', JSON.stringify(to.snap.full));
+        if (!fromTray) writeLS('twb-app-open', 'profiles');
+        msg(`Opening “${to.name}”…`);
+        if (r && r.storage && hz().backup) { window.__twbRestoring = true; hz().backup.restart(); } else location.reload();
+      } catch (e) { S.active = from.id; save(); switching = false; msg(errText(e), true); paint(); }
+      return;
+    }
     captureKeys(from);
     // the new profile's page choices replace the old ones (a page it never used starts fresh)
     new Set([...keysOf(from), ...keysOf(to)]).forEach((k) => writeLS(k, keysOf(to).includes(k) ? (to.data[k] ?? null) : readLS(k)));
@@ -279,15 +326,17 @@
       <div class="aps-sec"><h4>Light or dark</h4>
         <div class="aps-chips">${[['dark', '☾ Dark'], ['light', '☀ Light'], ['auto', '◐ Like Windows']].map(([k, n]) => `<button class="chip ${L.mode === k ? 'on' : ''}" data-mode="${k}">${n}</button>`).join('')}</div></div>
       <div class="aps-sec"><h4>Font</h4>
-        <div class="aps-fonts">${Object.entries(FONTS).map(([k, f]) => `
-          <button class="aps-font ${L.font === k ? 'on' : ''}" data-font="${k}" ${f.title ? `title="${esc(f.title)}"` : ''}><b style="font-family:${esc(f.serif)}">The Windows Book</b><span style="font-family:${esc(f.body)}">${esc(f.name)} · ${esc(f.note)}</span></button>`).join('')}</div></div>
+        <div class="aps-themes aps-fonts">${Object.entries(FONTS).map(([k, f]) => `
+          <button class="aps-theme aps-font ${L.font === k ? 'on' : ''}" data-font="${k}" title="${esc(f.title || f.note)}">
+            <span class="aps-fsw" style="font-family:${esc(k === 'theme' ? 'var(--display)' : (f.display || f.serif))}">WB</span>
+            <b style="font-family:${esc(f.serif)}">${esc(f.name)}</b><small style="font-family:${esc(f.body)}">${esc(f.note)}</small></button>`).join('')}</div></div>
       <div class="aps-sec aps-two">
         <div><h4>UI Scale</h4><div class="aps-vol"><input type="range" class="aps-sizer" min="10" max="200" step="5" value="${sizeOf(L.size)}" title="The whole book: pages, buttons and text. Ctrl + 0 puts it back to 100 %"><output>${sizeOf(L.size)} %</output><button class="chip aps-size100" ${sizeOf(L.size) === 100 ? 'disabled' : ''}>100 %</button></div></div>
         <div><h4>Text Scale</h4><div class="aps-vol"><input type="range" class="aps-texter" min="10" max="200" step="5" value="${sizeOf(L.text)}" title="Only the text, everything else stays the same size"><output>${sizeOf(L.text)} %</output><button class="chip aps-text100" ${sizeOf(L.text) === 100 ? 'disabled' : ''}>100 %</button></div></div>
       </div>
       <div class="aps-sec aps-two">
         <div><h4>Animations</h4><label class="tg-row aps-tg"><span>Page turns, glows and button effects</span>${sw('aps-motion', L.motion)}</label></div>
-        <div></div>
+        <div><h4>Fancy frames</h4><label class="tg-row aps-tg"><span>The theme's own decorated frames around the window, menu, pages and boxes</span>${sw('aps-frames', L.frames !== false)}</label></div>
       </div>
       <div class="aps-sec aps-two">
         <div><h4>Sounds</h4><label class="tg-row aps-tg"><span>Soft page and click sounds</span>${sw('aps-sound', L.sound !== false)}</label></div>
@@ -311,7 +360,6 @@
       <div class="aps-sec">
         <label class="tg-row"><span><b>Keep running in the background</b><small>Closing the book only hides it to the small icon by the clock, so game hours keep being counted. Right-click the icon → Quit to really close it. Turn off to close the book completely with ✕.</small></span>${sw('st-tray', st.keepInTray)}</label>
         <label class="tg-row"><span><b>Start with Windows</b><small>${st.canAutostart ? 'Opens the book when you sign in to Windows, so hours are counted from the start.' : 'Works in the installed app (from the Setup .exe).'}</small></span>${sw('st-auto', st.startWithWindows, !st.canAutostart)}</label>
-        <label class="tg-row"><span><b>Windows notification for new versions</b><small>The book always tells you inside itself (About gets “New” and a small note pops up). Turn this on to also get a notification from Windows when the book is hidden.</small></span>${sw('st-updtoast', !!st.updateToast)}</label>
         <label class="tg-row"><span><b>Start quietly in the tray</b><small>When it starts with Windows, don't open the window, just the tray icon.</small></span>${sw('st-hidden', st.startHidden, !st.canAutostart || !st.startWithWindows || !st.keepInTray)}</label>
       </div>
       <p class="tool-note">The book looks for the game's own programs every 30 seconds; the exact start and end times come from Windows, so no minutes are lost. These switches are for the whole PC, not per profile.</p>`;
@@ -325,16 +373,16 @@
     const p = picked;
     return `
       <div class="aps-sec"><h4>Save a backup</h4>
-        <p class="tool-note">One file with everything in the book: profiles and their look, games and hours played, the planner, notes,
+        <p class="tool-note">One snapshot of the whole book: every profile with its own book and look, how Windows is set up, games and hours played, the planner, notes,
           notifications, tools and page settings. Keep it somewhere safe (a USB stick or cloud folder), for example before you reinstall Windows.</p>
         <button class="gold-btn bk-export" ${!own || bkBusy ? 'disabled' : ''}>Export backup…</button></div>
       <div class="aps-sec"><h4>Restore from a backup</h4>
         <p class="tool-note">Puts the book back exactly as it was when the backup was made. Everything in the book now is replaced, then the book starts again.</p>
         ${p ? `<div class="bk-pick"><b>Backup from ${esc(new Date(p.created).toLocaleString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}</b>
             <small>Made with version ${esc(p.version)}${p.pc ? ' on ' + esc(p.pc) : ''} · ${p.files} files · ${p.keys} saved choices</small>
-            <div class="bk-btns"><button class="gold-btn bk-restore" ${bkBusy ? 'disabled' : ''}>Restore and restart</button><button class="chip bk-cancel">Cancel</button></div></div>`
+            <div class="bk-btns"><button class="gold-btn bk-restore" data-win="1" ${bkBusy ? 'disabled' : ''}>Restore the book and Windows</button><button class="chip bk-restore" ${bkBusy ? 'disabled' : ''}>Only the book</button><button class="chip bk-cancel">Cancel</button></div></div>`
           : `<button class="chip bk-import" ${!own || bkBusy ? 'disabled' : ''}>Choose backup file…</button>`}
-        <p class="tool-note">The backup also remembers how Windows was set up (Advanced tweaks, dark mode, taskbar, privacy, power, updates, security, Windows features). After a restore the book asks once if it should put all of that on this Windows for you.</p>
+        <p class="tool-note">The backup is a snapshot of everything: every profile with its own book, and how Windows was set up (Advanced tweaks, dark mode, taskbar, privacy, power, updates, security, Windows features). <b>Restore the book and Windows</b> puts both back: after the restart the book makes a restore point and sets Windows up like the backup by itself. <b>Only the book</b> asks once afterwards whether to set Windows up too.</p>
         ${hasSnap() ? '<button class="chip bk-winsnap">Put Windows settings from the backup on this PC…</button>' : ''}
         <p class="tool-note">Saved passwords and AI keys are locked to your Windows account, so after a new Windows you type them in once more.</p></div>
       ${own ? '' : '<p class="tool-note">Backups work in the Windows app.</p>'}`;
@@ -362,7 +410,7 @@
     catch (e) { picked = null; msg(errText(e), true); }
     paint();
   }
-  async function backupRestore() {
+  async function backupRestore(win) {
     const b = hz().backup; if (!b || !picked || bkBusy) return;
     bkBusy = true; paint(); msg('Restoring…');
     try {
@@ -372,7 +420,7 @@
       localStorage.clear();
       Object.entries(keep).forEach(([k, v]) => writeLS(k, v));
       Object.entries((r && r.storage) || {}).forEach(([k, v]) => { if (typeof v === 'string' && !BK_SKIP.test(k)) writeLS(k, v); });
-      if ((r && r.storage || {})['twb-win-snap']) writeLS('twb-win-snap-ask', '1');   // asked once the book is back up
+      if ((r && r.storage || {})['twb-win-snap']) writeLS('twb-win-snap-ask', win ? 'go' : '1');   // 'go': Windows is set up by itself once the book is back up; otherwise asked once
       window.__twbRestoring = true;   // nothing may save over the restored choices before the restart
       msg('Restored — starting the book again…');
       setTimeout(() => b.restart(), 400);
@@ -445,11 +493,8 @@
       </div>
       <div class="aps-sec"><h4>What “${esc(p.name)}” keeps</h4>
         <div class="pf-keep"><span><b>Look</b><small>Theme, light/dark, font, size and animations</small></span><span class="pf-always">Always</span></div>
-        <label class="pf-keep tg-row"><span><b>Notifications page</b><small>Which apps may show messages, highlight and mute words</small></span>${sw('pf-k-ntf', p.keep.ntf)}</label>
-        <label class="pf-keep tg-row"><span><b>Settings & Advanced pages</b><small>What you last had open and selected there</small></span>${sw('pf-k-page', p.keep.set && p.keep.adv)}</label>
-        ${row('win', 'Windows settings (Settings chapter)', 'Save the PC\'s switches, choices and sliders, and put them back later')}
-        ${row('adv', 'Advanced tweaks (Advanced chapter)', 'Save which tweaks are on, and put them back later')}
-        <label class="pf-keep tg-row"><span><b>Offer to apply them when I switch to this profile</b><small>Asks first, and only changes what is different</small></span>${sw('pf-o-apply', p.opts.applyOnSwitch)}</label>
+        <div class="pf-keep"><span><b>The whole book</b><small>Games and hours played, planner, events, notes, notifications, tools, links, every page and choice — each profile has a book of its own. A new profile starts as a copy of the book in use.</small></span><span class="pf-always">Always</span></div>
+        <label class="pf-keep tg-row"><span><b>Windows follows this profile</b><small>${p.snap.full ? `Saved ${when(p.snap.full.at || Date.now())} · ` : ''}When you leave this profile the book remembers how Windows is set up (Advanced tweaks, dark mode, taskbar, privacy, power, updates, security, Windows features); when you come back it puts back what is different. Windows asks for admin permission.</small></span>${sw('pf-o-win', p.opts.windows !== false)}</label>
       </div>
       <div class="aps-sec"><h4>Tray icon shortcut</h4>
         <div class="pf-keep"><span><b>Double-click the tray icon to open</b><small>A single click just shows the book. Each profile has its own.</small></span>
@@ -482,7 +527,7 @@
     if (t.closest('.aps-who') && !t.closest('[data-switch]')) { whoOpen = !whoOpen; return paint(); }
     if (whoOpen && !t.closest('[data-switch]')) { whoOpen = false; paint(); }
     const nav = t.closest('.aps-nav button'); if (nav) { tab = nav.dataset.tab; note = { text: '', bad: false }; delArm = ''; armed = null; return paint(); }
-    const th = t.closest('[data-theme]'); if (th) return setLook('theme', th.dataset.theme);
+    const th = t.closest('[data-theme]'); if (th) { active().look.font = 'theme'; return setLook('theme', th.dataset.theme); }   // a theme comes with its own fonts
     const md = t.closest('[data-mode]'); if (md) return setLook('mode', md.dataset.mode);
     const fo = t.closest('[data-font]'); if (fo) return setLook('font', fo.dataset.font);
     if (t.closest('.aps-size100')) return setLook('size', 100);
@@ -491,7 +536,7 @@
     if (t.closest('.aps-atest')) return window.HawkzyFx && window.HawkzyFx.alarm();
     if (t.closest('.bk-export')) return backupExport();
     if (t.closest('.bk-import')) return backupPick();
-    if (t.closest('.bk-restore')) return backupRestore();
+    if (t.closest('.bk-restore')) return backupRestore(!!t.closest('.bk-restore').dataset.win);
     if (t.closest('.bk-winsnap')) return window.TwbWinSnap && window.TwbWinSnap.show();
     if (t.closest('.bk-cancel')) { picked = null; return paint(); }
     const swb = t.closest('[data-switch]'); if (swb) return switchTo(swb.dataset.switch);
@@ -509,7 +554,7 @@
       const p = active();
       if (delArm !== p.id) { delArm = p.id; paint(); setTimeout(() => { if (delArm === p.id) { delArm = ''; paint(); } }, 4000); return; }
       delArm = '';
-      S.profiles = S.profiles.filter((q) => q.id !== p.id);
+      S.profiles = S.profiles.filter((q) => q.id !== p.id); if (hz().profiles) hz().profiles.forget(p.id).catch(() => {});
       const next = S.profiles[0];
       keysOf(next).forEach((k) => writeLS(k, next.data[k] ?? null));
       S.active = next.id; save(); writeLS('twb-app-open', 'profiles'); return location.reload();
@@ -526,6 +571,7 @@
   async function onChange(e) {
     const t = e.target, p = active();
     if (t.classList.contains('aps-motion')) return setLook('motion', t.checked);
+    if (t.classList.contains('aps-frames')) return setLook('frames', t.checked);
     if (t.classList.contains('aps-sound')) return setLook('sound', t.checked);
     if (t.classList.contains('aps-sizer')) return setLook('size', sizeOf(t.value));
     if (t.classList.contains('aps-texter')) return setLook('text', sizeOf(t.value));
@@ -538,6 +584,7 @@
     if (t.classList.contains('pf-k-ntf')) { p.keep.ntf = t.checked; if (t.checked) captureKeys(p); save(); return paint(); }
     if (t.classList.contains('pf-k-page')) { p.keep.set = p.keep.adv = t.checked; if (t.checked) captureKeys(p); save(); return paint(); }
     if (t.classList.contains('pf-o-apply')) { p.opts.applyOnSwitch = t.checked; save(); return paint(); }
+    if (t.classList.contains('pf-o-win')) { p.opts.windows = t.checked; save(); return paint(); }
     if (t.classList.contains('pf-tray')) { p.opts.tray = t.value; save(); return msg(t.value ? `Double-clicking the tray icon now opens ${t.selectedOptions[0].textContent}` : 'Double-clicking the tray icon just opens the book'); }
     const map = { 'st-tray': 'keepInTray', 'st-auto': 'startWithWindows', 'st-hidden': 'startHidden', 'st-updtoast': 'updateToast' };
     const k = Object.keys(map).find((c) => t.classList.contains(c));

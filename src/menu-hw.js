@@ -1,6 +1,6 @@
 /* =========================================================
    CHAPTER VIII — Hardware
-   My PC:               every part Windows reports plus the ones you pick (case, cooler, fans, sound card…), in 3D — lock it when it is right.
+   My PC:               every part Windows reports plus the ones you pick (case, cooler, fans, sound card…), drawn through the side panel — lock it when it is right.
    My rig:              everything at the desk: screens (found by Windows), keyboard, mouse, desk, chair, headset, speakers, webcam.
    Recommended upgrade: what to buy for your use and budget for the most gain per dollar, a personal tip, or ask an AI.
    Dream build:         a list for every part, from the parts database (new parts arrive by themselves), checked to fit together.
@@ -126,7 +126,7 @@
   const need = (...kinds) => kinds.forEach((k) => loadParts(k));
   const loadingAny = () => Object.values(S.loading).some(Boolean);
 
-  /* ---------- this PC → a 3D model ---------- */
+  /* ---------- this PC → a model (drawn flat in My PC, in 3D in Dream build) ---------- */
   const cleanCpu = (s) => String(s || '').replace(/\((R|TM)\)/gi, '').replace(/\s+CPU\s*@.*$/i, '').replace(/\d+-Core Processor/i, '').replace(/\s+/g, ' ').trim();
   function guessBoard(model) {
     const m = String(model || '');
@@ -208,6 +208,18 @@
     const r = viewer.set(model);
     const sb = R && R.querySelector('.hw-side');
     if (sb && r) sb.textContent = r.open ? 'Close side panel' : 'Open side panel';
+  }
+
+  /* ---------- My PC, drawn flat ---------- */
+  function mount2d(host, model, key = 'pc') {
+    if (!host || !window.HwPc2d) return;
+    if (viewer && viewerFor !== key) { viewer.dispose(); viewer = null; }
+    if (!viewer || viewerFor !== key || !host.contains(viewer.el)) {
+      if (viewer) viewer.dispose();
+      viewer = window.HwPc2d.create(host); viewer.el = host.querySelector('.pc2d-wrap'); viewerFor = key;
+      host.addEventListener('hw-hover', (e) => { L && L.querySelectorAll('[data-part]').forEach((r) => r.classList.toggle('hl', r.dataset.part === e.detail)); });
+    }
+    viewer.set(model);
   }
 
   /* ---------- recommendations ---------- */
@@ -543,9 +555,10 @@
   function paintRight() {
     const el = R && R.querySelector('.hw-right'); if (!el) return;
     if (S.tab === 'pc') {
-      if (!el.querySelector('.hw-3d[data-for="pc"]')) el.innerHTML = view3dPane('pc', 'My PC in 3D');
-      if (!S.mine) { el.querySelector('.hw-3d').innerHTML = '<div class="hw-wait">Reading the parts in this PC…</div>'; return; }
-      mount3d(el.querySelector('.hw-3d'), myModel(), 'pc');
+      // My PC is drawn flat, like My rig: the side panel view, to scale, with zoom (no 3D: far lighter on the PC)
+      if (!el.querySelector('.hw-2d[data-for="pc"]')) el.innerHTML = view2dPane();
+      if (!S.mine) { el.querySelector('.hw-2d').innerHTML = '<div class="hw-wait">Reading the parts in this PC…</div>'; return; }
+      mount2d(el.querySelector('.hw-2d'), myModel());
     } else if (S.tab === 'up') {
       viewerFor = ''; el.innerHTML = upRight();
     } else if (S.tab === 'drv') {
@@ -555,11 +568,17 @@
       viewerFor = ''; el.innerHTML = rigRight();
       if (!S.screens) loadScreens();
     } else {
-      if (!el.querySelector('.hw-3d[data-for="dream"]')) el.innerHTML = view3dPane('dream', 'In 3D') + '<section class="pane hw-sum"></section>';
+      // drawn flat like My PC and My rig: through the side panel, to scale
+      if (!el.querySelector('.hw-2d[data-for="dream"]')) el.innerHTML = view2dPane('dream', 'Dream build') + '<section class="pane hw-sum"></section>';
       el.querySelector('.hw-sum').innerHTML = dreamSum();
-      mount3d(el.querySelector('.hw-3d'), dreamModel(), 'dream');
+      mount2d(el.querySelector('.hw-2d'), dreamModel(), 'dream');
     }
   }
+  const view2dPane = (key = 'pc', title = 'My PC') => `<section class="pane grow hw-3dpane">
+      <div class="pane-head"><h3>${title}</h3><span class="muted-s hw-desk-sub">seen through the side panel · drawn to scale · point at anything</span></div>
+      <div class="hw-2d" data-for="${key}"></div>
+      <div class="hw-hint">Scroll or + / − to zoom · drag to move when zoomed in · double-click to see all of it</div>
+    </section>`;
   const view3dPane = (key, title) => `<section class="pane grow hw-3dpane">
       <div class="pane-head"><h3>${title}</h3><span class="hw-3dbtns"><button class="chip hw-side">Open side panel</button><button class="chip hw-spin">Spin</button><button class="chip hw-reset">Reset view</button></span></div>
       <div class="hw-3d" data-for="${key}"></div>
@@ -575,7 +594,7 @@
     const added = (test) => S.pick.other.map((o, i) => [o, i]).filter(([o]) => test(o)).map(([o, i]) => addedRow(o, i, 'other', o.k === 'storage' ? 'drive-' + (drv++) : 'other-' + i)).join('');
     const same = (k) => added((o) => o.k === k);
     const parts = model ? [
-      myPickRow('case', 'Case', 'Choose your case — the 3D view uses its real size'), same('case'),
+      myPickRow('case', 'Case', 'Choose your case — the drawing uses its real size'), same('case'),
       row('cpu', 'Processor', model.cpu.name, model.cpu.lines.filter(Boolean).slice(0, 2).join(' · ')), same('cpu'),
       row('gpu', 'Graphics card', model.gpu ? model.gpu.name : 'Built-in graphics', model.gpu ? model.gpu.lines.filter(Boolean)[0] : ''), same('gpu'),
       row('ram', 'Memory', model.ram.name, model.ram.lines.filter(Boolean).slice(0, 2).join(' · ')), ramRows(), same('ram'),
@@ -1116,7 +1135,7 @@
       if (e.key === 'Enter' && e.target.classList.contains('hw-myq')) { const f = L.querySelector('[data-mypick], [data-myother], [data-myfree]'); if (f) f.click(); }
       if (e.key === 'Escape' && (S.slot || S.my)) { e.stopPropagation(); S.slot = ''; S.my = ''; paintLeft(); }
     });
-    // pointing at a part in the list lights it up in 3D
+    // pointing at a part in the list lights it up in the drawing
     L.addEventListener('mouseover', (e) => { const p = e.target.closest('[data-part]'); if (p && viewer) viewer.highlight(p.dataset.part); });
     L.addEventListener('mouseout', (e) => { const p = e.target.closest('[data-part]'); if (p && viewer && !p.contains(e.relatedTarget)) viewer.highlight(null); });
 
@@ -1163,7 +1182,7 @@
       if (l.isConnected) return;
       clearInterval(away);
       setTimeout(() => { if (!L || !L.isConnected) { S.parts = {}; S.loading = {}; } }, 60000);
-    }, 2000);
+    }, 5000);
   }
   // the list that just opened: scroll its pane so all of it shows
   function showCombo() {

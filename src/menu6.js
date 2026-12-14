@@ -401,8 +401,10 @@
     catch (err) { platMsg = String((err && err.message) || err); }
     renderLeft(); renderRight();
   }
+  // the same game in Favorites (where the book keeps its playtime history)
+  const tracked = (g) => (data.games || []).find((x) => (g.plat === 'steam' && x.kind === 'steam' && String(x.appid) === String(g.id)) || x.name.toLowerCase() === String(g.name).toLowerCase());
   function platOpenFav(g) {
-    const f = g.plat === 'steam' ? data.games.find((x) => x.kind === 'steam' && String(x.appid) === String(g.id)) : data.games.find((x) => x.name === g.name);
+    const f = tracked(g);
     plat = 'fav'; save('hawkzy-gm-plat', plat); panel = 'detail'; if (f) { sel = f.id; save('hawkzy-gm-sel', sel); }
     renderLeft(); renderRight();
   }
@@ -426,8 +428,9 @@
       if (a.dataset.a === 'play') platPlay(g); else if (a.dataset.a === 'fav') platAddFav(g); else platOpenFav(g);
     };
   }
+  const sessionsHTML = (g) => (g.sessions || []).slice(0, 12).map((s) => `<li><span class="txt">${new Date(s.start).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} · ${new Date(s.start).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span><span class="badge">${dur(s.end - s.start)}</span></li>`).join('') || '<li class="empty">Sessions show up here once the book has seen you play</li>';
   function renderPlatRight(box) {
-    const g = platGames(plat).find((x) => x.id === platSel[plat]);
+    const g = platGames(plat).find((x) => x.id === platSel[plat]), f = g && tracked(g);
     if (!g) { box.innerHTML = `<section class="pane grow"><div class="pane-head"><h3>${esc(PLAT_NAME[plat])}</h3></div><div class="pane-body"><p class="muted-s">Pick a game on the left page.</p></div></section>`; return; }
     morph(box, `<section class="pane grow gm-pgpane"><div class="pane-head"><h3>${esc(g.name)}</h3><i class="gm-pgplat">${esc(PLAT_NAME[g.plat])}</i></div>
       <div class="pane-body">
@@ -439,8 +442,14 @@
           ${g.fav ? `<button class="chip gm-pgopen">Open in Favorites</button>` : '<button class="chip gm-pgfav">☆ Add to Favorites</button>'}</div>
         <p class="muted-s">Play starts the game through ${esc(PLAT_NAME[g.plat])}${g.plat === 'bnet' ? ' (Battle.net opens and starts it)' : ''}.</p>
         ${platMsg ? `<p class="muted-s gm-fgmsg">${esc(platMsg)}</p>` : ''}
+        <div class="sub-h">Playtime history</div>
+        ${f ? `<div class="gd-stats" data-keep="${esc(f.id)}"><div class="note">Counting…</div></div>
+        <div class="sub-h">Recent sessions</div>
+        <ul class="list gd-sessions">${sessionsHTML(f)}</ul>`
+        : `<div class="note">${g.plat === 'steam' ? `Steam keeps only the total (${hrs(g.hours)}). ` : ''}Add it to Favorites and the book keeps its history from now on: hours per day, sessions, streaks and when you play.</div>`}
       </div></section>`);
     wireImgs(box);
+    if (f) renderStats(box, f, true);
   }
 
   function renderRight() {
@@ -489,7 +498,7 @@
           </div>
           <div class="note">${steam ? 'Steam hours are read from Steam on this PC and update after you quit the game.' : 'The Windows Book counts time while this program runs — it needs to be open (minimised is fine).'}</div>
           <div class="sub-h">Recent sessions</div>
-          <ul class="list gd-sessions">${(g.sessions || []).slice(0, 12).map((s) => `<li><span class="txt">${new Date(s.start).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} · ${new Date(s.start).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span><span class="badge">${dur(s.end - s.start)}</span></li>`).join('') || '<li class="empty">Sessions show up here once the book has seen you play</li>'}</ul>
+          <ul class="list gd-sessions">${sessionsHTML(g)}</ul>
           </div>
         </div>
         <div class="ar-foot">
@@ -527,7 +536,7 @@
     const max = Math.max(...vals, 0);
     return `<div class="gs-bars ${cls || ''}">${vals.map((v, i) => `<div class="gs-col" data-tip="${esc(tips[i])}"><i style="height:${max ? Math.max(v > 0 ? 3 : 0, v / max * 100) : 0}%"></i>${labels[i] ? `<small>${esc(labels[i])}</small>` : ''}</div>`).join('')}</div>`;
   }
-  async function renderStats(box, g) {
+  async function renderStats(box, g, offSel) {
     const el = box.querySelector('.gd-stats'); if (!el) return;
     let st = statsCache[g.id];
     if (!st || Date.now() - st.at > 60000) {
@@ -535,7 +544,7 @@
       try { st = { ...(await (api().stats ? api().stats(g.id) : demoStats(g))), at: Date.now() }; statsCache[g.id] = st; } catch { el.innerHTML = '<div class="note">Couldn’t read the stats</div>'; return; }
       if (!st || !st.id) { el.innerHTML = '<div class="note">No stats yet</div>'; return; }
     }
-    if (!el.isConnected || sel !== g.id) return;
+    if (!el.isConnected || (!offSel && sel !== g.id)) return;
     if (el.dataset.drawn === g.id + '|' + st.at) return;          // nothing new since it was drawn
     el.dataset.drawn = g.id + '|' + st.at;
     const ses = st.sessions || {}, any = (st.days || []).some((d) => d.h > 0);
@@ -728,23 +737,23 @@
           ${fgNewIds && fgNewIds.has(g.id) ? '<i class="gm-fgnew">New</i>' : ''}<i class="gm-fgkind ${g.kind}">${g.kind === 'timed' ? 'Free to play' : 'Free to keep'}</i></div>
         <b>${esc(g.title)}</b><small>${esc(g.store)}${g.worth && g.worth !== 'N/A' ? ' · <s>' + esc(g.worth) + '</s>' : ''}</small></button>`).join(''));
   }
-  // genre, reviews, trailer and screenshots (from the same game on Steam)
+  // genre, features, reviews and 4 screenshots (from the same game on Steam)
   function fgInfoHtml(g) {
     if (!FG().infoOf) return '';
     const i = FG().infoOf(g);
     if (i.loading) return '<p class="muted-s gm-fginfo-wait">Looking up the game…</p>';
     if (!i.appid || i.err) return '';
     const rv = i.reviews, good = rv && rv.pct >= 70 ? 'good' : rv && rv.pct >= 40 ? 'mixed' : 'bad';
-    const tr = i.trailer && (i.trailer.hls || i.trailer.mp4 || i.trailer.webm) ? i.trailer : null;
+    const shots = (i.shots || []).slice(0, 4);
     return `<div class="gm-fginfo">
-      <div class="gm-fgtags">${(i.genres || []).map((x) => `<span class="gm-fgtag">${esc(x)}</span>`).join('')}${(i.tags || []).map((x) => `<span class="gm-fgtag soft">${esc(x)}</span>`).join('')}</div>
+      ${(i.genres || []).length ? `<div class="gm-fgrow"><b>Genre</b><div class="gm-fgtags">${i.genres.map((x) => `<span class="gm-fgtag">${esc(x)}</span>`).join('')}</div></div>` : ''}
+      ${(i.tags || []).length ? `<div class="gm-fgrow"><b>Features</b><div class="gm-fgtags">${i.tags.map((x) => `<span class="gm-fgtag soft">${esc(x)}</span>`).join('')}</div></div>` : ''}
       <div class="gm-fgscore">${rv ? `<span class="gm-rv ${good}" title="${rv.pos.toLocaleString()} of ${rv.total.toLocaleString()} Steam reviews are positive"><b>${esc(rv.desc)}</b><small>${rv.pct}% of ${rv.total.toLocaleString()} Steam reviews</small></span>` : ''}
         ${i.metacritic ? `<span class="gm-mc" title="Metacritic score">${i.metacritic}<small>Metacritic</small></span>` : ''}</div>
-      ${tr ? `<div class="gm-trailer" data-hls="${esc(tr.hls || '')}" data-mp4="${esc(tr.mp4 || tr.webm || '')}">${tr.thumb ? `<img src="${esc(tr.thumb)}" alt="" draggable="false">` : ''}<button class="gm-play" title="Play the trailer">▶</button><span>${esc(tr.name || 'Trailer')}</span></div>` : ''}
-      ${(i.shots || []).length ? `<div class="gm-shots">${i.shots.map((x, n) => `<img src="${esc(x.t)}" data-shot="${n}" alt="" loading="lazy" draggable="false">`).join('')}</div>` : ''}
+      ${shots.length ? `<div class="gm-shots four">${shots.map((x, n) => `<img src="${esc(x.t)}" data-shot="${n}" alt="" loading="lazy" draggable="false">`).join('')}</div>` : ''}
       <dl class="gm-fgdl">${i.released ? `<dt>Released</dt><dd>${esc(i.released)}</dd>` : ''}${i.dev ? `<dt>Made by</dt><dd>${esc(i.dev)}${i.pub && i.pub !== i.dev ? ` · ${esc(i.pub)}` : ''}</dd>` : ''}</dl>
       ${i.about ? `<p class="gm-fgdesc">${esc(i.about)}</p>` : ''}
-      <p class="muted-s gm-fgcredit">Genre, reviews, pictures and trailer from the Steam store · <button class="linkish gm-fgsteam">See it on Steam ↗</button></p></div>`;
+      <p class="muted-s gm-fgcredit">Genre, features, reviews and pictures from the Steam store · <button class="linkish gm-fgsteam">See it on Steam ↗</button></p></div>`;
   }
   // a screenshot big, on top of the book (← → to go through them, Esc or a click to close)
   function shotView(shots, n) {
@@ -757,18 +766,7 @@
     document.addEventListener('keydown', key, true);
     show(); document.body.appendChild(el);
   }
-  // the trailer plays right there (Steam streams it as HLS); if this PC can't play it, it opens on Steam
-  function playTrailer(box, g) {
-    const t = box.querySelector('.gm-trailer'); if (!t) return;
-    const v = document.createElement('video');
-    v.controls = true; v.autoplay = true; v.playsInline = true; v.className = 'gm-trvid';
-    const src = t.dataset.hls && v.canPlayType('application/vnd.apple.mpegurl') ? t.dataset.hls : t.dataset.mp4;
-    if (!src) { FG().steamPage(g); return; }
-    v.src = src;
-    v.onerror = () => { t.innerHTML = '<p class="muted-s">This trailer can’t play here — <button class="linkish gm-fgsteam">watch it on Steam ↗</button></p>'; };
-    t.replaceChildren(v);
-    t.classList.add('on');
-  }
+
   function renderFreeRight(box) {
     const st = FG() ? FG().state() : {};
     const g = fgList().find((x) => x.id === fgSel);
@@ -796,7 +794,7 @@
     panel = 'free';
     if (lib !== 'local') { lib = 'local'; save('hawkzy-gm-lib', lib); }
     fgNewIds = new Set((FG() ? FG().list() : []).filter((g) => FG().isNew(g.id)).map((g) => g.id));
-    if (FG()) FG().markSeen();
+    if (FG()) { FG().markSeen(); FG().check(false); }     // looked up now (the core keeps the list 20 min)
     renderLeft(); renderRight();
   }
 
@@ -921,9 +919,8 @@
       if (e.target.closest('.gm-fgweb') && g) return FG().open(g, false);
       if (e.target.closest('.gm-fgkey') && g) { FG().keySite(g); return; }
       if (e.target.closest('.gm-fgsteam') && g) { FG().steamPage(g); return; }
-      if (e.target.closest('.gm-play') && g) return playTrailer(R, g);
       const shot = e.target.closest('[data-shot]');
-      if (shot && g) { const i = FG().infoOf(g); if (i.shots) shotView(i.shots, +shot.dataset.shot); return; }
+      if (shot && g) { const i = FG().infoOf(g); if (i.shots) shotView(i.shots.slice(0, 4), +shot.dataset.shot); return; }
       if (e.target.closest('.gm-fgpage') && g) return FG().open(g, true);
       if (e.target.closest('.gm-fgcheck')) { FG().check(true); renderRight(); }
     });
@@ -940,7 +937,7 @@
       if (!L || !L.isConnected) return;
       if (panel === 'free') {
         FG().list().filter((g) => FG().isNew(g.id)).forEach((g) => fgNewIds && fgNewIds.add(g.id)); FG().markSeen(); renderLeft();
-        if (!R.querySelector('.gm-trailer.on')) renderRight();      // a trailer that is playing is left alone
+        renderRight();
       }
       else if (panel === 'sales') { FG().markSalesSeen(); renderLeft(); renderRight(); }
       else renderLibs();
@@ -1052,7 +1049,7 @@
       if (document.activeElement && R.contains(document.activeElement) && /INPUT/.test(document.activeElement.tagName)) return; // don't disturb typing
       if (panel === 'detail' || panel === 'gstats') refresh();
       else if (panel === 'sales') { renderLeft(); const c = R.querySelector('.gm-slcount'), x = slList().find((s) => s.id === slSel); if (c && x) c.textContent = slCount(x).txt; }
-    }, 10000);
+    }, 5 * 60000);     // every 5 minutes
     loadPcs().then(() => { if (remote()) loadRemote(true); });
   }
 

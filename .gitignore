@@ -25,3 +25,6 @@ PORT-STATUS.md
 *.key
 *.key.pub
 .env
+
+# measuring copy of the book (test builds)
+src-tauri/target-measure/

@@ -75,7 +75,7 @@ pub async fn backup_export(app: AppHandle, storage: Value) -> Result<Value, Stri
     let body = json!({
         "app": APP_ID, "format": FORMAT, "version": version,
         "created": util::now_ms(), "pc": std::env::var("COMPUTERNAME").unwrap_or_default(),
-        "files": files, "storage": storage_of(&storage)
+        "files": files, "storage": storage_of(&storage), "profiles": profile_books()
     });
     let d = app
         .dialog()
@@ -112,6 +112,11 @@ fn check(v: &Value) -> Result<(), String> {
     }
     if !v["storage"].is_object() {
         return Err("The backup file is damaged".into());
+    }
+    for (id, b) in v["profiles"].as_object().into_iter().flatten() {
+        if !ok_id(id) || !b["files"].is_object() || !b["storage"].is_object() {
+            return Err("The backup file is damaged (profiles)".into());
+        }
     }
     Ok(())
 }
@@ -156,6 +161,14 @@ pub fn backup_restore() -> Result<Value, String> {
     for (name, text) in v["files"].as_object().into_iter().flatten() {
         std::fs::write(dir.join(name), text.as_str().unwrap_or("")).map_err(|e| format!("Could not restore {name}: {e}"))?;
     }
+    // every profile's own book (backups from 0.7.0 on)
+    if let Some(ps) = v["profiles"].as_object() {
+        let pd = dir.join("profiles");
+        std::fs::create_dir_all(&pd).map_err(|e| e.to_string())?;
+        for (id, b) in ps {
+            std::fs::write(pd.join(format!("{id}.json")), b.to_string()).map_err(|e| format!("Could not restore a profile: {e}"))?;
+        }
+    }
     // written last: only a complete restore folder is used at the next start
     std::fs::write(dir.join("READY"), b"1").map_err(|e| e.to_string())?;
     Ok(json!({ "storage": v["storage"] }))
@@ -176,6 +189,28 @@ pub fn apply_pending() {
         return;
     }
     let data = util::data_dir();
+    // a profile switch: the book becomes exactly that profile's book (files it never had are taken away)
+    if dir.join("REPLACE").is_file() {
+        if let Ok(rd) = std::fs::read_dir(&data) {
+            for e in rd.flatten() {
+                let name = e.file_name().to_string_lossy().to_string();
+                if e.path().is_file() && ok_name(&name) && name != KEEP_FILE && !dir.join(&name).is_file() {
+                    let _ = std::fs::remove_file(e.path());
+                }
+            }
+        }
+    }
+    // a backup's profiles replace the saved profiles
+    let pd = dir.join("profiles");
+    if pd.is_dir() {
+        let _ = std::fs::remove_dir_all(profiles_dir());
+        let _ = std::fs::create_dir_all(profiles_dir());
+        if let Ok(rd) = std::fs::read_dir(&pd) {
+            for e in rd.flatten() {
+                let _ = std::fs::copy(e.path(), profiles_dir().join(e.file_name()));
+            }
+        }
+    }
     if let Ok(rd) = std::fs::read_dir(&dir) {
         for e in rd.flatten() {
             let name = e.file_name().to_string_lossy().to_string();
@@ -185,6 +220,70 @@ pub fn apply_pending() {
         }
     }
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/* ---------- profiles: each profile has a whole book of its own ----------
+   Switching saves the book in use (the app core's files and the page's choices) as the old profile's book,
+   then puts the new profile's book in place the same way a restore does: its files wait in the restore
+   folder and go into place when the book starts again. A profile that has no book yet starts as a copy. */
+fn profiles_dir() -> PathBuf {
+    util::data_dir().join("profiles")
+}
+fn ok_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 40 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+fn profile_books() -> Map<String, Value> {
+    let mut out = Map::new();
+    if let Ok(rd) = std::fs::read_dir(profiles_dir()) {
+        for e in rd.flatten() {
+            let name = e.file_name().to_string_lossy().to_string();
+            let Some(id) = name.strip_suffix(".json") else { continue };
+            if !ok_id(id) {
+                continue;
+            }
+            if let Some(v) = std::fs::read(e.path()).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()) {
+                out.insert(id.to_string(), v);
+            }
+        }
+    }
+    out
+}
+
+#[tauri::command]
+pub fn profile_switch(from: String, storage: Value, to: String) -> Result<Value, String> {
+    if !ok_id(&from) || !ok_id(&to) || from == to {
+        return Err("Invalid".into());
+    }
+    crate::games::flush();
+    let mut files = collect_files(&util::data_dir());
+    files.remove(KEEP_FILE);
+    let body = json!({ "saved": util::now_ms(), "files": files, "storage": storage_of(&storage) });
+    std::fs::create_dir_all(profiles_dir()).map_err(|e| e.to_string())?;
+    util::write_atomic(&profiles_dir().join(format!("{from}.json")), body.to_string().as_bytes()).map_err(|e| format!("Could not save the profile: {e}"))?;
+    let Some(v) = std::fs::read(profiles_dir().join(format!("{to}.json"))).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()) else {
+        return Ok(json!({ "fresh": true }));
+    };
+    let dir = restore_dir();
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    for (name, text) in v["files"].as_object().into_iter().flatten() {
+        let Some(t) = text.as_str() else { continue };
+        if ok_name(name) && name != KEEP_FILE && serde_json::from_str::<Value>(t).is_ok() {
+            std::fs::write(dir.join(name), t).map_err(|e| e.to_string())?;
+        }
+    }
+    std::fs::write(dir.join("REPLACE"), b"1").map_err(|e| e.to_string())?;
+    std::fs::write(dir.join("READY"), b"1").map_err(|e| e.to_string())?;
+    Ok(json!({ "storage": v["storage"] }))
+}
+
+#[tauri::command]
+pub fn profile_forget(id: String) -> Result<(), String> {
+    if !ok_id(&id) {
+        return Err("Invalid".into());
+    }
+    let _ = std::fs::remove_file(profiles_dir().join(format!("{id}.json")));
+    Ok(())
 }
 
 #[cfg(test)]

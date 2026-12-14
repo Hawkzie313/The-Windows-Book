@@ -2,6 +2,46 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 0.7.0 — Themes that change everything, your Windows account and a lighter book
+
+*2026-12-14*
+
+- Themes: every theme now changes everything — its own corner pieces, dividers and emblem, chapter icons in its own frame, fonts, sounds, background, the shape of the pages, cover and buttons, and an effect while a page turns (a glitch in Cyberpunk, bats in Dracula, dust in Western, a warp in Space…)
+- Themes: eight new ones — Dracula, Sci-fi, Space, Western, Fantasy, Modern, Medieval and Devil; Sapphire, Crimson and Ocean are gone (if you used one, the book moves you to Fantasy, Medieval or Modern)
+- Themes: all the themes that were already in the book got the same makeover
+- Themes: each theme has its own typical fonts, all bundled with the book; picking a theme in ⚙ Look switches to them
+- Themes: detailed scenes behind the book — a wall of real fire for Devil, a steam pipe network for Cyberpunk, lit planets with rings, moons and a nebula for Space, a living planet and a space station for Sci-fi, a frontier town at sunset for Western, spells flying past an elven castle for Fantasy
+- Themes: each theme's own frame around the window, the menu, the pages, the popups and the boxes in the book — a crown and fleurs-de-lis for Royal, circuits and hazard stripes for Cyberpunk, roses and lace for Rose, cherry blossoms for Blossom, dripping blood for Dracula, panels and lights for Sci-fi, planets and stars for Space, a sheriff's star, stitching and rope for Western, runes and a spell circle for Fantasy, a castle tower and battlements for Medieval, flames for Devil; the thin plain outlines are gone
+- Themes: the genre themes draw a scene behind the book — a neon city, a synthwave sunset, a vampire castle, a starship horizon, planets, a desert, an elven castle, castle walls, hellfire; the plain colour themes stay plain
+- Menu: the symbol inside each chapter icon has its own colour from the theme, so it stands out from its frame
+- Menu: the button at the top right of the menu turns it into a narrow list of icons only, and back; a fine line now sits between the chapters and the list takes less room
+- Look › Font: the fonts are bubbles like the themes, each showing WB in its own font, and every theme's fonts can be picked on their own
+- Profiles: each profile now has a whole book of its own — games and hours, planner, notes, tools, every page — and Windows follows the profile: when you come back to it, the book sets Windows back to how that profile left it
+- Backup: a snapshot of everything — every profile's own book and how Windows is set up; Restore the book and Windows puts both back by itself
+- Every page: the title of each box sits in the middle of its bar; Main › Clock has the time converter on the left and the world clock all the way right
+- Gaming › Free games: no trailers any more — four screenshots, the genre and the game's features, on the same tall cards as This PC, a little bigger
+- Hardware › Dream build: drawn through the side panel like My PC and My rig, to scale
+- AI: the AIs are a row of icons; click one and a small card folds out with what it can do and its sign-in and sign-out buttons
+- The chapters in a new order: Main, PC Monitor, Gaming, Gaming Tools, Keybinds, Handy Tools, My files, Software, Hardware, AI, Handy Links, Settings, Advanced, Remote, Notifications, About (each chapter's number follows its place)
+- Settings › Look: Fancy frames on or off — off gives the plain thin outlines back
+- Gaming Tools › Profit: presets for 18 games (currency, usual costs and cuts), split equally, by shares, by percent or by time played, cuts off the top (org, guild, market tax), rounding, and Past splits with a running total
+- Gaming Tools › Map: your own interactive map per game — a map picture (file or picture link), pins in coloured categories, show all / hide all, tick off what you collected (crossed out), hide collected, zoom and drag, and the map site's link to open
+- Gaming Tools › Wiki: paste a page link from a game wiki (Fandom, starcitizen.tools, poe2wiki, bg3.wiki, minecraft.wiki and other MediaWiki sites) and read it in the book's own style, with search, contents, back and forward, and links that stay in the book
+- Advanced › Performance: 9 more options — fullscreen optimizations off, optimizations for windowed games, game priority, foreground CPU time, precise timers, Windows core kept in RAM, SysMain off, no last-access time, no 8.3 names
+- Advanced › Privacy & Ads: 16 more options — ads in File Explorer, account nags in Start, app tracking, language list, feedback surveys, inking and typing, online speech, cloud search, search history and highlights, Copilot, cloud clipboard, Edge tracking and shopping, CEIP, error reports and location
+- Look › Font: the new Theme's own follows the theme; you can still pick a font of your own
+- Your Windows account: the picture at the top of the menu is your Windows account picture — click it for your account card with your name, email, account type, PC, Windows version, when you signed in, OneDrive, and Lock, Switch user and Sign out that really do it
+- Gaming: on the Steam, Epic and other store tabs, a game's playtime history now shows on the right page (for games in your Favorites)
+- AI: the AI sites (ChatGPT, Copilot, Claude, Gemini, Grok and your local AI) show in the book's black, purple and gold — still the real site, with your account, history, pictures and voice; Book colours in the bar turns it off
+- Hardware › My PC: the 3D view is gone — your PC is now drawn through its side panel in the same style as My rig, to scale and mirrored like you see it, with the case, motherboard, cooler, memory, graphics card, drives, power supply, fans and the way the air goes; point at a part for its specs, zoom with the scroll wheel or + / −
+- Lighter: PC Monitor reads and draws about 4 times a second, only while it is open, and stands still in between — before, its dials and bars were always moving
+- Lighter: Notifications › Messages draws new messages at most once a minute while you look at it (the menu badge and pop-ups still come at once) and no longer blinks
+- Lighter: the pulsing lights (live dots, running games, remote sessions, the recording button) redraw 25 times a second instead of 60
+- Lighter: the Timer draws its digits only while the stopwatch or countdown runs
+- Lighter: in the tray, the AI site and the router page stop drawing too, and an AI site left in the tray for 5 minutes is closed (it opens again where you were)
+- Lighter: Gaming covers are kept as small copies on disk — the same size on screen, about half the memory
+- Timings: every repeating check in the book now runs at a pace that fits what it shows — the weather once an hour, game details and the sale countdown every 5 minutes, reminders and the game-running check once a minute, the message check every 10 s, the tray every minute; free games, drivers and the book's own update check run when you open their page
+
 ## 0.6.19 — Video editing, a recorder that hears each sound apart and your own devices
 
 *2026-12-14*

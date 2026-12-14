@@ -17,32 +17,73 @@
 
   const TOOLS = [
     ['profit', '⚖︎', 'Profit'], ['dice', '◆', 'Dice'], ['armoury', '⛨︎', 'Armoury'],
-    ['names', '✎︎', 'Names'], ['dps', '⚔︎', 'DPS']
+    ['names', '✎︎', 'Names'], ['dps', '⚔︎', 'DPS'], ['map', '⌖', 'Map'], ['wiki', '❡', 'Wiki']
   ];
   let tool = load('hawkzy-gt-tool', 'profit');
   let L = null, R = null;
 
   /* =======================================================
-     PROFIT SPLIT
+     PROFIT SPLIT — game presets, split modes, cuts, rounding and past splits
      ======================================================= */
-  const pfDefault = () => ({ reward: '', unit: 'aUEC',
-    costs: [{ id: uid(), label: 'Fuel', amount: '', by: '' }],
-    players: [{ id: uid(), name: 'Player 1' }, { id: uid(), name: 'Player 2' }] });
-  let pf = load('hawkzy-pf', null) || pfDefault();
+  // [game, currency, usual costs, usual cuts (% off the top), split mode]
+  const PF_GAMES = [
+    ['Star Citizen', 'aUEC', ['Fuel', 'Repairs & rearm', 'Cargo bought', 'Refinery fee', 'Insurance claims'], ['Org cut'], 'equal'],
+    ['World of Warcraft', 'gold', ['Repairs', 'Consumables', 'Enchants & gems'], ['Auction house cut', 'Guild bank'], 'equal'],
+    ['Diablo IV', 'gold', ['Repairs', 'Masterworking', 'Tempering', 'Gambling'], [], 'equal'],
+    ['Diablo III', 'gold', ['Repairs', 'Crafting'], [], 'equal'],
+    ['Diablo II', 'runes', ['Gambling', 'Keys'], [], 'equal'],
+    ['Path of Exile 2', 'Exalted Orbs', ['Waystones', 'Tablets', 'Currency used'], [], 'equal'],
+    ['Path of Exile', 'Divine Orbs', ['Maps', 'Scarabs', 'Sextants'], [], 'equal'],
+    ['EVE Online', 'ISK', ['Ships lost', 'Fuel', 'Ammo'], ['Corp tax', 'Sales tax', 'Broker fee'], 'shares'],
+    ['Elite Dangerous', 'Cr', ['Rebuy', 'Fuel', 'Limpets'], [], 'equal'],
+    ['GTA Online', 'GTA$', ['Setup costs', 'Supplies', 'Repairs'], [], 'percent'],
+    ['Sea of Thieves', 'gold', ['Supplies'], [], 'equal'],
+    ['Albion Online', 'silver', ['Repairs', 'Food & potions', 'Gear lost'], ['Market tax'], 'equal'],
+    ['Old School RuneScape', 'gp', ['Supplies', 'Deaths'], [], 'equal'],
+    ['Lost Ark', 'gold', ['Honing mats'], ['Auction house cut'], 'equal'],
+    ['Final Fantasy XIV', 'gil', ['Repairs', 'Food & potions'], ['Market tax'], 'equal'],
+    ['Escape from Tarkov', '₽', ['Gear lost', 'Insurance', 'Meds & ammo'], ['Flea market fee'], 'time'],
+    ['Destiny 2', 'Glimmer', ['Upgrade materials'], [], 'equal'],
+    ['Other game', '', [], [], 'equal']
+  ];
+  const PF_MODES = [['equal', 'Equal shares'], ['shares', 'By shares (1, ½ …)'], ['percent', 'By percent'], ['time', 'By time played']];
+  const PF_ROUND = [['0', 'No rounding'], ['1', 'Whole numbers'], ['10', 'Tens'], ['100', 'Hundreds'], ['1000', 'Thousands'], ['10000', 'Ten thousands']];
+  const PF_W = { shares: ['Shares', '1'], percent: ['%', ''], time: ['Minutes', ''] };
+  const pfDefault = () => ({ game: 'Star Citizen', reward: '', unit: 'aUEC', mode: 'equal', round: '0',
+    costs: [{ id: uid(), label: 'Fuel', amount: '', by: '' }], fees: [],
+    players: [{ id: uid(), name: 'Player 1', w: '' }, { id: uid(), name: 'Player 2', w: '' }], hist: [] });
+  let pf = { ...pfDefault(), ...(load('hawkzy-pf', null) || {}) };
+  pf.fees = pf.fees || []; pf.hist = pf.hist || []; pf.mode = pf.mode || 'equal'; pf.round = pf.round || '0';
 
   const pfLeft = () => `
     <section class="pane">
       <div class="pane-head"><h3>Reward</h3></div>
       <div class="pane-body">
         <div class="frm two">
-          <label>Total reward<input class="pf-reward big-in" inputmode="decimal" placeholder="0"></label>
+          <label>Game<select class="pf-game">${PF_GAMES.map(([g]) => `<option>${esc(g)}</option>`).join('')}</select></label>
           <label>Currency<input class="pf-unit" placeholder="aUEC"></label>
         </div>
+        <div class="frm two">
+          <label>Total reward<input class="pf-reward big-in" inputmode="decimal" placeholder="0"></label>
+          <label>Split<select class="pf-mode">${PF_MODES.map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
+        </div>
+        <div class="frm two">
+          <label>Round payouts<select class="pf-round">${PF_ROUND.map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
+          <label class="pf-tip muted-s"></label>
+        </div>
+      </div>
+    </section>
+    <section class="pane">
+      <div class="pane-head"><h3>Cuts off the top</h3><span class="pf-feesum muted-s"></span></div>
+      <div class="pane-body"><div class="rows pf-fees"></div>
+        <button class="chip add-line pf-addfee">+ Add cut</button>
+        <div class="note">A percent taken from the reward before the split: an org or guild cut, a market tax, a sales fee.</div>
       </div>
     </section>
     <section class="pane grow">
       <div class="pane-head"><h3>Costs</h3><span class="pf-costsum muted-s"></span></div>
       <div class="pane-body"><div class="rows pf-costs"></div>
+        <div class="pf-quick"></div>
         <button class="chip add-line pf-addcost">+ Add cost</button>
         <div class="note">Pick who paid a cost and they get it back on top of their share. "Pool" costs just come off the top.</div>
       </div>
@@ -53,29 +94,43 @@
       <div class="pane-head"><h3>Crew</h3>
         <div class="stepper"><button class="ico pf-minus">−</button><b class="pf-count"></b><button class="ico pf-plus">+</button></div>
       </div>
-      <div class="pane-body"><div class="rows pf-players"></div></div>
+      <div class="pane-body"><div class="rows pf-players"></div><div class="note pf-wnote"></div></div>
     </section>
     <section class="pane grow">
-      <div class="pane-head"><h3>Split</h3><button class="chip pf-copy">Copy as text</button></div>
+      <div class="pane-head"><h3>Split</h3><span class="pf-btns"><button class="chip pf-keep" title="Keep this split in Past splits">Save</button> <button class="chip pf-copy">Copy as text</button></span></div>
       <div class="pane-body">
         <div class="stats pf-stats"></div>
         <div class="sub-h">Payouts</div>
         <div class="pf-pay"></div>
         <div class="pf-total"></div>
+        <div class="sub-h">Past splits <span class="pf-histsum muted-s"></span></div>
+        <div class="pf-hist"></div>
       </div>
     </section>`;
 
   function pfCalc() {
     const reward = num(pf.reward);
+    const fees = pf.fees.map((f) => ({ ...f, amt: reward * num(f.pct) / 100 }));
+    const feeSum = fees.reduce((a, f) => a + f.amt, 0);
     const costs = pf.costs.reduce((a, c) => a + num(c.amount), 0);
     const n = Math.max(1, pf.players.length);
-    const net = reward - costs;
-    const share = net / n;
-    const pay = pf.players.map((p) => {
+    const net = reward - feeSum - costs;
+    const ws = pf.players.map((p) => (pf.mode === 'equal' ? 1 : Math.max(0, num(p.w === '' && pf.mode === 'shares' ? 1 : p.w))));
+    let wsum = ws.reduce((a, b) => a + b, 0);
+    const w = wsum > 0 ? ws : pf.players.map(() => 1); if (wsum <= 0) wsum = n;
+    const step = +pf.round || 0;
+    let pay = pf.players.map((p, i) => {
       const refund = pf.costs.filter((c) => c.by === p.id).reduce((a, c) => a + num(c.amount), 0);
-      return { ...p, refund, total: share + refund };
+      let share = net * w[i] / wsum;
+      if (step && net > 0) share = Math.floor(share / step) * step;
+      return { ...p, refund, share, pct: w[i] / wsum * 100 };
     });
-    return { reward, costs, net, share, n, pay, sum: pay.reduce((a, p) => a + p.total, 0) };
+    // what rounding left over goes to the first player (the one who runs the split)
+    const left = step && net > 0 ? net - pay.reduce((a, p) => a + p.share, 0) : 0;
+    if (left > 0 && pay[0]) pay[0].share += left, pay[0].extra = left;
+    pay = pay.map((p) => ({ ...p, total: p.share + p.refund }));
+    const pctSum = pf.mode === 'percent' ? ws.reduce((a, b) => a + b, 0) : 100;
+    return { reward, fees, feeSum, costs, net, share: net / n, n, pay, sum: pay.reduce((a, p) => a + p.total, 0), pctSum };
   }
 
   function pfRenderRows() {
@@ -87,35 +142,72 @@
         <select class="f-by" title="Paid by">${opts(c.by)}</select>
         <button class="del show" title="Remove">×</button>
       </div>`).join('') || '<div class="note">No costs</div>';
+    L.querySelector('.pf-fees').innerHTML = pf.fees.map((f) => `
+      <div class="row" data-id="${f.id}">
+        <input class="f-label" value="${esc(f.label)}" placeholder="Cut">
+        <input class="f-pct num-in" value="${esc(f.pct)}" placeholder="0" inputmode="decimal"><span class="muted-s">%</span>
+        <button class="del show" title="Remove">×</button>
+      </div>`).join('');
+    const g = PF_GAMES.find(([x]) => x === pf.game) || PF_GAMES[PF_GAMES.length - 1];
+    const have = new Set(pf.costs.map((c) => c.label.toLowerCase()));
+    L.querySelector('.pf-quick').innerHTML = g[2].filter((c) => !have.has(c.toLowerCase())).map((c) => `<button class="chip pf-q" data-c="${esc(c)}">+ ${esc(c)}</button>`).join(' ');
+    const wl = PF_W[pf.mode];
     R.querySelector('.pf-players').innerHTML = pf.players.map((p, i) => `
       <div class="row" data-id="${p.id}"><span class="row-n">${i + 1}</span>
         <input class="f-name" value="${esc(p.name)}" placeholder="Name">
+        ${wl ? `<input class="f-w num-in" value="${esc(p.w)}" placeholder="${wl[1] || '0'}" inputmode="decimal" title="${wl[0]}"><span class="muted-s">${wl[0]}</span>` : ''}
         <button class="del show" title="Remove">×</button></div>`).join('');
     R.querySelector('.pf-count').textContent = pf.players.length;
+    R.querySelector('.pf-wnote').textContent = { equal: 'Everyone gets the same share.', shares: 'Shares: 1 is a full share, 0.5 half a share, 0 nothing (a trial member, a helper).', percent: 'Give each player a percent; they should add up to 100.', time: 'Minutes each player was there: the reward is split by time played.' }[pf.mode];
   }
 
   function pfRender() {
     const r = pfCalc(), u = esc(pf.unit || '');
     save('hawkzy-pf', pf);
     L.querySelector('.pf-costsum').textContent = r.costs ? `${fmt(r.costs, 2)} ${pf.unit}` : '';
+    L.querySelector('.pf-feesum').textContent = r.feeSum ? `${fmt(r.feeSum, 2)} ${pf.unit}` : '';
+    L.querySelector('.pf-tip').textContent = pf.mode === 'percent' && Math.abs(r.pctSum - 100) > .01 ? `The percents add up to ${fmt(r.pctSum, 2)} %, so they are scaled to 100 %.` : '';
     R.querySelector('.pf-stats').innerHTML = `
       <div class="stat"><label>Total reward</label><b>${fmt(r.reward, 2)}</b><small>${u}</small></div>
-      <div class="stat"><label>Total costs</label><b class="neg">${fmt(r.costs, 2)}</b><small>${u}</small></div>
+      <div class="stat"><label>Cuts and costs</label><b class="neg">${fmt(r.costs + r.feeSum, 2)}</b><small>${u}</small></div>
       <div class="stat"><label>Net profit</label><b class="${r.net >= 0 ? 'pos' : 'neg'}">${fmt(r.net, 2)}</b><small>${u}</small></div>
-      <div class="stat"><label>Share each (${r.n})</label><b class="gold">${fmt(r.share, 2)}</b><small>${u}</small></div>`;
-    R.querySelector('.pf-pay').innerHTML = r.pay.map((p) => `
+      <div class="stat"><label>${pf.mode === 'equal' ? `Share each (${r.n})` : `Average (${r.n})`}</label><b class="gold">${fmt(r.share, 2)}</b><small>${u}</small></div>`;
+    R.querySelector('.pf-pay').innerHTML = r.fees.filter((f) => f.amt).map((f) => `
+      <div class="pay-row"><span class="pay-name">${esc(f.label || 'Cut')}</span><span class="pay-note">${fmt(num(f.pct), 2)} % off the top</span><b>${fmt(f.amt, 2)} <small>${u}</small></b></div>`).join('') +
+      r.pay.map((p) => `
       <div class="pay-row"><span class="pay-name">${esc(p.name || 'Player')}</span>
-        <span class="pay-note">${p.refund ? `share + ${fmt(p.refund, 2)} costs back` : ''}</span>
+        <span class="pay-note">${[pf.mode !== 'equal' ? `${fmt(p.pct, 1)} %` : '', p.refund ? `+ ${fmt(p.refund, 2)} costs back` : '', p.extra ? `+ ${fmt(p.extra, 2)} left from rounding` : ''].filter(Boolean).join(' · ')}</span>
         <b class="${p.total < 0 ? 'neg' : ''}">${fmt(p.total, 2)} <small>${u}</small></b></div>`).join('');
     R.querySelector('.pf-total').innerHTML = `<span>Total sum paid out</span><b>${fmt(r.sum, 2)} <small>${u}</small></b>`;
+    R.querySelector('.pf-hist').innerHTML = pf.hist.map((h, i) => `
+      <div class="pay-row"><span class="pay-name">${esc(h.game)}</span><span class="pay-note">${new Date(h.t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} · ${h.n} players · ${fmt(h.each, 2)} each</span>
+        <b>${fmt(h.net, 2)} <small>${esc(h.unit)}</small></b><button class="del show pf-hdel" data-i="${i}" title="Remove">×</button></div>`).join('') || '<div class="note">Save a split to keep it here.</div>';
+    const tot = {}; pf.hist.forEach((h) => (tot[h.unit] = (tot[h.unit] || 0) + h.net));
+    R.querySelector('.pf-histsum').textContent = Object.entries(tot).map(([k, v]) => `${fmt(v, 0)} ${k}`).join(' · ');
+  }
+
+  function pfSetGame(gname) {
+    const g = PF_GAMES.find(([x]) => x === gname); if (!g) return;
+    pf.game = gname;
+    if (g[1]) pf.unit = g[1];
+    pf.mode = g[4] || pf.mode;
+    const haveFee = new Set(pf.fees.map((f) => f.label.toLowerCase()));
+    g[3].forEach((f) => { if (!haveFee.has(f.toLowerCase())) pf.fees.push({ id: uid(), label: f, pct: '' }); });
+    L.querySelector('.pf-unit').value = pf.unit; L.querySelector('.pf-mode').value = pf.mode;
+    pfRenderRows(); pfRender();
   }
 
   function pfInit() {
-    const rew = L.querySelector('.pf-reward'), unit = L.querySelector('.pf-unit');
-    rew.value = pf.reward; unit.value = pf.unit;
+    const rew = L.querySelector('.pf-reward'), unit = L.querySelector('.pf-unit'), game = L.querySelector('.pf-game'), mode = L.querySelector('.pf-mode'), round = L.querySelector('.pf-round');
+    rew.value = pf.reward; unit.value = pf.unit; game.value = PF_GAMES.some(([g]) => g === pf.game) ? pf.game : 'Other game'; mode.value = pf.mode; round.value = pf.round;
     rew.oninput = () => { pf.reward = rew.value; pfRender(); };
     unit.oninput = () => { pf.unit = unit.value; pfRender(); };
+    game.onchange = () => pfSetGame(game.value);
+    mode.onchange = () => { pf.mode = mode.value; pfRenderRows(); pfRender(); };
+    round.onchange = () => { pf.round = round.value; pfRender(); };
     L.querySelector('.pf-addcost').onclick = () => { pf.costs.push({ id: uid(), label: '', amount: '', by: '' }); pfRenderRows(); pfRender(); L.querySelector('.pf-costs .row:last-child .f-label').focus(); };
+    L.querySelector('.pf-addfee').onclick = () => { pf.fees.push({ id: uid(), label: '', pct: '' }); pfRenderRows(); pfRender(); L.querySelector('.pf-fees .row:last-child .f-label').focus(); };
+    L.querySelector('.pf-quick').onclick = (e) => { const b = e.target.closest('.pf-q'); if (!b) return; pf.costs.push({ id: uid(), label: b.dataset.c, amount: '', by: '' }); pfRenderRows(); pfRender(); L.querySelector('.pf-costs .row:last-child .f-amount').focus(); };
     L.querySelector('.pf-costs').addEventListener('input', (e) => {
       const row = e.target.closest('.row'); if (!row) return;
       const c = pf.costs.find((x) => x.id === row.dataset.id);
@@ -128,7 +220,18 @@
       if (!e.target.classList.contains('del')) return;
       pf.costs = pf.costs.filter((x) => x.id !== e.target.closest('.row').dataset.id); pfRenderRows(); pfRender();
     });
-    const addP = () => { pf.players.push({ id: uid(), name: 'Player ' + (pf.players.length + 1) }); pfRenderRows(); pfRender(); };
+    L.querySelector('.pf-fees').addEventListener('input', (e) => {
+      const row = e.target.closest('.row'); if (!row) return;
+      const f = pf.fees.find((x) => x.id === row.dataset.id);
+      if (e.target.classList.contains('f-label')) f.label = e.target.value;
+      if (e.target.classList.contains('f-pct')) f.pct = e.target.value;
+      pfRender();
+    });
+    L.querySelector('.pf-fees').addEventListener('click', (e) => {
+      if (!e.target.classList.contains('del')) return;
+      pf.fees = pf.fees.filter((x) => x.id !== e.target.closest('.row').dataset.id); pfRenderRows(); pfRender();
+    });
+    const addP = () => { pf.players.push({ id: uid(), name: 'Player ' + (pf.players.length + 1), w: '' }); pfRenderRows(); pfRender(); };
     const remP = (id) => {
       if (pf.players.length <= 1) return;
       id = id || pf.players[pf.players.length - 1].id;
@@ -140,14 +243,23 @@
     R.querySelector('.pf-minus').onclick = () => remP();
     R.querySelector('.pf-players').addEventListener('input', (e) => {
       const row = e.target.closest('.row'); const p = pf.players.find((x) => x.id === row.dataset.id);
+      if (e.target.classList.contains('f-w')) { p.w = e.target.value; pfRender(); return; }
       p.name = e.target.value; pfRender();
       L.querySelectorAll(`.f-by option[value="${p.id}"]`).forEach((o) => (o.textContent = p.name || 'Player'));
     });
     R.querySelector('.pf-players').addEventListener('click', (e) => { if (e.target.classList.contains('del')) remP(e.target.closest('.row').dataset.id); });
+    R.querySelector('.pf-keep').onclick = (e) => {
+      const r = pfCalc(); if (!r.reward) return;
+      pf.hist.unshift({ t: Date.now(), game: pf.game, unit: pf.unit, net: r.net, n: r.n, each: r.share }); pf.hist = pf.hist.slice(0, 30);
+      pfRender(); e.target.classList.add('copied'); setTimeout(() => e.target.classList.remove('copied'), 900);
+    };
+    R.querySelector('.pf-hist').onclick = (e) => { const b = e.target.closest('.pf-hdel'); if (!b) return; pf.hist.splice(+b.dataset.i, 1); pfRender(); };
     R.querySelector('.pf-copy').onclick = (e) => {
       const r = pfCalc(), u = pf.unit || '';
-      const lines = [`Profit split — reward ${fmt(r.reward, 2)} ${u}, costs ${fmt(r.costs, 2)} ${u}, net ${fmt(r.net, 2)} ${u}`,
-        `${r.n} players · ${fmt(r.share, 2)} ${u} each`, ...r.pay.map((p) => `• ${p.name}: ${fmt(p.total, 2)} ${u}${p.refund ? ` (incl. ${fmt(p.refund, 2)} costs back)` : ''}`),
+      const lines = [`${pf.game} — profit split`, `Reward ${fmt(r.reward, 2)} ${u}` + (r.feeSum ? `, cuts ${fmt(r.feeSum, 2)} ${u}` : '') + `, costs ${fmt(r.costs, 2)} ${u}, net ${fmt(r.net, 2)} ${u}`,
+        `${r.n} players · ${PF_MODES.find(([k]) => k === pf.mode)[1].toLowerCase()}`,
+        ...r.fees.filter((f) => f.amt).map((f) => `• ${f.label || 'Cut'} (${fmt(num(f.pct), 2)} %): ${fmt(f.amt, 2)} ${u}`),
+        ...r.pay.map((p) => `• ${p.name}: ${fmt(p.total, 2)} ${u}${pf.mode !== 'equal' ? ` (${fmt(p.pct, 1)} %)` : ''}${p.refund ? ` (incl. ${fmt(p.refund, 2)} costs back)` : ''}`),
         `Total: ${fmt(r.sum, 2)} ${u}`];
       copy(lines.join('\n'), e.target);
     };
@@ -1376,7 +1488,8 @@
   /* =======================================================
      PAGES
      ======================================================= */
-  const SECTIONS = { profit: [pfLeft, pfRight], dice: [dcLeft, dcRight], armoury: [arLeft, arRight], names: [nmLeft, nmRight], dps: [dpLeft, dpRight] };
+  const SECTIONS = { profit: [pfLeft, pfRight], dice: [dcLeft, dcRight], armoury: [arLeft, arRight], names: [nmLeft, nmRight], dps: [dpLeft, dpRight],
+    map: [() => window.GtMore.map[0](), () => window.GtMore.map[1]()], wiki: [() => window.GtMore.wiki[0](), () => window.GtMore.wiki[1]()] };
 
   function left() {
     return `
@@ -1396,7 +1509,7 @@
   }
   function mount(l, r) {
     L = l; R = r;
-    pfInit(); dcInit(); arInit(); nmInit(); dpsInit();
+    pfInit(); dcInit(); arInit(); nmInit(); dpsInit(); window.GtMore.map[2](L, R); window.GtMore.wiki[2](L, R);
     L.querySelectorAll('.gt-tabs .tool-tab').forEach((b) => (b.onclick = () => setTool(b.dataset.t)));
     setTool(SECTIONS[tool] ? tool : 'profit');
   }

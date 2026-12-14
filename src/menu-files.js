@@ -1061,7 +1061,7 @@
       if (!l.isConnected) { clearInterval(watch); if (!L || !L.isConnected) closeMenu(); return; }
       if (document.hidden || renaming || view.kind !== 'folder' || view.busy || !view.stamp) return;
       try { const s = await A().stamp(view.path); if (view.stamp && (s.m !== view.stamp.m || s.n !== view.stamp.n)) read(true); } catch {}
-    }, 2500);
+    }, 3000);
     list.focus({ preventScroll: true });
   }
 

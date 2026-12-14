@@ -259,8 +259,8 @@ fn reader_loop() {
             Ok(()) if cur != "running" => set_status(json!({ "listener": "running", "msg": "" })),
             _ => {}
         }
-        // a cheap "did it change?" look every 5 s (the old version copied the database every 60 s)
-        std::thread::sleep(Duration::from_secs(if ok { 5 } else { 30 }));
+        // a cheap "did it change?" look every 10 s (the old version copied the database every 60 s)
+        std::thread::sleep(Duration::from_secs(if ok { 10 } else { 30 }));
     }
 }
 

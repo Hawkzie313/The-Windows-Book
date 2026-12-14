@@ -410,7 +410,8 @@ pub async fn app_install_update(app: AppHandle) -> Result<Value, String> {
     }
 }
 
-/* ---------- quiet checks in the background ---------- */
+/* ---------- quiet checks in the background (not used: the check runs when the About page opens) ---------- */
+#[allow(dead_code)]
 pub fn start_background(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {

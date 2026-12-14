@@ -2,10 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://twbimg.localhost https://www.google.com https://*.gstatic.com https://*.steamstatic.com https://steamcdn-a.akamaihd.net https://www.gamerpower.com; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost; media-src http://twbvideo.localhost https://*.steamstatic.com; object-src 'none'; frame-src 'none'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://twbimg.localhost https: https://www.google.com https://*.gstatic.com https://*.steamstatic.com https://steamcdn-a.akamaihd.net https://www.gamerpower.com; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost; media-src http://twbvideo.localhost https://*.steamstatic.com; object-src 'none'; frame-src 'none'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <title>The Windows Book</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="themes.css">
 </head>
 <body>
 
@@ -87,8 +88,9 @@
     <nav class="sidebar" id="sidebar">
       <svg class="corner tl"><use href="#corner"/></svg>
       <svg class="corner bl"><use href="#corner"/></svg>
+      <button class="sb-mini" id="sbMini" title="Show only the icons" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 3.5L5 8l4.5 4.5M13 3.5L8.5 8l4.5 4.5"/></svg></button>
       <div class="sb-head">
-        <svg class="sb-emblem"><use href="#emblem"/></svg>
+        <button class="sb-me" id="sbMe" aria-haspopup="dialog" aria-expanded="false" title="Your Windows account"><svg class="sb-emblem"><use href="#emblem"/></svg></button>
         <div class="sb-name"><small>The</small>Windows Book</div>
         <svg class="sb-div"><use href="#divider"/></svg>
       </div>
@@ -146,10 +148,14 @@
 </div>
 
 <script src="bridge.js"></script>
+<script src="scenes.js"></script>
+<script src="themes.js"></script>
 <script src="appsettings.js"></script>
 <script src="icons.js"></script>
 <script src="booksearch.js"></script>
 <script src="fx.js"></script>
+<script src="pulse.js"></script>
+<script src="account.js"></script>
 <script src="menu1.js"></script>
 <script src="menu3.js"></script>
 <script src="settings.js"></script>
@@ -159,6 +165,7 @@
 <script src="menu4-video.js"></script>
 <script src="menu4-rec.js"></script>
 <script src="menu4.js"></script>
+<script src="menu5-more.js"></script>
 <script src="menu5.js"></script>
 <script src="sales-data.js"></script>
 <script src="freegames.js"></script>
@@ -179,6 +186,7 @@
 <script src="menu8-startup.js"></script>
 <script src="hw-data.js"></script>
 <script src="drivers.js"></script>
+<script src="hwpc2d.js"></script>
 <script src="menu-hw.js"></script>
 <script src="menu8.js"></script>
 <script src="menu-files.js"></script>

@@ -5,7 +5,9 @@
 //!  - while the book is hidden in the tray or minimised it tells WebView2 to give memory back
 //!    (MemoryUsageTargetLevel Low) and to stop drawing (IsVisible false); its timers keep running,
 //!    so reminders and checks still happen.
-use std::sync::atomic::{AtomicBool, Ordering};
+use once_cell::sync::Lazy;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::Mutex;
 use tauri::{AppHandle, Manager};
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::PermissionRequestedEventHandler;
@@ -39,17 +41,47 @@ pub fn setup(w: &tauri::WebviewWindow) {
     });
 }
 
-/// the book went to the tray / was minimised (true) or is back on screen (false)
+/// the views inside the book (an AI site, the router's page) that were on screen when it went away
+static WAS_SHOWN: Lazy<Mutex<Vec<String>>> = Lazy::new(|| Mutex::new(vec![]));
+/// counts trips to the tray, so a late "free the AI site" is skipped when the book came back meanwhile
+static TRIP: AtomicU64 = AtomicU64::new(0);
+
+unsafe fn tune(c: &ICoreWebView2Controller, on: bool, visible: bool) {
+    let _ = c.SetIsVisible(visible);
+    if let Ok(core) = c.CoreWebView2() {
+        if let Ok(c19) = core.cast::<ICoreWebView2_19>() {
+            let _ = c19.SetMemoryUsageTargetLevel(if on { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW } else { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL });
+        }
+    }
+}
+
+/// the book went to the tray / was minimised (true) or is back on screen (false).
+/// Every page in the book stops drawing and gives memory back — its own page and the AI site / router page
+/// shown inside it (those run in a browser of their own). An AI site left in the tray for 5 minutes is closed;
+/// it opens again where you were when you come back to the chapter.
 pub fn away(app: &AppHandle, on: bool) {
     if AWAY.swap(on, Ordering::SeqCst) == on { return; }
-    let Some(v) = app.get_webview("main") else { return };
-    let _ = v.with_webview(move |pv| unsafe {
-        let c = pv.controller();
-        let _ = c.SetIsVisible(!on);
-        if let Ok(core) = c.CoreWebView2() {
-            if let Ok(c19) = core.cast::<ICoreWebView2_19>() {
-                let _ = c19.SetMemoryUsageTargetLevel(if on { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW } else { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL });
+    let trip = TRIP.fetch_add(1, Ordering::SeqCst) + 1;
+    for (label, v) in app.webviews() {
+        let main = label == "main";
+        let back = !on && (main || WAS_SHOWN.lock().map(|l| l.contains(&label)).unwrap_or(false));
+        let _ = v.with_webview(move |pv| unsafe {
+            let c = pv.controller();
+            if on && !main {
+                let mut vis = wcore::BOOL::default();
+                let _ = c.IsVisible(&mut vis);
+                if vis.as_bool() { if let Ok(mut l) = WAS_SHOWN.lock() { l.push(label.clone()); } } else { return; }
             }
+            if on || main || back { tune(&c, on, !on); }
+        });
+    }
+    if !on { if let Ok(mut l) = WAS_SHOWN.lock() { l.clear(); } return; }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_secs(300)).await;
+        if TRIP.load(Ordering::SeqCst) == trip && AWAY.load(Ordering::SeqCst) {
+            crate::ai::free_views(&app);
+            if let Ok(mut l) = WAS_SHOWN.lock() { l.retain(|x| !x.starts_with("twb-aiv-")); }
         }
     });
 }

@@ -34,6 +34,7 @@ mod files;
 mod freegames;
 mod drivers;
 mod games;
+mod gtools;
 mod monitor;
 mod notify;
 mod ps;
@@ -50,6 +51,8 @@ mod update;
 mod util;
 mod videocut;
 mod winx;
+mod thumbs;
+mod account;
 mod weather;
 mod winset;
 
@@ -110,8 +113,17 @@ fn local_image(label: &str, path: &str) -> tauri::http::Response<Vec<u8>> {
         let Some(f) = snip::image_file(thumb, n) else { return not_found() };
         (f, "image/png")
     } else {
+        if let Some(n) = path.strip_prefix("/map/") {
+            let Some((f, mime)) = gtools::served(n) else { return not_found() };
+            return match std::fs::read(&f) {
+                Ok(b) => tauri::http::Response::builder().header("Content-Type", mime).header("Cache-Control", "max-age=86400")
+                    .header("X-Content-Type-Options", "nosniff").body(b).unwrap(),
+                _ => not_found(),
+            };
+        }
         if let Some(k) = path.strip_prefix("/cover/") {
             let Some((f, mime)) = covers::served(k) else { return not_found() };
+            let (f, mime) = thumbs::cover(&f).unwrap_or((f, mime));    // the small copy (same size on screen)
             return match std::fs::read(&f) {
                 Ok(b) if b.len() < 8 * 1024 * 1024 => tauri::http::Response::builder().header("Content-Type", mime).header("Cache-Control", "max-age=86400")
                     .header("X-Content-Type-Options", "nosniff").body(b).unwrap(),
@@ -120,7 +132,7 @@ fn local_image(label: &str, path: &str) -> tauri::http::Response<Vec<u8>> {
         }
         let Some(appid) = path.strip_prefix("/steam/") else { return not_found() };
         let Some(file) = games::steam_cover_file(appid) else { return not_found() };
-        (file, "image/jpeg")
+        thumbs::cover(&file).unwrap_or((file, "image/jpeg"))
     };
     match std::fs::read(&file) {
         Ok(b) if b.len() < 64 * 1024 * 1024 => tauri::http::Response::builder()
@@ -176,6 +188,7 @@ pub fn run() {
         winset::ws_read,
         winset::ws_set,
         winset::ws_batch,
+        gtools::gt_wiki, gtools::gt_wiki_page, gtools::gt_wiki_search, gtools::gt_open, gtools::gt_map_pick, gtools::gt_map_forget,
         freegames::fg_list, freegames::fg_open, freegames::sales_list, freegames::sales_open, freegames::fg_apps, freegames::fg_claim, freegames::fg_info, freegames::fg_steam_page, freegames::fg_key_site, games::games_platforms, games::games_plat_play, games::games_plat_fav, games::games_plat_folders, games::games_updates, games::games_update_game, snip::snip_state, snip::snip_take, snip::snip_set, snip::snip_pick_folder, snip::snip_open_folder, snip::snip_copy, snip::snip_delete, snip::snip_save_as, snip::snip_reveal, snip::snip_data, softfiles::sw_open, softfiles::sw_reopen, softfiles::sw_recent, softfiles::sw_forget, softfiles::sw_save, softfiles::sw_reveal, games::games_notes_list, games::games_notes, games::games_plat_folder_add, games::games_plat_folder_remove,
         drivers::drv_devices,
         peripherals::drv_peripherals, drivers::drv_wu, drivers::drv_wu_install, drivers::drv_nvidia, drivers::drv_apps, drivers::drv_open, drivers::drv_locate, drivers::drv_run,
@@ -203,6 +216,7 @@ pub fn run() {
         files::fx_bin_empty,
         files::fx_network,
         files::fx_props, files::fx_set_attr, files::fx_unblock, files::fx_label, files::fx_mount, files::fx_eject, files::fx_pin,
+        account::account_info, account::account_do,
         winset::ws_act,
         winset::ws_open,
         winx::ws_icons,
@@ -358,6 +372,8 @@ pub fn run() {
         backup::backup_restore,
         backup::backup_restart,
         backup::keep_save,
+        backup::profile_switch,
+        backup::profile_forget,
         bookmarks::bm_scan,
         bookmarks::bm_file,
     ];
@@ -371,7 +387,12 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         // local pictures for the page (Steam covers). Only files the app core picks are served.
-        .register_uri_scheme_protocol("twbimg", |ctx, req| local_image(ctx.webview_label(), req.uri().path()))
+        // (answered on its own thread: the first time, a cover's small copy is made)
+        .register_asynchronous_uri_scheme_protocol("twbimg", |ctx, req, responder| {
+            let label = ctx.webview_label().to_string();
+            let path = req.uri().path().to_string();
+            std::thread::spawn(move || responder.respond(local_image(&label, &path)));
+        })
         // the video editor's chosen clip, with seeking (only tickets the app core handed out)
         .register_asynchronous_uri_scheme_protocol("twbvideo", |ctx, req, responder| {
             let label = ctx.webview_label().to_string();
@@ -391,7 +412,7 @@ pub fn run() {
             let _ = util::APP.set(app.handle().clone());
             shell::setup(app.handle())?;
             update::clean_temp();
-            update::start_background(app.handle());
+            // no update check in the background: it runs when you open the About page
             games::start();
             notify::start();
             tools::setup(app.handle());

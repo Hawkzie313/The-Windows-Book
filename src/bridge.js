@@ -83,7 +83,7 @@
       state: () => call('ai_state'), open: (id, q) => call('ai_open', { id, q }), close: (id) => call('ai_close', { id }),
       browser: (id) => call('ai_browser', { id }), file: (name, how) => call('ai_file', { name, how }), forget: () => call('ai_forget'), signout: (id) => call('ai_signout', { id }),
       localSet: (name, url, exe) => call('ai_local_set', { name, url, exe }), localPick: () => call('ai_local_pick'), localRun: () => call('ai_local_run'), localLogo: (clear) => call('ai_local_logo', { clear: !!clear }),
-      view: (id, p, go) => call('ai_view', { id, x: p.x, y: p.y, w: p.w, h: p.h, go: go || null }),
+      view: (id, p, go) => call('ai_view', { id, x: p.x, y: p.y, w: p.w, h: p.h, go: go || null, themed: localStorage.getItem('twb-ai-theme') !== '0' }),
       move: (p) => call('ai_view_move', { x: p.x, y: p.y, w: p.w, h: p.h }), hide: (leave) => call('ai_view_hide', { leave: !!leave }),
       onChanged: on('ai:changed')
     },
@@ -175,6 +175,7 @@
       unblock: (path) => call('fx_unblock', { path }), label: (letter, label) => call('fx_label', { letter, label }),
       mount: (path) => call('fx_mount', { path }), eject: (letter) => call('fx_eject', { letter })
     },
+    account: { info: () => call('account_info'), act: (what) => call('account_do', { what }) },
     winset: {
       read: (cat) => call('ws_read', { cat }),
       set:  (cat, id, value) => call('ws_set', { cat, id, value }),
@@ -204,6 +205,10 @@
       restore: () => call('backup_restore'),
       restart: async () => { await keepNow(); fire('backup_restart'); }
     },
+    profiles: {
+      swap: (from, storage, to) => call('profile_switch', { from, storage, to }),
+      forget: (id) => call('profile_forget', { id })
+    },
     about: {
       info:          () => call('app_info'),
       checkUpdate:   () => call('app_check_update'),
@@ -221,6 +226,8 @@
       onLocalFound:    on('upd:found')
     },
     bookmarks: { scan: () => call('bm_scan'), file: () => call('bm_file') },
+    gtools: { wiki: (url) => call('gt_wiki', { url }), wikiPage: (api, title) => call('gt_wiki_page', { api, title }), wikiSearch: (api, q) => call('gt_wiki_search', { api, q }),
+      open: (url) => call('gt_open', { url }), mapPick: () => call('gt_map_pick'), mapForget: (src) => call('gt_map_forget', { src }) },
     onState: on('win-state'),
     onGoto:  on('nav:goto')
   });

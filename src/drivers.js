@@ -5,7 +5,7 @@
    - Windows Update's driver search (install with one click)
    - NVIDIA's newest GeForce driver
    - the makers' software (G HUB, iCUE, Synapse…) via winget
-   Checked in the background twice a day; new updates show as a
+   Checked when you open the tab; new updates show as a
    number on the Hardware button and pop up a note.
    ========================================================= */
 (function () {
@@ -13,7 +13,6 @@
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
   const api = () => window.hawkzy && window.hawkzy.drivers;
-  const DAY = 864e5;
 
   /* ---------- the makers: their software and where their drivers are ---------- */
   const q = (s) => encodeURIComponent(String(s || '').trim());
@@ -97,7 +96,7 @@
   let busy = {}, seen = new Set(load('twb-drv-seen', [])), sel = load('twb-drv-sel', ''), picked = new Set(), msg = '';
   const subs = new Set();
   const changed = () => { save('twb-drv', { devices: D.devices, wu: D.wu, nv: D.nv, apps: D.apps, at: D.at, wuAt: D.wuAt, err: D.err }); badge(); subs.forEach((f) => f()); };
-  let periphAsked = false;
+  let periphAsked = false, openedAt = 0;
   const DEMO = {
     devices: { list: [
       { n: 'NVIDIA GeForce RTX 3060', c: 'DISPLAY', m: 'NVIDIA', p: 'NVIDIA', v: '32.0.15.6094', d: '2026-08-14' },
@@ -217,29 +216,6 @@
     if (!b) { b = document.createElement('span'); b.className = 'menu-badge'; li.appendChild(b); }
     b.textContent = n > 99 ? '99+' : n; b.title = `${n} driver update${n === 1 ? '' : 's'}`;
   }
-  function toast(list) {
-    const box = document.getElementById('app'); if (!box || !list.length) return;
-    let wrap = box.querySelector('.hz-toasts');
-    if (!wrap) { wrap = document.createElement('div'); wrap.className = 'hz-toasts'; box.appendChild(wrap); }
-    const el = document.createElement('div');
-    el.className = 'hz-toast fg-toast';
-    el.innerHTML = `<span class="nt-ico" style="--c:#6aa8ff">⟳</span><div><small>Driver update</small><b>${esc(list.length > 1 ? `${list[0].title} + ${list.length - 1} more` : list[0].title)}</b><span>${esc(list[0].sub || '')}</span></div>`;
-    el.onclick = () => { save('twb-hw-tab', 'drv'); window.HawkzyGo && window.HawkzyGo((window.HawkzyMenus || []).findIndex((m) => m.name === 'Hardware')); el.remove(); };
-    wrap.appendChild(el);
-    setTimeout(() => el.classList.add('out'), 7000); setTimeout(() => el.remove(), 7600);
-    if (window.HawkzyFx && window.HawkzyFx.chime) window.HawkzyFx.chime();
-  }
-  // in the background: twice a day (Windows Update's search takes a minute, so not more often)
-  async function background() {
-    if (!api() || Object.values(busy).some(Boolean)) return;
-    if (Date.now() - (D.wuAt || 0) < DAY / 2) return;
-    const before = new Set(updates(lastParts).map((x) => x.key));
-    await check(true);
-    const fresh = updates(lastParts).filter((x) => !before.has(x.key) && !seen.has(x.key));
-    if (fresh.length && !document.querySelector('.hw-drv-on')) toast(fresh);
-  }
-  setTimeout(() => { badge(); background(); }, 3 * 60e3);
-  setInterval(background, 60 * 60e3);
   setTimeout(badge, 2500);
 
   /* ---------- the pages ---------- */
@@ -258,7 +234,8 @@
     parts = withFound(parts);
     lastParts = parts.map((p) => ({ key: p.key, kind: p.kind, label: p.label, name: p.name, maker: p.maker }));
     save('twb-drv-parts', lastParts);
-    if (!D.at && !busy.devices) setTimeout(() => check(true), 0);
+    // looked up when you open the tab (not again within 10 minutes)
+    if (!busy.devices && !busy.wu && Date.now() - openedAt > 10 * 60e3) { openedAt = Date.now(); setTimeout(() => check(true), 0); }
     // what is plugged in is read on every visit (it changes more often than drivers do)
     if (!periphAsked && !busy.periph) { periphAsked = true; setTimeout(() => { const a = api(); if (!a) { D.periph = DEMO.periph; changed(); } else run('periph', async () => { D.periph = (await a.peripherals()).list; }); }, 0); }
     if (!sel || !parts.some((p) => p.key === sel)) sel = parts[0] ? parts[0].key : '';

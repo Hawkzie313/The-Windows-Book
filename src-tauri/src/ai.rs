@@ -17,6 +17,20 @@ use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_opener::OpenerExt;
 
 const PREFIX: &str = "twb-ai-";
+/// the book's colours on the AI sites (on unless you turn it off in the chapter)
+const THEME_JS: &str = include_str!("ai_theme.js");
+static THEMED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+/// ask the site for its dark look (the book's colours are made from it)
+fn prefer_dark(v: &tauri::Webview) {
+    let _ = v.with_webview(|pv| unsafe {
+        use webview2_com::Microsoft::Web::WebView2::Win32::*;
+        use wcore::Interface;
+        let Ok(core) = pv.controller().CoreWebView2() else { return };
+        if let Ok(c13) = core.cast::<ICoreWebView2_13>() {
+            if let Ok(p) = c13.Profile() { let _ = p.SetPreferredColorScheme(COREWEBVIEW2_PREFERRED_COLOR_SCHEME_DARK); }
+        }
+    });
+}
 static POPUPS: AtomicU32 = AtomicU32::new(0);
 /// the last few things saved from the sites (shown in the chapter until it lists the folder itself)
 static LAST: Lazy<Mutex<Option<String>>> = Lazy::new(|| Mutex::new(None));
@@ -262,6 +276,7 @@ fn open_window(app: &AppHandle, s: &Svc, url: &str) -> Result<(), String> {
         .on_new_window(move |u, f| popup(&a1, u, f))
         .on_download(move |_, e| on_download(&a2, e))
         .on_page_load(move |_, p| if matches!(p.event(), tauri::webview::PageLoadEvent::Finished) { emit_main(&a4); });
+    if THEMED.load(Ordering::Relaxed) { b = b.initialization_script(THEME_JS); }
     if let Some(icon) = app.default_window_icon() { b = b.icon(icon.clone()).map_err(|e| e.to_string())?; }
     let w = b.build().map_err(|e| e.to_string())?;
     w.on_window_event(move |e| if let tauri::WindowEvent::Destroyed = e { emit_main(&a3); });
@@ -477,7 +492,7 @@ pub(crate) fn rect(x: f64, y: f64, w: f64, h: f64) -> Result<(tauri::PhysicalPos
 
 /// show one AI in the book at this spot (physical pixels of the book's window); `go`: "home" / "signin" / "back" / "reload"
 #[tauri::command]
-pub async fn ai_view(app: AppHandle, id: String, x: f64, y: f64, w: f64, h: f64, go: Option<String>) -> Result<Value, String> {
+pub async fn ai_view(app: AppHandle, id: String, x: f64, y: f64, w: f64, h: f64, go: Option<String>, themed: Option<bool>) -> Result<Value, String> {
     let s = service(&id).ok_or("Unknown service")?;
     if s.home.is_empty() { return Err(if s.local { "Your local AI is a program — press Start".into() } else { "Unknown service".into() }); }
     let home: url::Url = s.home.parse().map_err(|_| "Bad address".to_string())?;
@@ -492,7 +507,13 @@ pub async fn ai_view(app: AppHandle, id: String, x: f64, y: f64, w: f64, h: f64,
         let q: String = q.trim().chars().take(4000).collect();
         s.ask.as_ref().filter(|_| !q.is_empty()).and_then(|a| a.replace("{q}", &urlencoding(&q)).parse().ok())
     });
-    let view = match app.get_webview(&label) {
+    // the book's colours were turned on or off: open the page again with (or without) them, where you were
+    let want = themed.unwrap_or(true);
+    let mut again: Option<url::Url> = None;
+    if THEMED.swap(want, Ordering::Relaxed) != want {
+        if let Some(v) = app.get_webview(&label) { again = v.url().ok().filter(|u| nav_ok(u) || (s.local && local_ok(u))); let _ = v.close(); }
+    }
+    let view = match app.get_webview(&label).filter(|_| again.is_none()) {
         Some(v) => {
             let _ = v.set_position(pos);
             let _ = v.set_size(size);
@@ -508,7 +529,7 @@ pub async fn ai_view(app: AppHandle, id: String, x: f64, y: f64, w: f64, h: f64,
         }
         None => {
             let main = app.get_window("main").ok_or("No book window")?;
-            let start = if go.as_deref() == Some("signin") { signin.clone() } else { ask.clone().unwrap_or_else(|| home.clone()) };
+            let start = if go.as_deref() == Some("signin") { signin.clone() } else { ask.clone().or(again).unwrap_or_else(|| home.clone()) };
             let (a1, a2, a3) = (app.clone(), app.clone(), app.clone());
             let local = s.local;
             let b = tauri::webview::WebviewBuilder::new(&label, WebviewUrl::External(start))
@@ -518,8 +539,10 @@ pub async fn ai_view(app: AppHandle, id: String, x: f64, y: f64, w: f64, h: f64,
                 .on_new_window(move |u, f| popup(&a1, u, f))
                 .on_download(move |_, e| on_download(&a2, e))
                 .on_page_load(move |_, p| if matches!(p.event(), tauri::webview::PageLoadEvent::Finished) { emit_main(&a3); });
+            let b = if want { b.initialization_script(THEME_JS) } else { b };
             let v = main.add_child(b, pos, size).map_err(|e| e.to_string())?;
             let _ = v.set_auto_resize(false);
+            if want { prefer_dark(&v); }
             v
         }
     };
@@ -552,6 +575,8 @@ pub async fn ai_view_hide(app: AppHandle, leave: Option<bool>) {
 }
 /// counts show/hide, so a close planned at hide time is skipped when the AI was shown again
 static HIDE_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// the book has been in the tray a while: close the AI site (a whole browser page) so its memory is freed
+pub fn free_views(app: &AppHandle) { close_views(app); }
 fn close_views(app: &AppHandle) {
     for v in views(app) { let _ = v.close(); }
     *SHOWN.lock().unwrap() = None;
@@ -647,7 +672,7 @@ mod tests {
         let h = app.handle().clone();
         WebviewWindowBuilder::new(&h, "main", WebviewUrl::External("about:blank".parse().unwrap())).inner_size(1200.0, 800.0).build().unwrap();
         std::thread::spawn(move || {
-            let r = tauri::async_runtime::block_on(ai_view(h.clone(), "chatgpt".into(), 600.0, 60.0, 560.0, 700.0, None));
+            let r = tauri::async_runtime::block_on(ai_view(h.clone(), "chatgpt".into(), 600.0, 60.0, 560.0, 700.0, None, None));
             println!("VIEW chatgpt {r:?}");
             std::thread::sleep(Duration::from_secs(8));
             let v = h.get_webview("twb-aiv-chatgpt").unwrap();
@@ -655,7 +680,7 @@ mod tests {
             tauri::async_runtime::block_on(ai_view_move(h.clone(), 500.0, 80.0, 600.0, 650.0)).unwrap();
             std::thread::sleep(Duration::from_millis(500));
             println!("MOVED POS {:?} SIZE {:?}", v.position(), v.size());
-            println!("SIGNIN {:?}", tauri::async_runtime::block_on(ai_view(h.clone(), "gemini".into(), 500.0, 80.0, 600.0, 650.0, Some("signin".into()))));
+            println!("SIGNIN {:?}", tauri::async_runtime::block_on(ai_view(h.clone(), "gemini".into(), 500.0, 80.0, 600.0, 650.0, Some("signin".into()), None)));
             std::thread::sleep(Duration::from_secs(6));
             println!("GEMINI URL {:?}", h.get_webview("twb-aiv-gemini").and_then(|v| v.url().ok()).map(|u| u.to_string()));
             tauri::async_runtime::block_on(ai_view_hide(h.clone(), None));
@@ -678,7 +703,7 @@ mod tests {
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_secs(2));
             println!("BEFORE: webview window {} window {}", h.get_webview_window("main").is_some(), h.get_window("main").is_some());
-            let r = tauri::async_runtime::block_on(ai_view(h.clone(), "chatgpt".into(), 500.0, 60.0, 450.0, 600.0, None));
+            let r = tauri::async_runtime::block_on(ai_view(h.clone(), "chatgpt".into(), 500.0, 60.0, 450.0, 600.0, None, None));
             println!("VIEW {}", r.is_ok());
             std::thread::sleep(Duration::from_secs(2));
             println!("AFTER: webview window {} (old code used this) window {}", h.get_webview_window("main").is_some(), h.get_window("main").is_some());

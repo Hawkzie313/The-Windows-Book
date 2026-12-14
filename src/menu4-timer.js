@@ -55,7 +55,7 @@
     tmRender();
   }
   if (alarm()) alarm().onRing(() => cdDone(true));
-  setInterval(() => { if (cd.running && Date.now() >= cd.end + (alarm() ? 1500 : 0)) cdDone(false); }, 500);   // backup only
+  setInterval(() => { if (cd.running && Date.now() >= cd.end + (alarm() ? 1500 : 0)) cdDone(false); }, 1000);   // backup only
 
   const tmLeft = () => `
     <section class="pane grow">
@@ -144,7 +144,14 @@
     snd.onchange = () => { cd.sound = snd.checked; save('hawkzy-cd', { dur: cd.dur, label: cd.label, sound: cd.sound }); };
     cdFields(); tmRenderLaps(); tmRender();
     clearInterval(tmTimer);
-    tmTimer = setInterval(() => { if (!L.querySelector('.sw-time')) return clearInterval(tmTimer); if (tool === 'timer' && !document.hidden) tmRender(); }, 50);
+    // the digits are drawn only while something runs: 10 times a second for the stopwatch, 4 for the countdown
+    let n = 0;
+    tmTimer = setInterval(() => {
+      if (!L.querySelector('.sw-time')) return clearInterval(tmTimer);
+      if (tool !== 'timer' || document.hidden) return;
+      n++;
+      if (sw.running || (cd.running && n % 2 === 0)) tmRender();
+    }, 125);
   }
 
   window.HandyTimer = {

@@ -6,26 +6,25 @@
    ========================================================= */
 const MENUS = [
   { name: 'Main',       intro: 'Clock, calendar, events and things to do.', ...window.MenuOne },
-  { name: 'Settings',   intro: 'General PC and Windows settings.', ...window.SettingsPage },
   { name: 'PC Monitor', intro: 'Temperatures, usage, memory and drives.', ...window.MenuThree },
-  { name: 'Handy Tools', intro: 'Converters and everyday computing helpers.', ...window.MenuFour },
-  { name: 'Gaming Tools', intro: 'Profit split, dice, armoury, timers, names and DPS.', ...window.MenuFive },
   { name: 'Gaming',     intro: 'Your favourite games and hours played.', ...window.MenuSix },
-  { name: 'Software',   intro: 'The book’s own programs: recorder, video editor, coding, photo edit, screenshots, PDF, Word and Excel.', ...window.MenuSoftware },
-  { name: 'Handy Links', intro: 'Links to the official sites of software — and your own links.', ...window.MenuSeven },
-  { name: 'Hardware',   intro: 'Your PC in 3D, the best upgrade for your money, and your dream build.', ...window.MenuHW },
-  { name: 'Advanced',   intro: 'Debloat, optimise and clean Windows.', ...window.MenuEight },
-  { name: 'My files',   intro: 'Your folders and drives, in tabs — copy, move, search and preview.', ...window.MenuFiles },
-  { name: 'Remote',     intro: 'Control another PC, or play your games from the couch.', ...window.MenuRemote },
-  { name: 'AI',         intro: 'ChatGPT, Copilot, Claude, Gemini and Grok — chat, pictures, music and video.', ...window.MenuAI },
+  { name: 'Gaming Tools', intro: 'Profit split, dice, armoury, names, DPS, maps and game wikis.', ...window.MenuFive },
   { name: 'Keybinds',   intro: 'Every shortcut key on your PC — what is taken, what it does, what is free — and your own.', ...window.MenuKeys },
+  { name: 'Handy Tools', intro: 'Converters and everyday computing helpers.', ...window.MenuFour },
+  { name: 'My files',   intro: 'Your folders and drives, in tabs — copy, move, search and preview.', ...window.MenuFiles },
+  { name: 'Software',   intro: 'The book’s own programs: recorder, video editor, coding, photo edit, screenshots, PDF, Word and Excel.', ...window.MenuSoftware },
+  { name: 'Hardware',   intro: 'Your PC in 3D, the best upgrade for your money, and your dream build.', ...window.MenuHW },
+  { name: 'AI',         intro: 'ChatGPT, Copilot, Claude, Gemini and Grok — chat, pictures, music and video.', ...window.MenuAI },
+  { name: 'Handy Links', intro: 'Links to the official sites of software — and your own links.', ...window.MenuSeven },
+  { name: 'Settings',   intro: 'General PC and Windows settings.', ...window.SettingsPage },
+  { name: 'Advanced',   intro: 'Debloat, optimise and clean Windows.', ...window.MenuEight },
+  { name: 'Remote',     intro: 'Control another PC, or play your games from the couch.', ...window.MenuRemote },
   { name: 'Notifications', intro: 'Messages and patch notes.', ...window.MenuNine },
   { name: 'About',      intro: 'The app, the maker and updates.', ...window.MenuTen }
 ];
 
-// Settings is menu II; the gear button in the title bar is a shortcut to it
+// the chapters' order is this list: every chapter's number follows its place, and other code finds a chapter by its name
 const PAGES = MENUS;
-const SETTINGS_INDEX = 1;
 
 const ROMAN = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII','XIII','XIV','XV','XVI'];
 
@@ -67,7 +66,10 @@ let busy = false;   // prevents clicks during animations
 MENUS.forEach((m, i) => {
   const li = document.createElement('li');
   li.dataset.chapter = m.name;   // badges find their chapter by name, not by position
-  li.innerHTML = `<span class="num">${ROMAN[i]}</span><span class="label">${m.name}</span>`;
+  // the chapter's icon in the theme's own frame (themes.js); the chapter number shows on hover
+  const ico = window.TwbThemes ? window.TwbThemes.iconId(m.name) : '';
+  li.title = `${m.name} · Chapter ${ROMAN[i]}`;
+  li.innerHTML = `<span class="num">${ico ? `<svg class="ci-fr" aria-hidden="true"><use href="#ci-frame"/></svg><svg class="ci" aria-hidden="true"><use href="#${ico}"/></svg>` : ROMAN[i]}</span><span class="label">${m.name}</span>`;
   li.addEventListener('click', () => go(i));
   menuEl.appendChild(li);
 });
@@ -105,12 +107,22 @@ function castEl(side) {
   book.appendChild(c);
   return c;
 }
+/* the theme's own effect while a page turns (glitch, bats, dust, warp… — see themes.css):
+   a class on the stage for as long as the turn lasts, then it is gone (nothing keeps moving) */
+let fxT = 0;
+function themeFx(ms) {
+  const st = document.getElementById('stage'); if (!st) return;
+  st.classList.remove('turning'); void st.offsetWidth;
+  st.style.setProperty('--turn-ms', ms + 'ms');
+  st.classList.add('turning');
+  clearTimeout(fxT); fxT = setTimeout(() => st.classList.remove('turning'), ms + 120);
+}
 function flip(el, showA, showB, from, to, done, ms = TURN_MS) {
   const calm = document.documentElement.classList.contains('calm');
   el.style.transition = 'none';
   showA();
   if (calm) { showB(); el.style.transform = `rotateY(${to}deg)`; return setTimeout(done, 30); }
-  window.HawkzyFx && window.HawkzyFx.page(ms);
+  window.HawkzyFx && window.HawkzyFx.page(ms); themeFx(ms);
   // the leaf turns around its spine edge: falling to the left reveals the right half, and the other way round
   const dir = to < from ? -1 : 1;
   const leftward = to < from;                               // which half it leaves and which it lands on
@@ -228,7 +240,7 @@ function softFlip({ leaf, strips }, forward, done) {
   const to = forward ? -180 : 180;
   const finish = () => { leaf.remove(); done(); };
   if (document.documentElement.classList.contains('calm')) return setTimeout(finish, 30);
-  window.HawkzyFx && window.HawkzyFx.page(SOFT_MS);
+  window.HawkzyFx && window.HawkzyFx.page(SOFT_MS); themeFx(SOFT_MS);
   const src = castEl(forward ? 'right' : 'left'), dst = castEl(forward ? 'left' : 'right');
   let t0 = 0;
   const step = (now) => {
@@ -294,7 +306,7 @@ function turnTo(i) {
 closeBtn.addEventListener('click', closeBook);
 window.HawkzyGo = go;
 // the app core can open a page (e.g. clicking "update ready" opens About)
-if (window.hawkzy && window.hawkzy.onGoto) window.hawkzy.onGoto((page) => { if (page === 'about') go(MENUS.length - 1); });
+if (window.hawkzy && window.hawkzy.onGoto) window.hawkzy.onGoto((page) => { if (page === 'about') { const a = MENUS.findIndex((m) => m.name === 'About'); if (a >= 0) go(a); } });
 window.HawkzyMenus = MENUS;
 $('btnSettings').addEventListener('click', () => { if (window.HawkzyApp) { $('btnSettings').classList.add('on'); window.HawkzyApp.open(); } });
 document.addEventListener('keydown', (e) => {
@@ -302,6 +314,18 @@ document.addEventListener('keydown', (e) => {
   if (current >= 0 && e.key === 'ArrowRight' && current < MENUS.length - 1) go(current + 1);
   if (current >= 0 && e.key === 'ArrowLeft' && current > 0) go(current - 1);
 });
+
+/* ---------- the menu as a narrow list of icons only (the button at its top right) ---------- */
+(() => {
+  const b = $('sbMini'); if (!b) return;
+  const set = (on) => {
+    document.documentElement.classList.toggle('sb-icons', on);
+    b.setAttribute('aria-pressed', String(on));
+    b.title = on ? 'Show the chapter names' : 'Show only the icons';
+  };
+  set(localStorageGet('hawkzy-sb-mini') === '1');
+  b.addEventListener('click', () => { const on = !document.documentElement.classList.contains('sb-icons'); set(on); localStorageSet('hawkzy-sb-mini', on ? '1' : '0'); });
+})();
 
 /* ---------- resizable menu: drag the gold grip on its right edge (or use the arrow keys on it) ---------- */
 (() => {
@@ -345,7 +369,7 @@ function localStorageSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
 /* ---------- "TEST VERSION" label in the title bar ---------- */
 (async () => {
   try {
-    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.6.19' };
+    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.7.0' };
     if (/test|beta|alpha/i.test(i.version)) {
       const b = document.createElement('span'); b.className = 'tb-test'; b.textContent = 'Test version ' + i.version; b.title = 'This is a test build — please report anything strange';
       document.querySelector('.tb-left').appendChild(b);

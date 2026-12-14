@@ -182,7 +182,8 @@ fn create_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         }
         WindowEvent::Resized(_) => {
             send_state(&app2);
-            if let Some(w) = main_window(&app2) { crate::webtune::away(&app2, w.is_minimized().unwrap_or(false)); }
+            // hiding the book in the tray also sends a resize: hidden counts as away, like minimised
+            if let Some(w) = main_window(&app2) { crate::webtune::away(&app2, w.is_minimized().unwrap_or(false) || !w.is_visible().unwrap_or(true)); }
         }
         // a clip dropped onto the book opens in the video editor (the path never goes through the page)
         WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) => crate::videocut::dropped(&app2, paths),
@@ -400,7 +401,7 @@ fn create_tray(app: &AppHandle) -> tauri::Result<()> {
     let app2 = app.clone();
     tauri::async_runtime::spawn(async move {
         loop {
-            tokio::time::sleep(Duration::from_secs(30)).await;
+            tokio::time::sleep(Duration::from_secs(60)).await;
             refresh_tray(&app2);
         }
     });

@@ -192,7 +192,7 @@
     window.__twbRtSync = setInterval(() => {
       if (!document.querySelector('.rt-view')) { clearInterval(window.__twbRtSync); window.__twbRtSync = null; hideNow(); return; }
       sync();
-    }, 150);
+    }, 250);
     if (!window.__twbRtClick) { window.__twbRtClick = true; document.addEventListener('click', (e) => { if (e.target.closest('#menu, .close-book, .sb-close')) hideNow(); }, true); }
   }
 

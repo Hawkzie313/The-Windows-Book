@@ -68,7 +68,9 @@
       if (now >= st - e.remind * 60000 && now < st + 3 * 3600e3) remind(e);
     });
   }
-  setInterval(checkReminders, 20000); setTimeout(checkReminders, 4000);
+  setTimeout(checkReminders, 4000);
+  // once a minute, a second after the minute turns (reminders are set in whole minutes)
+  (function everyMinute() { setTimeout(() => { checkReminders(); everyMinute(); }, 61000 - (Date.now() % 60000)); })();
   let todoDone = load('hawkzy-todos-done', []);     // finished things to do, kept for the History list
   let tdHist = false;
 
@@ -301,7 +303,7 @@
     });
     loadWx(box);
     clearInterval(wxTimer);
-    wxTimer = setInterval(() => { const b = document.querySelector('.wx'); if (b && !document.hidden && !wxEdit) loadWx(b); }, 10 * 60000);   // the core asks Open-Meteo at most every 30 min
+    wxTimer = setInterval(() => { const b = document.querySelector('.wx'); if (b && !document.hidden && !wxEdit) loadWx(b); }, 60 * 60000);   // once an hour (the core asks Open-Meteo at most once an hour too)
   }
 
   // ---------- page HTML ----------
@@ -313,7 +315,7 @@
       <div class="pl-head"><span class="chap-num">Chapter I</span><h2 class="chap-title small">Main</h2></div>
       <div class="panes" data-split="left">
         <section class="pane">
-          <div class="pane-head clock-head"><h3>Clock</h3><span class="clock-boxes">${wcHtml()}${ucHtml()}</span></div>
+          <div class="pane-head clock-head"><span class="clock-boxes cb-l">${ucHtml()}</span><h3>Clock</h3><span class="clock-boxes cb-r">${wcHtml()}</span></div>
           <div class="pane-body clock-body">
             ${clockSVG()}
             <div class="clock-side">
