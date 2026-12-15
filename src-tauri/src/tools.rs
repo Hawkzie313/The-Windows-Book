@@ -676,38 +676,75 @@ mod input {
         }).ok();
         if let Ok(mut w) = WORKER.lock() { *w = h; }
     }
-    pub fn clicker(button: i64, multi: i64, interval: f64, fixed: bool, x: i32, y: i32, max_clicks: i64, max_ms: i64) {
-        let multi = multi.clamp(1, 3);
-        let interval = interval.max(1.0);
+    /// what the timer clicker does (checked by check_timer)
+    #[derive(Clone, Debug, Default)]
+    pub struct ClickCfg {
+        pub button: i64, pub multi: i64,          // multi 0 = hold the button down until stopped
+        pub interval: f64, pub points: Vec<(i32, i32)>,
+        pub max_clicks: i64, pub max_ms: i64,
+        pub jitter: f64,                           // 0–0.5: each wait is that much shorter or longer, at random
+        pub hold: f64,                             // ms a click is held down, 0 = automatic
+        pub spread: i32,                           // px: each click lands that far around the spot, at random
+        pub delay_ms: i64,                         // wait before the first click
+    }
+    struct Rng(u64);
+    impl Rng {
+        fn new() -> Self { Rng(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1) ^ std::process::id() as u64 ^ 0x9E37_79B9_7F4A_7C15) }
+        fn f(&mut self) -> f64 { self.0 ^= self.0 << 13; self.0 ^= self.0 >> 7; self.0 ^= self.0 << 17; (self.0 >> 11) as f64 / (1u64 << 53) as f64 }
+        fn pm(&mut self, r: i32) -> i32 { if r <= 0 { 0 } else { (self.f() * (2 * r + 1) as f64).floor() as i32 - r } }
+    }
+    pub fn clicker(c: ClickCfg) {
+        let multi = c.multi.clamp(0, 3);
+        let interval = c.interval.max(1.0);
         spawn(1, move || {
             fast_thread();
             let timer = Timer::new();
             let sw = Instant::now();
-            let (mut next, mut last_check, mut blocked) = (0.0f64, -1000i64, false);
+            let mut rng = Rng::new();
+            timer.until(&sw, c.delay_ms.clamp(0, 60_000) as f64);
+            let t0 = sw.elapsed().as_secs_f64() * 1000.0;
+            let (mut next, mut last_check, mut blocked, mut spot, mut down) = (t0, -1000i64, false, 0usize, false);
             // hold the button a moment, like a real finger: a press and release in the same instant is ignored by many games
-            let hold = (interval * 0.4 / multi as f64).clamp(0.6, 15.0);
+            let hold = if c.hold > 0.0 { c.hold.clamp(1.0, 5000.0) } else { (interval * 0.4 / multi.max(1) as f64).clamp(0.6, 15.0) };
+            let at = |rng: &mut Rng, spot: usize| -> Option<(i32, i32)> {
+                c.points.get(spot % c.points.len().max(1)).map(|&(x, y)| (x + rng.pm(c.spread), y + rng.pm(c.spread)))
+            };
             while RUN.load(Ordering::Relaxed) {
-                let now = sw.elapsed().as_millis() as i64;
-                if max_ms > 0 && now >= max_ms { break; }
+                let now = (sw.elapsed().as_secs_f64() * 1000.0 - t0) as i64;
+                if c.max_ms > 0 && now >= c.max_ms { break; }
                 if now - last_check >= 250 { blocked = game_in_front(); last_check = now; }
-                if blocked { PAUSED.store(true, Ordering::Relaxed); std::thread::sleep(Duration::from_millis(50)); next = sw.elapsed().as_secs_f64() * 1000.0; continue; }
+                if blocked {
+                    if down { send_one(c.button, false); down = false; }
+                    PAUSED.store(true, Ordering::Relaxed); std::thread::sleep(Duration::from_millis(50)); next = sw.elapsed().as_secs_f64() * 1000.0; continue;
+                }
                 PAUSED.store(false, Ordering::Relaxed);
-                if fixed { unsafe { let _ = SetCursorPos(x, y); } }
+                if multi == 0 {
+                    // hold down: press once, keep it pressed until stopped, a game comes in front or the time is up
+                    if !down {
+                        if let Some((x, y)) = at(&mut rng, 0) { unsafe { let _ = SetCursorPos(x, y); } }
+                        send_one(c.button, true); down = true; CLICKS.fetch_add(1, Ordering::Relaxed); COUNT.store(1, Ordering::Relaxed);
+                    }
+                    std::thread::sleep(Duration::from_millis(20));
+                    continue;
+                }
+                if let Some((x, y)) = at(&mut rng, spot) { unsafe { let _ = SetCursorPos(x, y); } }
+                spot = spot.wrapping_add(1);
                 for m in 0..multi {
                     if !RUN.load(Ordering::Relaxed) { break; }
-                    send_one(button, true);
+                    send_one(c.button, true);
                     CLICKS.fetch_add(1, Ordering::Relaxed);
                     timer.until(&sw, sw.elapsed().as_secs_f64() * 1000.0 + hold);
-                    send_one(button, false);
-                    if m < multi - 1 { timer.until(&sw, sw.elapsed().as_secs_f64() * 1000.0 + hold); }
+                    send_one(c.button, false);
+                    if m < multi - 1 { timer.until(&sw, sw.elapsed().as_secs_f64() * 1000.0 + hold.min(15.0)); }
                 }
-                let c = COUNT.fetch_add(1, Ordering::Relaxed) + 1;
-                if max_clicks > 0 && c >= max_clicks { break; }
-                next += interval;
+                let n = COUNT.fetch_add(1, Ordering::Relaxed) + 1;
+                if c.max_clicks > 0 && n >= c.max_clicks { break; }
+                next += interval * (1.0 + c.jitter * (rng.f() * 2.0 - 1.0));
                 let cur = sw.elapsed().as_secs_f64() * 1000.0;
                 if cur - next > interval * 4.0 + 20.0 { next = cur; } // fell far behind (PC busy): carry on from now
                 timer.until(&sw, next);
             }
+            if down { send_one(c.button, false); }
             slow_thread();
         });
     }
@@ -846,27 +883,32 @@ fn push_guard() {
     let on = cfg()["clk"]["guard"].as_bool() != Some(false);
     if let Ok(mut g) = input::GUARD.lock() { *g = (on, crate::games::exe_names(), GAME_DIRS.iter().map(|s| s.to_string()).collect()); }
 }
-fn check_timer(t: &Value) -> Result<(i64, i64, f64, bool, i32, i32, i64, i64), String> {
+fn check_timer(t: &Value) -> Result<input::ClickCfg, String> {
     let btn = match t["button"].as_str() { Some("left") => 0, Some("right") => 1, Some("middle") => 2, _ => -1 };
-    let multi = match t["kind"].as_str() { Some("single") => 1, Some("double") => 2, Some("triple") => 3, _ => 0 };
+    let multi = match t["kind"].as_str() { Some("single") => 1, Some("double") => 2, Some("triple") => 3, Some("hold") => 0, _ => -1 };
     let num = |v: &Value| v.as_f64().or_else(|| v.as_str().and_then(|s| s.trim().parse().ok())).filter(|f: &f64| f.is_finite());
     let rate = num(&t["rate"]).filter(|r| (0.1..=100000.0).contains(r));
-    let (Some(rate), true, true) = (rate, btn >= 0, multi > 0) else { return Err("Check the click settings".into()) };
+    let rate = if multi == 0 { rate.or(Some(1.0)) } else { rate };
+    let (Some(rate), true, true) = (rate, btn >= 0, multi >= 0) else { return Err("Check the click settings".into()) };
     let interval = if t["unit"].as_str() == Some("ms") { rate } else { 1000.0 / rate };
     if interval < 2.0 { return Err("Fastest is 500 clicks per second (2 ms)".into()); }
-    let (mut x, mut y, mut fixed) = (0, 0, false);
-    if t["where"].as_str() == Some("point") {
-        let (Some(px), Some(py)) = (num(&t["point"]["x"]), num(&t["point"]["y"])) else { return Err("Pick a location first".into()) };
-        x = px.round() as i32; y = py.round() as i32; fixed = true; // the picker gives real pixels
-    }
+    let pt = |p: &Value| -> Option<(i32, i32)> { let (x, y) = (num(&p["x"])?, num(&p["y"])?); (x.abs() < 1e6 && y.abs() < 1e6).then(|| (x.round() as i32, y.round() as i32)) };
+    let points: Vec<(i32, i32)> = match t["where"].as_str() {
+        Some("point") => vec![pt(&t["point"]).ok_or("Pick a spot on the screen first")?], // the picker gives real pixels
+        Some("points") => { let v: Vec<_> = t["points"].as_array().map(|a| a.iter().take(20).filter_map(pt).collect()).unwrap_or_default(); if v.len() < 2 { return Err("Pick at least two spots".into()); } v }
+        _ => vec![],
+    };
     let n = num(&t["stopValue"]).filter(|n| (0.0..=1e9).contains(n)).unwrap_or(0.0);
     let stop = t["stop"].as_str().unwrap_or("");
-    Ok((btn, multi, interval, fixed, x, y, if stop == "clicks" { n.floor() as i64 } else { 0 }, if stop == "time" { (n * 1000.0).floor() as i64 } else { 0 }))
+    Ok(input::ClickCfg { button: btn, multi, interval, points,
+        max_clicks: if stop == "clicks" && multi > 0 { n.floor() as i64 } else { 0 }, max_ms: if stop == "time" { (n * 1000.0).floor() as i64 } else { 0 },
+        jitter: num(&t["jitter"]).unwrap_or(0.0).clamp(0.0, 50.0) / 100.0, hold: num(&t["hold"]).unwrap_or(0.0).clamp(0.0, 5000.0),
+        spread: num(&t["spread"]).unwrap_or(0.0).clamp(0.0, 200.0) as i32, delay_ms: (num(&t["delay"]).unwrap_or(0.0).clamp(0.0, 60.0) * 1000.0) as i64 })
 }
 fn click_start(t: Value) -> Result<Value, String> {
-    let (b, m, iv, fx, x, y, mc, mm) = check_timer(&t)?;
+    let c = check_timer(&t)?;
     push_guard();
-    input::clicker(b, m, iv, fx, x, y, mc, mm);
+    input::clicker(c);
     if let Ok(mut c) = CLK.lock() { c.last_timer = Some(t); c.mode = "clicking".into(); c.rate = 0.0; }
     send_clk(); poll_clk();
     Ok(json!({ "ok": true }))
@@ -946,7 +988,7 @@ pub fn own_hotkeys() -> Vec<(String, &'static str)> {
         v.push(("Alt+Shift+R".to_string(), "OCR translator: pick a new area"));
     }
     if let Some(hk) = c["clk"]["hotkey"].as_str().filter(|k| vk_of(k).is_some()) {
-        v.push((hk.to_string(), "Autoclicker: start / stop (or play the macro)"));
+        v.push((hk.to_string(), "Autoclicker: start / stop"));
     }
     v
 }
@@ -966,7 +1008,7 @@ pub fn hk_clk() {
         if st == 2 { stop_record(false); return Ok(()); }
         if st == 1 || st == 3 { click_stop(); return Ok(()); }
         let (tab, lm, lt) = CLK.lock().map(|c| (c.tab.clone(), c.last_macro.clone(), c.last_timer.clone())).unwrap_or_default();
-        if tab == "macro" { if let Some(m) = lm { return play_macro(m).map(|_| ()); } }
+        if tab == "macro" { if let (Some(m), None) = (lm, &lt) { return play_macro(m).map(|_| ()); } }
         if let Some(t) = lt { return click_start(t).map(|_| ()); }
         Err("Press Start once in the book first".into())
     })();
@@ -1132,7 +1174,10 @@ mod tests {
         assert_eq!(lines, vec!["你好，今天一起打副本吗", "gg wp everyone", "今日は楽しかったです", "안녕하세요 반가워요"]);
         assert_eq!(def()["ocr"]["langs"].as_array().unwrap().len(), 10);
         let t = check_timer(&json!({ "button": "left", "kind": "double", "rate": 10, "unit": "cps", "where": "cursor", "stop": "clicks", "stopValue": 5 })).unwrap();
-        assert_eq!((t.0, t.1, t.2, t.6), (0, 2, 100.0, 5));
+        assert_eq!((t.button, t.multi, t.interval, t.max_clicks), (0, 2, 100.0, 5));
+        let h = check_timer(&json!({ "button": "right", "kind": "hold", "where": "points", "points": [{ "x": 1, "y": 2 }, { "x": 3, "y": 4 }], "jitter": 20, "delay": 3 })).unwrap();
+        assert_eq!((h.button, h.multi, h.points.len(), h.delay_ms, h.jitter), (1, 0, 2, 3000, 0.2));
+        assert!(check_timer(&json!({ "button": "left", "kind": "single", "rate": 5, "where": "points", "points": [{ "x": 1, "y": 2 }] })).is_err());
         assert!(check_timer(&json!({ "button": "left", "kind": "single", "rate": 1000, "unit": "cps" })).is_err());
     }
     #[test]

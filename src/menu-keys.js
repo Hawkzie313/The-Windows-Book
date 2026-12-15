@@ -284,7 +284,7 @@
   const demo = (() => {
     let binds = [{ id: 'd1', keys: 'Ctrl+Alt+B', action: 'book:toggle', on: true, error: null }, { id: 'd2', keys: 'Ctrl+Alt+C', action: 'tool:calc', on: true, error: null }];
     const own = [{ keys: 'Alt+Shift+A', what: 'OCR translator: start (or pick an area first)' }, { keys: 'Alt+Shift+S', what: 'OCR translator: stop' },
-      { keys: 'Alt+Shift+R', what: 'OCR translator: pick a new area' }, { keys: 'F7', what: 'Autoclicker: start / stop (or play the macro)' }, { keys: 'ScrollLock', what: 'Recorder: start / stop recording' }];
+      { keys: 'Alt+Shift+R', what: 'OCR translator: pick a new area' }, { keys: 'F7', what: 'Autoclicker: start / stop' }, { keys: 'ScrollLock', what: 'Recorder: start / stop recording' }];
     const st = () => ({ binds: binds.map((b) => ({ ...b })), own });
     const I = (keys, who, what, kind, scope, src, live) => ({ keys, who, what, kind, scope, src, live });
     return {

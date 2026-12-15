@@ -70,7 +70,15 @@
     squircle: SH('M10 1H22C28 1 31 4 31 10V22C31 28 28 31 22 31H10C4 31 1 28 1 22V10C1 4 4 1 10 1Z'),
     crystal: SH('M16 1L27 9V23L16 31L5 23V9Z') + `<path d="M16 1V31 M5 9L16 16L27 9" fill="none" stroke="${G}" stroke-width=".5" opacity=".5"/>`,
     horns: SH('M16 4a13 13 0 1 1 0 26a13 13 0 1 1 0-26z') + `<path d="M7 9C4 6 4 2 6 0C7 4 9 6 12 6Z M25 9C28 6 28 2 26 0C25 4 23 6 20 6Z" fill="${G}"/>`,
-    thorn: SH('M16 1a15 15 0 1 1 0 30a15 15 0 1 1 0-30z') + `<path d="M16 1l-1.5-1.5M16 1l1.5-1.5M31 16l1.5-1.5M1 16l-1.5 1.5" stroke="${G}" stroke-width="1"/>`
+    thorn: SH('M16 1a15 15 0 1 1 0 30a15 15 0 1 1 0-30z') + `<path d="M16 1l-1.5-1.5M16 1l1.5-1.5M31 16l1.5-1.5M1 16l-1.5 1.5" stroke="${G}" stroke-width="1"/>`,
+    // a cherry blossom outline: five lobes with a notch at each tip
+    sakura: (() => { const P2 = (r, a) => (16 + r * Math.cos(a * Math.PI / 180)).toFixed(1) + ' ' + (16 + r * Math.sin(a * Math.PI / 180)).toFixed(1); let d = '';
+      for (let i = 0; i < 5; i++) { const c = -90 + i * 72; d += (i ? 'L' : 'M') + P2(10.5, c - 36) + 'C' + P2(15.5, c - 33) + ' ' + P2(16.8, c - 18) + ' ' + P2(15.4, c - 8) + 'L' + P2(13.2, c) + 'L' + P2(15.4, c + 8) + 'C' + P2(16.8, c + 18) + ' ' + P2(15.5, c + 33) + ' ' + P2(10.5, c + 36); }
+      return SH(d + 'Z'); })(),
+    shell: SH('M16 30L4.5 20C1.5 14 3 6.5 9 4.5C11 2 14 1.4 16 2.8C18 1.4 21 2 23 4.5C29 6.5 30.5 14 27.5 20Z') + `<path d="M16 30L6 9M16 30L11.5 4.5M16 30L20.5 4.5M16 30L26 9" stroke="${G}" stroke-width=".5" opacity=".45"/>`,
+    tag: SH('M9 1.5H23A6.5 6.5 0 0 1 29.5 8V24A6.5 6.5 0 0 1 23 30.5H9A6.5 6.5 0 0 1 2.5 24V8A6.5 6.5 0 0 1 9 1.5Z') + `<circle cx="7.6" cy="6.6" r="1.5" fill="none" stroke="${G}" stroke-width=".9"/><path d="M5.5 4.5L2 1" stroke="${G}" stroke-width=".8" stroke-dasharray="1 .8"/>`,
+    pebble: SH('M16 1.6C24.4 1.4 30.6 7.4 30.4 15.8C30.2 24.4 24 30.6 15.6 30.4C7.2 30.2 1.4 24.2 1.6 15.8C1.8 7.6 7.8 1.8 16 1.6Z') + `<path d="M6.5 22.5C9 26.5 13 28.2 17 28" fill="none" stroke="${G}" stroke-width=".6" opacity=".6"/>`,
+    bracket: SH('M3 3H29V29H3Z') + `<path d="M1 8V1H8M24 1H31V8M31 24V31H24M8 31H1V24" fill="none" stroke="${G}" stroke-width="1.6"/>`
   };
 
   /* ---------- the packs ---------- */
@@ -298,6 +306,112 @@
       <text x="100" y="186" text-anchor="middle" font-size="15" fill="${G}" style="font-family:var(--display, var(--serif));letter-spacing:.2em">666</text>${hawk(.56, 8)}`; })()
   };
 
+  /* ---------- 0.7.11: Sakura, Mermaid, Tactical, Nordic, Pirate and Terminal ---------- */
+  const PT = (x, y, r, a) => (x + r * Math.cos(a * Math.PI / 180)).toFixed(1) + ' ' + (y + r * Math.sin(a * Math.PI / 180)).toFixed(1);
+  // a cherry blossom: five petals with a notch at each tip
+  const SAKURA = (x, y, r, rot = 0) => { let d = ''; for (let i = 0; i < 5; i++) { const c = rot - 90 + i * 72;
+      d += `M${x} ${y}C${PT(x, y, r * .7, c - 42)} ${PT(x, y, r * 1.06, c - 22)} ${PT(x, y, r, c - 9)}L${PT(x, y, r * .78, c)}L${PT(x, y, r, c + 9)}C${PT(x, y, r * 1.06, c + 22)} ${PT(x, y, r * .7, c + 42)} ${x} ${y}Z`; }
+    return `<path d="${d}" fill="${G}"/><circle cx="${x}" cy="${y}" r="${(r * .2).toFixed(1)}" style="fill:var(--night)" opacity=".55"/>`; };
+  // a scallop shell (about 28 wide), its ridges cut in
+  const SHELL = (x, y, k = 1, rot = 0) => `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${k})"><path d="M0 12L-11 2C-14 -4 -11 -11 -5 -12.5C-2.5 -14.5 2.5 -14.5 5 -12.5C11 -11 14 -4 11 2Z" fill="${G}"/>
+    <path d="M0 11L-8 -9M0 11L-3 -12.5M0 11L3 -12.5M0 11L8 -9M0 11L-11.5 -2M0 11L11.5 -2" style="stroke:var(--night)" stroke-width=".9" opacity=".55"/><path d="M-4 12h8l-1.5 3h-5z" fill="${G}"/></g>`;
+  // skull and crossbones
+  const SKULL = (x, y, k = 1) => { const bone = (a) => `<g transform="rotate(${a})"><rect x="-17" y="-1.8" width="34" height="3.6" rx="1.8"/><circle cx="-17.5" cy="-2.3" r="2.6"/><circle cx="-17.5" cy="2.3" r="2.6"/><circle cx="17.5" cy="-2.3" r="2.6"/><circle cx="17.5" cy="2.3" r="2.6"/></g>`;
+    return `<g transform="translate(${x} ${y}) scale(${k})"><g fill="${G}" transform="translate(0 4)">${bone(32)}${bone(-32)}</g><path d="M0 -15C9 -15 13 -9 13 -3C13 2 10 4 9 6V10H-9V6C-10 4 -13 2 -13 -3C-13 -9 -9 -15 0 -15Z" fill="${G}"/>
+      <g style="fill:var(--night)"><ellipse cx="-5" cy="-3" rx="3.4" ry="3.8"/><ellipse cx="5" cy="-3" rx="3.4" ry="3.8"/><path d="M0 1L-1.8 4.6H1.8Z"/><rect x="-5.4" y="7" width="1.4" height="3"/><rect x="-1.7" y="7" width="1.4" height="3"/><rect x="2" y="7" width="1.4" height="3"/></g></g>`; };
+  // a compass rose
+  const COMPASS = (x, y, r) => `<g transform="translate(${x} ${y})"><circle r="${r}" fill="none" stroke="${G}" stroke-width="${(r / 14).toFixed(2)}"/>
+    <path d="M0 ${-r * 1.3}L${r * .2} 0L0 ${r * 1.3}L${-r * .2} 0Z M${-r * 1.3} 0L0 ${r * .2}L${r * 1.3} 0L0 ${-r * .2}Z" fill="${G}"/>
+    <path d="M${-r * .72} ${-r * .72}L${r * .12} ${-r * .12}L${r * .72} ${r * .72}L${-r * .12} ${r * .12}Z M${r * .72} ${-r * .72}L${r * .12} ${r * .12}L${-r * .72} ${r * .72}L${-r * .12} ${-r * .12}Z" fill="${G}" opacity=".5"/><circle r="${(r * .13).toFixed(1)}" style="fill:var(--night)"/></g>`;
+
+  /* Sakura — a cherry tree at night: blossoms, falling petals and the moon */
+  P.sakura = {
+    sound: 'soft', frame: 'sakura', turn: 'petals',
+    corner: `<g fill="none" stroke="${G}" stroke-linecap="round"><path d="M4 116 V24 Q4 4 24 4 H116" stroke-width="1.2"/><path d="M10 116 V28 Q10 10 28 10 H116" stroke-width=".6"/>
+      <path d="M8 8 C26 20 40 36 50 58 C56 72 58 86 58 100" stroke-width="2.4"/><path d="M8 8 C30 14 52 22 72 36 C84 44 96 48 110 48" stroke-width="2"/>
+      <path d="M38 34 C44 28 52 26 60 26" stroke-width="1.3"/><path d="M48 54 C40 60 36 68 34 78" stroke-width="1.3"/></g>
+      ${SAKURA(60, 26, 9, 10)}${SAKURA(34, 80, 8, -14)}${SAKURA(110, 48, 7, 20)}${SAKURA(58, 100, 7.5, 6)}${SAKURA(24, 22, 6, 30)}
+      <g fill="${G}" opacity=".8"><ellipse cx="88" cy="20" rx="3.4" ry="1.8" transform="rotate(30 88 20)"/><ellipse cx="20" cy="56" rx="3" ry="1.6" transform="rotate(-40 20 56)"/><ellipse cx="80" cy="70" rx="2.6" ry="1.4" transform="rotate(60 80 70)"/></g>
+      <g fill="${G}"><circle cx="72" cy="36" r="2.2"/><circle cx="50" cy="58" r="2"/></g>`,
+    divider: `<path d="M14 12 C60 6 100 16 130 12 M170 12 C200 16 240 6 286 12" fill="none" stroke="${G}" stroke-width="1.2" stroke-linecap="round"/>
+      ${SAKURA(150, 12, 10, 0)}${SAKURA(124, 10, 4.5, 20)}${SAKURA(176, 10, 4.5, -20)}
+      <g fill="${G}" opacity=".8"><ellipse cx="70" cy="9" rx="3" ry="1.5" transform="rotate(20 70 9)"/><ellipse cx="230" cy="9" rx="3" ry="1.5" transform="rotate(-20 230 9)"/></g><circle cx="14" cy="12" r="2" fill="${G}"/><circle cx="286" cy="12" r="2" fill="${G}"/>`,
+    emblem: (() => { let ring = ''; for (let i = 0; i < 10; i++) { const a = (i * 36 - 90) * Math.PI / 180; ring += SAKURA(+(100 + 84 * Math.cos(a)).toFixed(1), +(100 + 84 * Math.sin(a)).toFixed(1), i % 2 ? 9 : 12.5, i * 17); }
+      return `<g fill="none" stroke="${G}"><circle cx="100" cy="100" r="70" stroke-width="1.4"/><circle cx="100" cy="100" r="63" stroke-width=".6" stroke-dasharray="2 4"/></g>${ring}${hawk(.68, 4)}`; })()
+  };
+
+  /* Mermaid — a lagoon: waves, pearls, scallop shells and scales */
+  P.mermaid = {
+    sound: 'ocean', frame: 'shell', turn: 'bubbles',
+    corner: `<g fill="none" stroke="${G}" stroke-linecap="round"><path d="M4 116 V30 Q4 4 30 4 H116" stroke-width="1.6"/><path d="M12 116 V34 Q12 12 34 12 H116" stroke-width=".7"/>
+      <path d="M20 112 C20 96 30 92 38 98 C44 103 40 112 33 110" stroke-width="1.3"/><path d="M112 20 C96 20 92 30 98 38 C103 44 112 40 110 33" stroke-width="1.3"/>
+      <path d="M22 74 q8 -8 16 0 t16 0 M74 22 q-8 8 0 16 t0 16" stroke-width="1"/></g>
+      ${SHELL(34, 34, 1.25, -45)}
+      <g fill="${G}"><circle cx="58" cy="20" r="3"/><circle cx="68" cy="19" r="2.2"/><circle cx="76" cy="18.5" r="1.6"/><circle cx="20" cy="58" r="3"/><circle cx="19" cy="68" r="2.2"/><circle cx="18.5" cy="76" r="1.6"/></g>
+      <g fill="none" stroke="${G}" stroke-width=".8" opacity=".8"><circle cx="56" cy="46" r="3"/><circle cx="64" cy="54" r="1.8"/><circle cx="46" cy="58" r="2.4"/></g>`,
+    divider: `<path d="M10 12 q10 -7 20 0 t20 0 t20 0 t20 0 t20 0 t20 0 M170 12 q10 -7 20 0 t20 0 t20 0 t20 0 t20 0 t20 0" fill="none" stroke="${G}" stroke-width="1.1"/>
+      ${SHELL(150, 12, .8, 0)}<g fill="${G}"><circle cx="128" cy="12" r="2.4"/><circle cx="172" cy="12" r="2.4"/></g>`,
+    emblem: (() => { let pearls = ''; for (let i = 0; i < 24; i++) { const a = (i * 15) * Math.PI / 180; pearls += `<circle cx="${(100 + 88 * Math.cos(a)).toFixed(1)}" cy="${(100 + 88 * Math.sin(a)).toFixed(1)}" r="${i % 2 ? 2 : 3.2}"/>`; }
+      let scales = ''; for (let r = 0; r < 3; r++) for (let i = 0; i < 10; i++) scales += `<path d="M${30 + i * 15 + (r % 2) * 7.5} ${148 + r * 9} a7.5 7.5 0 0 0 15 0"/>`;
+      return `<g fill="${G}">${pearls}</g><g fill="none" stroke="${G}"><circle cx="100" cy="100" r="78" stroke-width="1.6"/><path d="M28 128 q12 -9 24 0 t24 0 t24 0 t24 0 t24 0 t24 0" stroke-width="1.2"/></g>
+        <g fill="none" stroke="${G}" stroke-width=".9" opacity=".7" style="clip-path:circle(77px at 100px 100px)">${scales}</g>${SHELL(100, 36, 1.7, 0)}${hawk(.6, 8)}`; })()
+  };
+
+  /* Tactical — the field: stencil bars, a crosshair, map ticks and chevrons */
+  P.tactical = {
+    sound: 'metal', frame: 'tag', turn: 'radar',
+    corner: `<g fill="none" stroke="${G}"><path d="M4 116 V4 H116" stroke-width="1"/><path d="M4 60 V4 H60" stroke-width="5" stroke-linejoin="miter"/>
+      <circle cx="36" cy="36" r="13" stroke-width="1.4"/><circle cx="36" cy="36" r="4.5" stroke-width="1"/><path d="M36 16 V28 M36 44 V56 M16 36 H28 M44 36 H56" stroke-width="1.4"/>
+      <path d="M70 12 V18 M80 12 V16 M90 12 V18 M100 12 V16 M110 12 V18 M12 70 H18 M12 80 H16 M12 90 H18 M12 100 H16 M12 110 H18" stroke-width="1"/></g>
+      <path fill="${G}" d="M64 26 l8 6 l8 -6 v5 l-8 6 l-8 -6z M64 35 l8 6 l8 -6 v5 l-8 6 l-8 -6z"/>
+      <path fill="${G}" opacity=".7" d="M24 66 h6 v18 h-6z M24 88 h6 v6 h-6z"/>`,
+    divider: `<path d="M10 12 H124 M176 12 H290" stroke="${G}" stroke-width="1.2" stroke-dasharray="10 4"/>
+      <circle cx="150" cy="12" r="10.5" fill="none" stroke="${G}" stroke-width="1.4"/><path fill="${G}" d="${star5(150, 12.8, 8, 3.2)}"/>
+      <path fill="${G}" d="M127 7 l6 5 l-6 5 h-4 l6 -5 l-6 -5z M173 7 l-6 5 l6 5 h4 l-6 -5 l6 -5z"/>`,
+    emblem: `<g fill="none" stroke="${G}"><circle cx="100" cy="100" r="91" stroke-width="5"/><circle cx="100" cy="100" r="81" stroke-width="1"/><circle cx="100" cy="100" r="60" stroke-width="1" stroke-dasharray="4 4"/>
+      <path d="M100 2 V30 M100 170 V198 M2 100 H30 M170 100 H198" stroke-width="2"/></g>
+      <g fill="${G}">${[45, 135, 225, 315].map((a) => `<path transform="rotate(${a} 100 100)" d="${star5(100, 22, 6, 2.4)}"/>`).join('')}</g>${hawk(.8, 4)}`
+  };
+
+  /* Nordic — calm and simple: pines, a low sun over the mountains, soft lines */
+  P.nordic = {
+    sound: 'forest', frame: 'pebble', turn: 'snow',
+    corner: `<g fill="none" stroke="${G}" stroke-linecap="round"><path d="M4 92 V16 Q4 4 16 4 H92" stroke-width="1.4"/><path d="M14 42 V22 Q14 14 22 14 H42" stroke-width=".8"/></g>
+      <g fill="${G}"><path d="M30 64 l9 -16 l9 16z M33 53 l6 -11 l6 11z M37.6 64 h2.8 v6 h-2.8z" opacity=".9"/><path d="M58 40 l7 -12 l7 12z M60.5 31.5 l4.5 -8 l4.5 8z M63.9 40 h2.2 v4.5 h-2.2z" opacity=".7"/></g>
+      <circle cx="24" cy="24" r="2.4" fill="${G}"/><g fill="${G}" opacity=".6"><circle cx="82" cy="14" r="1.2"/><circle cx="14" cy="82" r="1.2"/></g>`,
+    divider: `<path d="M20 18 H122 M178 18 H280" stroke="${G}" stroke-width="1" stroke-linecap="round"/>
+      <path d="M122 18 L136 6 L144 13 L153 4 L165 15 L170 11 L178 18" fill="none" stroke="${G}" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="170" cy="4.5" r="2.2" fill="${G}"/>`,
+    emblem: `<g fill="none" stroke="${G}"><circle cx="100" cy="100" r="90" stroke-width="2"/><circle cx="100" cy="100" r="80" stroke-width=".6"/></g>
+      <path d="M32 150 L62 114 L80 132 L104 100 L134 138 L148 124 L170 150 Z" fill="${G}" opacity=".85"/><path d="M97 109 L104 100 L111 109 L107 106.5 L103.5 110.5 Z" style="fill:var(--night)" opacity=".55"/>
+      <path d="M28 158 H172" stroke="${G}" stroke-width="1.4" stroke-linecap="round"/><circle cx="150" cy="70" r="9" fill="${G}" opacity=".5"/>${hawk(.56, -22)}`
+  };
+
+  /* Pirate — the high seas: rope, a compass rose, the black flag and a ship's wheel */
+  P.pirate = {
+    sound: 'ocean', frame: 'rope', turn: 'wave',
+    corner: `<g fill="none" stroke="${G}" stroke-linecap="round"><path d="M8 116 V8 H116" stroke-width="6" stroke-dasharray="4 1.6" opacity=".75"/><path d="M8 116 V8 H116" stroke-width=".7"/><path d="M20 116 V20 H116" stroke-width="1"/></g>
+      ${COMPASS(42, 42, 13)}<path d="M68 22 q8 6 16 0 t16 0 M22 68 q6 8 0 16 t0 16" fill="none" stroke="${G}" stroke-width="1.1"/>
+      <g fill="${G}"><circle cx="106" cy="21" r="2.4"/><circle cx="21" cy="106" r="2.4"/></g>`,
+    divider: `<path d="M10 12 H128 M172 12 H290" stroke="${G}" stroke-width="4.5" stroke-dasharray="3 1.4" opacity=".7"/><path d="M10 12 H128 M172 12 H290" stroke="${G}" stroke-width=".5"/>${SKULL(150, 11, .6)}`,
+    emblem: (() => { let sp = ''; for (let i = 0; i < 8; i++) sp += `<g transform="rotate(${i * 45 + 22.5} 100 100)"><path d="M100 46 V10" stroke-width="5"/><circle cx="100" cy="8" r="5.5" fill="${G}"/></g>`;
+      return `<g fill="none" stroke="${G}">${sp}<circle cx="100" cy="100" r="74" stroke-width="7"/><circle cx="100" cy="100" r="64" stroke-width="1.4"/><circle cx="100" cy="100" r="50" stroke-width="3"/></g>
+        <circle cx="100" cy="100" r="47" style="fill:var(--night)"/>${hawk(.5, 4)}`; })()
+  };
+
+  /* Terminal — a green screen: brackets, a prompt, bits and scanlines */
+  P.terminal = {
+    sound: 'cyber', frame: 'bracket', turn: 'matrix',
+    corner: `<g fill="none" stroke="${G}" stroke-linecap="square"><path d="M4 116 V4 H116" stroke-width="1"/><path d="M4 40 V4 H40" stroke-width="3"/><path d="M12 112 V12 H112" stroke-width=".6" stroke-dasharray="2 3"/>
+      <path d="M22 24 L32 32 L22 40" stroke-width="2.4"/><path d="M36 41 H48" stroke-width="2.4"/></g>
+      <g fill="${G}" opacity=".75"><rect x="60" y="20" width="3" height="6"/><rect x="66" y="20" width="6" height="6"/><rect x="75" y="20" width="3" height="6"/><rect x="81" y="20" width="3" height="6"/><rect x="87" y="20" width="6" height="6"/>
+        <rect x="20" y="60" width="6" height="3"/><rect x="20" y="66" width="6" height="6"/><rect x="20" y="75" width="6" height="3"/><rect x="20" y="81" width="6" height="6"/></g>`,
+    divider: `<path d="M10 12 H120 M180 12 H290" stroke="${G}" stroke-width="1" stroke-dasharray="1 3"/><path d="M128 5 L138 12 L128 19" fill="none" stroke="${G}" stroke-width="2.2"/><rect x="142" y="16" width="14" height="3" fill="${G}"/><rect x="160" y="5" width="7" height="14" fill="${G}" opacity=".85"/>`,
+    emblem: (() => { let sl = ''; for (let y = 44; y < 158; y += 6) sl += `<path d="M30 ${y} H170"/>`;
+      return `<rect x="14" y="20" width="172" height="146" rx="22" fill="none" stroke="${G}" stroke-width="3"/><rect x="25" y="31" width="150" height="124" rx="14" fill="none" stroke="${G}" stroke-width="1"/>
+        <g stroke="${G}" stroke-width=".5" opacity=".3">${sl}</g><path d="M72 166 L64 186 H136 L128 166" fill="none" stroke="${G}" stroke-width="2"/>${hawk(.6, -8)}
+        <path d="M40 132 l8 6 l-8 6" fill="none" stroke="${G}" stroke-width="2.2"/><rect x="54" y="141" width="12" height="3" fill="${G}"/>`; })()
+  };
+
   /* ---------- each theme's typical fonts: [labels and buttons, text, big titles] — all bundled with the book ---------- */
   const SERIF = '"Palatino Linotype", "Book Antiqua", Georgia, serif', SANS = '"Segoe UI", sans-serif';
   const TYPE = {
@@ -308,14 +422,20 @@
     gunmetal:  ['"TWB Teko", "Bahnschrift SemiBold Condensed", ' + SANS, '"Bahnschrift", ' + SANS, '"TWB Black Ops One", "TWB Teko", ' + SANS],
     blossom:   ['"TWB Comfortaa", ' + SANS, '"TWB Quicksand", ' + SANS, '"TWB Pacifico", "TWB Comfortaa", ' + SANS],
     synthwave: ['"TWB Audiowide", ' + SANS, '"TWB Saira", ' + SANS, '"TWB Monoton", "TWB Audiowide", ' + SANS],
-    dracula:   ['"TWB Cinzel", ' + SERIF, '"TWB IM Fell", ' + SERIF, '"TWB Unifraktur", "TWB Pirata One", "Old English Text MT", ' + SERIF],
-    scifi:     ['"TWB Share Tech Mono", "Consolas", monospace', '"TWB Exo 2", "Bahnschrift", ' + SANS, '"TWB Oxanium Bold", ' + SANS],
-    space:     ['"TWB Exo 2", ' + SANS, '"TWB Space Grotesk", ' + SANS, '"TWB Michroma", "TWB Orbitron", ' + SANS],
+    dracula:   ['"TWB Cinzel", ' + SERIF, '"TWB IM Fell", ' + SERIF, '"TWB Nosifer", "TWB Unifraktur", ' + SERIF],
+    scifi:     ['"TWB Jura", "Bahnschrift", ' + SANS, '"TWB Jura", "TWB Exo 2", ' + SANS, '"TWB Oxanium Bold", ' + SANS],
+    space:     ['"TWB Space Grotesk", ' + SANS, '"TWB Space Grotesk", ' + SANS, '"TWB Syncopate", "TWB Michroma", ' + SANS],
     western:   ['"TWB Special Elite", "Courier New", serif', '"Rockwell", "TWB Cormorant", ' + SERIF, '"TWB Rye", "Playbill", ' + SERIF],
-    fantasy:   ['"TWB Almendra", ' + SERIF, '"TWB Almendra", ' + SERIF, '"TWB Uncial", "TWB Almendra", ' + SERIF],
+    fantasy:   ['"TWB Cormorant Unicase", ' + SERIF, '"TWB Cormorant", ' + SERIF, '"TWB Cormorant Unicase", "TWB Uncial", ' + SERIF],
     modern:    ['"TWB Montserrat", ' + SANS, '"TWB Inter", ' + SANS, '"TWB Montserrat", ' + SANS],
     medieval:  ['"TWB IM Fell SC", ' + SERIF, '"TWB IM Fell", ' + SERIF, '"TWB MedievalSharp", ' + SERIF],
-    devil:     ['"TWB Grenze", ' + SERIF, '"TWB Grenze", ' + SERIF, '"TWB Metal Mania", "TWB Grenze", ' + SERIF]
+    devil:     ['"TWB Grenze", ' + SERIF, '"TWB Grenze", ' + SERIF, '"TWB Eater", "TWB Metal Mania", ' + SERIF],
+    sakura:    ['"TWB Italiana", ' + SERIF, '"TWB Nunito", ' + SANS, '"TWB Dancing Script", "TWB Italiana", ' + SERIF],
+    mermaid:   ['"TWB Josefin Sans", ' + SANS, '"TWB Nunito", ' + SANS, '"TWB Sacramento", "TWB Josefin Sans", ' + SANS],
+    tactical:  ['"TWB Barlow Condensed", "Bahnschrift SemiBold Condensed", ' + SANS, '"TWB Barlow", "Bahnschrift", ' + SANS, '"TWB Stardos Stencil", "TWB Black Ops One", ' + SANS],
+    nordic:    ['"TWB Work Sans", ' + SANS, '"TWB Work Sans", ' + SANS, '"TWB DM Serif Display", ' + SERIF],
+    pirate:    ['"TWB Almendra", ' + SERIF, '"TWB Cormorant", ' + SERIF, '"TWB Pirata One", "TWB Almendra", ' + SERIF],
+    terminal:  ['"TWB Share Tech Mono", Consolas, monospace', '"TWB Share Tech Mono", Consolas, monospace', '"TWB VT323", "TWB Share Tech Mono", monospace']
   };
   Object.keys(TYPE).forEach((k) => { if (P[k]) P[k].font = TYPE[k]; });
 
@@ -346,7 +466,13 @@
     modern:    L('M3 22V8Q3 3 8 3H22', 1.6) + `<circle cx="11" cy="11" r="1.8" fill="${g}"/>`,
     medieval:  Fp('M2 2H40V5H2Z M2 2V40H5V2Z', .9) + Fp('M2 2H22V22H2Z') + K('M10.5 7h3v9h-3z M7 11h10v1.6H7z') + `<g fill="var(--k)"><circle cx="5" cy="5" r=".9"/><circle cx="19" cy="5" r=".9"/><circle cx="5" cy="19" r=".9"/><circle cx="19" cy="19" r=".9"/></g>`
       + Fp('M24 5h5v4.5h-5z M33 5h5v4.5h-5z M5 24h4.5v5H5z M5 33h4.5v5H5z') + A('M25 13h8l-2 3l2 3h-8z', .95),
-    devil:     L('M2 40V12L12 2H40', 1.6) + Fp('M8 8C10 18 18 24 30 22C20 19 15 13 15 4Z') + Fp(tongue(24, 12, 2.6) + tongue(33, 8, 2.2) + 'M2 24C6.5 24 7.6 27 12 26C7.6 28 6.5 31 2 31Z M2 33C5.5 33 6.5 35 10 34.5C6.5 36 5.5 38 2 38Z') + A(tongue(24, 7, 1.2) + tongue(33, 4.5, 1), .9)
+    devil:     L('M2 40V12L12 2H40', 1.6) + Fp('M8 8C10 18 18 24 30 22C20 19 15 13 15 4Z') + Fp(tongue(24, 12, 2.6) + tongue(33, 8, 2.2) + 'M2 24C6.5 24 7.6 27 12 26C7.6 28 6.5 31 2 31Z M2 33C5.5 33 6.5 35 10 34.5C6.5 36 5.5 38 2 38Z') + A(tongue(24, 7, 1.2) + tongue(33, 4.5, 1), .9),
+    sakura:    L('M2 40V12Q2 2 12 2H40', 1) + L('M4 4C12 9 18 16 22 26', 1.6) + L('M4 4C14 6 24 9 34 15', 1.3) + flower(22, 27, 3.4) + flower(33, 15, 2.8) + flower(10, 8, 2.2),
+    mermaid:   L('M2 40V14Q2 2 14 2H40', 1.2) + L('M8 34q4-5 8 0t8 0', .8) + L('M34 8q-5 4 0 8t0 8', .8) + `<g fill="${g}"><circle cx="11" cy="11" r="3"/><circle cx="19" cy="9" r="1.8"/><circle cx="9" cy="19" r="1.8"/></g>` + `<circle cx="11" cy="11" r="1" fill="var(--a)"/>`,
+    tactical:  Fp('M2 2H22V6H6V22H2Z') + L('M2 40V2H40', .8) + L('M12 15h6M15 12v6', 1) + Fp('M26 9l3 2.5 3-2.5v2.2l-3 2.5-3-2.5z') + A('M9 28h3v6H9z', .9),
+    nordic:    L('M2 34V10Q2 2 10 2H34', 1) + Fp('M10 22l5-9 5 9z M12 16.5l3-5.5 3 5.5z') + Fp('M20 12l3.5-6 3.5 6z', .7) + `<circle cx="8" cy="8" r="1.3" fill="var(--a)"/>`,
+    pirate:    `<path d="M4 40V4H40" fill="none" stroke="${g}" stroke-width="3.5" stroke-dasharray="2.2 1" opacity=".8"/>` + L('M11 40V11H40', .7) + `<circle cx="11" cy="11" r="3" fill="${g}"/><circle cx="11" cy="11" r="1.1" fill="var(--a)"/>`,
+    terminal:  Fp('M2 2H14V4.5H4.5V14H2Z') + L('M2 40V2H40', .6) + L('M9 12l4 3-4 3', 1.2) + Fp('M15 17h5v1.6h-5z') + `<g fill="${g}" opacity=".6"><rect x="24" y="4" width="2" height="3"/><rect x="28" y="4" width="3" height="3"/><rect x="4" y="24" width="3" height="2"/><rect x="4" y="28" width="3" height="3"/></g>`
   };
   /* the border lines between the corners (one 40 × 40 piece of the top edge, repeated along every side) */
   const EDGE = {
@@ -363,7 +489,13 @@
     fantasy:   L('M-2 2H42', 1.3) + L('M7 6v7 M7 8l3-2 M7 10.5l3 2', .8) + L('M33 6v7 M30 6l6 7 M36 6l-6 7', .7) + `<circle cx="20" cy="8.5" r="3.6" fill="var(--a)" opacity=".25"/><circle cx="20" cy="8.5" r="1.6" fill="var(--a)"/>` + Fp(spark4(26, 6, 1.4) + spark4(14, 11, 1.2)),
     modern:    L('M-2 3H42', .9),
     medieval:  Fp('M-2 2H42V5H-2Z', .9) + Fp('M2 5h6v4.5h-6z M12 5h6v4.5h-6z M22 5h6v4.5h-6z M32 5h6v4.5h-6z') + K('M9.6 2.6h.8v2h-.8z M29.6 2.6h.8v2h-.8z'),
-    devil:     L('M-2 2H42', 1.6) + Fp(tongue(6, 7, 2.2) + tongue(14, 11, 2.6) + tongue(22, 6, 2) + tongue(30, 12, 2.8) + tongue(37, 7, 2)) + A(tongue(14, 6, 1.1) + tongue(30, 7, 1.2) + tongue(6, 3.5, .9) + tongue(22, 3, .8) + tongue(37, 3.5, .9), .95)
+    devil:     L('M-2 2H42', 1.6) + Fp(tongue(6, 7, 2.2) + tongue(14, 11, 2.6) + tongue(22, 6, 2) + tongue(30, 12, 2.8) + tongue(37, 7, 2)) + A(tongue(14, 6, 1.1) + tongue(30, 7, 1.2) + tongue(6, 3.5, .9) + tongue(22, 3, .8) + tongue(37, 3.5, .9), .95),
+    sakura:    L('M-2 3H42', .8) + flower(20, 6.5, 2) + `<g fill="${g}" opacity=".75"><ellipse cx="7" cy="6" rx="1.6" ry=".8" transform="rotate(30 7 6)"/><ellipse cx="33" cy="6" rx="1.6" ry=".8" transform="rotate(-30 33 6)"/></g>`,
+    mermaid:   L('M-2 2H42', .9) + L('M0 6.5q5-4 10 0t10 0t10 0t10 0', .8) + `<circle cx="20" cy="10" r="1.5" fill="${g}"/>`,
+    tactical:  L('M-2 2.5H42', 1) + Fp('M0 6h13v2.4H0z M20 6h13v2.4H20z'),
+    nordic:    L('M-2 3H42', .8) + `<circle cx="20" cy="3" r="1.3" fill="${g}"/>`,
+    pirate:    `<path d="M-2 4H42" stroke="${g}" stroke-width="3.5" stroke-dasharray="2.2 1" opacity=".8"/>` + L('M-2 10H42', .5),
+    terminal:  `<path d="M-2 2H42" stroke="${g}" stroke-width=".8" stroke-dasharray="1 2"/>` + Fp('M18 5h4v2h-4z')
   };
 
   /* ---------- the scene behind the book (genre themes only; the plain colour themes keep a plain background) ---------- */
@@ -412,7 +544,8 @@
 
   /* the inner symbol of the chapter icons: a second colour of the theme, so each icon stands apart from its frame */
   const ICON = { royal: '#e9c8ff', emerald: '#9ff0c4', cyberpunk: '#00e5ff', rose: '#ffc2dc', gunmetal: '#f0a46a', blossom: '#ffb3dc', synthwave: '#36f9f6', dracula: '#ff4d6a',
-    scifi: '#ffbf66', space: '#9fd8ff', western: '#f0b27a', fantasy: '#7ef0d0', modern: '#8fb6ff', medieval: '#e4d2a8', devil: '#ffc46b' };
+    scifi: '#a8f0e6', space: '#d9c8ff', western: '#f0b27a', fantasy: '#f5d6e8', modern: '#8fb6ff', medieval: '#e4d2a8', devil: '#ffc46b',
+    sakura: '#ffd0e0', mermaid: '#ffc2d2', tactical: '#ff9a5a', nordic: '#b8d8be', pirate: '#ff8a7a', terminal: '#7ff0ff' };
 
   let frameKey = '';
   function frames(t) {

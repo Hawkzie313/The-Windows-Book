@@ -16,6 +16,7 @@
   let viewY = today.getFullYear(), viewM = today.getMonth();
   let selected = iso(today);
   let evMode = 'day';
+  let evOpen = '';               // the event whose details are open
   let events = load('hawkzy-events', []);
   let todos = load('hawkzy-todos', []);
   let repaintEvents = null;          // set while Main is open
@@ -423,8 +424,9 @@
           d.getMonth() !== viewM && 'out',
           k === iso(new Date()) && 'today',
           k === selected && 'sel',
-          has.has(k) && 'has'].filter(Boolean).join(' ');
-        html += `<button class="${cls}" data-d="${k}">${d.getDate()}${has.has(k) ? marks(k) : ''}</button>`;
+          has.has(k) && 'has', (d.getDay() === 0 || d.getDay() === 6) && 'wk'].filter(Boolean).join(' ');
+        const tag = k === iso(new Date()) ? '<em class="cal-tag">Today</em>' : '';
+        html += `<button class="${cls}" data-d="${k}" title="${d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}${has.has(k) ? ' · ' + dayEvents(k).length + ' event' + (dayEvents(k).length === 1 ? '' : 's') : ''}"><span class="cal-n">${d.getDate()}</span>${tag}${has.has(k) ? marks(k) : ''}</button>`;
       }
       grid.innerHTML = html;
     }
@@ -475,6 +477,19 @@
     const evList = R.querySelector('.ev-list'), evSub = R.querySelector('.ev-sub');
     const evDate = R.querySelector('.ev-date');
     repaintEvents = () => { if (R.isConnected) { renderEvents(); renderCal(); } };
+    function evDetails(e) {
+      const t = new Date(`${e.date}T${e.time || '00:00'}`), left = t - Date.now(), d = Math.floor(Math.abs(left) / 864e5), h = Math.floor(Math.abs(left) % 864e5 / 36e5);
+      const rel = !e.time && e.date === iso(new Date()) ? 'today' : left > 0 ? `in ${d ? d + ' d ' : ''}${h} h` : `${d ? d + ' d ' : ''}${h} h ago`;
+      return `<div class="ev-det">
+        <label class="ev-dl">Title<input class="ev-dt" value="${esc(e.title)}" maxlength="200"></label>
+        <div class="ev-drow"><label class="ev-dl">Date<input class="ev-dd" type="date" value="${esc(e.date)}"></label><label class="ev-dl">Time<input class="ev-dtm" type="time" value="${esc(e.time || '')}"></label></div>
+        <dl class="ev-info"><dt>When</dt><dd>${t.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${e.time ? ' at ' + esc(e.time) : ' · all day'} <small>(${rel})</small></dd>
+          <dt>Reminder</dt><dd>${e.remind != null ? `${REM_LABEL(e.remind)}${e.alarm !== false ? ', with the alarm sound' : ''}` : 'none'}</dd>
+          ${e.src ? `<dt>From</dt><dd>${String(e.src).startsWith('sale:') ? 'Gaming › Major sales' : esc(String(e.src).split(':')[0])}</dd>` : ''}</dl>
+        <label class="ev-dl">Notes<textarea class="ev-dn" rows="3" maxlength="2000" placeholder="Anything to remember about it…">${esc(e.note || '')}</textarea></label>
+        <button class="chip ev-close">▴ Collapse</button>
+      </div>`;
+    }
     function renderEvents() {
       R.querySelectorAll('.ev-tab').forEach((t) => t.classList.toggle('on', t.dataset.m === evMode));
       evDate.value = selected;
@@ -491,15 +506,30 @@
         evSub.textContent = 'Coming up';
       }
       evList.innerHTML = list.length ? list.map((e) => `
-        <li data-id="${e.id}">
+        <li data-id="${e.id}" class="ev-li ${evOpen === e.id ? 'open' : ''}" title="Click to read it all">
           <i class="ev-mark" style="--c:${evColor(e)}"></i><span class="badge">${e.time || 'All day'}</span>
           <span class="txt ${evMode === 'past' ? 'ev-go' : ''}" ${evMode === 'past' ? `data-d="${e.date}" title="Open this day"` : ''}>${e.remind != null ? `<i class="ev-bell" title="Reminder ${REM_LABEL(e.remind)}${e.alarm !== false ? ', with the alarm sound' : ''}">⏰</i>` : ''}${esc(e.title)}${evMode !== 'day' ? `<small>${new Date(e.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', ...(evMode === 'past' ? { year: 'numeric' } : {}) })}</small>` : ''}</span>
+          <button class="ev-tog" title="${evOpen === e.id ? 'Collapse' : 'Show the details'}">${evOpen === e.id ? '▴' : '▾'}</button>
           <button class="del" title="Delete">×</button>
+          ${evOpen === e.id ? evDetails(e) : ''}
         </li>`).join('')
         : `<li class="empty">No events ${evMode === 'day' ? 'this day' : evMode === 'past' ? 'before today' : 'coming up'}</li>`;
     }
     R.querySelectorAll('.ev-tab').forEach((t) => t.onclick = () => { evMode = t.dataset.m; renderEvents(); });
+    evList.addEventListener('change', (e) => {
+      const li = e.target.closest('li[data-id]'); if (!li || !e.target.closest('.ev-det')) return;
+      const x = events.find((y) => y.id === li.dataset.id); if (!x) return;
+      if (e.target.classList.contains('ev-dn')) x.note = e.target.value.slice(0, 2000);
+      if (e.target.classList.contains('ev-dt')) x.title = e.target.value.trim().slice(0, 200) || x.title;
+      if (e.target.classList.contains('ev-dd') && e.target.value) x.date = e.target.value;
+      if (e.target.classList.contains('ev-dtm')) x.time = e.target.value;
+      save('hawkzy-events', events); renderCal(); if (!e.target.classList.contains('ev-dn')) renderEvents();
+    });
+    evList.addEventListener('keydown', (e) => { if (e.target.closest('.ev-det')) e.stopPropagation(); });
     evList.addEventListener('click', (e) => {
+      if (e.target.closest('.ev-det') && !e.target.closest('.ev-close')) return;
+      const li0 = e.target.closest('li[data-id]');
+      if (li0 && !e.target.classList.contains('del') && !e.target.closest('.ev-go')) { evOpen = evOpen === li0.dataset.id ? '' : li0.dataset.id; return renderEvents(); }
       const go = e.target.closest('.ev-go');
       if (go) { selected = go.dataset.d; const d = new Date(selected); viewY = d.getFullYear(); viewM = d.getMonth(); evMode = 'day'; renderCal(); return renderEvents(); }
       if (!e.target.classList.contains('del')) return;

@@ -83,6 +83,7 @@
       scanPc: async () => ({ pc: { ...pc, lastScan: Date.now() }, sources }),
       notes: async (id, v) => { await new Promise((r) => setTimeout(r, 300)); return id === 'Discord.Discord' ? { notes: '', url: 'https://discord.com/blog', site: 'https://discord.com/' }
         : { notes: `What's new in ${v}\n- A brand new audio mixer\n- NVENC AV1 fixes for RTX 40 and 50 cards\n- Plugins can add their own docks\n\nFixed\n- Crash when a scene had more than 200 sources\n- Studio mode lost the preview after alt-tab`, url: 'https://github.com/obsproject/obs-studio/releases', site: 'https://obsproject.com/' }; },
+      webNotes: async (name) => { await new Promise((r) => setTimeout(r, 400)); return { notes: '# Star Citizen Alpha 4.3.2 Patch Notes\nAlpha Patch 4.3.2 has been released!\n- Audience: All Backers\n- Long Term Persistence: Enabled\n# Bug Fixes\n- Fixed ships exploding when landing on some pads\n- Fixed cargo going missing from hangars', from: 'RSI Spectrum', url: 'https://robertsspaceindustries.com/spectrum/community/SC/forum/190048' }; },
       ghNotes: async () => ({ notes: 'Faster model loading on AMD GPUs.\n- New: vision models\n- Fixed: memory leak on long chats', url: 'https://github.com/ollama/ollama/releases' }),
       upgrade: async (id) => { await new Promise((r) => setTimeout(r, 900)); pc.available = pc.available.filter((a) => a.id !== id); return { ok: true, msg: 'Updated' }; },
       onApps: () => {}, onPc: () => {},
@@ -151,11 +152,13 @@
     }
     return out.sort((a, b) => b.t - a.t);
   }
-  const listOf = (kind) => (kind === 'msgs' ? data.msgs.filter(showMsg) : kind === 'updates' ? data.updates.filter(showUpd) : notesList());
+  const kept = (kind) => (x) => !(x.t <= ((pref.cleared || {})[kind] || 0));        // Clear all: hide what came before it
+  const listOf = (kind) => (kind === 'msgs' ? data.msgs.filter(showMsg) : kind === 'updates' ? data.updates.filter(showUpd) : notesList()).filter(kept(kind));
   const readSet = () => new Set(pref.read);
   const isNew = (x, kind) => !x.old && x.t > (pref.seen[kind] || 0) && !readSet().has(x.id);
   const unseen = (kind) => listOf(kind).filter((x) => isNew(x, kind)).length;
   function markRead(id) { pref.read = [...pref.read.filter((x) => x !== id), id].slice(-800); savePref(); renderAll(); }
+  function clearAll(kind) { pref.cleared = { ...(pref.cleared || {}), [kind]: Date.now() }; pref.seen[kind] = Date.now(); if (kind === 'notes') notesSel = ''; savePref(); renderAll(); }
   function markAllRead(kind) { pref.seen[kind] = Date.now(); pref.read = []; savePref(); renderAll(); }
 
   /* ---------- menu badge + pop-ups (work on every page) ---------- */
@@ -210,7 +213,7 @@
         <button class="tool-tab" data-t="updates"><span>⟳</span> Updates <i class="nt-n"></i></button>
         <button class="tool-tab" data-t="notes"><span>☰</span> Patch notes <i class="nt-n"></i></button>
       </div>
-      <div class="nt-qrow"><input class="lib-search nt-q" placeholder="Search…"><button class="chip nt-readall" title="Mark everything in this tab as read">✓ Mark all as read</button></div>
+      <div class="nt-qrow"><input class="lib-search nt-q" placeholder="Search…"><button class="chip nt-readall" title="Mark everything in this tab as read">✓ Mark all as read</button><button class="chip nt-clearall" title="Clear everything in this tab from the list — new ones still come in">🗑 Clear all</button></div>
       <section class="pane grow"><div class="pane-body nt-feed"></div></section>
     </div>`;
   }
@@ -289,16 +292,17 @@
     const ql = q.toLowerCase();
     const feed = L.querySelector('.nt-feed');
     if (pref.tab === 'msgs') {
-      const list = data.msgs.filter(showMsg).filter((m) => !ql || (appOf(m.appId, m.appName).name + ' ' + m.title + ' ' + m.body).toLowerCase().includes(ql)).slice(0, 150);
+      const list = data.msgs.filter(showMsg).filter(kept('msgs')).filter((m) => !ql || (appOf(m.appId, m.appName).name + ' ' + m.title + ' ' + m.body).toLowerCase().includes(ql)).slice(0, 150);
       feed.innerHTML = list.map(msgCard).join('') || `<div class="note">${loaded ? 'No messages yet from the apps you picked.' : 'Loading…'}</div>`;
     } else if (pref.tab === 'updates') {
-      const list = data.updates.filter(showUpd).filter((u) => !ql || (u.source + ' ' + u.title + ' ' + u.text).toLowerCase().includes(ql)).slice(0, 150);
+      const list = data.updates.filter(showUpd).filter(kept('updates')).filter((u) => !ql || (u.source + ' ' + u.title + ' ' + u.text).toLowerCase().includes(ql)).slice(0, 150);
       feed.innerHTML = list.map(updCard).join('') || `<div class="note">${loaded ? 'No updates for the apps on this PC yet — the book checks by itself (games are in Gaming › Updates).' : 'Loading…'}</div>`;
     } else {
-      const list = notesList().filter((n) => !ql || (n.name + ' ' + n.ver + ' ' + (n.src.title || '') + ' ' + (n.src.text || '')).toLowerCase().includes(ql)).slice(0, 150);
+      const list = notesList().filter(kept('notes')).filter((n) => !ql || (n.name + ' ' + n.ver + ' ' + (n.src.title || '') + ' ' + (n.src.text || '')).toLowerCase().includes(ql)).slice(0, 150);
       feed.innerHTML = list.map(noteCard).join('') || `<div class="note">${loaded ? 'No patch notes yet — when an app on this PC gets a new version, its notes show here.' : 'Loading…'}</div>`;
     }
     L.querySelector('.nt-readall').disabled = !unseen(pref.tab);
+    const ca = L.querySelector('.nt-clearall'); ca.disabled = !listOf(pref.tab).length; ca.classList.remove('armed'); ca.innerHTML = '🗑 Clear all';
   }
 
   function renderRight() {
@@ -364,6 +368,13 @@
     if (n.kind === 'pc' && n.wid && a.notes) p = a.notes(n.wid, n.ver);
     else if (n.kind === 'github' && a.ghNotes) p = a.ghNotes(String(n.src.sourceId || '').replace(/^github:/, ''), n.ver || '');
     else p = Promise.resolve({ notes: n.src.text || '', url: n.src.url || '' });
+    // no notes in the app's record: the maker's notes on the web (Spectrum for Star Citizen, Steam, or their notes page)
+    p = p.catch((e) => ({ err: String((e && e.message) || e) })).then(async (r) => {
+      r = r || {};
+      const len = String(r.notes || '').trim().length; if (len > (n.kind === 'rss' ? 400 : 30) || !a.webNotes) return r;
+      try { const w = await a.webNotes(n.name, r.url || n.src.url || ''); if (w && w.notes) return { ...r, ...w, site: r.site, err: '' }; } catch (e) { r.webErr = String((e && e.message) || e); }
+      return r;
+    });
     p.then((r) => { notesBox[n.id] = r || {}; }).catch((e) => { notesBox[n.id] = { err: String((e && e.message) || e), url: n.src.url || '' }; })
       .finally(() => { if (pref.tab === 'notes') renderRight(); });
   }
@@ -379,7 +390,8 @@
     return `<div class="lib-head"><span class="chap-num">${esc(n.name)}</span><h2 class="chap-title small">${n.kind === 'pc' ? 'Version ' + esc(n.ver) : esc(n.src.title)}</h2></div>
       <section class="pane grow"><div class="pane-body">
         <div class="nt-checkrow"><button class="chip nt-back">← All sources</button><span class="muted-s">${n.done ? 'Installed on this PC' : n.kind === 'pc' ? 'New version — update it in the Updates tab' : ''} · ${ago(n.t)}${ago(n.t) === 'now' ? '' : ' ago'}</span></div>
-        <div class="pn-text">${r.loading ? '<p class="muted-s">Getting the patch notes…</p>' : r.notes ? notesHtml(r.notes) : `<p class="muted-s">${r.err ? esc(r.err) + ' — ' : ''}The maker didn’t put the notes in the app’s record${url ? ' — they are on their website:' : '.'}</p>`}</div>
+        ${r.from ? `<div class="pn-from">From ${esc(r.from)}${r.title && n.kind === 'pc' ? ' · ' + esc(r.title) : ''} — the newest notes the maker posted online</div>` : ''}
+        <div class="pn-text">${r.loading ? '<p class="muted-s">Getting the patch notes…</p>' : r.notes ? notesHtml(r.notes) : `<p class="muted-s">The maker didn’t put the notes in the app’s record, and the book couldn’t read them online${r.webErr ? ' (' + esc(r.webErr) + ')' : ''}${url ? ' — open them on their website:' : '.'}</p>`}</div>
         <div class="pn-links">${url ? `<a class="gold-btn" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Patch notes on the web ↗</a>` : ''}${site ? `<a class="chip" href="${esc(site)}" target="_blank" rel="noopener noreferrer">Maker’s website ↗</a>` : ''}</div>
       </div></section>`;
   }
@@ -462,6 +474,7 @@
     }, 60e3);
     L.querySelectorAll('.nt-tabs .tool-tab').forEach((b) => (b.onclick = () => { pref.tab = b.dataset.t; savePref(); renderAll(); }));
     L.querySelector('.nt-readall').onclick = () => markAllRead(pref.tab);
+    L.querySelector('.nt-clearall').onclick = (e) => { const b = e.currentTarget; if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = 'Sure? Clear all'; return; } clearAll(pref.tab); };
     const qi = L.querySelector('.nt-q'); qi.value = q; qi.oninput = () => { q = qi.value; renderLeft(); };
     L.querySelector('.nt-feed').addEventListener('click', (e) => {
       const rd = e.target.closest('[data-read]'); if (rd) { e.stopPropagation(); return markRead(rd.dataset.read); }

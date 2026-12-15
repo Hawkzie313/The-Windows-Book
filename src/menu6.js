@@ -141,6 +141,7 @@
           <option value="az">A–Z</option><option value="za">Z–A</option><option value="hours">Most played</option>
           <option value="recent">Recently played</option><option value="fav">Favorites first</option>
         </select>
+        <label class="gm-size" title="Size of the game covers"><svg viewBox="0 0 24 24"><path d="M4 7h5v7H4z"/></svg><input type="range" class="gm-scale" min="80" max="220" step="4" aria-label="Size of the game covers"><svg viewBox="0 0 24 24"><path d="M3 4h9v15H3z M15 4h6v15h-6"/></svg></label>
         <select class="gm-sort">
           <option value="mine">My order</option><option value="hours">Most played</option>
           <option value="recent">Recently played</option><option value="az">A–Z</option>
@@ -197,14 +198,27 @@
 
   /* ---------- rendering ---------- */
   // This PC on a launcher's tab: the right page shows that launcher's game, not a favourite
-  const fixPanel = () => { if (!remote() && plat !== 'fav' && panel === 'detail') panel = 'plat'; };
+  const fixPanel = () => {
+    if (!remote() && plat === 'sug' && (panel === 'detail' || panel === 'plat')) panel = 'sug';
+    if (!remote() && plat !== 'sug' && panel === 'sug') panel = plat === 'fav' ? 'detail' : 'plat';
+    if (!remote() && plat !== 'fav' && plat !== 'sug' && panel === 'detail') panel = 'plat';
+  };
+  const SG = () => window.GmSuggest;
+  // the games you play on this PC, with hours (for Suggested games)
+  const playedHere = () => {
+    const out = new Map();
+    (data.games || []).forEach((g) => out.set(g.name.toLowerCase(), { name: g.name, appid: g.kind === 'steam' ? g.appid : null, hours: g.hours || 0 }));
+    ((platData && platData.games) || []).forEach((g) => { const k = String(g.name).toLowerCase(), o = out.get(k); if (!o || (g.hours || 0) > o.hours) out.set(k, { name: g.name, appid: g.plat === 'steam' ? g.id : (o && o.appid), hours: Math.max(g.hours || 0, o ? o.hours : 0) }); });
+    return [...out.values()];
+  };
   function renderLeft() {
     if (!L || !L.querySelector('.gm-grid')) return;
     fixPanel();
     renderLibs();
     L.querySelector('.planner').classList.toggle('gm-free-on', panel === 'free');
     L.querySelector('.planner').classList.toggle('gm-sales-on', panel === 'sales');
-    L.querySelector('.gm-sort').hidden = panel === 'free' || panel === 'sales' || isGT();
+    L.querySelector('.gm-sort').hidden = panel === 'free' || panel === 'sales' || panel === 'sug' || isGT();
+    if (panel !== 'sug' && SG()) SG().leave();
     L.querySelector('.gm-plats').hidden = remote() || ['gstats', 'free', 'sales', 'pair', 'gupd', 'gnotes'].includes(panel);
     L.querySelector('.gm-psort').hidden = true;
     if (isGT()) return GT().left(panel, L, morph);
@@ -219,6 +233,7 @@
       <div class="stat"><label>Games</label><b>${data.games.length}</b></div>
       <div class="stat"><label>${playing.length ? 'Playing now' : 'Most played'}</label><b class="${playing.length ? 'live' : ''}">${esc(playing.length ? playing.map((g) => g.name).join(', ') : top ? top.name : '—')}</b></div>`);
     renderPlatTabs();
+    if (panel === 'sug' && SG()) { if (!platData) loadPlats(); return SG().left(L, morph); }
     if (plat !== 'fav' && panel !== 'gstats') return renderPlatLeft();
     L.querySelector('.gm-note').textContent = api().demo ? 'Demo games — your own show in the app' : '';
     L.querySelector('.gm-sort').value = sortBy;
@@ -357,7 +372,7 @@
     el.innerHTML = PLATS.map(([k, n]) => {
       const c = k === 'fav' ? data.games.length : platData ? platGames(k).length : null;
       return `<button class="chip ${plat === k ? 'on' : ''} ${k !== 'fav' && platData && !c ? 'dim' : ''}" data-plat="${k}">${n}${c ? ` <small>${c}</small>` : ''}</button>`;
-    }).join('');
+    }).join('') + (SG() ? `<button class="chip gm-sugtab ${plat === 'sug' ? 'on' : ''}" data-plat="sug" title="Games picked for you from what you play and the genres you like">✦ Suggested games</button>` : '');
   }
   function renderPlatLeft() {
     if (!platData) loadPlats();
@@ -456,6 +471,7 @@
     if (!R || !R.querySelector('.gm-right')) return;
     const box = R.querySelector('.gm-right');
     fixPanel();
+    if (panel === 'sug' && !remote() && SG()) return SG().right(box);
     if (panel === 'plat' && !remote()) return renderPlatRight(box);
     if (panel === 'pair') return renderPair(box);
     if (isGT()) return GT().right(panel, box);
@@ -710,7 +726,8 @@
   const freeNew = () => (FG() ? FG().unseenFree() : 0);
   const salesNew = () => (FG() ? FG().unseenSales() : 0);
   let fgMsg = '';
-  let fgSel = null, fgShow = load('hawkzy-gm-fgshow', 'all'), fgNewIds = null;
+  let fgSel = null, fgShow = load('hawkzy-gm-fgshow', 'all'), fgStore = load('hawkzy-gm-fgstore', ''), fgNewIds = null;
+  const fgStores = (all) => { const c = {}; all.forEach((g) => { c[g.store || 'Other'] = (c[g.store || 'Other'] || 0) + 1; }); return Object.entries(c).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])); };
   const fgWhen = (s) => { const t = Date.parse(String(s || '').replace(' ', 'T')); return isNaN(t) ? 0 : t; };
   function fgLeft(g) {
     const t = fgWhen(g.end); if (!t) return '';
@@ -719,7 +736,7 @@
   }
   function fgList() {
     const l = FG() ? FG().list() : [];
-    return l.filter((g) => fgShow === 'all' || g.kind === fgShow);
+    return l.filter((g) => (fgShow === 'all' || g.kind === fgShow) && (!fgStore || (g.store || 'Other') === fgStore));
   }
   function renderFreeLeft() {
     const all = FG() ? FG().list() : [], l = fgList(), st = FG() ? FG().state() : {};
@@ -728,7 +745,8 @@
       <div class="stat"><label>Free right now</label><b class="gold">${all.length}</b></div>
       <div class="stat"><label>Yours to keep</label><b>${keep.length}</b></div>
       <div class="stat"><label>Worth together</label><b>${worth ? '$' + Math.round(worth).toLocaleString() : '—'}</b></div>`);
-    L.querySelector('.gm-note').innerHTML = `<span class="seg gm-fgseg">${[['all', 'All'], ['keep', 'Free to keep'], ['timed', 'Free to play']].map(([k, n]) => `<button class="chip ${fgShow === k ? 'on' : ''}" data-fgshow="${k}">${n}</button>`).join('')}</span>`;
+    L.querySelector('.gm-note').innerHTML = `<span class="seg gm-fgseg">${[['all', 'All'], ['keep', 'Free to keep'], ['timed', 'Free to play']].map(([k, n]) => `<button class="chip ${fgShow === k ? 'on' : ''}" data-fgshow="${k}">${n}</button>`).join('')}</span>
+      <span class="gm-fgstores">${(() => { const ss = fgStores(all); if (fgStore && !ss.some(([x]) => x === fgStore)) fgStore = ''; return [['', 'Every store', all.length], ...ss.map(([x, n]) => [x, x, n])].map(([k, n, c]) => `<button class="chip ${fgStore === k ? 'on' : ''}" data-fgstore="${esc(k)}">${esc(n)} <i>${c}</i></button>`).join(''); })()}</span>`;
     const grid = L.querySelector('.gm-grid');
     if (!l.length) { grid.innerHTML = `<p class="muted-s gm-fgempty">${st.busy ? 'Looking for free games…' : st.err ? 'Could not reach the free games list (' + esc(st.err) + ')' : 'No free games of this kind right now — the book checks every 30 minutes.'}</p>`; return; }
     if (!fgSel || !l.some((g) => g.id === fgSel)) fgSel = l[0].id;
@@ -890,6 +908,7 @@
 
   /* ---------- mount ---------- */
   function mount(l, r) {
+    if (SG()) SG().setup({ played: playedHere, ready: () => !!platData || !platBusy && Date.now() - (window.__sgT || (window.__sgT = Date.now())) > 8000, changed: () => { renderLeft(); renderRight(); } });
     L = l; R = r; panel = 'detail';
     setTimeout(() => { if (GT() && L && L.isConnected) GT().open('gupd'); }, 1500);   // the Updates tab shows how many need one
     if (GT()) GT().bind((leftOnly) => { if (!L || !L.isConnected) return; if (isGT()) { renderLeft(); if (!leftOnly) renderRight(); } else renderLibs(); }, () => !!(L && L.isConnected));
@@ -898,6 +917,8 @@
       if (isGT()) { GT().click(e, panel, playOn); return; }
       const st = e.target.closest('[data-slstore]');
       if (st) { slStore = st.dataset.slstore; save('hawkzy-gm-slstore', slStore); renderLeft(); renderRight(); return; }
+      const fs = e.target.closest('[data-fgstore]');
+      if (fs) { fgStore = fs.dataset.fgstore; save('hawkzy-gm-fgstore', fgStore); renderLeft(); renderRight(); return; }
       const b = e.target.closest('[data-fgshow]'); if (!b) return;
       fgShow = b.dataset.fgshow; save('hawkzy-gm-fgshow', fgShow); renderLeft(); renderRight();
     });
@@ -944,6 +965,9 @@
     }) : null;
     if (load('hawkzy-gm-panel', '') === 'sales') { save('hawkzy-gm-panel', ''); setTimeout(openSales, 0); }
     if (load('hawkzy-gm-panel', '') === 'free') { save('hawkzy-gm-panel', ''); setTimeout(openFree, 0); }
+    { const sc = L.querySelector('.gm-scale'), grid = L.querySelector('.gm-grid'), setS = (v) => { grid.style.setProperty('--gm-cover', v + 'px'); sc.title = `Covers ${v} px wide`; };
+      sc.value = load('hawkzy-gm-cover', 112); setS(sc.value);
+      sc.oninput = () => setS(sc.value); sc.onchange = () => save('hawkzy-gm-cover', +sc.value); }
     L.querySelector('.gm-sort').onchange = (e) => { sortBy = e.target.value; save('hawkzy-gm-sort', sortBy); renderLeft(); };
     const grid = L.querySelector('.gm-grid');
     L.querySelector('.gm-libs').addEventListener('click', (e) => {
@@ -984,7 +1008,7 @@
     L.querySelector('.gm-plats').addEventListener('click', (e) => {
       const b = e.target.closest('[data-plat]'); if (!b) return;
       plat = b.dataset.plat; save('hawkzy-gm-plat', plat); platMsg = '';
-      if (plat === 'fav') { panel = 'detail'; } else { panel = 'plat'; loadPlats(); }
+      if (plat === 'fav') { panel = 'detail'; } else if (plat === 'sug') { panel = 'sug'; } else { panel = 'plat'; loadPlats(); }
       renderLeft(); renderRight();
     });
     R.querySelector('.gm-right').addEventListener('click', async (e) => {

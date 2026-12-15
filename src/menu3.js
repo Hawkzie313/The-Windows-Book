@@ -13,6 +13,24 @@
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
   // the chapter's three parts: the monitor, Processes (like Task Manager) and Stress test (menu3-more.js)
   const MODES = [['mon', 'Monitor'], ['procs', 'Processes'], ['stress', 'Stress test'], ['hw', 'HW Checker']];
+  // small line icons: the mode buttons and the dials
+  const ICO = {
+    mon: 'M4 16a8 8 0 1 1 16 0 M12 16l4-5 M6.5 12.5l1 .6 M12 8v1.2 M17.5 12.5l-1 .6',
+    procs: 'M4 6h16 M4 12h16 M4 18h10',
+    stress: 'M12 3c1 3 4 5 4 9a4 4 0 0 1-8 0c0-2 1-3 2-4c0 2 1 3 2 3c0-3-1-5 0-8z',
+    hw: 'M5 12.5l4 4 10-10',
+    cpu: 'M7 7h10v10H7z M10 3v4 M14 3v4 M10 17v4 M14 17v4 M3 10h4 M3 14h4 M17 10h4 M17 14h4',
+    gpu: 'M3 7h16v10H3z M19 10h2 M19 14h2 M10 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
+    ram: 'M3 8h18v8H3z M6 11v2 M9.5 11v2 M13 11v2 M16.5 11v2 M5 16v2 M19 16v2',
+    vram: 'M4 6h16v12H4z M8 10h8 M8 14h5',
+    pow: 'M13 2L5 13.5h6L10 22l8-11.5h-6z'
+  };
+  const ico = (k, cls = '') => `<svg class="m-ico ${cls}" viewBox="0 0 24 24"><path d="${ICO[k]}"/></svg>`;
+  // power: what the parts draw now, and the energy used while the monitor is open (kept per day)
+  const ENERGY_KEY = 'twb-mon-energy';
+  const pw = { t: 0, wh: 0, peak: 0, hist: [] };
+  const today = () => new Date().toISOString().slice(0, 10);
+  const psuW = () => { try { const p = JSON.parse(localStorage.getItem('twb-hw-mypick') || '{}').psu; return p && +p.w || 0; } catch { return 0; } };
   let mode = load('twb-mon-mode', 'mon'); if (!MODES.some((m) => m[0] === mode)) mode = 'mon';
   const M = () => window.MonMore;
   let tabL = load('twb-mon-tabL', 'cpu'), tabR = load('twb-mon-tabR', 'health'), lhmHelp = false, smartBusy = false, smartMsg = '';
@@ -73,7 +91,7 @@
   async function getData() { return window.hawkzy && window.hawkzy.sys ? window.hawkzy.sys() : demo(); }
 
   /* ---------- pieces ---------- */
-  function gauge(cls, label) {
+  function gauge(cls, label, ic) {
     return `
       <div class="gauge ${cls}">
         <svg viewBox="0 0 100 100">
@@ -82,7 +100,7 @@
           <circle cx="50" cy="50" r="42" class="g-val" transform="rotate(135 50 50)"/>
           <g class="g-ticks">${Array.from({ length: 11 }, (_, i) => `<line x1="50" y1="12" x2="50" y2="${i % 5 ? 15 : 17}" transform="rotate(${-135 + i * 27} 50 50)"/>`).join('')}</g>
         </svg>
-        <div class="g-mid"><b class="g-num">—</b><span>${label}</span></div>
+        <div class="g-mid">${ic ? ico(ic, 'g-ico') : ''}<b class="g-num">—</b><span>${label}</span></div>
         <div class="g-temp">—</div>
       </div>`;
   }
@@ -107,19 +125,20 @@
     return `
     <div class="planner mon">
       <div class="pl-head"><span class="chap-num">Chapter III</span><h2 class="chap-title small">PC Monitor</h2></div>
-      <div class="seg mon-modes">${MODES.map(([k, n]) => `<button class="chip ${k === mode ? 'on' : ''}" data-mode="${k}">${n}</button>`).join('')}</div>
+      <div class="seg mon-modes">${MODES.map(([k, n]) => `<button class="chip ${k === mode ? 'on' : ''}" data-mode="${k}">${ico(k)}${n}</button>`).join('')}</div>
       <div class="mon-pane" data-m="mon" ${mode === 'mon' ? '' : 'hidden'}>
       <div class="panes" data-split="mon-left">
         <section class="pane">
           <div class="pane-head"><h3>Usage &amp; temperature</h3><span class="mon-host"></span></div>
           <div class="pane-body mon-top">
-            <div class="gauges four">${gauge('g-cpu', 'CPU')}${gauge('g-gpu', 'GPU')}${gauge('g-ram', 'RAM')}${gauge('g-vram', 'VRAM')}</div>
+            <div class="gauges five">${gauge('g-cpu', 'CPU', 'cpu')}${gauge('g-gpu', 'GPU', 'gpu')}${gauge('g-ram', 'RAM', 'ram')}${gauge('g-vram', 'VRAM', 'vram')}${gauge('g-pow', 'POWER', 'pow')}</div>
+            <div class="mon-pow"></div>
             <div class="hist">
               <svg viewBox="0 0 300 60" preserveAspectRatio="none">
                 <line x1="0" y1="31" x2="300" y2="31" class="h-grid"/>
-                <polyline class="h-ram"/><polyline class="h-gpu"/><polyline class="h-cpu"/>
+                <polyline class="h-pow"/><polyline class="h-ram"/><polyline class="h-gpu"/><polyline class="h-cpu"/>
               </svg>
-              <div class="h-legend"><span class="lg-cpu">CPU</span><span class="lg-gpu">GPU</span><span class="lg-ram">RAM</span><span>last 2 minutes</span></div>
+              <div class="h-legend"><span class="lg-cpu">CPU</span><span class="lg-gpu">GPU</span><span class="lg-ram">RAM</span><span class="lg-pow">Power</span><span>last 2 minutes</span></div>
             </div>
           </div>
         </section>
@@ -595,8 +614,38 @@
     setGauge(L.querySelector('.g-vram'), vp, g && g.vramTotal ? `${mbGB(g.vramUsed)} / ${mbGB(g.vramTotal)}` : '—');
     if (g && g.name) L.querySelector('.g-gpu').title = g.name;
 
+    // power now: measured where the sensors give it, otherwise worked out from the load (marked ≈)
+    const cpuEst = d.cpuPower == null, gpuEst = !g || g.power == null;
+    const cpuW = !cpuEst ? d.cpuPower : 15 + (d.cpu || 0) / 100 * 110;
+    const gpuW = !gpuEst ? g.power : g ? 12 + (g.load || 0) / 100 * ((g.powerLimit || 200) * .85) : 0;
+    const disks = ((s || {}).disks || []).length || 1, restW = 35 + disks * 4;          // motherboard, memory, drives, fans
+    const total = cpuW + gpuW + restW, est = cpuEst || gpuEst;
+    const max = psuW() || Math.max(550, Math.ceil(((g && g.powerLimit || 200) + 253 + 80) / 50) * 50);
+    const now = Date.now();
+    if (pw.t && now - pw.t < 10000) {
+      const add = total * (now - pw.t) / 3600000;
+      const e = load(ENERGY_KEY, {}); const day = today();
+      if (e.day !== day) { e.day = day; e.today = 0; }
+      e.today = (e.today || 0) + add; e.all = (e.all || 0) + add; pw.wh += add;
+      if (!pw.saved || now - pw.saved > 15000) { save(ENERGY_KEY, e); pw.saved = now; }
+      pw.e = e;
+    } else pw.e = pw.e || load(ENERGY_KEY, {});
+    pw.t = now; pw.peak = Math.max(pw.peak, total);
+    setGauge(L.querySelector('.g-pow'), total / max * 100, `${est ? '≈ ' : ''}${Math.round(total)} W`, total / max > .8 ? 'hot' : total / max > .6 ? 'warm' : '');
+    L.querySelector('.g-pow').title = `${Math.round(total)} W of ${max} W ${psuW() ? '(your power supply, from Hardware › My PC)' : '(a typical power supply for these parts — set yours in Hardware › My PC)'}`;
+    const kwh = (wh) => wh >= 1000 ? (wh / 1000).toFixed(2) + ' kWh' : Math.round(wh) + ' Wh';
+    const cell = (k, v, sub, cls = '') => `<div class="mp-c ${cls}" title="${k}: ${v} — ${sub}"><label>${k}</label><b>${v}</b></div>`;
+    L.querySelector('.mon-pow').innerHTML =
+      cell('CPU', `${cpuEst ? '≈ ' : ''}${Math.round(cpuW)} W`, cpuEst ? 'from load' : 'package') +
+      cell('GPU', `${gpuEst ? '≈ ' : ''}${Math.round(gpuW)} W`, gpuEst ? 'from load' : g && g.powerLimit ? `limit ${Math.round(g.powerLimit)} W` : 'board') +
+      cell('Rest', `≈ ${Math.round(restW)} W`, 'board, RAM, drives, fans') +
+      cell('Total', `${est ? '≈ ' : ''}${Math.round(total)} W`, `peak ${Math.round(pw.peak)} W`, 'tot') +
+      cell('Today', kwh((pw.e && pw.e.day === today() && pw.e.today) || 0), 'while open') +
+      cell('All time', kwh((pw.e && pw.e.all) || 0), 'while open');
+
     const push = (a, v) => { if (v != null) { a.push(v); if (a.length > HIST) a.shift(); } };
-    push(hist.cpu, d.cpu); push(hist.gpu, g ? g.load : null); push(hist.ram, memPct);
+    push(hist.cpu, d.cpu); push(hist.gpu, g ? g.load : null); push(hist.ram, memPct); push(pw.hist, total / max * 100);
+    L.querySelector('.h-pow').setAttribute('points', spark(pw.hist, 100));
     L.querySelector('.h-cpu').setAttribute('points', spark(hist.cpu, 100));
     L.querySelector('.h-gpu').setAttribute('points', spark(hist.gpu, 100));
     L.querySelector('.h-ram').setAttribute('points', spark(hist.ram, 100));

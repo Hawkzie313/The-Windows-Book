@@ -370,6 +370,7 @@
   const WIKI_TIPS = [['Star Citizen', 'https://starcitizen.tools/Main_Page'], ['World of Warcraft', 'https://warcraft.wiki.gg/wiki/Warcraft_Wiki'], ['Path of Exile 2', 'https://www.poe2wiki.net/wiki/Path_of_Exile_2_Wiki'],
     ['Diablo', 'https://diablo.fandom.com/wiki/Diablo_Wiki'], ["Baldur's Gate 3", 'https://bg3.wiki/wiki/Main_Page'], ['Terraria', 'https://terraria.wiki.gg/wiki/Terraria_Wiki'], ['Minecraft', 'https://minecraft.wiki/w/Minecraft_Wiki']];
   let wk = load('hawkzy-wikis', null) || { list: [], sel: '' };
+  wk.links = Array.isArray(wk.links) ? wk.links : [];       // your own wiki links, for any game, grouped by game (like Handy Links)
   let page = null, back = [], fwd = [], busy = 0;
   const wkSave = () => save('hawkzy-wikis', wk);
 
@@ -379,6 +380,14 @@
       <div class="pane-body">
         <div class="wk-list"></div>
         <div class="mp-row"><input class="wk-url" placeholder="Paste a wiki page link (https://…)"><button class="chip wk-go">Open</button></div>
+        <div class="sub-h wk-mh">My wiki links <button class="chip wk-addt" title="Add a wiki link for any game">+ Add</button></div>
+        <div class="wk-add" hidden>
+          <input class="wk-ag" list="wk-games" maxlength="60" placeholder="Game"><datalist id="wk-games"></datalist>
+          <input class="wk-an" maxlength="60" placeholder="Name (optional)">
+          <input class="wk-au" maxlength="600" placeholder="https://… wiki link" spellcheck="false">
+          <span class="wk-abtn"><small class="wk-amsg muted-s"></small><button class="chip wk-acancel">Cancel</button><button class="gold-btn sm wk-asave">Add link</button></span>
+        </div>
+        <div class="wk-mine"></div>
         <div class="wk-tips"></div>
         <div class="note">Works with game wikis built on MediaWiki: Fandom, wiki.gg, starcitizen.tools, poe2wiki and most others.</div>
       </div>
@@ -458,7 +467,17 @@
     const j = await direct(api, { action: 'opensearch', search: q, limit: '12', namespace: '0' }); return j[1] || [];
   }
 
+  function wkRenderMine() {
+    const box = L.querySelector('.wk-mine'); if (!box) return;
+    const games = [...new Set(wk.links.map((x) => x.game))].sort((a, b) => a.localeCompare(b));
+    L.querySelector('#wk-games').innerHTML = [...new Set([...games, ...WIKI_TIPS.map(([n]) => n), 'Conan Exiles'])].map((g) => `<option value="${esc(g)}">`).join('');
+    box.innerHTML = games.map((g) => `<div class="wk-g"><b>${esc(g)}</b>${wk.links.filter((x) => x.game === g).map((x) => `<div class="wk-item wk-my" data-id="${x.id}">
+        <img class="wk-fav" alt="" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(new URL(x.url).hostname)}&sz=32">
+        <button class="wk-myopen" title="Open in the book: ${esc(x.url)}">${esc(x.name)}</button><button class="ico wk-myout" title="Open on the wiki’s own site">↗</button><button class="del show wk-mydel" title="Remove">×</button></div>`).join('')}</div>`).join('')
+      || '<div class="note">Add the wiki of any game: its name and a link. Links are kept by game, like in Handy Links.</div>';
+  }
   function wkRenderList() {
+    wkRenderMine();
     const cur = page && page.api;
     L.querySelector('.wk-list').innerHTML = wk.list.map((w, i) => `<div class="wk-item ${w.api === cur ? 'on' : ''}" data-i="${i}"><button class="wk-open" title="${esc(w.url)}">${esc(w.name)}</button><button class="del show wk-del" title="Remove">×</button></div>`).join('');
     const have = new Set(wk.list.map((w) => new URL(w.url).host));
@@ -496,6 +515,29 @@
     const openUrl = (u) => { const x = httpsUrl(u); if (!x) { urlIn.focus(); return; } go(() => fetchByUrl(x)); };
     L.querySelector('.wk-go').onclick = () => openUrl(urlIn.value);
     urlIn.onkeydown = (e) => { if (e.key === 'Enter') openUrl(urlIn.value); };
+    // your own wiki links
+    const addBox = L.querySelector('.wk-add'), aq = (c) => addBox.querySelector(c);
+    const showAdd = (on) => { addBox.hidden = !on; aq('.wk-amsg').textContent = ''; if (on) { aq('.wk-ag').value = page ? (wk.links.find((x) => new URL(x.url).host === new URL(page.api).host) || {}).game || '' : ''; aq('.wk-an').value = ''; aq('.wk-au').value = page ? pageUrl(page.api, page.title) : ''; aq('.wk-ag').focus(); } };
+    L.querySelector('.wk-addt').onclick = () => showAdd(addBox.hidden);
+    aq('.wk-acancel').onclick = () => showAdd(false);
+    const addIt = () => {
+      const game = aq('.wk-ag').value.trim(), v = aq('.wk-au').value.trim(), u = httpsUrl(/^[a-z][a-z0-9+.-]*:/i.test(v) ? v : 'https://' + v);
+      if (!game) { aq('.wk-amsg').textContent = 'Which game?'; return aq('.wk-ag').focus(); }
+      if (!u) { aq('.wk-amsg').textContent = 'Paste a web link (https://…)'; return aq('.wk-au').focus(); }
+      const host = new URL(u).hostname.replace(/^www\./, '');
+      wk.links.push({ id: Date.now().toString(36), game, name: aq('.wk-an').value.trim() || host, url: u });
+      wkSave(); showAdd(false); wkRenderMine();
+    };
+    aq('.wk-asave').onclick = addIt;
+    addBox.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') addIt(); if (e.key === 'Escape') showAdd(false); });
+    L.querySelector('.wk-mine').onclick = (e) => {
+      const row = e.target.closest('.wk-my'); if (!row) return; const x = wk.links.find((y) => y.id === row.dataset.id); if (!x) return;
+      if (e.target.closest('.wk-mydel')) { const b = e.target.closest('.wk-mydel'); if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = 'Sure?'; return; } wk.links = wk.links.filter((y) => y !== x); wkSave(); return wkRenderMine(); }
+      if (e.target.closest('.wk-myout')) return openOut(x.url);
+      // MediaWiki wikis open inside the book; any other site opens in your browser
+      go(async () => { try { return await fetchByUrl(x.url); } catch { openOut(x.url); throw new Error('this site isn’t a wiki the book can read, so it opened in your browser'); } });
+    };
+    L.querySelector('.wk-mine').addEventListener('error', (e) => { if (e.target.classList && e.target.classList.contains('wk-fav')) e.target.style.visibility = 'hidden'; }, true);
     L.querySelector('.wk-tips').onclick = (e) => { const b = e.target.closest('.wk-tip'); if (b) openUrl(b.dataset.u); };
     L.querySelector('.wk-list').onclick = (e) => {
       const row = e.target.closest('.wk-item'); if (!row) return; const w = wk.list[+row.dataset.i];

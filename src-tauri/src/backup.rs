@@ -250,7 +250,7 @@ fn profile_books() -> Map<String, Value> {
 }
 
 #[tauri::command]
-pub fn profile_switch(from: String, storage: Value, to: String) -> Result<Value, String> {
+pub fn profile_switch(from: String, storage: Value, to: String, keep: Option<Vec<String>>) -> Result<Value, String> {
     if !ok_id(&from) || !ok_id(&to) || from == to {
         return Err("Invalid".into());
     }
@@ -271,6 +271,11 @@ pub fn profile_switch(from: String, storage: Value, to: String) -> Result<Value,
         if ok_name(name) && name != KEEP_FILE && serde_json::from_str::<Value>(t).is_ok() {
             std::fs::write(dir.join(name), t).map_err(|e| e.to_string())?;
         }
+    }
+    // the parts the new profile shares (does not keep for itself) stay as they are now
+    for name in keep.unwrap_or_default().iter().filter(|n| ok_name(n) && n.as_str() != KEEP_FILE).take(64) {
+        let now = util::data_dir().join(name);
+        if now.is_file() { let _ = std::fs::copy(&now, dir.join(name)); } else { let _ = std::fs::remove_file(dir.join(name)); }
     }
     std::fs::write(dir.join("REPLACE"), b"1").map_err(|e| e.to_string())?;
     std::fs::write(dir.join("READY"), b"1").map_err(|e| e.to_string())?;

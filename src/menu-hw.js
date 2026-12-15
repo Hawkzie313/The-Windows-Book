@@ -12,7 +12,41 @@
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
   const gb = (b) => b > 0 ? (b >= 1099511627776 ? (b / 1099511627776).toFixed(1) + ' TB' : Math.round(b / 1073741824) + ' GB') : '';
-  const money = (n) => n == null ? '—' : '$' + Math.round(n).toLocaleString('en-US');
+  // prices: the book's estimates are US dollars; shown in your own currency (the country of the town on the Main page) at today's rate
+  const LOC = { cur: 'USD', rate: 1, country: '', code: '', ready: false };
+  const money = (n) => {
+    if (n == null) return '—';
+    if (LOC.cur !== 'USD' && LOC.rate) { try { return new Intl.NumberFormat('en', { style: 'currency', currency: LOC.cur, currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0 }).format(n * LOC.rate); } catch {} }
+    return '$' + Math.round(n).toLocaleString('en-US');
+  };
+  // your shop: the price list every "Prices ↗" opens. {q} is where the search words go
+  const SHOPS = {
+    NO: [['Komplett', 'https://www.komplett.no/search?q={q}'], ['Prisjakt', 'https://www.prisjakt.no/search?search={q}'], ['Proshop', 'https://www.proshop.no/?s={q}'], ['Elkjøp', 'https://www.elkjop.no/search?q={q}'], ['Power', 'https://www.power.no/sok/?q={q}']],
+    SE: [['Prisjakt', 'https://www.prisjakt.nu/search?search={q}'], ['Komplett', 'https://www.komplett.se/search?q={q}'], ['Inet', 'https://www.inet.se/hitta?q={q}'], ['Webhallen', 'https://www.webhallen.com/se/search?searchString={q}']],
+    DK: [['PriceRunner', 'https://www.pricerunner.dk/results?q={q}'], ['Proshop', 'https://www.proshop.dk/?s={q}'], ['Komplett', 'https://www.komplett.dk/search?q={q}']],
+    FI: [['Hintaopas', 'https://hintaopas.fi/search?search={q}'], ['Verkkokauppa', 'https://www.verkkokauppa.com/fi/search?query={q}'], ['Jimm’s', 'https://www.jimms.fi/fi/Product/Search?q={q}']],
+    GB: [['PCPartPicker UK', 'https://uk.pcpartpicker.com/search/?q={q}'], ['Scan', 'https://www.scan.co.uk/search?q={q}'], ['Overclockers UK', 'https://www.overclockers.co.uk/search?sSearch={q}'], ['Amazon UK', 'https://www.amazon.co.uk/s?k={q}']],
+    US: [['PCPartPicker', 'https://pcpartpicker.com/search/?q={q}'], ['Newegg', 'https://www.newegg.com/p/pl?d={q}'], ['Amazon', 'https://www.amazon.com/s?k={q}'], ['Best Buy', 'https://www.bestbuy.com/site/searchpage.jsp?st={q}']],
+    CA: [['PCPartPicker CA', 'https://ca.pcpartpicker.com/search/?q={q}'], ['Newegg CA', 'https://www.newegg.ca/p/pl?d={q}'], ['Amazon CA', 'https://www.amazon.ca/s?k={q}']],
+    DE: [['Geizhals', 'https://geizhals.de/?fs={q}'], ['Mindfactory', 'https://www.mindfactory.de/search_result.php?search_query={q}'], ['Amazon DE', 'https://www.amazon.de/s?k={q}']],
+    AT: [['Geizhals', 'https://geizhals.at/?fs={q}'], ['Amazon DE', 'https://www.amazon.de/s?k={q}']],
+    NL: [['Tweakers Pricewatch', 'https://tweakers.net/zoeken/?keyword={q}'], ['Amazon NL', 'https://www.amazon.nl/s?k={q}']],
+    FR: [['LDLC', 'https://www.ldlc.com/recherche/{q}/'], ['Amazon FR', 'https://www.amazon.fr/s?k={q}']],
+    AU: [['PCPartPicker AU', 'https://au.pcpartpicker.com/search/?q={q}'], ['StaticICE', 'https://www.staticice.com.au/cgi-bin/search.cgi?q={q}'], ['Amazon AU', 'https://www.amazon.com.au/s?k={q}']]
+  };
+  const GOOGLE_SHOP = ['Google Shopping', 'https://www.google.com/search?tbm=shop&q={q}'];
+  const shopList = () => [...(SHOPS[LOC.code] || []), GOOGLE_SHOP];
+  const myShop = () => { const s = load('twb-hw-shop', null); if (s && s.tpl) return s; const l = shopList(); return { name: l[0][0], tpl: l[0][1], auto: true }; };
+  // a link you paste (the results page of a search on your shop): find where the search words are and put {q} there
+  function shopTemplate(link) {
+    let u; try { u = new URL(/^https?:/i.test(link) ? link : 'https://' + link); } catch { return null; }
+    if (!/^https?:$/.test(u.protocol) || !u.hostname.includes('.')) return null;
+    const KEYS = ['q', 'query', 'search', 'searchstring', 's', 'k', 'keyword', 'keywords', 'text', 'searchterm', 'term', 'st', 'd', 'fs', 'sSearch', 'search_query', 'w', 'kw'];
+    for (const [k] of u.searchParams) if (KEYS.includes(k) || KEYS.includes(k.toLowerCase())) { u.searchParams.set(k, '__Q__'); return u.href.replace('__Q__', '{q}'); }
+    const m = /^(.*\/(?:search|sok|søk|soek|recherche|suche|hitta|zoeken|results?)\/)[^/]+(\/?.*)$/i.exec(u.pathname);
+    if (m) { u.pathname = m[1] + '__Q__' + m[2]; return u.href.replace('__Q__', '{q}'); }
+    return `https://www.google.com/search?q=site%3A${encodeURIComponent(u.hostname)}+{q}`;      // any other shop: search it through Google
+  }
   const sockKey = (s) => String(s || '').toUpperCase().replace(/\s+/g, '');
   const ffKey = (s) => String(s || '').toUpperCase().replace(/[-\s]/g, '').replace('MICROATX', 'MATX').replace('EATX', 'EATX');
 
@@ -508,7 +542,12 @@
     };
   }
   const total = () => SLOTS.reduce((a, [slot, kind]) => a + (dr[slot] ? D().price(kind, dr[slot]) || 0 : 0), 0) + extrasTotal();
-  const priceLink = (name) => `https://www.google.com/search?tbm=shop&q=${encodeURIComponent(name)}`;
+  const priceLink = (name) => myShop().tpl.replace('{q}', encodeURIComponent(name));
+  const shopPane = () => { const sh = myShop(), l = shopList();
+    return `<section class="pane hw-shop"><div class="pane-head"><h3>Your shop</h3><span class="muted-s">${LOC.country ? `${esc(LOC.country)} · prices in ${esc(LOC.cur)}` : 'prices in US dollars'}</span></div><div class="pane-body">
+      <div class="frm two"><label>Prices from<select class="hw-shopsel">${l.map(([n, t]) => `<option value="${esc(t)}" ${t === sh.tpl ? 'selected' : ''}>${esc(n)}</option>`).join('')}${l.some(([, t]) => t === sh.tpl) ? '' : `<option value="${esc(sh.tpl)}" selected>${esc(sh.name)}</option>`}</select></label>
+        <label>Or your own shop<span class="hw-shoprow"><input class="hw-shopurl" placeholder="Search a part on your shop, paste the link" spellcheck="false"><button class="chip hw-shopset">Use</button></span></label></div>
+      <small class="muted-s hw-shopmsg">${LOC.country ? `From the town on the Main page (${esc(LOC.country)}). ` : 'Set your town on the Main page to get prices in your currency and your country’s shops. '}Every “Prices ↗” opens ${esc(sh.name)}.</small></div></section>`; };
 
   /* ---------- page HTML ---------- */
   function left() {
@@ -916,9 +955,13 @@
   }
 
   /* ---- Recommended upgrade ---- */
+  const ACC_GROUPS = [['inside', 'Inside the PC'], ['desk', 'On the desk'], ['audio', 'Headset and microphone'], ['small', 'Cables, care and the small stuff']];
+  const accGroup = (n) => /headset|microphone|\bmic\b|pop filter|boom arm/i.test(n) ? 'audio'
+    : /cable|tie|duster|air\b|alcohol|swab|cloth|surge|power strip/i.test(n) ? 'small'
+    : /case fan|thermal|ssd(?!.*(external|backup|project|model))|nvme|memory|wi-?fi card|cooler/i.test(n) && !/external/i.test(n) ? 'inside' : 'desk';
   function upLeft() {
     const d = D();
-    return `<section class="pane"><div class="pane-head"><h3>What is the PC for?</h3></div><div class="pane-body">
+    return shopPane() + `<section class="pane"><div class="pane-head"><h3>What is the PC for?</h3></div><div class="pane-body">
         <div class="frm two"><label>Use<select class="hw-use">${d.USES.map(([k, n]) => `<option value="${k}" ${S.use === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
         <label>Budget<select class="hw-budget">${d.BUDGETS.map((b) => `<option value="${b}" ${+S.budget === b ? 'selected' : ''}>${money(b)}</option>`).join('')}</select></label></div>
       </div></section>
@@ -955,22 +998,25 @@
     return `<section class="pane grow"><div class="pane-head"><h3>For ${esc(USE_TXT[S.use])} · ${money(S.budget)}</h3><span class="muted-s">${r.picks.length ? `≈ ${money(spent)} of ${money(S.budget)}` : ''}</span></div>
       <div class="pane-body">
         <div class="hw-note"><b>A tip for you</b><p>${esc(personalNote(r))}</p></div>
-        ${r.picks.length ? `<h4 class="ws-sub">Best value for your budget</h4><ul class="hw-recs">${r.picks.map(item).join('')}</ul>` : ''}
+        ${r.picks.length ? `<h4 class="ws-sub">Inside the PC — best value for your budget</h4><ul class="hw-recs">${r.picks.map(item).join('')}</ul>` : ''}
         ${others.length ? `<h4 class="ws-sub">Also worth a look</h4><ul class="hw-recs alt">${others.map(item).join('')}</ul>` : ''}
         ${(() => {
-          const acc = D().accessories(S.use).filter((a) => a[1] <= S.budget).sort((a, b) => S.budget <= 100 ? b[1] - a[1] : a[1] - b[1]).slice(0, S.budget <= 150 || !r.picks.length ? 6 : 3);
-          return acc.length ? `<h4 class="ws-sub">${r.picks.length ? 'Small buys that help too' : `Small buys for ${money(S.budget)}`}</h4><ul class="hw-recs alt hw-acc">${acc.map(([n, p, why, q]) => `<li class="hw-rec"><span class="hw-rn">+</span><span class="hw-rt"><b>${esc(n)}</b><small>${esc(why)}</small></span>
-            <span class="hw-rp"><b>≈ ${money(p)}</b><a href="${esc(priceLink(q))}" target="_blank" class="chip">Prices ↗</a></span></li>`).join('')}</ul>` : '';
+          // the small buys in order: inside the PC first, then the things on the desk, then headset and microphone, cables and the like last
+          const acc = D().accessories(S.use).filter((a) => a[1] <= S.budget);
+          const per = S.budget <= 150 || !r.picks.length ? 4 : 2;
+          return ACC_GROUPS.map(([g, title]) => { const l = acc.filter((a) => accGroup(a[0]) === g).sort((a, b) => S.budget <= 100 ? b[1] - a[1] : a[1] - b[1]).slice(0, per);
+            return l.length ? `<h4 class="ws-sub">${title}</h4><ul class="hw-recs alt hw-acc">${l.map(([n, p, why, q]) => `<li class="hw-rec"><span class="hw-rn">+</span><span class="hw-rt"><b>${esc(n)}</b><small>${esc(why)}</small></span>
+            <span class="hw-rp"><b>≈ ${money(p)}</b><a href="${esc(priceLink(q))}" target="_blank" class="chip">Prices ↗</a></span></li>`).join('')}</ul>` : ''; }).join('');
         })()}
         <h4 class="ws-sub">Free and cheap first</h4>
         <ul class="hw-tips">${r.tips.map(([k, t, go]) => `<li><i>${esc(k)}</i><span>${esc(t)}${go ? ` <button class="chip hw-go" data-go="${esc(go)}">Open ${esc(go)} ›</button>` : ''}</span></li>`).join('')}</ul>
-        <p class="muted-s hw-fine">Prices are typical US prices worked out by the book (the parts database has none) — press Prices ↗ for today’s price in shops. Speeds are averages from public reviews.</p>
+        <p class="muted-s hw-fine">Prices are the book’s estimates${LOC.cur !== 'USD' && LOC.rate ? ` from US prices, in ${esc(LOC.cur)} at today’s rate` : ' (US prices)'} — press Prices ↗ for today’s price at ${esc(myShop().name)}. Speeds are averages from public reviews.</p>
       </div></section>`;
   }
 
   /* ---- Dream build ---- */
   function dreamLeft() {
-    return `<section class="pane grow"><div class="pane-head"><h3>Pick your parts</h3><button class="chip hw-dclear">Clear all</button></div>
+    return shopPane() + `<section class="pane grow"><div class="pane-head"><h3>Pick your parts</h3><button class="chip hw-dclear">Clear all</button></div>
       <div class="hw-filt"><label class="tg-row"><input type="checkbox" class="hw-recent" ${S.recentOnly ? 'checked' : ''}> Last 5 years only</label>
         <label class="tg-row"><input type="checkbox" class="hw-fit" ${S.fitOnly ? 'checked' : ''}> Only parts that fit</label></div>
       <div class="pane-body hw-slots">${SLOTS.map(([slot, kind, label]) => (slot === DESK ? dreamExtras('parts') + '<h4 class="ws-sub hw-deskh">At the desk</h4>' : '') + slotHtml(slot, kind, label)).join('')}${dreamExtras('gear')}</div></section>`;
@@ -1024,7 +1070,9 @@
     return `<div class="pane-head"><h3>Your build</h3><span class="hw-total">${n ? `≈ ${money(t)}` : ''}</span></div>
       <div class="pane-body"><ul class="hw-checks">${c.length ? c.map(([k, t2]) => `<li class="${k}"><i>${k === 'ok' ? '✓' : k === 'bad' ? '✕' : '!'}</i>${esc(t2)}</li>`).join('') : '<li class="warn"><i>!</i>Pick parts on the left — the book checks that they fit together.</li>'}</ul>
       ${n ? `<div class="seg hw-dbtns"><button class="chip hw-copy">Copy the list</button>${[['chatgpt', 'ChatGPT'], ['claude', 'Claude'], ['grok', 'Grok']].map(([k, nm]) => `<button class="chip hw-dai" data-ai="${k}">Ask ${nm} about it</button>`).join('')}</div>` : ''}
-      <small class="muted-s">Prices are estimates — the parts database has none.</small></div>`;
+      ${n ? `<h4 class="ws-sub">Shop the list at ${esc(myShop().name)}</h4><ul class="hw-shoplist">${[...SLOTS.filter(([s]) => dr[s] && !dr[s].free).map(([s, k, label]) => [label, dr[s].n, D().price(k, dr[s])]), ...[...dr.parts, ...dr.gear].map((o) => [KIND_NAME[o.k] || 'Other', o.n, extraPrice(o)])]
+        .map(([k, nm, pr]) => `<li><span>${esc(k)}</span><b>${esc(nm)}</b><i>${pr ? '≈ ' + money(pr) : ''}</i><a href="${esc(priceLink(nm))}" target="_blank" class="chip">Prices ↗</a></li>`).join('')}</ul>` : ''}
+      <small class="muted-s">Prices are estimates${LOC.cur !== 'USD' && LOC.rate ? ` (from US prices, in ${esc(LOC.cur)} at today’s rate)` : ''} — the parts database has none. Prices ↗ opens ${esc(myShop().name)}.</small></div>`;
   }
   const buildText = () => [...SLOTS.filter(([s]) => dr[s]).map(([s, k, label]) => { const p = D().price(k, dr[s]); return `${label}: ${dr[s].n}${p ? ` (≈ ${money(p)})` : ''}`; }),
     ...[...dr.parts, ...dr.gear].map((o) => `${KIND_NAME[o.k] || o.t || 'Other'}: ${(o.q2 || 1) > 1 ? o.q2 + '× ' : ''}${o.n}${extraPrice(o) ? ` (≈ ${money(extraPrice(o))})` : ''}`)].join('\n') + `\nTotal ≈ ${money(total())}`;
@@ -1052,6 +1100,14 @@
     { const t = load('twb-hw-tab', S.tab); if (TABS.some(([k]) => k === t)) S.tab = t; }   // a note that opens Drivers
     unsubDrv = window.TwbDrivers ? window.TwbDrivers.on(() => { if (S.tab === 'drv' && L && L.isConnected) { paintLeft(); paintRight(); } }) : null;
     viewer = null; viewerFor = '';
+    if (!LOC.ready) {
+      LOC.ready = true;
+      myPlace().then(async (p) => {
+        LOC.country = p.country; LOC.code = p.code; LOC.cur = p.cur || 'USD';
+        if (LOC.cur !== 'USD') { LOC.rate = 0; try { const r = window.hawkzy && window.hawkzy.rates && await window.hawkzy.rates(false); const x = r && r.rates; if (x && x[LOC.cur] && x.USD) LOC.rate = x[LOC.cur] / x.USD; } catch {} if (!LOC.rate) LOC.cur = 'USD', LOC.rate = 1; }
+        if (L && L.isConnected && (S.tab === 'up' || S.tab === 'dream')) paint();
+      }).catch(() => {});
+    }
     L.addEventListener('click', (e) => {
       const t = e.target;
       const tab = t.closest('[data-tab]'); if (tab) return setTab(tab.dataset.tab);
@@ -1086,6 +1142,12 @@
       const myo = t.closest('[data-myother]');
       if (myo && (S.my === 'other' || S.my === 'gear')) { const [k, i] = myo.dataset.myother.split(':'); const { _l, ...x } = S.parts[k][+i]; setPick(S.my, { ...x, k }); S.my = ''; S.myQ = ''; paintLeft(); return paintRight(); }
       if (t.closest('[data-myfree]') && (S.my === 'other' || S.my === 'gear') && S.myQ.trim()) { setPick(S.my, { n: S.myQ.trim().slice(0, 120), k: 'free', free: true }); S.my = ''; S.myQ = ''; paintLeft(); return paintRight(); }
+      if (t.closest('.hw-shopset')) {
+        const inp = L.querySelector('.hw-shopurl'), tpl = shopTemplate(inp.value.trim()), msg = L.querySelector('.hw-shopmsg');
+        if (!tpl) { if (msg) msg.textContent = 'That is not a web link — search a part on your shop and paste the address of the results page.'; return; }
+        let name = ''; try { name = new URL(tpl.replace('{q}', 'x')).hostname.replace(/^www\./, ''); if (/google\.com$/.test(name)) name = decodeURIComponent((/site%3A([^+&]+)/.exec(tpl) || [])[1] || name); } catch {}
+        save('twb-hw-shop', { name, tpl }); return paint();
+      }
       const ai = t.closest('.hw-ai');
       if (ai && S.mine) return askAi(ai.dataset.ai, aiPrompt(recommendSafe()));
       // dream build
@@ -1119,6 +1181,7 @@
     });
     L.addEventListener('change', (e) => {
       const t = e.target;
+      if (t.classList.contains('hw-shopsel')) { const o = t.selectedOptions[0]; save('twb-hw-shop', { name: o.textContent, tpl: t.value }); return paint(); }
       if (t.classList.contains('hw-use')) { S.use = t.value; save('twb-hw-use', S.use); return paint(); }
       if (t.classList.contains('hw-budget')) { S.budget = +t.value; save('twb-hw-budget', S.budget); return paint(); }
       if (t.classList.contains('hw-recent')) { S.recentOnly = t.checked; save('twb-hw-recent', S.recentOnly); return paintLeft(); }

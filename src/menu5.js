@@ -44,8 +44,41 @@
     ['Final Fantasy XIV', 'gil', ['Repairs', 'Food & potions'], ['Market tax'], 'equal'],
     ['Escape from Tarkov', '₽', ['Gear lost', 'Insurance', 'Meds & ammo'], ['Flea market fee'], 'time'],
     ['Destiny 2', 'Glimmer', ['Upgrade materials'], [], 'equal'],
+    ['Conan Exiles', 'gold coins', ['Food & drink', 'Repairs', 'Thrall food', 'Arrows & bombs'], ['Clan chest'], 'equal'],
     ['Other game', '', [], [], 'equal']
   ];
+  // the five main games first, each with what you usually do together: [activity, costs, cuts, split mode, a tip]
+  const PF_MAIN = [['Star Citizen', 'SC'], ['World of Warcraft', 'WoW'], ['Diablo IV', 'D4'], ['Path of Exile 2', 'PoE2'], ['Conan Exiles', 'Conan']];
+  const PF_ACTS = {
+    'Star Citizen': [
+      ['Cargo hauling', ['Cargo bought', 'Fuel'], [], 'equal', 'The cargo money goes back to whoever bought it: set "Paid by" on the cargo cost.'],
+      ['Mining', ['Refinery fee', 'Fuel', 'Repairs & rearm'], [], 'shares', 'Give the ship owner and the pilot a bigger share (e.g. 1.5) — miners on foot 1.'],
+      ['Salvage', ['Fuel', 'Repairs & rearm'], [], 'shares', 'Scrapers and the RMC/CM sellers often get one share each.'],
+      ['Bounty hunting', ['Repairs & rearm', 'Fuel', 'Insurance claims'], [], 'equal', 'Mission payouts are shared out by the one who accepted the contract.'],
+      ['Org operation', ['Fuel', 'Repairs & rearm', 'Insurance claims'], [['Org cut', '10']], 'time', 'Split by time played: people join and leave during big operations.']],
+    'World of Warcraft': [
+      ['GDKP raid', ['Repairs', 'Consumables'], [['Organiser cut', '10']], 'equal', 'The pot is the gold paid for loot; the organiser’s cut comes off the top.'],
+      ['Boost / carry sale', ['Repairs', 'Consumables'], [['Advertiser cut', '15'], ['Guild bank', '5']], 'shares', 'Boosters 1 share; the one who sold the run gets the advertiser cut.'],
+      ['Gathering farm', ['Consumables', 'Enchants & gems'], [['Auction house cut', '5']], 'time', 'Herbs and ore sold on the auction house: the AH keeps 5 %.'],
+      ['Mythic+ / dungeon run', ['Repairs', 'Consumables'], [], 'equal', ''],
+      ['Crafting orders', ['Materials'], [], 'percent', 'The crafter usually keeps the commission; split the rest by what each put in.']],
+    'Diablo IV': [
+      ['Helltide farm', ['Repairs'], [], 'equal', ''],
+      ['The Pit push', ['Masterworking', 'Repairs'], [], 'equal', ''],
+      ['Boss carries (sold)', ['Summoning materials', 'Repairs'], [], 'shares', 'The one who brings the summoning materials gets them back on top: set "Paid by".'],
+      ['Gambling & trading', ['Gambling', 'Tempering'], [], 'percent', '']],
+    'Path of Exile 2': [
+      ['Mapping', ['Waystones', 'Tablets', 'Currency used'], [], 'equal', ''],
+      ['Juiced maps (Breach, Delirium)', ['Waystones', 'Tablets', 'Splinters', 'Currency used'], [], 'shares', 'Whoever juices the maps gets the materials back: set "Paid by".'],
+      ['Boss carries (sold)', ['Boss fragments'], [], 'shares', ''],
+      ['Crafting & flipping', ['Currency used'], [['Trade fee', '']], 'percent', '']],
+    'Conan Exiles': [
+      ['Thrall hunting', ['Food & drink', 'Thrall food', 'Repairs'], [], 'equal', 'Thralls themselves can’t be split — note who gets which, and split the coins.'],
+      ['Purge', ['Repairs', 'Arrows & bombs', 'Food & drink'], [['Clan chest', '10']], 'equal', ''],
+      ['Resource run', ['Food & drink', 'Repairs'], [], 'time', 'Split by time played on long farming runs.'],
+      ['Dungeon run', ['Food & drink', 'Repairs', 'Arrows & bombs'], [], 'equal', ''],
+      ['Trading with other clans', ['Repairs'], [['Clan chest', '']], 'percent', '']]
+  };
   const PF_MODES = [['equal', 'Equal shares'], ['shares', 'By shares (1, ½ …)'], ['percent', 'By percent'], ['time', 'By time played']];
   const PF_ROUND = [['0', 'No rounding'], ['1', 'Whole numbers'], ['10', 'Tens'], ['100', 'Hundreds'], ['1000', 'Thousands'], ['10000', 'Ten thousands']];
   const PF_W = { shares: ['Shares', '1'], percent: ['%', ''], time: ['Minutes', ''] };
@@ -60,17 +93,20 @@
       <div class="pane-head"><h3>Reward</h3></div>
       <div class="pane-body">
         <div class="frm two">
-          <label>Game<select class="pf-game">${PF_GAMES.map(([g]) => `<option>${esc(g)}</option>`).join('')}</select></label>
+          <label>Game<select class="pf-game">${PF_MAIN.map(([g]) => `<option value="${esc(g)}">★ ${esc(g)}</option>`).join('')}<option disabled>──────────</option>${PF_GAMES.filter(([g]) => !PF_MAIN.some(([m]) => m === g)).map(([g]) => `<option value="${esc(g)}">${esc(g)}</option>`).join('')}</select></label>
           <label>Currency<input class="pf-unit" placeholder="aUEC"></label>
         </div>
+        <div class="pf-mains" role="group" aria-label="Main games">${PF_MAIN.map(([g, sh]) => `<button class="chip pf-main" data-g="${esc(g)}" title="${esc(g)}">${esc(sh)}</button>`).join('')}</div>
+        <div class="pf-acts"></div>
         <div class="frm two">
           <label>Total reward<input class="pf-reward big-in" inputmode="decimal" placeholder="0"></label>
           <label>Split<select class="pf-mode">${PF_MODES.map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
         </div>
         <div class="frm two">
           <label>Round payouts<select class="pf-round">${PF_ROUND.map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
-          <label class="pf-tip muted-s"></label>
+          <label>Time it took<span class="pf-time"><input class="pf-h num-in" inputmode="numeric" placeholder="0" title="Hours"><i>h</i><input class="pf-m num-in" inputmode="numeric" placeholder="0" title="Minutes"><i>min</i></span></label>
         </div>
+        <div class="pf-tip muted-s"></div>
       </div>
     </section>
     <section class="pane">
@@ -130,7 +166,8 @@
     if (left > 0 && pay[0]) pay[0].share += left, pay[0].extra = left;
     pay = pay.map((p) => ({ ...p, total: p.share + p.refund }));
     const pctSum = pf.mode === 'percent' ? ws.reduce((a, b) => a + b, 0) : 100;
-    return { reward, fees, feeSum, costs, net, share: net / n, n, pay, sum: pay.reduce((a, p) => a + p.total, 0), pctSum };
+    const hours = Math.max(0, num(pf.hours)) + Math.max(0, num(pf.mins)) / 60;
+    return { reward, fees, feeSum, costs, net, share: net / n, n, pay, hours, perShare: net / wsum, wsum, sum: pay.reduce((a, p) => a + p.total, 0), pctSum };
   }
 
   function pfRenderRows() {
@@ -151,6 +188,9 @@
     const g = PF_GAMES.find(([x]) => x === pf.game) || PF_GAMES[PF_GAMES.length - 1];
     const have = new Set(pf.costs.map((c) => c.label.toLowerCase()));
     L.querySelector('.pf-quick').innerHTML = g[2].filter((c) => !have.has(c.toLowerCase())).map((c) => `<button class="chip pf-q" data-c="${esc(c)}">+ ${esc(c)}</button>`).join(' ');
+    const acts = PF_ACTS[pf.game] || [];
+    L.querySelectorAll('.pf-main').forEach((b) => b.classList.toggle('on', b.dataset.g === pf.game));
+    L.querySelector('.pf-acts').innerHTML = acts.length ? `<span class="pf-al">What did you do?</span>${acts.map(([a]) => `<button class="chip pf-act ${pf.act === a ? 'on' : ''}" data-a="${esc(a)}">${esc(a)}</button>`).join('')}${(acts.find(([a]) => a === pf.act) || [])[4] ? `<small class="pf-atip">${esc(acts.find(([a]) => a === pf.act)[4])}</small>` : ''}` : '';
     const wl = PF_W[pf.mode];
     R.querySelector('.pf-players').innerHTML = pf.players.map((p, i) => `
       <div class="row" data-id="${p.id}"><span class="row-n">${i + 1}</span>
@@ -167,11 +207,16 @@
     L.querySelector('.pf-costsum').textContent = r.costs ? `${fmt(r.costs, 2)} ${pf.unit}` : '';
     L.querySelector('.pf-feesum').textContent = r.feeSum ? `${fmt(r.feeSum, 2)} ${pf.unit}` : '';
     L.querySelector('.pf-tip').textContent = pf.mode === 'percent' && Math.abs(r.pctSum - 100) > .01 ? `The percents add up to ${fmt(r.pctSum, 2)} %, so they are scaled to 100 %.` : '';
+    const ph = (v) => (r.hours > 0 ? fmt(v / r.hours, 2) : '—'), hs = r.hours > 0 ? `${u} an hour · ${Math.floor(r.hours)} h ${Math.round((r.hours % 1) * 60)} min` : 'add the time it took';
+    const shareLbl = pf.mode === 'shares' ? 'Per full share' : pf.mode === 'equal' ? `Each share (${r.n})` : `Average each (${r.n})`, shareV = pf.mode === 'shares' ? r.perShare : r.share;
+    R.querySelector('.pf-stats').classList.add('six');
     R.querySelector('.pf-stats').innerHTML = `
-      <div class="stat"><label>Total reward</label><b>${fmt(r.reward, 2)}</b><small>${u}</small></div>
-      <div class="stat"><label>Cuts and costs</label><b class="neg">${fmt(r.costs + r.feeSum, 2)}</b><small>${u}</small></div>
-      <div class="stat"><label>Net profit</label><b class="${r.net >= 0 ? 'pos' : 'neg'}">${fmt(r.net, 2)}</b><small>${u}</small></div>
-      <div class="stat"><label>${pf.mode === 'equal' ? `Share each (${r.n})` : `Average (${r.n})`}</label><b class="gold">${fmt(r.share, 2)}</b><small>${u}</small></div>`;
+      <div class="stat pf-s-earn"><label>Total earned</label><b class="pos">${fmt(r.reward, 2)}</b><small>${u}</small></div>
+      <div class="stat pf-s-spend"><label>Total spent</label><b class="neg">${fmt(r.costs + r.feeSum, 2)}</b><small>${r.feeSum && r.costs ? `${fmt(r.costs, 2)} costs + ${fmt(r.feeSum, 2)} cuts` : u}</small></div>
+      <div class="stat pf-s-net"><label>Net profit</label><b class="${r.net >= 0 ? 'pos' : 'neg'}">${fmt(r.net, 2)}</b><small>${u}${r.reward ? ` · ${fmt(r.net / r.reward * 100, 1)} % kept` : ''}</small></div>
+      <div class="stat pf-s-hour"><label>Per hour</label><b class="gold">${ph(r.net)}</b><small>${hs}</small></div>
+      <div class="stat pf-s-share"><label>${shareLbl}</label><b class="gold">${fmt(shareV, 2)}</b><small>${u}</small></div>
+      <div class="stat pf-s-sh"><label>Each share per hour</label><b>${ph(shareV)}</b><small>${r.hours > 0 ? u + ' an hour' : '—'}</small></div>`;
     R.querySelector('.pf-pay').innerHTML = r.fees.filter((f) => f.amt).map((f) => `
       <div class="pay-row"><span class="pay-name">${esc(f.label || 'Cut')}</span><span class="pay-note">${fmt(num(f.pct), 2)} % off the top</span><b>${fmt(f.amt, 2)} <small>${u}</small></b></div>`).join('') +
       r.pay.map((p) => `
@@ -180,7 +225,7 @@
         <b class="${p.total < 0 ? 'neg' : ''}">${fmt(p.total, 2)} <small>${u}</small></b></div>`).join('');
     R.querySelector('.pf-total').innerHTML = `<span>Total sum paid out</span><b>${fmt(r.sum, 2)} <small>${u}</small></b>`;
     R.querySelector('.pf-hist').innerHTML = pf.hist.map((h, i) => `
-      <div class="pay-row"><span class="pay-name">${esc(h.game)}</span><span class="pay-note">${new Date(h.t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} · ${h.n} players · ${fmt(h.each, 2)} each</span>
+      <div class="pay-row"><span class="pay-name">${esc(h.game)}</span><span class="pay-note">${new Date(h.t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} · ${h.n} players · ${fmt(h.each, 2)} each${h.ph ? ` · ${fmt(h.ph, 0)} an hour` : ''}</span>
         <b>${fmt(h.net, 2)} <small>${esc(h.unit)}</small></b><button class="del show pf-hdel" data-i="${i}" title="Remove">×</button></div>`).join('') || '<div class="note">Save a split to keep it here.</div>';
     const tot = {}; pf.hist.forEach((h) => (tot[h.unit] = (tot[h.unit] || 0) + h.net));
     R.querySelector('.pf-histsum').textContent = Object.entries(tot).map(([k, v]) => `${fmt(v, 0)} ${k}`).join(' · ');
@@ -188,6 +233,11 @@
 
   function pfSetGame(gname) {
     const g = PF_GAMES.find(([x]) => x === gname); if (!g) return;
+    if (pf.game !== gname) {                     // another game: its own cuts, not the last game's
+      pf.act = '';
+      const old = PF_GAMES.find(([x]) => x === pf.game), oldCuts = new Set([...(old ? old[3] : []), ...(PF_ACTS[pf.game] || []).flatMap((a) => a[2].map(([l]) => l))].map((x) => x.toLowerCase()));
+      pf.fees = pf.fees.filter((f) => !oldCuts.has(String(f.label).toLowerCase()) && f.label);
+    }
     pf.game = gname;
     if (g[1]) pf.unit = g[1];
     pf.mode = g[4] || pf.mode;
@@ -201,8 +251,26 @@
     const rew = L.querySelector('.pf-reward'), unit = L.querySelector('.pf-unit'), game = L.querySelector('.pf-game'), mode = L.querySelector('.pf-mode'), round = L.querySelector('.pf-round');
     rew.value = pf.reward; unit.value = pf.unit; game.value = PF_GAMES.some(([g]) => g === pf.game) ? pf.game : 'Other game'; mode.value = pf.mode; round.value = pf.round;
     rew.oninput = () => { pf.reward = rew.value; pfRender(); };
+    const ph = L.querySelector('.pf-h'), pm = L.querySelector('.pf-m');
+    ph.value = pf.hours || ''; pm.value = pf.mins || '';
+    ph.oninput = () => { pf.hours = ph.value.replace(/[^\d.,]/g, ''); pfRender(); };
+    pm.oninput = () => { pf.mins = pm.value.replace(/[^\d]/g, ''); pfRender(); };
     unit.oninput = () => { pf.unit = unit.value; pfRender(); };
     game.onchange = () => pfSetGame(game.value);
+    L.querySelector('.pf-mains').onclick = (e) => { const b = e.target.closest('.pf-main'); if (!b) return; game.value = b.dataset.g; pfSetGame(b.dataset.g); };
+    // an activity fills in its usual costs and cuts (amounts stay yours) and the usual way to split
+    L.querySelector('.pf-acts').onclick = (e) => {
+      const b = e.target.closest('.pf-act'); if (!b) return;
+      const a = (PF_ACTS[pf.game] || []).find(([x]) => x === b.dataset.a); if (!a) return;
+      pf.act = a[0];
+      const haveC = new Set(pf.costs.map((c) => c.label.toLowerCase()));
+      pf.costs = pf.costs.filter((c) => c.label && (num(c.amount) || a[1].some((x) => x.toLowerCase() === c.label.toLowerCase())));
+      a[1].forEach((c) => { if (!pf.costs.some((x) => x.label.toLowerCase() === c.toLowerCase())) pf.costs.push({ id: uid(), label: c, amount: '', by: '' }); });
+      pf.fees = pf.fees.filter((f) => num(f.pct) && !a[2].some(([l]) => l.toLowerCase() === f.label.toLowerCase()) || a[2].some(([l]) => l.toLowerCase() === f.label.toLowerCase()));
+      a[2].forEach(([l, pct]) => { const f = pf.fees.find((x) => x.label.toLowerCase() === l.toLowerCase()); if (f) { if (!num(f.pct)) f.pct = pct; } else pf.fees.push({ id: uid(), label: l, pct }); });
+      pf.mode = a[3]; mode.value = pf.mode; void haveC;
+      pfRenderRows(); pfRender();
+    };
     mode.onchange = () => { pf.mode = mode.value; pfRenderRows(); pfRender(); };
     round.onchange = () => { pf.round = round.value; pfRender(); };
     L.querySelector('.pf-addcost').onclick = () => { pf.costs.push({ id: uid(), label: '', amount: '', by: '' }); pfRenderRows(); pfRender(); L.querySelector('.pf-costs .row:last-child .f-label').focus(); };
@@ -250,13 +318,14 @@
     R.querySelector('.pf-players').addEventListener('click', (e) => { if (e.target.classList.contains('del')) remP(e.target.closest('.row').dataset.id); });
     R.querySelector('.pf-keep').onclick = (e) => {
       const r = pfCalc(); if (!r.reward) return;
-      pf.hist.unshift({ t: Date.now(), game: pf.game, unit: pf.unit, net: r.net, n: r.n, each: r.share }); pf.hist = pf.hist.slice(0, 30);
+      pf.hist.unshift({ t: Date.now(), game: pf.game, unit: pf.unit, net: r.net, n: r.n, each: r.share, ph: r.hours > 0 ? r.net / r.hours : 0 }); pf.hist = pf.hist.slice(0, 30);
       pfRender(); e.target.classList.add('copied'); setTimeout(() => e.target.classList.remove('copied'), 900);
     };
     R.querySelector('.pf-hist').onclick = (e) => { const b = e.target.closest('.pf-hdel'); if (!b) return; pf.hist.splice(+b.dataset.i, 1); pfRender(); };
     R.querySelector('.pf-copy').onclick = (e) => {
       const r = pfCalc(), u = pf.unit || '';
       const lines = [`${pf.game} — profit split`, `Reward ${fmt(r.reward, 2)} ${u}` + (r.feeSum ? `, cuts ${fmt(r.feeSum, 2)} ${u}` : '') + `, costs ${fmt(r.costs, 2)} ${u}, net ${fmt(r.net, 2)} ${u}`,
+        ...(r.hours > 0 ? [`Time ${Math.floor(r.hours)} h ${Math.round((r.hours % 1) * 60)} min · ${fmt(r.net / r.hours, 2)} ${u} an hour · ${fmt((pf.mode === 'shares' ? r.perShare : r.share) / r.hours, 2)} ${u} an hour each share`] : []),
         `${r.n} players · ${PF_MODES.find(([k]) => k === pf.mode)[1].toLowerCase()}`,
         ...r.fees.filter((f) => f.amt).map((f) => `• ${f.label || 'Cut'} (${fmt(num(f.pct), 2)} %): ${fmt(f.amt, 2)} ${u}`),
         ...r.pay.map((p) => `• ${p.name}: ${fmt(p.total, 2)} ${u}${pf.mode !== 'equal' ? ` (${fmt(p.pct, 1)} %)` : ''}${p.refund ? ` (incl. ${fmt(p.refund, 2)} costs back)` : ''}`),

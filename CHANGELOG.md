@@ -2,6 +2,57 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 0.7.11 — Six new themes, a fuller Background & startup and profiles you choose
+
+*2026-12-15*
+
+- Six new themes, each with its own fonts, frame art, emblem, chapter-icon frame, scene behind the book, page-turn effect and sounds: Sakura (cherry blossom and moonlight — Dancing Script, Italiana, Nunito) and Mermaid (lagoon, pearl and coral — Sacramento, Josefin Sans) as soft, feminine themes; Tactical (olive drab and stencil — Stardos Stencil, Barlow); Nordic (oat, birch and sage, calm and neutral — DM Serif Display, Work Sans); Pirate (night sea and doubloons — Pirata One, Almendra); and Terminal (a phosphor-green screen — VT323, Share Tech Mono)
+- ⚙ › Background & startup: choose where the book opens (the closed cover, where you left off, or one chapter), a welcome chime, the theme’s scene on or off, your own picture behind the book with blur, how dark the background is, how often free games and sales are looked up, and quiet sounds while a game runs
+- ⚙ › Profiles: everything you change is saved in the profile in use — and for each part of the book (look, games and hours, gaming tools, calendar, notifications, Handy Links, tools, hardware, pages and layout) you choose Own or Shared
+- Handy Links › Contents: drag sections to put them in order, drop a link card on a section to move it there, drag cards to arrange them, and double-click a section to rename it; 🗂 opens the Link manager
+- Gaming › Suggested games: a list that could not be fetched is tried again after 5 minutes, instead of again and again
+
+## 0.7.10 — A calendar grid, Suggested games and a Processes table you can arrange
+
+*2026-12-15*
+
+- Main › Calendar: a real grid with weekends shaded; today is marked in the theme’s accent colour, the day you pick in gold, so they never look alike
+- Main › Events: click an event to open its full details — when, how long until it, reminder, where it came from, and your own notes; change the title, date or time there; ▴ Collapse closes it
+- Gaming › This PC › Suggested games: a list made for you from what you play the most on this PC and the 5 genres you pick — AAA, mid-sized, indie and free-to-play, as you choose; best match, hidden gems or most played; games you already have are left out, and “Not for me” hides one
+- PC Monitor › Processes: the window title has its own Description column, so the numbers sit next to the name; drag a heading to move a column, drag its edge to resize it (double-click the edge to reset); memory never wraps onto two lines
+
+## 0.7.9 — Patch notes from the web, a new Autoclicker and a new Time page
+
+*2026-12-15*
+
+- Notifications: Clear all next to Mark all as read; when an app’s record has no patch notes, the book reads them online — Star Citizen from RSI Spectrum, games from Steam, or the maker’s own notes page
+- Gaming › Free games: a button for each store (Steam, Epic Games Store, GOG…) with how many games each has
+- Gaming Tools › Profit: total earned, total spent, net profit, per hour, per share and each share per hour — enter the time it took; Star Citizen and the other main games are back at the top of the game list
+- Handy Tools › Autoclicker: remade — a live click pad, a mouse to pick the button, a graph of the clicks, quick-start presets, and new options: hold the button down, several spots in turn, random timing and spot, how long each click is held, and a start delay (the macro is gone)
+- Handy Tools › Time: remade — the stopwatch (counts up, teal) and the countdown (counts down, warm) side by side, a focus / break cycle, the best lap marked, a world clock and “Time until” for dates
+- AI: no more flicker when you pick an AI, its card stays open, and each one shows what it is best for, what is free and what the paid plan gives
+- My files: the name column gets the room, the other columns shrink with the page, and the toolbar stays on one line
+
+## 0.7.8 — Hell, blood and pearl themes, a four-part Handy Links and a power dial
+
+*2026-12-15*
+
+- Themes: Devil is now hell — orange fire, glowing lava cracks and a lava river, with burning Eater titles; Dracula is now blood — a blood moon, blood running down from the top and dripping Nosifer titles
+- Themes: Space, Sci-fi and Fantasy are pearlescent — titles and buttons shimmer like pearl and opal, each with its own fonts (Syncopate, Jura, Cormorant Unicase)
+- Handy Links: the platform tabs are now Favorites, My bookmarks, App links and Misc, each with its own contents; star any link, rate it 1–5, and sort by most used, best rated, recently opened, newest or A–Z
+- Gaming Tools › Profit: Star Citizen, World of Warcraft, Diablo IV, Path of Exile 2 and Conan Exiles up front, each with what you did (mining, GDKP raid, the Pit, juiced maps, a Purge…) filling in the usual costs, cuts and split
+- Gaming Tools › Wiki: add your own wiki links for any game, kept by game like in Handy Links
+- Hardware › Recommended upgrade and Dream build: pick your shop (shops for your country, or paste a link from your own) and see prices in your own currency; small buys go inside the PC first, then the desk, headset and microphone, cables last
+- PC Monitor: a fifth dial for power — CPU, GPU and the rest in watts, the total, and the energy used today; icons on the dials and the mode buttons
+- Gaming: a slider next to Sort sets how big the game covers are
+
+## 0.7.7 — A Link manager, and Import asks first
+
+*2026-12-15*
+
+- Handy Links › 🗂 Manage: a link manager with all your categories and links in one window — drag links (one or many) onto a category or up and down the list, drag categories into a new order, double-click to rename, tick several with Shift or Ctrl, Move to…, Delete, A–Z and Remove doubles; everything can be undone
+- Handy Links › Import now asks first: move your bookmarks into the book’s system (your categories, the rest in “Needs attention”) — or keep them as they are, with your browser’s folders as sections
+
 ## 0.7.6 — A menu you can slide in every theme, a Report button and smarter bookmark imports
 
 *2026-12-15*

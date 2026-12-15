@@ -319,7 +319,7 @@ pub fn run() {
         recorder::rec_list,
         recorder::rec_show,
         recorder::rec_cut,
-        notify::notify_list, notify::notify_notes, notify::notify_gh_notes,
+        notify::notify_list, notify::notify_notes, notify::notify_gh_notes, notify::notify_web_notes, games::sug_tag, games::sug_app,
         notify::notify_scan_pc,
         notify::notify_check,
         notify::notify_upgrade,

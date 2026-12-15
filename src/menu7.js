@@ -182,6 +182,16 @@
 
   const fromDefaults = () => DEFAULTS.map(([name, apps]) => ({ id: uid(), name, apps: apps.map(([n, url, p, note]) => ({ id: uid(), name: n, url, plat: p.split(' '), note: note || '' })) }));
   let lib = load('hawkzy-lib', null) || fromDefaults();
+  // the four parts of Handy Links. Each link is one kind; Favorites are the links you starred, wherever they are
+  const KINDS = { fav: 'Favorites', bm: 'My bookmarks', app: 'App links', misc: 'Misc' };
+  const KICO = { fav: 'M12 2.8l2.8 5.8 6.4.9-4.6 4.5 1.1 6.3L12 17.3l-5.7 3 1.1-6.3L2.8 9.5l6.4-.9z', bm: 'M6 3h12v18l-6-4.2L6 21z',
+    app: 'M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z', misc: 'M3 7.5l9-4.5 9 4.5-9 4.5z M3 7.5v9l9 4.5 9-4.5v-9 M12 12v9' };
+  const DEF_NAMES = new Set(DEFAULTS.map(([n]) => n.toLowerCase()));
+  const guessKind = (a, c) => (/^From /.test(a.note || '') || !DEF_NAMES.has(String(c.name).toLowerCase())) ? 'bm' : /^misc$/i.test(c.name) ? 'misc' : 'app';
+  { let moved = false; lib.forEach((c) => c.apps.forEach((a) => { if (!KINDS[a.kind] || a.kind === 'fav') { a.kind = guessKind(a, c); moved = true; } })); if (moved && localStorage.getItem('hawkzy-lib')) save('hawkzy-lib', lib); }
+  const addedAt = (a) => a.added || parseInt(String(a.id).slice(0, -4), 36) || 0;
+  const SORTS = { mine: 'Your order', used: 'Most used', rated: 'Best rated', recent: 'Recently opened', newest: 'Newest', az: 'A – Z' };
+  const SHOWS = { all: 'All links', top: 'Rated ★★★★ and up', rated: 'Rated', used: 'Opened before', unused: 'Never opened' };
   // every change to the links can be undone, one step at a time (the last 30, kept while the book is open)
   let lastSaved = JSON.stringify(lib); const undoStack = [];
   const undoBtn = () => { try { const b = L && L.querySelector('.hl-undo'); if (b) b.disabled = !undoStack.length; } catch {} };   // (L is set up further down)
@@ -218,7 +228,7 @@
           for (const n of names) {
             if (lib.some((x) => x.apps.some((a) => low(a.name) === low(n)))) continue;
             const d = def[1].find(([an]) => an === n);
-            if (d) c.apps.push({ id: uid(), name: d[0], url: d[1], plat: d[2].split(' '), note: d[3] || '' });
+            if (d) c.apps.push({ id: uid(), name: d[0], url: d[1], plat: d[2].split(' '), note: d[3] || '', kind: /^misc$/i.test(c.name) ? 'misc' : 'app' });
           }
         }
       }
@@ -227,24 +237,42 @@
     save('hawkzy-lib-v', LIB_UPDATES[LIB_UPDATES.length - 1].v);
   })();
   undoStack.length = 0;   // the book's own link updates are not something to undo
-  let st = load('hawkzy-lib-st', { chap: null, plat: '', q: '' });
-  if (!lib.some((c) => c.id === st.chap)) st.chap = lib[0] && lib[0].id;
+  let st = { chap: '*', tab: 'app', sort: 'mine', show: 'all', q: '', ...load('hawkzy-lib-st', {}) };
+  delete st.plat;
+  if (!KINDS[st.tab]) st.tab = 'app'; if (!SORTS[st.sort]) st.sort = 'mine'; if (!SHOWS[st.show]) st.show = 'all';
+  if (st.chap !== '*' && !lib.some((c) => c.id === st.chap)) st.chap = '*';
   let editing = null;        // app id being edited, or 'new'
   let L = null, R = null;
 
   const chapOf = (a) => lib.find((c) => c.apps.includes(a));
-  const match = (a) => (!st.plat || a.plat.includes(st.plat)) &&
-    (!st.q || st.q.toLowerCase().split(/\s+/).every((w) => [a.name, a.note, host(a.url), (chapOf(a) || {}).name, ...a.plat.map((p) => PLAT[p])].join(' ').toLowerCase().includes(w)));
+  const inTab = (a, t = st.tab) => t === 'fav' ? !!a.fav : (a.kind || 'app') === t;
+  const shown = (a) => { const r = a.rate || 0, u = a.uses || 0;
+    return st.show === 'top' ? r >= 4 : st.show === 'rated' ? r > 0 : st.show === 'used' ? u > 0 : st.show === 'unused' ? !u : true; };
+  const match = (a) => (st.q
+    ? st.q.toLowerCase().split(/\s+/).every((w) => [a.name, a.note, host(a.url), (chapOf(a) || {}).name, KINDS[a.kind], ...a.plat.map((p) => PLAT[p])].join(' ').toLowerCase().includes(w))
+    : inTab(a)) && shown(a);
+  const sorted = (list) => { const l = list.slice(), s = st.sort;
+    if (s === 'used') l.sort((x, y) => (y.uses || 0) - (x.uses || 0) || (y.last || 0) - (x.last || 0));
+    else if (s === 'rated') l.sort((x, y) => (y.rate || 0) - (x.rate || 0) || (y.uses || 0) - (x.uses || 0));
+    else if (s === 'recent') l.sort((x, y) => (y.last || 0) - (x.last || 0));
+    else if (s === 'newest') l.sort((x, y) => addedAt(y) - addedAt(x));
+    else if (s === 'az') l.sort((x, y) => x.name.localeCompare(y.name));
+    return l; };
+  // the sections shown in the current part: those with links in it (and your empty ones, so you can fill them)
+  const tabCats = () => lib.filter((c) => c.apps.some((a) => inTab(a)) || (!c.apps.length && st.tab !== 'fav'));
+  const saveQuiet = () => { lastSaved = JSON.stringify(lib); save('hawkzy-lib', lib); };   // opening a link counts it, but that is nothing to undo
 
   /* ---------- page HTML ---------- */
   function left() {
     return `
     <div class="planner lib">
       <div class="pl-head"><span class="chap-num">Chapter VII</span><h2 class="chap-title small">Handy Links</h2></div>
-      <div class="hl-top"><input class="lib-search" placeholder="Search all links…"><button class="chip hl-imp" title="Import the bookmarks of your browsers (Chrome, Edge, Brave, Vivaldi, Opera — or a file from Firefox)">⇩ Import</button><span class="hl-newcol"><button class="gold-btn hl-new" title="Add a link of your own">+ New link</button><button class="chip hl-undo" title="Undo the last change to your links (adding, editing, moving, deleting, importing)" disabled>↶ Undo</button></span></div>
-      <div class="lib-plats"><button class="chip lp" data-p="">All</button>${Object.keys(PLAT).map((p) => `<button class="chip lp" data-p="${p}" title="${PLAT[p]}">${PSHORT[p]}</button>`).join('')}</div>
+      <div class="hl-top"><input class="lib-search" placeholder="Search all links…"><button class="chip hl-imp" title="Import the bookmarks of your browsers (Chrome, Edge, Brave, Vivaldi, Opera — or a file from Firefox)">⇩ Import</button><button class="chip hl-mgr-btn" title="Link manager: move, sort, rename and tidy all your links in one window">🗂 Manage</button><span class="hl-newcol"><button class="gold-btn hl-new" title="Add a link of your own">+ New link</button><button class="chip hl-undo" title="Undo the last change to your links (adding, editing, moving, deleting, importing)" disabled>↶ Undo</button></span></div>
+      <div class="lib-tabs" role="tablist">${Object.entries(KINDS).map(([k, n]) => `<button class="lt lt-${k}" data-k="${k}" role="tab"><svg viewBox="0 0 24 24"><path d="${KICO[k]}"/></svg><b>${n}</b><small class="lt-n"></small></button>`).join('')}</div>
+      <div class="lib-sort"><label>Sort<select class="ls-sort">${Object.entries(SORTS).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></label>
+        <label>Show<select class="ls-show">${Object.entries(SHOWS).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></label></div>
       <section class="pane grow">
-        <div class="pane-head"><h3>Contents</h3><span class="muted-s lib-total"></span></div>
+        <div class="pane-head"><h3>Contents</h3><span class="muted-s lib-total"></span><button class="ico hl-tocmgr" title="Link manager — move, sort, rename and tidy everything in one window">🗂</button></div>
         <div class="pane-body"><ol class="toc"></ol></div>
       </section>
     </div>`;
@@ -256,14 +284,20 @@
   /* ---------- rendering ---------- */
   function renderToc() {
     if (!L || !L.querySelector('.toc')) return;
-    const total = lib.reduce((a, c) => a + c.apps.filter(match).length, 0);
+    const cats = st.q ? lib : tabCats();
+    if (st.chap !== '*' && !cats.some((c) => c.id === st.chap)) st.chap = '*';
+    const total = cats.reduce((a, c) => a + c.apps.filter(match).length, 0);
     L.querySelector('.lib-total').textContent = `${total} links`;
-    L.querySelectorAll('.lp').forEach((b) => b.classList.toggle('on', b.dataset.p === st.plat));
-    L.querySelector('.toc').innerHTML = lib.map((c, i) => {
-      const n = c.apps.filter(match).length;
-      return `<li class="toc-row ${c.id === st.chap && !st.q ? 'on' : ''} ${n ? '' : 'empty'}" data-id="${c.id}">
-        <span class="toc-num">${ROMAN(i + 1)}</span><span class="toc-name">${esc(c.name)}</span><span class="toc-dots"></span><span class="toc-n">${n}</span></li>`;
-    }).join('');
+    L.querySelectorAll('.lt').forEach((b) => { const k = b.dataset.k, on = k === st.tab && !st.q; b.classList.toggle('on', on); b.setAttribute('aria-selected', on);
+      b.querySelector('.lt-n').textContent = lib.reduce((n, c) => n + c.apps.filter((a) => inTab(a, k)).length, 0); });
+    L.querySelector('.ls-sort').value = st.sort; L.querySelector('.ls-show').value = st.show;
+    L.querySelector('.toc').innerHTML = (st.q ? '' : `<li class="toc-row toc-all ${st.chap === '*' ? 'on' : ''}" data-id="*"><span class="toc-num">✦</span><span class="toc-name">All ${esc(KINDS[st.tab].toLowerCase())}</span><span class="toc-dots"></span><span class="toc-n">${total}</span></li>`) +
+      cats.map((c, i) => {
+        const n = c.apps.filter(match).length;
+        return `<li class="toc-row ${c.id === st.chap && !st.q ? 'on' : ''} ${n ? '' : 'empty'}" data-id="${c.id}" title="${st.q ? '' : 'Drag to move this section · drop links here to move them · double-click to rename'}">
+          <span class="toc-num">${ROMAN(i + 1)}</span><span class="toc-name">${esc(c.name)}</span><span class="toc-dots"></span><span class="toc-n">${n}</span></li>`;
+      }).join('') || '<li class="note">Nothing here yet.</li>';
+    if (!st.q && cats.length) L.querySelector('.toc').insertAdjacentHTML('beforeend', '<li class="toc-hint">⠿ Drag sections to sort them · drop a link on a section to move it</li>');
   }
 
   function card(a) {
@@ -274,10 +308,11 @@
       <span class="sw-main">
         <b>${esc(a.name)}</b>
         ${a.note ? `<small class="sw-note">${esc(a.note)}</small>` : ''}
-        <span class="sw-plats">${a.plat.filter((p) => PLAT[p]).map((p) => `<i class="pl ${p === st.plat ? 'hit' : ''}" title="${PLAT[p]}">${PSHORT[p]}</i>`).join('')}</span>
+        ${a.kind === 'app' ? `<span class="sw-plats">${a.plat.filter((p) => PLAT[p]).map((p) => `<i class="pl" title="${PLAT[p]}">${PSHORT[p]}</i>`).join('')}</span>` : ''}
+        <span class="sw-meta"><span class="sw-rate" title="Your rating — click a star (click it again to clear)">${[1, 2, 3, 4, 5].map((n) => `<i data-r="${n}" class="${n <= (a.rate || 0) ? 'on' : ''}">★</i>`).join('')}</span>${a.uses ? `<small class="sw-used" title="How often you opened it from the book">${a.uses}×</small>` : ''}</span>
         <small class="sw-host">${esc(h)} ↗</small>
       </span>
-      <span class="sw-tools"><button class="sw-edit" title="Edit">✎</button></span>
+      <span class="sw-tools"><button class="sw-fav ${a.fav ? 'on' : ''}" title="${a.fav ? 'Remove from Favorites' : 'Add to Favorites'}" aria-pressed="${!!a.fav}">${a.fav ? '★' : '☆'}</button><button class="sw-edit" title="Edit">✎</button></span>
     </div>`;
   }
 
@@ -301,20 +336,26 @@
     if (st.q) {
       groups = lib.map((c) => ({ c, apps: c.apps.filter(match) })).filter((g) => g.apps.length);
       title = 'Search'; sub = `“${esc(st.q)}” · ${groups.reduce((a, g) => a + g.apps.length, 0)} found`;
+    } else if (st.chap === '*') {
+      const cats = tabCats();
+      const n = cats.reduce((a, c) => a + c.apps.filter(match).length, 0);
+      title = esc(KINDS[st.tab]); sub = `${n} link${n === 1 ? '' : 's'}${st.sort !== 'mine' ? ' · ' + SORTS[st.sort] : ''}`;
+      groups = st.sort === 'mine' ? cats.map((c) => ({ c, apps: c.apps.filter(match) })).filter((g) => g.apps.length)
+        : [{ c: cats[0] || lib[0], apps: sorted(cats.flatMap((c) => c.apps.filter(match))), flat: true }];
     } else {
-      const c = lib.find((x) => x.id === st.chap) || lib[0];
-      const i = lib.indexOf(c);
-      groups = [{ c, apps: c.apps.filter(match) }];
-      title = esc(c.name); sub = `Section ${ROMAN(i + 1)}${st.plat ? ' · ' + PLAT[st.plat] : ''}`;
+      const cats = tabCats(), c = lib.find((x) => x.id === st.chap) || cats[0] || lib[0];
+      groups = [{ c, apps: sorted(c.apps.filter(match)) }];
+      title = esc(c.name); sub = `${KINDS[st.tab]} · Section ${ROMAN(cats.indexOf(c) + 1)}${st.sort !== 'mine' ? ' · ' + SORTS[st.sort] : ''}`;
     }
-    const chapId = st.q ? (groups[0] ? groups[0].c.id : lib[0].id) : groups[0].c.id;
+    const chapId = (groups[0] && groups[0].c || lib[0]).id;
+    const multi = st.q || (st.chap === '*' && st.sort === 'mine');
     box.innerHTML = `
       <div class="lib-head"><span class="chap-num">${sub}</span><h2 class="chap-title small">${title}</h2><svg class="page-div"><use href="#divider"/></svg></div>
       <section class="pane grow"><div class="pane-body">
         ${editing === 'new' ? editor(null, chapId) : ''}
-        ${groups.map((g) => `${st.q ? `<div class="sub-h">${esc(g.c.name)}</div>` : ''}
+        ${groups.map((g) => `${multi ? `<div class="sub-h">${esc(g.c.name)}</div>` : ''}
           <div class="sw-grid">${g.apps.map((a) => (editing === a.id ? editor(a, g.c.id) : card(a))).join('')}</div>`).join('') ||
-          '<div class="note">Nothing here for this filter.</div>'}
+          `<div class="note">${st.tab === 'fav' && !st.q ? 'No favourites yet — press ☆ on any link to keep it here.' : 'Nothing here for this filter.'}</div>`}
       </div>
       <div class="ar-foot"><span class="muted-s">Opens the link in your browser · right page ✎ to change one</span><button class="chip lib-add">+ New link</button></div></section>`;
   }
@@ -325,6 +366,7 @@
     const el = document.createElement('div');
     el.className = 'twb-ask hl-win';
     const sel = new Set(a ? a.plat.filter((p) => PLAT[p]) : ['win']);
+    let kind = a ? (a.kind || 'app') : (st.tab === 'fav' ? 'bm' : st.tab), fav = a ? !!a.fav : st.tab === 'fav';
     el.innerHTML = `<div class="twb-ask-card hl-card" role="dialog" aria-modal="true" aria-label="${a ? 'Change link' : 'New link'}">
       <div class="fx-phead"><span class="hl-ico">🔗</span><h3>${a ? 'Change link' : 'New link'}</h3><button class="ico hl-x" title="Close (Esc)">×</button></div>
       <div class="frm hl-frm">
@@ -332,6 +374,7 @@
         <div class="hl-platf"><span class="hl-lbl">Platforms <small>— pick one or more</small></span>
           <div class="hl-plats" role="group" aria-label="Platforms">${Object.entries(PLAT).map(([k, n]) => `<button type="button" class="chip hl-p ${sel.has(k) ? 'on' : ''}" data-p="${k}" aria-pressed="${sel.has(k)}">${n}</button>`).join('')}<button type="button" class="chip hl-pall">All</button></div></div>
         <label>Link<input class="hl-url" maxlength="600" value="${esc(a ? a.url : '')}" placeholder="https://…" spellcheck="false"></label>
+        <div class="hl-kindf"><span class="hl-lbl">Goes in</span><div class="hl-kinds" role="group" aria-label="Part of Handy Links">${['bm', 'app', 'misc'].map((k) => `<button type="button" class="chip hl-k ${k === kind ? 'on' : ''}" data-k="${k}">${KINDS[k]}</button>`).join('')}<button type="button" class="chip hl-fav ${fav ? 'on' : ''}" aria-pressed="${fav}">${fav ? '★' : '☆'} Favorite</button></div></div>
         <label>Notes<textarea class="hl-note" maxlength="300" rows="3" placeholder="Optional — what it is, a login hint, anything">${esc(a ? a.note : '')}</textarea></label>
         <label>Section<select class="hl-chap">${lib.map((c) => `<option value="${c.id}" ${c.id === chapId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}<option value="__new">+ New section…</option></select></label>
         <label class="hl-newsec" hidden>Name of the new section<input class="hl-secname" maxlength="40" placeholder="e.g. My favourites"></label>
@@ -354,12 +397,13 @@
         const sn = q('.hl-secname').value.trim(); if (!sn) return msg('Name the new section'), q('.hl-secname').focus();
         target = lib.find((c) => c.name.toLowerCase() === sn.toLowerCase()) || (lib.push({ id: uid(), name: sn, apps: [] }), lib[lib.length - 1]);
       } else target = lib.find((c) => c.id === q('.hl-chap').value) || lib[0];
-      const data = { name, url, note: q('.hl-note').value.trim(), plat };
-      if (!a) target.apps.push({ id: uid(), ...data });
+      const data = { name, url, note: q('.hl-note').value.trim(), plat, kind, fav };
+      if (!a) target.apps.push({ id: uid(), added: Date.now(), ...data });
       else {
         const { a: cur, c } = findApp(a.id); Object.assign(cur, data);
         if (c !== target) { c.apps = c.apps.filter((x) => x !== cur); target.apps.push(cur); }
       }
+      if (!(st.tab === 'fav' && fav)) st.tab = kind;
       st.chap = target.id; st.q = ''; save('hawkzy-lib-st', st);
       if (L && L.querySelector('.lib-search')) L.querySelector('.lib-search').value = '';
       saveLib(); renderToc(); renderRight(); close();
@@ -369,6 +413,8 @@
     el.querySelectorAll('.hl-p').forEach((b) => (b.onclick = () => { sel.has(b.dataset.p) ? sel.delete(b.dataset.p) : sel.add(b.dataset.p); paint(); msg(''); }));
     q('.hl-pall').onclick = () => { if (sel.size === Object.keys(PLAT).length) sel.clear(); else Object.keys(PLAT).forEach((p) => sel.add(p)); paint(); };
     paint();
+    el.querySelectorAll('.hl-k').forEach((b) => (b.onclick = () => { kind = b.dataset.k; el.querySelectorAll('.hl-k').forEach((x) => x.classList.toggle('on', x === b)); }));
+    q('.hl-fav').onclick = () => { fav = !fav; q('.hl-fav').classList.toggle('on', fav); q('.hl-fav').setAttribute('aria-pressed', fav); q('.hl-fav').textContent = (fav ? '★' : '☆') + ' Favorite'; };
     q('.hl-x').onclick = close; q('.hl-cancel').onclick = close; q('.hl-save').onclick = saveIt;
     q('.hl-chap').onchange = () => { q('.hl-newsec').hidden = q('.hl-chap').value !== '__new'; if (!q('.hl-newsec').hidden) q('.hl-secname').focus(); };
     if (a) q('.hl-del').onclick = (e) => {
@@ -457,18 +503,7 @@
       for (let i = f.length - 1; i >= 0; i--) { const c = ownCat(f[i]); if (c) return { sec: c.name, plat: ['web'] }; }
       return { sec: NEEDS, plat: ['web'] };
     }
-    const h = host(b.url);
-    // sites that host many different projects say nothing about the link (github.com/x is not github.com/y)
-    const shared = /(^|\.)(github\.com|github\.io|gitlab\.com|sourceforge\.net|google\.com|microsoft\.com|apple\.com|huggingface\.co|codeberg\.org|itch\.io|reddit\.com|youtube\.com)$/.test(h);
-    if (!shared) for (const c of lib) {
-      const same = c.apps.find((a) => host(a.url) === h);
-      if (same) return { sec: c.name, plat: same.plat.slice() };
-    }
-    if (byKind) {
-      const txt = h + ' ' + (b.url || '').toLowerCase().slice(0, 200) + ' ' + String(b.name || '').toLowerCase();
-      const hit = SORT.find(([, re]) => re.test(h) || re.test(txt));
-      if (hit) return { sec: hit[0], plat: ['web'] };
-    }
+    // kept as they were: each browser folder becomes a section of its own
     const f = (b.folder || []).filter((x) => x && !ROOTS.test(x));
     return { sec: f.length ? f[f.length - 1].slice(0, 40) : 'Bookmarks', plat: ['web'] };
   }
@@ -491,7 +526,8 @@
     const close = () => { document.removeEventListener('keydown', key, true); el.remove(); };
     const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
     const msg = (m) => { q('.hl-msg').textContent = m; };
-    let sources = [], on = new Set(), byKind = load('twb-hl-imp-kind', true), mine = load('twb-hl-imp-mine', true), plan = null;
+    // asked every time: move them into the book's own system, or keep them as the browser has them
+    let sources = [], on = new Set(), byKind = load('twb-hl-imp-kind', true), mine = null, plan = null;
 
     function makePlan() {
       const have = new Set(lib.flatMap((c) => c.apps.map((a) => normUrl(a.url))));
@@ -504,7 +540,7 @@
           have.add(k);
           const { sec, plat } = sortLink(b, byKind, mine), h = host(b.url);
           const where = (b.folder || []).filter((x) => x && !ROOTS.test(x)).join(' › ');
-          const item = { id: uid(), name: tidyName(b.name, h), url: b.url, plat, note: `From ${s.browser}${s.profile ? ' (' + s.profile + ')' : ''}${where ? ' · ' + where : ''}`.slice(0, 300) };
+          const item = { id: uid(), added: Date.now(), kind: 'bm', name: tidyName(b.name, h), url: b.url, plat, note: `From ${s.browser}${s.profile ? ' (' + s.profile + ')' : ''}${where ? ' · ' + where : ''}`.slice(0, 300) };
           if (!groups.has(sec)) groups.set(sec, []);
           groups.get(sec).push(item);
         }
@@ -512,14 +548,26 @@
       return { groups, skipped, total: [...groups.values()].reduce((a, l) => a + l.length, 0) };
     }
     function paint() {
+      if (mine === null && sources.length) {
+        q('.hl-imp-body').innerHTML = `<div class="hl-ask">
+          <svg class="hl-ask-ico"><use href="#emblem"/></svg>
+          <h4>Move your bookmarks into the book’s system?</h4>
+          <p>Found <b>${sources.reduce((a, s) => a + s.items.length, 0)}</b> bookmarks in ${sources.map((s) => esc(s.browser)).join(', ')}.</p>
+          <div class="hl-ask-opts">
+            <button class="hl-opt hl-yes"><b>Yes — sort them in</b><small>Each link goes into one of your own categories. Links that fit none wait in “${NEEDS}”. Links you already have are skipped.</small></button>
+            <button class="hl-opt hl-no"><b>No — keep them as they are</b><small>Your browser’s folders come in as sections of their own, just like in the browser. Links you already have are skipped.</small></button>
+          </div></div>`;
+        q('.hl-go').disabled = true; q('.hl-go').textContent = 'Import';
+        return;
+      }
       plan = makePlan();
       const low = (x) => x.toLowerCase();
       const rows = [...plan.groups.entries()].sort((a, b) => b[1].length - a[1].length);
       q('.hl-imp-body').innerHTML = (sources.length ? `<div class="hl-lbl">Your browsers <small>— choose which to import</small></div>
         <div class="hl-srcs">${sources.map((s) => `<label class="hl-src"><input type="checkbox" data-id="${esc(s.id)}" ${on.has(s.id) ? 'checked' : ''}><b>${esc(s.browser)}</b>${s.profile ? `<small>${esc(s.profile)}</small>` : ''}<span class="muted-s">${s.items.length} link${s.items.length === 1 ? '' : 's'}</span></label>`).join('')}</div>`
         : '<div class="note">No bookmarks found in Chrome, Edge, Brave, Vivaldi or Opera on this PC. Firefox and other browsers: export your bookmarks as an HTML file and choose <b>From a file…</b></div>') +
-        `<label class="hl-kind hl-mine"><input type="checkbox" class="hl-bymine" ${mine ? 'checked' : ''}> Put them in my own categories <small>— links that fit none wait in “${NEEDS}” for you; no new sections are made</small></label>
-        <label class="hl-kind"><input type="checkbox" class="hl-bykind" ${byKind ? 'checked' : ''}> Sort them by what they are <small>(Gaming, Coding, Shopping…)${mine ? '' : ' — off: keep your browser’s folders as sections'}</small></label>
+        `<div class="hl-chosen">${mine ? `<b>Into the book’s system</b> — your categories, the rest in “${NEEDS}”` : '<b>Kept as they are</b> — your browser’s folders as sections'} <button class="chip hl-change">Change</button></div>
+        ${mine ? `<label class="hl-kind"><input type="checkbox" class="hl-bykind" ${byKind ? 'checked' : ''}> Also sort them by what they are <small>(Gaming, Coding, Shopping…)</small></label>` : ''}
         ${rows.length ? `<div class="hl-lbl">Where they go <small>— ${plan.total} new${plan.skipped ? ` · ${plan.skipped} you already have are skipped` : ''}</small></div>
         <div class="hl-plan">${rows.map(([sec, l]) => `<div class="hl-prow ${sec === NEEDS ? 'hl-need' : ''}"><span>${esc(sec)}${sec === NEEDS ? ' <i class="hl-newtag">check these</i>' : lib.some((c) => low(c.name) === low(sec)) ? '' : ' <i class="hl-newtag">new section</i>'}</span><small>${l.slice(0, 3).map((a) => esc(a.name)).join(', ')}${l.length > 3 ? '…' : ''}</small><b>+${l.length}</b></div>`).join('')}</div>`
           : (on.size ? `<div class="note">Nothing new to add${plan.skipped ? ` — you already have all ${plan.skipped}` : ''}.</div>` : '')}`;
@@ -529,7 +577,7 @@
     el.addEventListener('change', (e) => {
       const c = e.target.closest('.hl-src input'); if (c) { c.checked ? on.add(c.dataset.id) : on.delete(c.dataset.id); paint(); return; }
       if (e.target.closest('.hl-bykind')) { byKind = e.target.checked; save('twb-hl-imp-kind', byKind); paint(); }
-      if (e.target.closest('.hl-bymine')) { mine = e.target.checked; save('twb-hl-imp-mine', mine); paint(); }
+
     });
     q('.hl-ifile').onclick = async () => {
       if (!api) return msg('Works in the app');
@@ -550,9 +598,14 @@
         if (!first || (need && sec === NEEDS)) first = c;
       }
       saveLib();
-      if (first) { st.chap = first.id; st.q = ''; save('hawkzy-lib-st', st); if (L && L.querySelector('.lib-search')) L.querySelector('.lib-search').value = ''; }
+      if (first) { st.tab = 'bm'; st.chap = first.id; st.q = ''; save('hawkzy-lib-st', st); if (L && L.querySelector('.lib-search')) L.querySelector('.lib-search').value = ''; }
       renderToc(); renderRight(); close();
     };
+    el.addEventListener('click', (e) => {
+      if (e.target.closest('.hl-yes')) { mine = true; paint(); }
+      else if (e.target.closest('.hl-no')) { mine = false; paint(); }
+      else if (e.target.closest('.hl-change')) { mine = null; paint(); }
+    });
     el.addEventListener('mousedown', (e) => { if (e.target === el) close(); });
     q('.hl-x').onclick = close; q('.hl-cancel').onclick = close;
     document.addEventListener('keydown', key, true);
@@ -564,21 +617,266 @@
     } catch (e) { msg(String(e.message || e)); }
     if (el.isConnected) paint();
   }
-  const curChap = () => (lib.find((c) => c.id === st.chap) || lib[0] || {}).id;
+  /* ---------- Link manager: every category and link in one window — move, sort, rename, tidy up ----------
+     Drag links (one, or all you ticked) onto a category on the left, or up and down the list;
+     drag categories to reorder them. Everything can be undone with ↶ Undo. */
+  function manageWin(startId) {
+    document.querySelectorAll('.hl-win').forEach((x) => x.remove());
+    let cat = startId || curChap(), pick = new Set(), last = null, find = '', ren = null;
+    const el = document.createElement('div');
+    el.className = 'twb-ask hl-win hl-mgr-win';
+    el.innerHTML = `<div class="twb-ask-card hl-card hl-mgr" role="dialog" aria-modal="true" aria-label="Link manager">
+      <div class="fx-phead"><span class="hl-ico">🗂</span><h3>Link manager</h3><button class="ico hl-x" title="Close (Esc)">×</button></div>
+      <div class="hl-mbar"><input class="hl-mfind" placeholder="Find a link in every category…"><button class="chip hl-mnewc" title="A new category">+ Category</button><button class="chip hl-mundo" title="Undo the last change">↶ Undo</button></div>
+      <div class="hl-mbody">
+        <div class="hl-mcats"></div>
+        <div class="hl-mright"><div class="hl-mtools"></div><div class="hl-mlinks"></div></div>
+      </div>
+      <div class="fx-pfoot hl-foot"><span class="hl-msg muted-s">Drag links onto a category to move them · drag to reorder · double-click a name to rename</span><button class="gold-btn sm hl-mdone">Done</button></div></div>`;
+    const q = (c) => el.querySelector(c);
+    const low = (x) => String(x || '').toLowerCase();
+    const curC = () => lib.find((c) => c.id === cat) || lib[0];
+    const changed = () => { saveLib(); renderToc(); renderRight(); paint(); };
+    const shown = () => {
+      if (find) { const f = low(find); return lib.flatMap((c) => c.apps.filter((a) => low(a.name).includes(f) || low(a.url).includes(f) || low(a.note).includes(f)).map((a) => ({ a, c }))); }
+      const c = curC(); return c ? c.apps.map((a) => ({ a, c })) : [];
+    };
+    const take = (ids) => { const out = []; for (const c of lib) c.apps = c.apps.filter((a) => (ids.has(a.id) ? (out.push(a), false) : true)); return out; };
+    function paint() {
+      if (!lib.some((c) => c.id === cat)) cat = (lib[0] || {}).id;
+      q('.hl-mcats').innerHTML = lib.map((c) => `<div class="hl-mcat ${c.id === cat && !find ? 'on' : ''} ${c.name === NEEDS ? 'need' : ''}" data-cat="${c.id}">
+        <span class="hl-grip" title="Drag to reorder">⠿</span>${ren === c.id ? `<input class="hl-mren" value="${esc(c.name)}">` : `<span class="hl-mcn">${esc(c.name)}</span>`}<b>${c.apps.length}</b>
+        <button class="hl-mdel" title="${c.apps.length ? 'Delete this category and its links' : 'Delete this empty category'}">×</button></div>`).join('');
+      const list = shown(), c = curC();
+      for (const id of [...pick]) if (!list.some((x) => x.a.id === id)) pick.delete(id);
+      q('.hl-mtools').innerHTML = `<label class="hl-mall"><input type="checkbox" ${list.length && pick.size === list.length ? 'checked' : ''}> ${pick.size ? `<b>${pick.size}</b> picked` : find ? `${list.length} found` : esc(c ? c.name : '')}</label>
+        <span class="hl-mact">${pick.size ? `<select class="hl-mmove"><option value="">Move to…</option>${lib.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select><button class="chip hl-mdelsel">Delete ${pick.size}</button>` : ''}
+        ${!find && c && c.apps.length > 1 ? '<button class="chip hl-msort" title="Sort this category A–Z">A–Z</button>' : ''}${!find ? '<button class="chip hl-mdup" title="Remove links you have twice (the first one is kept)">Remove doubles</button>' : ''}</span>`;
+      q('.hl-mlinks').innerHTML = list.length ? list.map(({ a, c: in_ }) => { const h = host(a.url); return `<div class="hl-mlink ${pick.has(a.id) ? 'on' : ''}" data-id="${a.id}">
+        <input type="checkbox" class="hl-mpick" ${pick.has(a.id) ? 'checked' : ''}><span class="hl-grip" title="Drag to move">⠿</span>
+        <span class="hl-mfav">${h ? `<img src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(h)}&sz=32" alt="">` : ''}</span>
+        <span class="hl-mtxt">${ren === a.id ? `<input class="hl-mren" value="${esc(a.name)}">` : `<b class="hl-mln">${esc(a.name)}</b>`}<small>${esc(h || a.url)}${find ? ` · <i>${esc(in_.name)}</i>` : ''}</small></span>
+        <button class="ico hl-medit" title="Edit everything about this link">✎</button><button class="ico hl-mopen" title="Open ${esc(h)}">↗</button></div>`; }).join('')
+        : `<div class="note">${find ? 'Nothing found.' : 'No links here yet — drag some in from another category.'}</div>`;
+      q('.hl-mundo').disabled = !undoStack.length;
+      const r = el.querySelector('.hl-mren'); if (r) { r.focus(); r.select(); }
+    }
+    function rename(v) {
+      if (!ren) return; const id = ren; ren = null; v = String(v || '').trim().slice(0, 80);
+      const c = lib.find((x) => x.id === id), a = c ? null : findApp(id).a;
+      if (v && c && c.name !== v) { c.name = v; return changed(); }
+      if (v && a && a.name !== v) { a.name = v; return changed(); }
+      paint();
+    }
+    // dragging with the mouse (works the same everywhere in the app)
+    let drag = null;
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || e.target.closest('input, select, button')) return;
+      const lk = e.target.closest('.hl-mlink'), ct = e.target.closest('.hl-mcat');
+      if (!lk && !(ct && e.target.closest('.hl-grip'))) return;
+      drag = { x: e.clientX, y: e.clientY, link: lk && lk.dataset.id, cat: !lk && ct.dataset.cat, on: false };
+    });
+    const over = (x, y) => { const t = document.elementFromPoint(x, y); return { c: t && t.closest('.hl-mcat'), l: t && t.closest('.hl-mlink') }; };
+    const onMove = (e) => {
+      if (!drag) return;
+      if (!drag.on) {
+        if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) < 6) return;
+        drag.on = true;
+        if (drag.link && !pick.has(drag.link)) { pick = new Set([drag.link]); paint(); }
+        const n = drag.link ? pick.size : 1, nm = drag.link ? (findApp(drag.link).a || {}).name : (lib.find((c) => c.id === drag.cat) || {}).name;
+        drag.ghost = document.createElement('div'); drag.ghost.className = 'hl-ghost';
+        drag.ghost.textContent = drag.link && n > 1 ? `${n} links` : nm || '';
+        document.body.appendChild(drag.ghost); el.classList.add('dragging');
+      }
+      drag.ghost.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 10}px)`;
+      el.querySelectorAll('.drop, .drop-a, .drop-b').forEach((x) => x.classList.remove('drop', 'drop-a', 'drop-b'));
+      const { c, l } = over(e.clientX, e.clientY);
+      if (drag.link && c && !find) c.classList.add('drop');
+      else if (drag.link && c && find) c.classList.add('drop');
+      else if (drag.link && l && !find && !pick.has(l.dataset.id)) { const r = l.getBoundingClientRect(); l.classList.add(e.clientY < r.top + r.height / 2 ? 'drop-a' : 'drop-b'); }
+      else if (drag.cat && c && c.dataset.cat !== drag.cat) { const r = c.getBoundingClientRect(); c.classList.add(e.clientY < r.top + r.height / 2 ? 'drop-a' : 'drop-b'); }
+    };
+    const onUp = (e) => {
+      if (!drag) return; const d = drag; drag = null;
+      if (!d.on) return;
+      el.__noClick = Date.now();                            // the click that ends a drag picks nothing
+      d.ghost.remove(); el.classList.remove('dragging');
+      el.querySelectorAll('.drop, .drop-a, .drop-b').forEach((x) => x.classList.remove('drop', 'drop-a', 'drop-b'));
+      const { c, l } = over(e.clientX, e.clientY);
+      if (d.link && c) {                                    // onto a category: move them there
+        const to = lib.find((x) => x.id === c.dataset.cat); if (!to) return;
+        const moving = take(new Set(pick)); to.apps.push(...moving);
+        q('.hl-msg').textContent = `Moved ${moving.length} to ${to.name}`; pick.clear(); return changed();
+      }
+      if (d.link && l && !find && !pick.has(l.dataset.id)) {     // up or down the list
+        const r = l.getBoundingClientRect(), after = e.clientY >= r.top + r.height / 2, cc = curC();
+        const moving = cc.apps.filter((a) => pick.has(a.id)); cc.apps = cc.apps.filter((a) => !pick.has(a.id));
+        let i = cc.apps.findIndex((a) => a.id === l.dataset.id); if (after) i++;
+        cc.apps.splice(i, 0, ...moving); return changed();
+      }
+      if (d.cat && c && c.dataset.cat !== d.cat) {           // categories in a new order
+        const r = c.getBoundingClientRect(), after = e.clientY >= r.top + r.height / 2;
+        const from = lib.findIndex((x) => x.id === d.cat), it = lib.splice(from, 1)[0];
+        let i = lib.findIndex((x) => x.id === c.dataset.cat); if (after) i++;
+        lib.splice(i, 0, it); return changed();
+      }
+    };
+    addEventListener('pointermove', onMove); addEventListener('pointerup', onUp);
+    el.addEventListener('click', (e) => {
+      const t = e.target;
+      if (Date.now() - (el.__noClick || 0) < 120) return;
+      if (t.closest('.hl-mdel')) {
+        const b = t.closest('.hl-mdel'), id = b.closest('.hl-mcat').dataset.cat, c = lib.find((x) => x.id === id);
+        if (c.apps.length && !b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = 'Sure?'; return; }
+        lib = lib.filter((x) => x.id !== id); if (cat === id) cat = (lib[0] || {}).id; return changed();
+      }
+      const ct = t.closest('.hl-mcat');
+      if (ct && !t.closest('input')) { if (cat !== ct.dataset.cat || find) { cat = ct.dataset.cat; find = ''; q('.hl-mfind').value = ''; pick.clear(); last = null; paint(); } return; }
+      const lk = t.closest('.hl-mlink');
+      if (t.closest('.hl-mopen')) { const { a } = findApp(lk.dataset.id); if (a) window.open(a.url, '_blank'); return; }
+      if (t.closest('.hl-medit')) { const { a, c } = findApp(lk.dataset.id); if (a) { close(); linkWin(a, c.id); } return; }
+      if (t.closest('.hl-mall input')) { const list = shown(); pick = t.checked ? new Set(list.map((x) => x.a.id)) : new Set(); return paint(); }
+      if (lk && !t.closest('.hl-mren')) {
+        const id = lk.dataset.id, ids = shown().map((x) => x.a.id);
+        if (e.shiftKey && last && ids.includes(last)) { const [i, j] = [ids.indexOf(last), ids.indexOf(id)].sort((x, y) => x - y); ids.slice(i, j + 1).forEach((x) => pick.add(x)); }
+        else if (t.closest('.hl-mpick') || e.ctrlKey) { pick.has(id) ? pick.delete(id) : pick.add(id); }
+        else pick = pick.size === 1 && pick.has(id) ? new Set() : new Set([id]);
+        last = id; return paint();
+      }
+      if (t.closest('.hl-mdelsel')) {
+        const b = t.closest('.hl-mdelsel'); if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = 'Sure?'; return; }
+        const gone = take(new Set(pick)); pick.clear(); q('.hl-msg').textContent = `Deleted ${gone.length} — ↶ Undo brings them back`; return changed();
+      }
+      if (t.closest('.hl-msort')) { const c = curC(); c.apps.sort((x, y) => x.name.localeCompare(y.name, undefined, { sensitivity: 'base' })); return changed(); }
+      if (t.closest('.hl-mdup')) {
+        const seen = new Set(); let n = 0;
+        for (const c of lib) c.apps = c.apps.filter((a) => { const k = normUrl(a.url); if (seen.has(k)) { n++; return false; } seen.add(k); return true; });
+        q('.hl-msg').textContent = n ? `Removed ${n} double${n === 1 ? '' : 's'}` : 'No doubles found'; return n ? changed() : paint();
+      }
+      if (t.closest('.hl-mnewc')) {
+        let name = 'New category', i = 2; while (lib.some((c) => c.name === name)) name = `New category ${i++}`;
+        const c = { id: uid(), name, apps: [] }; lib.push(c); cat = c.id; ren = c.id; find = ''; saveLib(); renderToc(); return paint();
+      }
+      if (t.closest('.hl-mundo')) { undoLib(); return paint(); }
+      if (t.closest('.hl-mdone') || t.closest('.hl-x')) return close();
+    });
+    el.addEventListener('change', (e) => {
+      if (e.target.closest('.hl-mmove') && e.target.value) {
+        const to = lib.find((x) => x.id === e.target.value); const moving = take(new Set(pick)); to.apps.push(...moving);
+        q('.hl-msg').textContent = `Moved ${moving.length} to ${to.name}`; pick.clear(); changed();
+      }
+    });
+    el.addEventListener('dblclick', (e) => {
+      const n = e.target.closest('.hl-mcn, .hl-mln'); if (!n) return;
+      ren = n.closest('[data-cat]') ? n.closest('[data-cat]').dataset.cat : n.closest('.hl-mlink').dataset.id; paint();
+    });
+    el.addEventListener('focusout', (e) => { if (e.target.classList.contains('hl-mren')) rename(e.target.value); });
+    q('.hl-mfind').addEventListener('input', (e) => { find = e.target.value.trim(); pick.clear(); paint(); });
+    el.addEventListener('mousedown', (e) => { if (e.target === el) close(); });
+    el.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.remove(); }, true);
+    function close() { document.removeEventListener('keydown', key, true); removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); if (drag && drag.ghost) drag.ghost.remove(); el.remove(); }
+    const key = (e) => {
+      if (e.target.classList && e.target.classList.contains('hl-mren')) {
+        if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } else if (e.key === 'Escape') { ren = null; paint(); }
+        e.stopPropagation(); return;
+      }
+      if (e.key === 'Escape') { e.stopPropagation(); close(); return; }
+      if (e.key === 'Delete' && pick.size && e.target.tagName !== 'INPUT') { const b = q('.hl-mdelsel'); if (b) b.click(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && e.target.tagName !== 'INPUT') { e.preventDefault(); undoLib(); paint(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a' && e.target.tagName !== 'INPUT') { e.preventDefault(); pick = new Set(shown().map((x) => x.a.id)); paint(); }
+      e.stopPropagation();
+    };
+    document.addEventListener('keydown', key, true);
+    document.body.appendChild(el);
+    paint();
+  }
+  const curChap = () => (lib.find((c) => c.id === st.chap) || tabCats()[0] || lib[0] || {}).id;
 
   function findApp(id) { for (const c of lib) { const a = c.apps.find((x) => x.id === id); if (a) return { a, c }; } return {}; }
 
   /* ---------- mount ---------- */
+  /* ---------- drag and drop right in the page: sections in Contents, and link cards onto a section or between cards ---------- */
+  let pd = null, justDragged = false;
+  const clearDrop = () => document.querySelectorAll('.lib .drop, .lib .drop-a, .lib .drop-b, .lib .drop-l, .lib .drop-r').forEach((x) => x.classList.remove('drop', 'drop-a', 'drop-b', 'drop-l', 'drop-r'));
+  function pdDown(e) {
+    if (e.button !== 0 || st.q || e.target.closest('input, select, button, .sw-rate, .sw-tools, .sw-form')) return;
+    const row = e.target.closest('.toc-row'), cardEl = e.target.closest('.sw-card');
+    if (row && row.dataset.id !== '*') pd = { x: e.clientX, y: e.clientY, sec: row.dataset.id, on: false };
+    else if (cardEl && !editing) pd = { x: e.clientX, y: e.clientY, link: cardEl.dataset.id, on: false };
+  }
+  function pdMove(e) {
+    if (!pd) return;
+    if (!pd.on) {
+      if (Math.abs(e.clientX - pd.x) + Math.abs(e.clientY - pd.y) < 7) return;
+      pd.on = true;
+      const name = pd.sec ? (lib.find((c) => c.id === pd.sec) || {}).name : (findApp(pd.link).a || {}).name;
+      pd.ghost = document.createElement('div'); pd.ghost.className = 'hl-ghost'; pd.ghost.textContent = name || '';
+      document.body.appendChild(pd.ghost); document.body.classList.add('hl-pdrag');
+    }
+    pd.ghost.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 10}px)`;
+    clearDrop();
+    const t = document.elementFromPoint(e.clientX, e.clientY), row = t && t.closest('.lib .toc-row'), cardEl = t && t.closest('.lib .sw-card');
+    if (row && row.dataset.id !== '*') {
+      if (pd.sec && row.dataset.id !== pd.sec) { const r = row.getBoundingClientRect(); row.classList.add(e.clientY < r.top + r.height / 2 ? 'drop-a' : 'drop-b'); }
+      else if (pd.link && findApp(pd.link).c && findApp(pd.link).c.id !== row.dataset.id) row.classList.add('drop');
+    } else if (pd.link && cardEl && cardEl.dataset.id !== pd.link && st.sort === 'mine') { const r = cardEl.getBoundingClientRect(); cardEl.classList.add(e.clientX < r.left + r.width / 2 ? 'drop-l' : 'drop-r'); }
+  }
+  function pdUp() {
+    if (!pd) return;
+    const d = pd; pd = null;
+    if (!d.on) return;
+    justDragged = true; setTimeout(() => { justDragged = false; }, 0);
+    d.ghost.remove(); document.body.classList.remove('hl-pdrag');
+    const tgt = document.querySelector('.lib .drop, .lib .drop-a, .lib .drop-b, .lib .drop-l, .lib .drop-r');
+    if (!tgt) return clearDrop();
+    const after = tgt.classList.contains('drop-b') || tgt.classList.contains('drop-r');
+    clearDrop();
+    if (d.sec && tgt.classList.contains('toc-row')) {
+      const from = lib.findIndex((c) => c.id === d.sec); if (from < 0) return;
+      const [c] = lib.splice(from, 1); let to = lib.findIndex((x) => x.id === tgt.dataset.id); if (to < 0) { lib.splice(from, 0, c); return; }
+      lib.splice(to + (after ? 1 : 0), 0, c);
+    } else if (d.link && tgt.classList.contains('toc-row')) {
+      const { a, c } = findApp(d.link), to = lib.find((x) => x.id === tgt.dataset.id); if (!a || !to || c === to) return;
+      c.apps = c.apps.filter((x) => x !== a); to.apps.push(a);
+    } else if (d.link && tgt.classList.contains('sw-card')) {
+      const { a, c } = findApp(d.link), o = findApp(tgt.dataset.id); if (!a || !o.a) return;
+      c.apps = c.apps.filter((x) => x !== a); const i = o.c.apps.indexOf(o.a); o.c.apps.splice(i + (after ? 1 : 0), 0, a);
+    } else return;
+    saveLib(); renderToc(); renderRight();
+    const fl = L && L.querySelector(`.toc-row[data-id="${d.sec || tgt.dataset.id}"]`); if (fl && tgt.classList.contains('toc-row')) { fl.classList.add('flash'); setTimeout(() => fl.classList.remove('flash'), 700); }
+  }
+  let pdBound = false;
+  // double-click a section in Contents to rename it
+  function renameRow(row) {
+    const c = lib.find((x) => x.id === row.dataset.id); if (!c) return;
+    const nm = row.querySelector('.toc-name'); if (!nm) return;
+    nm.innerHTML = `<input class="toc-ren" maxlength="60" value="${esc(c.name)}">`;
+    const inp = nm.querySelector('input'); inp.focus(); inp.select();
+    let done = false;
+    const end = (ok) => { if (done) return; done = true; const v = inp.value.trim(); if (ok && v && v !== c.name) { c.name = v; saveLib(); } renderToc(); renderRight(); };
+    inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') end(true); if (e.key === 'Escape') end(false); });
+    inp.addEventListener('blur', () => end(true));
+    inp.addEventListener('click', (e) => e.stopPropagation());
+  }
+
   function mount(l, r) {
     L = l; R = r; editing = null;
+    if (!pdBound) { pdBound = true; document.addEventListener('pointermove', pdMove); document.addEventListener('pointerup', pdUp); document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && pd && pd.on) { pd.ghost.remove(); document.body.classList.remove('hl-pdrag'); clearDrop(); pd = null; } }); }
+    L.addEventListener('pointerdown', pdDown); R.addEventListener('pointerdown', pdDown);
+    L.querySelector('.hl-tocmgr').onclick = () => manageWin();
+    L.querySelector('.toc').addEventListener('dblclick', (e) => { const row = e.target.closest('.toc-row'); if (row && row.dataset.id !== '*' && !st.q) renameRow(row); });
     L.querySelector('.hl-new').onclick = () => linkWin(null, curChap());
     L.querySelector('.hl-undo').onclick = undoLib; undoBtn();
     L.querySelector('.hl-imp').onclick = () => importWin();
+    L.querySelector('.hl-mgr-btn').onclick = () => manageWin();
     const q = L.querySelector('.lib-search');
     q.value = st.q;
     q.oninput = () => { st.q = q.value.trim(); save('hawkzy-lib-st', st); renderToc(); renderRight(); };
-    L.querySelectorAll('.lp').forEach((b) => (b.onclick = () => { st.plat = b.dataset.p; save('hawkzy-lib-st', st); renderToc(); renderRight(); }));
+    L.querySelectorAll('.lt').forEach((b) => (b.onclick = () => { st.tab = b.dataset.k; st.chap = '*'; st.q = ''; q.value = ''; save('hawkzy-lib-st', st); renderToc(); renderRight(); }));
+    L.querySelector('.ls-sort').onchange = (e) => { st.sort = e.target.value; save('hawkzy-lib-st', st); renderToc(); renderRight(); };
+    L.querySelector('.ls-show').onchange = (e) => { st.show = e.target.value; save('hawkzy-lib-st', st); renderToc(); renderRight(); };
     L.querySelector('.toc').addEventListener('click', (e) => {
+      if (justDragged || e.target.closest('.toc-ren')) return;
       const row = e.target.closest('.toc-row'); if (!row) return;
       st.chap = row.dataset.id; st.q = ''; q.value = ''; editing = null; save('hawkzy-lib-st', st);
       renderToc(); renderRight();
@@ -586,6 +884,8 @@
     R.querySelector('.lib-right').addEventListener('click', (e) => {
       const t = e.target;
       if (t.closest('.lib-add')) return linkWin(null, curChap());
+      if (t.closest('.sw-fav')) { const { a } = findApp(t.closest('.sw-card').dataset.id); if (a) { a.fav = !a.fav; saveLib(); renderToc(); renderRight(); } return; }
+      if (t.closest('.sw-rate i')) { const { a } = findApp(t.closest('.sw-card').dataset.id), n = +t.closest('.sw-rate i').dataset.r; if (a) { a.rate = a.rate === n ? 0 : n; saveLib(); renderToc(); renderRight(); } return; }
       if (t.closest('.sw-edit')) { const { a, c } = findApp(t.closest('.sw-card').dataset.id); return a && linkWin(a, c.id); }
       if (t.closest('.ef-cancel')) { editing = null; return renderRight(); }
       if (t.closest('.ef-del')) {
@@ -610,9 +910,9 @@
         editing = null; saveLib(); renderToc(); return renderRight();
       }
       const cardEl = t.closest('.sw-card');
-      if (cardEl && !editing) {
+      if (cardEl && !editing && !justDragged) {
         const { a } = findApp(cardEl.dataset.id);
-        if (a) window.open(a.url, '_blank');      // the app sends https links to your default browser
+        if (a) { a.uses = (a.uses || 0) + 1; a.last = Date.now(); saveQuiet(); window.open(a.url, '_blank'); if (st.sort !== 'mine' || st.show !== 'all') { renderToc(); renderRight(); } }      // the app sends https links to your default browser
       }
     });
     // logo pictures: show when loaded, remove if they fail (no inline handlers — CSP)

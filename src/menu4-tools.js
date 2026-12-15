@@ -167,66 +167,98 @@
   }
 
   /* ================= AUTOCLICKER ================= */
-  const DEF_T = { button: 'left', kind: 'single', rate: 10, unit: 'cps', where: 'cursor', point: null, stop: 'never', stopValue: 100 };
-  const DEF_M = { steps: [], loops: 1, speed: 1 };
-  let ck = load('twb-clk', { tab: 'timer', profile: 'Untitled', timer: { ...DEF_T }, macro: { ...DEF_M } });
-  ck.timer = { ...DEF_T, ...ck.timer }; ck.macro = { ...DEF_M, ...ck.macro };
+  const DEF_T = { button: 'left', kind: 'single', rate: 10, unit: 'cps', where: 'cursor', point: null, points: [], stop: 'never', stopValue: 100, jitter: 0, spread: 0, hold: 0, delay: 0 };
+  let ck = load('twb-clk', { profile: 'Untitled', timer: { ...DEF_T } });
+  ck.timer = { ...DEF_T, ...ck.timer }; ck.tab = 'timer';
+  if (!Array.isArray(ck.timer.points)) ck.timer.points = [];
   let profiles = load('twb-clk-profiles', {});
   let clkSet = { hotkey: 'F7', guard: true }, clkSt = { state: 'idle', count: 0 };
   const keep = () => save('twb-clk', ck);
+  const hist = [];                                   // the real clicks per second, last minute (the graph)
+  const PRESETS = [
+    ['Idle game', 'Fast clicks where the cursor is', '⚡', { kind: 'single', rate: 20, unit: 'cps', where: 'cursor', jitter: 0, spread: 0, hold: 0, stop: 'never' }],
+    ['Like a person', '4 a second, uneven timing and spot', '✋', { kind: 'single', rate: 4, unit: 'cps', jitter: 30, spread: 3, hold: 0, stop: 'never' }],
+    ['Hold it down', 'Keeps the button pressed until you stop', '⏬', { kind: 'hold', where: 'cursor', stop: 'never', delay: 0 }],
+    ['Every second', 'One click a second, for chores', '⏱', { kind: 'single', rate: 1000, unit: 'ms', jitter: 0, spread: 0, stop: 'never' }],
+    ['Double-click', 'A double-click every second', '⧉', { kind: 'double', rate: 1, unit: 'cps', jitter: 0, stop: 'never' }],
+    ['100 clicks', '10 a second, then stops by itself', '💯', { kind: 'single', rate: 10, unit: 'cps', stop: 'clicks', stopValue: 100 }],
+  ];
+  const ICK = {
+    mouse: '<svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="6"/><path d="M12 2.5v7M6 9.5h12"/></svg>',
+    click: '<svg viewBox="0 0 24 24"><path d="M9 9l11 4-5 2-2 5z"/><path d="M5 3l1.5 3M2 7l3 1M9 2v3"/></svg>',
+    speed: '<svg viewBox="0 0 24 24"><path d="M4 17a8 8 0 1116 0"/><path d="M12 17l4-6"/></svg>',
+    where: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg>',
+    stop: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>',
+    human: '<svg viewBox="0 0 24 24"><path d="M3 12c2-4 4-4 6 0s4 4 6 0 4-4 6 0"/></svg>',
+  };
+  const card = (ico, title, body, cls = '') => `<div class="clk-card ${cls}"><div class="clk-ch"><i>${ICK[ico]}</i><b>${title}</b></div>${body}</div>`;
+  const seg = (cls, opts) => `<div class="clk-seg ${cls}">${opts.map(([v, n, t]) => `<button class="chip" data-v="${v}" ${t ? `title="${t}"` : ''}>${n}</button>`).join('')}</div>`;
+  const slide = (cls, label, min, max, step, unit) => `<label class="clk-sl"><span>${label}</span><b class="${cls}-v"></b><input type="range" class="${cls}" min="${min}" max="${max}" step="${step}"></label>`;
 
   function leftClk() {
     return `
-      <section class="pane cv-main only-clk">
+      <section class="pane cv-main only-clk clk-page">
         <div class="pane-head clk-head">
-          <div class="tabs clk-tabs"><button class="chip" data-m="timer">Timer</button><button class="chip" data-m="macro">Macro</button></div>
+          <h3>Autoclicker</h3>
           <div class="clk-prof">
-            <select class="clk-psel" title="Profile"></select>
+            <select class="clk-psel" title="Profile — double-click to rename"></select>
             <button class="ico clk-psave" title="Save profile">✓</button>
             <button class="ico clk-pdel" title="Delete profile">×</button>
           </div>
         </div>
         <div class="pane-body clk-body">
-          <div class="clk-timer">
-            <div class="clk-line"><span>Click</span>
-              <select class="clk-btn"><option value="left">Left</option><option value="right">Right</option><option value="middle">Middle</option></select>
-              <select class="clk-kind"><option value="single">Single</option><option value="double">Double</option><option value="triple">Triple</option></select></div>
-            <div class="clk-line"><span>at</span><input class="clk-rate" type="number" min="0.1" step="any">
-              <select class="clk-unit"><option value="cps">cps</option><option value="ms">ms apart</option></select></div>
-            <div class="clk-line"><span>at</span>
-              <select class="clk-where"><option value="cursor">the cursor</option><option value="point">a fixed spot</option></select>
-              <button class="chip clk-pickpt" hidden>⌖ <span class="clk-pt">Pick</span></button></div>
-            <div class="clk-line"><span>Stop</span>
-              <select class="clk-stop"><option value="never">never</option><option value="clicks">after clicks</option><option value="time">after seconds</option></select>
-              <input class="clk-stopv" type="number" min="1" step="1" hidden></div>
-          </div>
-          <div class="clk-macro">
-            <div class="clk-rec">
-              <button class="chip clk-recbtn">● Record</button>
-              <span class="clk-recinfo">No macro recorded</span>
+          <div class="clk-hero">
+            <div class="clk-pad">
+              <svg class="clk-ring" viewBox="0 0 120 120"><defs><linearGradient id="clkg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--gold-hi)"/><stop offset="1" stop-color="var(--gold-lo)"/></linearGradient></defs>
+                <circle class="clk-r0" cx="60" cy="60" r="52"/><circle class="clk-r1" cx="60" cy="60" r="52" pathLength="100"/></svg>
+              <i class="clk-wave"></i><i class="clk-wave w2"></i>
+              <div class="clk-pnum"><b class="clk-big">10</b><small class="clk-bigu">clicks a second</small></div>
             </div>
-            <div class="clk-line"><span>Repeat</span><input class="clk-loops" type="number" min="0" step="1"><small>times (0 = until stopped)</small></div>
-            <div class="clk-line"><span>Speed</span>
-              <select class="clk-speed"><option value="0.5">0.5×</option><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option><option value="4">4×</option></select></div>
-            <p class="tool-note">Record captures mouse clicks and keys with their timing. Stop recording with the button or your hotkey.</p>
+            <div class="clk-hside">
+              <div class="clk-sum"></div>
+              <button class="gold-btn clk-go">Start <kbd class="clk-hk">F7</kbd></button>
+              <div class="clk-msg"></div>
+            </div>
           </div>
-          <button class="gold-btn clk-go">Start <kbd class="clk-hk">F7</kbd></button>
-          <div class="clk-msg"></div>
+          <div class="clk-cards">
+            ${card('mouse', 'Button', `<div class="clk-mouse" role="group" aria-label="Mouse button">
+                <svg viewBox="0 0 60 84"><path class="clk-mb" data-v="left" d="M30 4C15 4 6 14 6 28v4h23V4z"/><path class="clk-mb" data-v="right" d="M31 4v28h23v-4C54 14 45 4 31 4z"/>
+                <rect class="clk-mb mid" data-v="middle" x="26" y="12" width="8" height="14" rx="4"/><path class="clk-mbody" d="M6 33h48v19c0 16-10 28-24 28S6 68 6 52z"/></svg>
+                <span class="clk-mname"></span></div>`)}
+            ${card('click', 'Click', seg('clk-kind', [['single', 'Single'], ['double', 'Double'], ['triple', 'Triple'], ['hold', 'Hold', 'Press and keep it held down until you stop']]) + `<div class="clk-hint clk-khint"></div>`)}
+            ${card('speed', 'Speed', `<div class="clk-rrow"><input class="clk-rate" type="number" min="0.1" step="any"><select class="clk-unit"><option value="cps">per second</option><option value="ms">ms apart</option></select></div>
+                <input type="range" class="clk-rs" min="0" max="100" step="1">
+                <div class="clk-pre">${[1, 5, 10, 20, 50].map((v) => `<button class="chip" data-r="${v}">${v}/s</button>`).join('')}</div>`, 'clk-speedc')}
+            ${card('where', 'Where', seg('clk-where', [['cursor', 'Cursor', 'Wherever the mouse is'], ['point', 'One spot'], ['points', 'Several spots', 'Clicks the spots one after another']]) + `
+                <div class="clk-spots"></div>`)}
+            ${card('stop', 'Stop', seg('clk-stop', [['never', 'When I stop it'], ['clicks', 'After clicks'], ['time', 'After time']]) + `
+                <div class="clk-rrow clk-stoprow"><input class="clk-stopv" type="number" min="1" step="1"><span class="clk-stopu"></span></div>`)}
+            ${card('human', 'Feel human', slide('clk-jit', 'Random timing', 0, 50, 5) + slide('clk-spr', 'Random spot', 0, 30, 1) + slide('clk-hold', 'Hold each click', 0, 200, 5) + slide('clk-del', 'Start after', 0, 10, 1), 'clk-humanc')}
+          </div>
         </div>
       </section>`;
   }
   function rightClk() {
     return `
-      <div class="panes only-clk" data-split="clk">
+      <div class="panes only-clk clk-page" data-split="clk">
         <section class="pane">
-          <div class="pane-head"><h3>Status</h3><span class="ocr-lamp clk-lamp"></span></div>
+          <div class="pane-head"><h3>Live</h3><span class="ocr-lamp clk-lamp"></span></div>
           <div class="pane-body">
-            <div class="stats">
+            <div class="clk-graph"><svg viewBox="0 0 300 70" preserveAspectRatio="none"><defs><linearGradient id="clkf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--gold)" stop-opacity=".45"/><stop offset="1" stop-color="var(--gold)" stop-opacity="0"/></linearGradient></defs>
+              <path class="clk-gfill" d=""/><path class="clk-gline" d=""/></svg><span class="clk-gmax"></span><span class="clk-glbl">clicks a second · last minute</span></div>
+            <div class="stats clk-stats">
               <div class="stat"><label>State</label><b class="clk-state">Idle</b><small class="clk-why"></small></div>
-              <div class="stat"><label>Clicks / steps</label><b class="clk-count">0</b><small class="clk-rate-v"></small></div>
-              <div class="stat"><label>Clicks this session</label><b class="clk-sess">0</b><small>since the book started</small></div>
-              <div class="stat"><label>Clicks in total</label><b class="clk-total">0</b><small>all time</small></div>
+              <div class="stat"><label>Clicks</label><b class="clk-count">0</b><small class="clk-rate-v"></small></div>
+              <div class="stat"><label>This session</label><b class="clk-sess">0</b><small>since the book started</small></div>
+              <div class="stat"><label>All time</label><b class="clk-total">0</b><small>clicks in total</small></div>
             </div>
+          </div>
+        </section>
+        <div class="splitter"><svg><use href="#divider"/></svg></div>
+        <section class="pane">
+          <div class="pane-head"><h3>Quick start</h3></div>
+          <div class="pane-body">
+            <div class="clk-presets">${PRESETS.map(([n, d, ic], i) => `<button class="clk-preset" data-p="${i}"><i>${ic}</i><b>${n}</b><small>${d}</small></button>`).join('')}</div>
             <div class="frm two clk-frm">
               <label>Start / stop key<select class="clk-hotkey">${['F6', 'F7', 'F8', 'F9', 'F10'].map((k) => `<option>${k}</option>`).join('')}</select></label>
             </div>
@@ -234,112 +266,144 @@
             <p class="tool-note clk-fair">Made for desktop chores, idle and clicker games. Using an autoclicker in online games can break their rules and get an account banned — you are responsible for where you use it.</p>
           </div>
         </section>
-        <div class="splitter"><svg><use href="#divider"/></svg></div>
-        <section class="pane">
-          <div class="pane-head"><h3>Macro steps</h3><button class="chip clk-clear">Clear</button></div>
-          <div class="pane-body"><ul class="list clk-steps"></ul></div>
-        </section>
       </div>`;
   }
 
-  const VKN = { 1: 'Left mouse', 2: 'Right mouse', 4: 'Middle mouse', 8: 'Backspace', 9: 'Tab', 13: 'Enter', 27: 'Esc', 32: 'Space', 37: '←', 38: '↑', 39: '→', 40: '↓', 46: 'Delete',
-    160: 'Shift', 161: 'Right Shift', 162: 'Ctrl', 163: 'Right Ctrl', 164: 'Alt', 165: 'Alt Gr', 91: 'Win' };
-  const keyName = (vk) => VKN[vk] || (vk >= 48 && vk <= 90 ? String.fromCharCode(vk) : vk >= 112 && vk <= 123 ? 'F' + (vk - 111) : vk >= 96 && vk <= 105 ? 'Num ' + (vk - 96) : 'Key ' + vk);
-  function paintSteps() {
-    const s = ck.macro.steps, ul = R.querySelector('.clk-steps');
-    const total = s.reduce((a, x) => a + x[4], 0);
-    L.querySelector('.clk-recinfo').textContent = s.length ? `${s.length} steps · ${(total / 1000).toFixed(1)} s` : 'No macro recorded';
-    if (!s.length) { ul.innerHTML = '<li class="empty">Record a macro on the Macro tab</li>'; return; }
-    const shown = s.slice(0, 400);
-    ul.innerHTML = shown.map((x, i) => {
-      const [t, vk, px, py, d] = x, mouse = t <= 2;
-      return `<li data-i="${i}"><span class="row-n">${i + 1}</span><span class="txt">${esc(keyName(vk))} ${t % 2 ? 'down' : 'up'}${mouse ? `<small>at ${px}, ${py}</small>` : ''}</span><span class="badge">+${d} ms</span><button class="del show" title="Remove step">×</button></li>`;
-    }).join('') + (s.length > shown.length ? `<li class="empty">…and ${s.length - shown.length} more</li>` : '');
+  // the speed slider: 0.5 to 100 clicks a second, more room for the slow end
+  const rsTo = (p) => +(0.5 * Math.pow(200, p / 100)).toPrecision(2);
+  const rsFrom = (cps) => Math.round(Math.log(Math.max(0.5, Math.min(100, cps)) / 0.5) / Math.log(200) * 100);
+  const cpsOf = (t) => (t.kind === 'hold' ? 0 : t.unit === 'ms' ? 1000 / Math.max(2, t.rate) : t.rate);
+  const fmtN = (n) => (n >= 100 ? Math.round(n) : +n.toFixed(n < 10 ? 1 : 0)).toLocaleString();
+  function sumText(t) {
+    const btn = { left: 'Left', right: 'Right', middle: 'Middle' }[t.button];
+    const what = t.kind === 'hold' ? `Holds the ${btn.toLowerCase()} button down` : `${{ single: 'Single', double: 'Double', triple: 'Triple' }[t.kind]} ${btn.toLowerCase()}-clicks, ${fmtN(cpsOf(t))} a second`;
+    const where = t.where === 'point' ? (t.point ? ` at ${t.point.x}, ${t.point.y}` : ' at a spot (pick it)') : t.where === 'points' ? ` on ${t.points.length} spots in turn` : ' where the cursor is';
+    const stop = t.stop === 'clicks' && t.kind !== 'hold' ? `, stops after ${(+t.stopValue).toLocaleString()} clicks` : t.stop === 'time' ? `, stops after ${t.stopValue} s` : '';
+    const h = [t.jitter ? `±${t.jitter}% timing` : '', t.spread ? `±${t.spread} px` : '', t.delay ? `starts after ${t.delay} s` : ''].filter(Boolean).join(' · ');
+    return `<b>${what}${where}${stop}.</b>${h ? `<small>${h}</small>` : ''}`;
+  }
+  function paintGraph() {
+    const g = R.querySelector('.clk-graph'); if (!g) return;
+    const max = Math.max(5, ...hist), W = 300, H = 70, n = 60;
+    const pts = hist.map((v, i) => [W - (hist.length - 1 - i) * (W / (n - 1)), H - 4 - (v / max) * (H - 10)]);
+    const line = pts.length ? 'M' + pts.map((p) => p.map((x) => x.toFixed(1)).join(',')).join(' L') : '';
+    g.querySelector('.clk-gline').setAttribute('d', line);
+    g.querySelector('.clk-gfill').setAttribute('d', pts.length > 1 ? `${line} L${pts[pts.length - 1][0].toFixed(1)},${H} L${pts[0][0].toFixed(1)},${H} Z` : '');
+    g.querySelector('.clk-gmax').textContent = fmtN(max);
   }
   function paintClk() {
-    L.querySelectorAll('.clk-tabs .chip').forEach((b) => b.classList.toggle('on', b.dataset.m === ck.tab));
-    L.querySelector('.clk-body').dataset.m = ck.tab;
-    const t = ck.timer;
-    L.querySelector('.clk-btn').value = t.button; L.querySelector('.clk-kind').value = t.kind;
-    L.querySelector('.clk-rate').value = t.rate; L.querySelector('.clk-unit').value = t.unit;
-    L.querySelector('.clk-where').value = t.where;
-    L.querySelector('.clk-pickpt').hidden = t.where !== 'point';
-    L.querySelector('.clk-pt').textContent = t.point ? `${t.point.x}, ${t.point.y}` : 'Pick';
-    L.querySelector('.clk-stop').value = t.stop;
-    const sv = L.querySelector('.clk-stopv'); sv.hidden = t.stop === 'never'; sv.value = t.stopValue;
-    L.querySelector('.clk-loops').value = ck.macro.loops; L.querySelector('.clk-speed').value = String(ck.macro.speed);
-    const busy = clkSt.state !== 'idle', rec = clkSt.state === 'recording';
+    const t = ck.timer, busy = clkSt.state !== 'idle', live = busy && !clkSt.paused;
+    const on = (sel, v) => L.querySelectorAll(`${sel} [data-v]`).forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+    on('.clk-mouse', t.button); on('.clk-kind', t.kind); on('.clk-where', t.where); on('.clk-stop', t.stop);
+    L.querySelector('.clk-mname').textContent = { left: 'Left button', right: 'Right button', middle: 'Middle (wheel)' }[t.button];
+    L.querySelector('.clk-khint').textContent = t.kind === 'hold' ? 'Pressed down once and held until you stop it — for mining, charging, dragging.' : '';
+    const hold = t.kind === 'hold';
+    L.querySelector('.clk-speedc').classList.toggle('off', hold);
+    const rate = L.querySelector('.clk-rate'); if (document.activeElement !== rate) rate.value = t.rate;
+    L.querySelector('.clk-unit').value = t.unit;
+    L.querySelector('.clk-rs').value = rsFrom(cpsOf(t) || 1);
+    L.querySelectorAll('.clk-pre [data-r]').forEach((b) => b.classList.toggle('on', t.unit === 'cps' && +b.dataset.r === +t.rate));
+    const spots = L.querySelector('.clk-spots');
+    spots.innerHTML = t.where === 'cursor' ? '<div class="clk-hint">Clicks wherever the mouse pointer is.</div>'
+      : t.where === 'point' ? `<button class="chip clk-pickpt">⌖ ${t.point ? `${t.point.x}, ${t.point.y} — pick again` : 'Pick the spot on the screen'}</button>`
+      : `<div class="clk-plist">${t.points.map((p, i) => `<span class="clk-pt"><i>${i + 1}</i>${p.x}, ${p.y}<button data-rm="${i}" title="Remove">×</button></span>`).join('')}</div>
+         <button class="chip clk-pickpt" ${t.points.length >= 20 ? 'disabled' : ''}>⌖ Add a spot</button>${t.points.length < 2 ? '<small class="clk-hint">Pick two or more — they are clicked one after another.</small>' : ''}`;
+    const sv = L.querySelector('.clk-stopv'), row = L.querySelector('.clk-stoprow');
+    row.hidden = t.stop === 'never'; if (document.activeElement !== sv) sv.value = t.stopValue;
+    L.querySelector('.clk-stopu').textContent = t.stop === 'time' ? 'seconds' : 'clicks';
+    const sl = (c, v, txt) => { L.querySelector('.' + c).value = v; L.querySelector(`.${c}-v`).textContent = txt; };
+    sl('clk-jit', t.jitter, t.jitter ? `±${t.jitter} %` : 'Off'); sl('clk-spr', t.spread, t.spread ? `±${t.spread} px` : 'Off');
+    sl('clk-hold', t.hold, t.hold ? `${t.hold} ms` : 'Auto'); sl('clk-del', t.delay, t.delay ? `${t.delay} s` : 'At once');
+    // the pad
+    const real = Number(clkSt.rate) || 0;
+    L.querySelector('.clk-big').textContent = hold ? (busy ? 'Held' : 'Hold') : fmtN(busy && real > 0 ? real : cpsOf(t));
+    L.querySelector('.clk-bigu').textContent = hold ? `${t.button} button` : busy && real > 0 ? 'clicks a second now' : 'clicks a second';
+    L.querySelector('.clk-pad').classList.toggle('run', live);
+    L.querySelector('.clk-pad').classList.toggle('paused', busy && !!clkSt.paused);
+    L.querySelector('.clk-pad').style.setProperty('--clk-beat', `${Math.max(0.12, Math.min(2, 1 / Math.max(0.5, cpsOf(t) || 1)))}s`);
+    L.querySelector('.clk-r1').style.strokeDasharray = `${hold ? 100 : Math.max(3, rsFrom(cpsOf(t)))} 100`;
+    L.querySelector('.clk-sum').innerHTML = sumText(t);
     const go = L.querySelector('.clk-go');
-    go.innerHTML = `${busy && !rec ? 'Stop' : ck.tab === 'macro' ? 'Play' : 'Start'} <kbd>${esc(clkSet.hotkey)}</kbd>`;
-    go.classList.toggle('stop', busy && !rec); go.disabled = rec;
-    L.querySelector('.clk-recbtn').textContent = rec ? '■ Stop recording' : '● Record';
-    L.querySelector('.clk-recbtn').classList.toggle('armed', rec);
+    go.innerHTML = `${busy ? 'Stop' : 'Start'} <kbd>${esc(clkSet.hotkey)}</kbd>`;
+    go.classList.toggle('stop', busy);
     const sel = L.querySelector('.clk-psel'), names = Object.keys(profiles).sort();
     if (!names.includes(ck.profile)) names.unshift(ck.profile);
     sel.innerHTML = names.map((n) => `<option ${n === ck.profile ? 'selected' : ''}>${esc(n)}</option>`).join('') + '<option value="__new">+ New profile…</option>';
     R.querySelector('.clk-hotkey').value = clkSet.hotkey;
     const g = R.querySelector('.clk-guard'); g.checked = clkSet.guard; g.parentElement.classList.toggle('on', clkSet.guard);
-    const names2 = { idle: 'Idle', clicking: 'Clicking', playing: 'Playing macro', recording: 'Recording' };
     const st = R.querySelector('.clk-state');
-    st.textContent = clkSt.paused ? 'Paused' : names2[clkSt.state] || clkSt.state;
-    st.classList.toggle('live', busy && !clkSt.paused);
+    st.textContent = clkSt.paused ? 'Paused' : { idle: 'Idle', clicking: hold ? 'Holding' : 'Clicking', playing: 'Playing', recording: 'Recording' }[clkSt.state] || clkSt.state;
+    st.classList.toggle('live', live);
     R.querySelector('.clk-why').textContent = clkSt.paused ? `Game guard: ${clkSt.why || 'a game is in front'}` : '';
     R.querySelector('.clk-count').textContent = Number(clkSt.count || 0).toLocaleString();
     R.querySelector('.clk-sess').textContent = Number(clkSt.sess || 0).toLocaleString();
     R.querySelector('.clk-total').textContent = Number(clkSt.total || 0).toLocaleString();
-    R.querySelector('.clk-lamp').classList.toggle('on', busy && !clkSt.paused);
-    const cps = t.unit === 'ms' ? 1000 / Math.max(10, t.rate) : t.rate;
-    const real = Number(clkSt.rate) || 0;
-    R.querySelector('.clk-rate-v').textContent = busy && !rec && real > 0
-      ? `Actual ${real >= 100 ? Math.round(real) : real.toFixed(1)} per second`
-      : ck.tab === 'timer' ? `Target ${(+cps.toFixed(2)).toLocaleString()} per second${t.kind !== 'single' ? ` · ${t.kind}` : ''}` : '';
+    R.querySelector('.clk-lamp').classList.toggle('on', live);
+    R.querySelector('.clk-rate-v').textContent = busy && real > 0 ? `${fmtN(real)} a second now` : busy ? '' : `Aim: ${hold ? 'hold' : fmtN(cpsOf(t)) + ' a second'}`;
   }
   function msg(text, bad) { const m = L.querySelector('.clk-msg'); m.textContent = text || ''; m.classList.toggle('neg', !!bad); }
+  let clkTick = null;
   async function mountClk() {
     const a = api().clicker;
-    paintSteps();
     if (a) {
       try { const g = await a.get(); clkSet = g.settings; clkSt = g.status; if (!g.windows) msg('The autoclicker only works on Windows', true); } catch {}
-      a.set({ tab: ck.tab }).catch(() => {});
-      a.onStatus((s) => { clkSt = s; if (s.hotkey) clkSet.hotkey = s.hotkey; if (s.error) msg(s.error, true); paintClk(); });
-      a.onRecorded((steps) => { ck.macro.steps = steps; keep(); paintSteps(); msg(steps.length ? `Recorded ${steps.length} steps` : 'Nothing was recorded'); });
+      a.set({ tab: 'timer' }).catch(() => {});
+      a.onStatus((s) => { clkSt = s; if (s.hotkey) clkSet.hotkey = s.hotkey; if (s.error) msg(s.error, true); if (L.isConnected) paintClk(); });
     } else msg('Only available in the Windows app', true);
-    paintClk();
+    paintClk(); paintGraph();
+    clearInterval(clkTick);
+    clkTick = setInterval(() => {
+      if (!L.isConnected || !L.querySelector('.clk-graph') && !R.querySelector('.clk-graph')) { clearInterval(clkTick); return; }
+      hist.push(clkSt.state === 'clicking' && !clkSt.paused ? Number(clkSt.rate) || 0 : 0); if (hist.length > 60) hist.shift();
+      paintGraph();
+    }, 1000);
 
-    L.querySelector('.clk-tabs').onclick = (e) => { const b = e.target.closest('.chip'); if (!b || clkSt.state !== 'idle') return; ck.tab = b.dataset.m; keep(); a && a.set({ tab: ck.tab }).catch(() => {}); msg(''); paintClk(); };
-    const bind = (sel, key, conv = (x) => x, obj = () => ck.timer) => { L.querySelector(sel).onchange = (e) => { obj()[key] = conv(e.target.value); keep(); paintClk(); }; };
-    bind('.clk-btn', 'button'); bind('.clk-kind', 'kind'); bind('.clk-unit', 'unit'); bind('.clk-where', 'where'); bind('.clk-stop', 'stop');
-    bind('.clk-rate', 'rate', (x) => Math.max(0.1, Math.min(10000, +x || 10)));
-    bind('.clk-stopv', 'stopValue', (x) => Math.max(1, Math.round(+x || 1)));
-    bind('.clk-loops', 'loops', (x) => Math.max(0, Math.min(100000, Math.round(+x || 0))), () => ck.macro);
-    bind('.clk-speed', 'speed', (x) => +x || 1, () => ck.macro);
-    L.querySelector('.clk-pickpt').onclick = async () => { if (!a) return; const p = await a.pick().catch(() => null); if (p) { ck.timer.point = p; keep(); paintClk(); } };
+    const set = (k, v) => { ck.timer[k] = v; keep(); paintClk(); };
+    const segOn = (sel, k) => { L.querySelector(sel).onclick = (e) => { const b = e.target.closest('[data-v]'); if (b) set(k, b.dataset.v); }; };
+    segOn('.clk-kind', 'kind'); segOn('.clk-where', 'where'); segOn('.clk-stop', 'stop');
+    L.querySelector('.clk-mouse').onclick = (e) => { const b = e.target.closest('[data-v]'); if (b) set('button', b.dataset.v); };
+    L.querySelector('.clk-rate').onchange = (e) => set('rate', Math.max(0.1, Math.min(100000, +e.target.value || 10)));
+    L.querySelector('.clk-unit').onchange = (e) => { const c = cpsOf(ck.timer); ck.timer.unit = e.target.value; ck.timer.rate = e.target.value === 'ms' ? Math.round(1000 / c) : +c.toFixed(2); keep(); paintClk(); };
+    L.querySelector('.clk-rs').oninput = (e) => { const c = rsTo(+e.target.value); ck.timer.rate = ck.timer.unit === 'ms' ? Math.round(1000 / c) : c; if (ck.timer.kind === 'hold') ck.timer.kind = 'single'; keep(); paintClk(); };
+    L.querySelector('.clk-pre').onclick = (e) => { const b = e.target.closest('[data-r]'); if (!b) return; ck.timer.unit = 'cps'; ck.timer.rate = +b.dataset.r; if (ck.timer.kind === 'hold') ck.timer.kind = 'single'; keep(); paintClk(); };
+    L.querySelector('.clk-stopv').onchange = (e) => set('stopValue', Math.max(1, Math.round(+e.target.value || 1)));
+    [['clk-jit', 'jitter'], ['clk-spr', 'spread'], ['clk-hold', 'hold'], ['clk-del', 'delay']].forEach(([c, k]) => { L.querySelector('.' + c).oninput = (e) => set(k, +e.target.value); });
+    L.querySelector('.clk-spots').onclick = async (e) => {
+      const rm = e.target.closest('[data-rm]');
+      if (rm) { ck.timer.points.splice(+rm.dataset.rm, 1); keep(); return paintClk(); }
+      if (!e.target.closest('.clk-pickpt') || !a) return;
+      msg('Click the spot on the screen…');
+      const p = await a.pick().catch(() => null); msg('');
+      if (!p) return;
+      if (ck.timer.where === 'points') ck.timer.points = [...ck.timer.points, p].slice(0, 20); else ck.timer.point = p;
+      keep(); paintClk();
+    };
     L.querySelector('.clk-go').onclick = async () => {
       if (!a) return;
       msg('');
       try {
         if (clkSt.state !== 'idle') return await a.stop();
-        if (ck.tab === 'macro') await a.play(ck.macro); else await a.start(ck.timer);
+        if (ck.timer.delay) msg(`Starting in ${ck.timer.delay} s — move the mouse where it should click`);
+        await a.start(ck.timer);
       } catch (e) { msg(String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), true); }
     };
-    L.querySelector('.clk-recbtn').onclick = async () => {
-      if (!a) return;
-      try {
-        if (clkSt.state === 'recording') { const r = await a.stopRecord(); ck.macro.steps = r.steps || []; keep(); paintSteps(); }
-        else if (clkSt.state === 'idle') { msg(`Recording… press ${clkSet.hotkey} or this button to stop`); await a.record(); }
-      } catch (e) { msg(String(e.message || e), true); }
+    // quick start
+    R.querySelector('.clk-presets').onclick = (e) => {
+      const b = e.target.closest('[data-p]'); if (!b) return;
+      const [n, , , p] = PRESETS[+b.dataset.p];
+      ck.timer = { ...ck.timer, ...p }; keep(); paintClk(); msg(`“${n}” is set — press Start or ${clkSet.hotkey}`);
     };
     // profiles
     L.querySelector('.clk-psel').onchange = (e) => {
       let n = e.target.value;
       if (n === '__new') {
         const base = 'Profile'; let i = Object.keys(profiles).length + 1; while (profiles[`${base} ${i}`]) i++;
-        n = `${base} ${i}`; profiles[n] = { timer: { ...ck.timer }, macro: { ...ck.macro } }; save('twb-clk-profiles', profiles);
+        n = `${base} ${i}`; profiles[n] = { timer: { ...ck.timer } }; save('twb-clk-profiles', profiles);
         msg(`Created "${n}" — double-click the name to rename`);
       }
       ck.profile = n;
-      if (profiles[n]) { ck.timer = { ...DEF_T, ...profiles[n].timer }; ck.macro = { ...DEF_M, ...profiles[n].macro }; }
-      keep(); paintClk(); paintSteps();
+      if (profiles[n]) ck.timer = { ...DEF_T, ...profiles[n].timer };
+      keep(); paintClk();
     };
     L.querySelector('.clk-psel').ondblclick = () => {
       const box = L.querySelector('.clk-prof');
@@ -352,19 +416,13 @@
         if (profiles[ck.profile]) { profiles[n] = profiles[ck.profile]; delete profiles[ck.profile]; save('twb-clk-profiles', profiles); }
         ck.profile = n; keep(); paintClk();
       };
-      inp.onkeydown = (e) => { if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); };
+      inp.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); };
       inp.onblur = () => done(true);
     };
-    L.querySelector('.clk-psave').onclick = () => { profiles[ck.profile] = { timer: { ...ck.timer }, macro: { ...ck.macro } }; save('twb-clk-profiles', profiles); msg(`Saved "${ck.profile}"`); paintClk(); };
+    L.querySelector('.clk-psave').onclick = () => { profiles[ck.profile] = { timer: { ...ck.timer } }; save('twb-clk-profiles', profiles); msg(`Saved "${ck.profile}"`); paintClk(); };
     L.querySelector('.clk-pdel').onclick = () => { if (!profiles[ck.profile]) return; delete profiles[ck.profile]; save('twb-clk-profiles', profiles); ck.profile = 'Untitled'; keep(); msg('Profile deleted'); paintClk(); };
-    // right side
     R.querySelector('.clk-hotkey').onchange = (e) => a && a.set({ hotkey: e.target.value }).then((r) => { clkSet = r.settings; paintClk(); }).catch(() => {});
     R.querySelector('.clk-guard').onchange = (e) => a && a.set({ guard: e.target.checked }).then((r) => { clkSet = r.settings; paintClk(); }).catch(() => {});
-    R.querySelector('.clk-clear').onclick = () => { ck.macro.steps = []; keep(); paintSteps(); };
-    R.querySelector('.clk-steps').addEventListener('click', (e) => {
-      const li = e.target.closest('li[data-i]'); if (!li || !e.target.classList.contains('del')) return;
-      ck.macro.steps.splice(+li.dataset.i, 1); keep(); paintSteps();
-    });
   }
 
   window.HandyExtra = {
@@ -376,6 +434,6 @@
       mountOcr(); mountClk();
     },
     // exposed for the tests
-    _keyName: keyName
+    _rs: { rsTo, rsFrom }
   };
 })();

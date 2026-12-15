@@ -1628,7 +1628,7 @@ pub fn news_text(raw: &str) -> String {
     out.join("\n").trim().chars().take(30_000).collect()
 }
 static IS_PATCH: Lazy<regex::Regex> = Lazy::new(|| regex::Regex::new(r"(?i)patch|update|hotfix|notes|changelog|fix|version|v\d|\d+\.\d+").unwrap());
-async fn steam_news(id: &str, full: bool) -> Result<Vec<Value>, String> {
+pub async fn steam_news(id: &str, full: bool) -> Result<Vec<Value>, String> {
     let j = util::get_json(&format!("https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid={id}&count={}&maxlength={}&feeds=steam_community_announcements", if full { 25 } else { 12 }, if full { 0 } else { 400 }), 8 << 20).await?;
     let items = j["appnews"]["newsitems"].as_array().cloned().unwrap_or_default();
     let mut v: Vec<Value> = items.iter().filter(|n| {
@@ -1675,6 +1675,45 @@ pub async fn games_notes_list() -> Value {
         }
     }
     json!({ "games": rows, "at": util::now_ms() })
+}
+/* ---- suggested games (Gaming › This PC › Suggested games) ----
+   From SteamSpy's public lists: the games of a tag (genre) with their reviews, owners and price,
+   and the tags of one game (to learn what you like from what you play). Read only, cached 12 h. */
+static SUG: Lazy<Mutex<HashMap<String, (u64, Value)>>> = Lazy::new(|| Mutex::new(HashMap::new()));
+async fn sug_cached(key: String, url: String) -> Result<Value, String> {
+    if let Some((at, v)) = SUG.lock().ok().and_then(|m| m.get(&key).cloned()) { if util::now_ms().saturating_sub(at) < 12 * 3600_000 { return Ok(v); } }
+    let v = util::get_json(&url, 12 << 20).await?;
+    if let Ok(mut m) = SUG.lock() { if m.len() > 200 { m.clear(); } m.insert(key, (util::now_ms(), v.clone())); }
+    Ok(v)
+}
+fn owners_low(v: &Value) -> u64 { v.as_str().unwrap_or("").split("..").next().unwrap_or("").chars().filter(|c| c.is_ascii_digit()).collect::<String>().parse().unwrap_or(0) }
+/// the best-reviewed games of one Steam tag (genre)
+#[tauri::command]
+pub async fn sug_tag(tag: String) -> Result<Value, String> {
+    if tag.is_empty() || tag.len() > 40 || !tag.chars().all(|c| c.is_ascii_alphanumeric() || " &'-".contains(c)) { return Err("Unknown genre".into()); }
+    let enc: String = tag.bytes().map(|b| if b.is_ascii_alphanumeric() { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
+    let j = sug_cached(format!("tag:{tag}"), format!("https://steamspy.com/api.php?request=tag&tag={enc}")).await?;
+    let mut v: Vec<Value> = j.as_object().map(|o| o.values().filter_map(|g| {
+        let id = g["appid"].as_u64()?; let pos = g["positive"].as_u64().unwrap_or(0); let neg = g["negative"].as_u64().unwrap_or(0);
+        (pos + neg >= 200).then(|| json!({ "id": id, "name": cut(&g["name"], 120), "dev": cut(&g["developer"], 80), "pub": cut(&g["publisher"], 80),
+            "pos": pos, "neg": neg, "owners": owners_low(&g["owners"]), "price": g["initialprice"].as_str().and_then(|p| p.parse::<u64>().ok()).unwrap_or(0),
+            "now": g["price"].as_str().and_then(|p| p.parse::<u64>().ok()).unwrap_or(0), "hours": g["median_forever"].as_u64().unwrap_or(0) / 60 }))
+    }).collect()).unwrap_or_default();
+    v.sort_by_key(|g| std::cmp::Reverse(g["pos"].as_u64().unwrap_or(0)));
+    v.truncate(500);
+    Ok(json!({ "tag": tag, "games": v }))
+}
+/// the tags and genres of one Steam game; a name is looked up in the Steam store first
+#[tauri::command]
+pub async fn sug_app(appid: Option<String>, name: Option<String>) -> Result<Value, String> {
+    let id = match appid.filter(|a| !a.is_empty() && a.len() <= 10 && a.chars().all(|c| c.is_ascii_digit())) {
+        Some(a) => a,
+        None => crate::notify::steam_id_for(&name.unwrap_or_default()).await.ok_or("Not found on Steam")?,
+    };
+    let j = sug_cached(format!("app:{id}"), format!("https://steamspy.com/api.php?request=appdetails&appid={id}")).await?;
+    let mut tags: Vec<(String, u64)> = j["tags"].as_object().map(|o| o.iter().map(|(k, v)| (k.chars().take(40).collect(), v.as_u64().unwrap_or(0))).collect()).unwrap_or_default();
+    tags.sort_by_key(|t| std::cmp::Reverse(t.1)); tags.truncate(15);
+    Ok(json!({ "id": id, "name": cut(&j["name"], 120), "genre": cut(&j["genre"], 200), "tags": tags.into_iter().map(|t| t.0).collect::<Vec<_>>() }))
 }
 /// all recent patch notes of one game, in full
 #[tauri::command]

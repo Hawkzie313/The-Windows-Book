@@ -70,12 +70,24 @@
     want.forEach((p) => { PR.icons[p] = ''; });          // asked for; don't ask again while it loads
     try { const r = await a(want); Object.assign(PR.icons, r || {}); paintList(); paintSide(); } catch {}
   }
+  // columns: their order and width can be changed (drag a heading to move it, drag its edge to resize)
+  const COLDEF = { name: ['Name', 230], cpu: ['CPU', 66], mem: ['Memory', 90], disk: ['Disk', 80], title: ['Description', 0] };
+  let cols = load('twb-pr-cols', null);
+  if (!Array.isArray(cols) || cols.length !== 5 || !Object.keys(COLDEF).every((k) => cols.some((c) => c.k === k))) cols = Object.entries(COLDEF).map(([k, [, w]]) => ({ k, w }));
+  // the set widths are the most a column takes; on a narrow page they shrink (name first), the description goes last
+  const colTpl = () => cols.map((c) => (c.k === 'title' ? 'minmax(0, 1fr)' : c.k === 'name' ? `minmax(110px, ${Math.max(120, c.w)}px)` : `minmax(${Math.min(c.w, 62)}px, ${Math.max(52, c.w)}px)`)).join(' ');
+  const applyCols = () => { const p = pL && pL.querySelector('.pr-pane'); if (p) p.style.setProperty('--pr-cols', colTpl()); };
   const heat = (v, max) => Math.max(0, Math.min(1, (v || 0) / max)).toFixed(2);
   function rowHtml(r, sub) {
     const isGrp = !!r.kids, open = isGrp && PR.open.has(r.key);
-    return `<div class="pr-row ${sub ? 'sub' : ''} ${PR.sel === r.key ? 'sel' : ''} ${r.lock ? 'lock' : ''}" data-k="${esc(r.key)}" tabindex="-1">
-      <span class="pr-n">${isGrp ? `<i class="pr-tw ${open ? 'open' : ''}" data-tw="${esc(r.key)}">›</i>` : '<i class="pr-tw none"></i>'}${icon(r.exe)}<b>${esc(r.name)}</b>${isGrp ? `<em>(${r.kids.length})</em>` : ''}${r.title && !sub ? `<small>${esc(r.title)}</small>` : ''}</span>
-      <span class="pr-c" style="--h:${heat(r.cpu, 30)}">${r.cpu.toFixed(1)}%</span><span class="pr-m" style="--h:${heat(r.mem, 2147483648)}">${mb(r.mem)}</span><span class="pr-d" style="--h:${heat(r.disk, 20971520)}">${rate(r.disk)}</span></div>`;
+    const cell = {
+      name: `<span class="pr-n">${isGrp ? `<i class="pr-tw ${open ? 'open' : ''}" data-tw="${esc(r.key)}">›</i>` : '<i class="pr-tw none"></i>'}${icon(r.exe)}<b title="${esc(r.name)}">${esc(r.name)}</b>${isGrp ? `<em>(${r.kids.length})</em>` : ''}</span>`,
+      cpu: `<span class="pr-c" style="--h:${heat(r.cpu, 30)}">${r.cpu.toFixed(1)}%</span>`,
+      mem: `<span class="pr-m" style="--h:${heat(r.mem, 2147483648)}">${mb(r.mem)}</span>`,
+      disk: `<span class="pr-d" style="--h:${heat(r.disk, 20971520)}">${rate(r.disk)}</span>`,
+      title: `<span class="pr-t" title="${esc(r.title || '')}">${r.title && !sub ? esc(r.title) : ''}</span>`,
+    };
+    return `<div class="pr-row ${sub ? 'sub' : ''} ${PR.sel === r.key ? 'sel' : ''} ${r.lock ? 'lock' : ''}" data-k="${esc(r.key)}" tabindex="-1">${cols.map((c) => cell[c.k]).join('')}</div>`;
   }
   function paintList() {
     const box = pL && pL.querySelector('.pr-body'); if (!box) return;
@@ -246,18 +258,46 @@
         <label class="sw-check"><input type="checkbox" class="pr-group" ${PR.group ? 'checked' : ''}> Group by name</label>
         <div class="seg pr-speed" title="How often the list updates">${[[500, '0.5 s'], [1000, '1 s'], [2000, '2 s'], [0, '❚❚ Pause']].map(([v, n]) => `<button class="chip ${(v ? !PR.paused && PR.speed === v : PR.paused) ? 'on' : ''}" data-sp="${v}">${n}</button>`).join('')}</div>
       </div>
-      <div class="pr-head">
-        <button class="pr-col n" data-sort="name">Name</button>
-        <button class="pr-col c" data-sort="cpu"><span class="pr-tc"></span>CPU</button>
-        <button class="pr-col m" data-sort="mem"><span class="pr-tm"></span>Memory</button>
-        <button class="pr-col d" data-sort="disk"><span class="pr-td"></span>Disk</button>
-      </div>
+      <div class="pr-head"></div>
       <div class="pr-body" tabindex="0"></div>
     </section>`;
   const procsRight = () => `<section class="pane grow pr-pane"><div class="pane-head"><h3>Details</h3></div><div class="pane-body pr-side"></div></section>`;
 
+  function headHtml() {
+    const inner = { name: 'Name', cpu: '<span class="pr-tc"></span>CPU', mem: '<span class="pr-tm"></span>Memory', disk: '<span class="pr-td"></span>Disk', title: 'Description' };
+    const cls = { name: 'n', cpu: 'c', mem: 'm', disk: 'd', title: 't' };
+    return cols.map((c) => `<button class="pr-col ${cls[c.k]}" ${c.k === 'title' ? '' : `data-sort="${c.k}"`} data-col="${c.k}" draggable="true" title="Click to sort · drag to move · drag the edge to resize">${inner[c.k]}${c.k === 'title' ? '' : '<i class="pr-grip" title="Drag to resize"></i>'}</button>`).join('');
+  }
+  function paintHead() { const h = pL.querySelector('.pr-head'); h.innerHTML = headHtml(); applyCols(); }
   function procsMount(L, R) {
     pL = L; pR = R;
+    paintHead();
+    const head = L.querySelector('.pr-head');
+    // resize: drag the edge of a heading
+    head.addEventListener('pointerdown', (e) => {
+      const g = e.target.closest('.pr-grip'); if (!g) return;
+      e.preventDefault(); e.stopPropagation();
+      const c = cols.find((x) => x.k === g.parentElement.dataset.col), x0 = e.clientX, w0 = g.parentElement.getBoundingClientRect().width;
+      g.setPointerCapture(e.pointerId); head.classList.add('sizing');
+      const mv = (ev) => { c.w = Math.round(Math.min(700, Math.max(c.k === 'name' ? 120 : 52, w0 + ev.clientX - x0))); applyCols(); };
+      const up = () => { g.removeEventListener('pointermove', mv); head.classList.remove('sizing'); save('twb-pr-cols', cols); setTimeout(() => (head._noClick = false), 0); };
+      head._noClick = true;
+      g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up, { once: true });
+    });
+    head.addEventListener('click', (e) => { if (head._noClick || e.target.closest('.pr-grip')) { e.stopPropagation(); } }, true);
+    head.addEventListener('dblclick', (e) => { if (!e.target.closest('.pr-grip')) return; const k = e.target.closest('[data-col]').dataset.col; cols.find((x) => x.k === k).w = COLDEF[k][1]; save('twb-pr-cols', cols); applyCols(); });
+    // move: drag a heading onto another
+    let dragK = '';
+    head.addEventListener('dragstart', (e) => { const b = e.target.closest('[data-col]'); if (!b || head.classList.contains('sizing')) return e.preventDefault(); dragK = b.dataset.col; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragK); b.classList.add('dragging'); });
+    head.addEventListener('dragover', (e) => { const b = e.target.closest('[data-col]'); if (!dragK || !b) return; e.preventDefault(); head.querySelectorAll('.drop').forEach((x) => x.classList.remove('drop')); if (b.dataset.col !== dragK) b.classList.add('drop'); });
+    head.addEventListener('dragleave', (e) => { const b = e.target.closest('[data-col]'); if (b && !b.contains(e.relatedTarget)) b.classList.remove('drop'); });
+    head.addEventListener('drop', (e) => {
+      e.preventDefault(); const b = e.target.closest('[data-col]'); if (!dragK || !b || b.dataset.col === dragK) return;
+      const from = cols.findIndex((x) => x.k === dragK), to = cols.findIndex((x) => x.k === b.dataset.col);
+      const [m] = cols.splice(from, 1); cols.splice(to, 0, m); save('twb-pr-cols', cols);
+      paintHead(); L.querySelector('.pr-body').innerHTML = ''; paintList();
+    });
+    head.addEventListener('dragend', () => { dragK = ''; head.querySelectorAll('.drop, .dragging').forEach((x) => x.classList.remove('drop', 'dragging')); });
     const list = L.querySelector('.pr-body');
     L.querySelector('.pr-q').addEventListener('input', (e) => { PR.q = e.target.value; paintList(); });
     L.querySelector('.pr-q').addEventListener('keydown', (e) => { if (['ArrowLeft', 'ArrowRight'].includes(e.key)) e.stopPropagation(); });

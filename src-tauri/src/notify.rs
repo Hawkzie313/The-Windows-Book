@@ -759,6 +759,79 @@ pub async fn notify_gh_notes(repo: String, tag: String) -> Result<Value, String>
     let j = util::get_json(&format!("https://api.github.com/repos/{repo}/releases/tags/{tag}"), 4 << 20).await?;
     Ok(json!({ "notes": cut(&j["body"], 30_000), "url": safe_url(&st(&j, "html_url")) }))
 }
+/// Patch notes the maker posted on the web, for apps whose winget record has none:
+/// Star Citizen → the Patch Notes forum on RSI Spectrum; a game on Steam → its Steam patch notes;
+/// otherwise the maker's own notes page, read as text. Never runs anything, only reads public pages.
+#[tauri::command]
+pub async fn notify_web_notes(name: String, url: String) -> Result<Value, String> {
+    static CACHE: Lazy<Mutex<std::collections::HashMap<String, Value>>> = Lazy::new(|| Mutex::new(std::collections::HashMap::new()));
+    let name: String = name.chars().take(120).collect();
+    let key = format!("{name}|{url}");
+    if let Some(v) = CACHE.lock().ok().and_then(|c| c.get(&key).cloned()) { return Ok(v); }
+    let low = name.to_lowercase();
+    let out = if low.contains("star citizen") || low.contains("rsi launcher") || low.contains("roberts space") || url.contains("robertsspaceindustries.com/spectrum") {
+        spectrum_notes().await?
+    } else {
+        let mut got = Value::Null;
+        if let Some(id) = steam_id_for(&name).await {
+            if let Ok(n) = crate::games::steam_news(&id, true).await {
+                if let Some(f) = n.first() { got = json!({ "notes": format!("{}\n\n{}", st(f, "title"), st(f, "text")), "url": f["url"], "from": "Steam" }); }
+            }
+        }
+        if got.is_null() {
+            let u = util::https(&url).ok_or("No web page for these notes")?;
+            let html = get_text(&u, 3 << 20).await?;
+            static MAIN: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?is)<(main|article)[^>]*>(.*)</(main|article)>").unwrap());
+            static JUNK: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?is)<(script|style|nav|header|footer|aside|noscript|svg|form)[^>]*>.*?</(script|style|nav|header|footer|aside|noscript|svg|form)>").unwrap());
+            let body = MAIN.captures(&html).map(|c| c[2].to_string()).unwrap_or(html);
+            let t: String = crate::games::news_text(&JUNK.replace_all(&body, " ")).chars().take(20_000).collect();
+            if t.trim().len() < 40 { return Err("That page shows its notes only in a browser".into()); }
+            got = json!({ "notes": t, "url": u, "from": "the maker’s page" });
+        }
+        got
+    };
+    if let Ok(mut c) = CACHE.lock() { if c.len() > 200 { c.clear(); } c.insert(key, out.clone()); }
+    Ok(out)
+}
+/// a Steam app id for an exact name match in the Steam store
+pub(crate) async fn steam_id_for(name: &str) -> Option<String> {
+    let norm = |x: &str| x.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect::<String>();
+    if norm(name).len() < 3 { return None; }
+    let u = format!("https://store.steampowered.com/api/storesearch/?term={}&cc=us&l=en", urlencoding_min(name));
+    let j = util::get_json(&u, 1 << 20).await.ok()?;
+    arr(&j["items"]).iter().find(|i| norm(&st(i, "name")) == norm(name)).map(|i| i["id"].to_string()).filter(|id| id.chars().all(|c| c.is_ascii_digit()))
+}
+fn urlencoding_min(s: &str) -> String {
+    s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
+}
+/// the newest thread in Star Citizen's Patch Notes forum on Spectrum (public, no sign-in)
+async fn spectrum_notes() -> Result<Value, String> {
+    let post = |path: &str, body: Value| { let u = format!("https://robertsspaceindustries.com/api/spectrum/{path}"); async move {
+        let r = util::HTTP.post(u).json(&body).send().await.map_err(|_| "No connection".to_string())?;
+        if !r.status().is_success() { return Err(format!("Spectrum answered HTTP {}", r.status().as_u16())); }
+        let b = r.bytes().await.map_err(|_| "No connection".to_string())?;
+        if b.len() > 8 << 20 { return Err("Too large".to_string()); }
+        serde_json::from_slice::<Value>(&b).map_err(|_| "Spectrum sent something unexpected".to_string())
+    } };
+    let list = post("forum/channel/threads", json!({ "channel_id": "190048", "page": 1, "sort": "newest", "label_id": null })).await?;
+    let threads = arr(&list["data"]["threads"]);
+    let th = threads.iter().max_by_key(|t| t["time_created"].as_u64().unwrap_or(0)).ok_or("No patch notes on Spectrum right now")?;
+    let slug = st(th, "slug");
+    if slug.is_empty() || slug.len() > 200 || !slug.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') { return Err("No patch notes on Spectrum right now".into()); }
+    let t = post("forum/thread/nested", json!({ "slug": slug, "sort": "oldest", "target_reply_id": null })).await?;
+    let mut lines = vec![format!("# {}", cut(&t["data"]["subject"], 200))];
+    for blk in arr(&t["data"]["content_blocks"]) {
+        for b in arr(&blk["data"]["blocks"]) {
+            let x = st(&b, "text"); let x = x.trim();
+            let typ = st(&b, "type");
+            lines.push(if x.is_empty() { String::new() } else if typ.starts_with("header") { format!("# {x}") }
+                else if typ.ends_with("list-item") { format!("{}- {x}", "  ".repeat(b["depth"].as_u64().unwrap_or(0).min(4) as usize)) } else { x.to_string() });
+        }
+    }
+    let notes: String = lines.join("\n").chars().take(40_000).collect();
+    Ok(json!({ "notes": notes, "from": "RSI Spectrum", "url": format!("https://robertsspaceindustries.com/spectrum/community/SC/forum/190048/thread/{slug}"),
+        "title": cut(&t["data"]["subject"], 200), "date": t["data"]["time_created"].as_u64().unwrap_or(0) * 1000 }))
+}
 #[tauri::command]
 pub fn notify_list() -> Result<Value, String> {
     let s = STORE.lock().map_err(|_| "Busy")?;

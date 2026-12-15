@@ -19,19 +19,19 @@
 
   // what each one can make (free = on the free plan, paid = needs a paid plan for most use)
   const SERVICES = [
-    { id: 'chatgpt', about: 'OpenAI’s assistant: answers, writing, ideas, pictures and voice chat — the best-known all-rounder.', name: 'ChatGPT', by: 'OpenAI', mono: 'G', site: 'chatgpt.com', account: 'Chat works without an account',
+    { id: 'chatgpt', best: 'Everyday questions, writing, brainstorming, pictures', free: 'Chat with a daily limit on the newest model, a few pictures', paid: 'Plus about $20 a month — more of the best model, video', about: 'OpenAI’s assistant: answers, writing, ideas, pictures and voice chat — the best-known all-rounder.', name: 'ChatGPT', by: 'OpenAI', mono: 'G', site: 'chatgpt.com', account: 'Chat works without an account',
       can: [['Chat', 'free'], ['Pictures', 'free', 'a few a day free'], ['Voice', 'free'], ['Video', 'paid', 'Sora, on paid plans']] },
-    { id: 'copilot', about: 'Microsoft’s assistant with Bing search built in: quick answers with sources, pictures and voice.', name: 'Copilot', by: 'Microsoft', mono: 'Co', site: 'copilot.microsoft.com', account: 'Chat works without an account',
+    { id: 'copilot', best: 'Quick answers with sources from the web, Windows and Office help', free: 'Chat, pictures and voice — generous', paid: 'Microsoft 365 / Copilot Pro adds it inside Word, Excel and Outlook', about: 'Microsoft’s assistant with Bing search built in: quick answers with sources, pictures and voice.', name: 'Copilot', by: 'Microsoft', mono: 'Co', site: 'copilot.microsoft.com', account: 'Chat works without an account',
       can: [['Chat', 'free'], ['Pictures', 'free'], ['Voice', 'free']] },
-    { id: 'claude', about: 'Anthropic’s assistant: careful writing, long documents and files, and code — calm and thorough.', name: 'Claude', by: 'Anthropic', mono: 'C', site: 'claude.ai', account: 'Needs a free account',
+    { id: 'claude', best: 'Long texts and files, careful writing, code', free: 'Chat with a daily message limit', paid: 'Pro about $20 a month — many more messages, projects', about: 'Anthropic’s assistant: careful writing, long documents and files, and code — calm and thorough.', name: 'Claude', by: 'Anthropic', mono: 'C', site: 'claude.ai', account: 'Needs a free account',
       can: [['Chat', 'free'], ['Voice', 'free'], ['Files & code', 'free']] },
-    { id: 'gemini', about: 'Google’s assistant, close to Search, Gmail and YouTube: answers, pictures, music and video.', name: 'Gemini', by: 'Google', mono: 'Ge', site: 'gemini.google.com', account: 'Chat works without an account',
+    { id: 'gemini', best: 'Search-like answers, Google apps, music and video', free: 'Chat, pictures and short music tracks', paid: 'Google AI Pro about $20 a month — longer music, video, 2 TB storage', about: 'Google’s assistant, close to Search, Gmail and YouTube: answers, pictures, music and video.', name: 'Gemini', by: 'Google', mono: 'Ge', site: 'gemini.google.com', account: 'Chat works without an account',
       can: [['Chat', 'free'], ['Pictures', 'free'], ['Voice', 'free'], ['Music', 'free', 'free: 30-second tracks · paid: up to 3 minutes'], ['Video', 'paid', 'Veo, mostly on paid plans']] },
-    { id: 'grok', about: 'xAI’s assistant with live posts from X: news as it happens, pictures and short videos.', name: 'Grok', by: 'xAI', mono: 'Gk', site: 'grok.com', account: 'Needs a free account (xAI or X)',
+    { id: 'grok', best: 'Breaking news and trends from X, a looser tone', free: 'Chat with limits, a few pictures a day', paid: 'SuperGrok or X Premium — more use, video', about: 'xAI’s assistant with live posts from X: news as it happens, pictures and short videos.', name: 'Grok', by: 'xAI', mono: 'Gk', site: 'grok.com', account: 'Needs a free account (xAI or X)',
       can: [['Chat', 'free'], ['Pictures', 'free', 'Grok Imagine, a few a day free'], ['Voice', 'free'], ['Video', 'paid', 'Grok Imagine video, mostly on paid plans']] },
-    { id: 'local', about: 'An AI that runs on your own PC or home network — private, and it works without internet.', name: 'Local AI', by: 'Your own', mono: 'L', account: 'Runs on your PC — nothing leaves it', local: true,
+    { id: 'local', best: 'Privacy, working offline, no limits', free: 'Everything — it runs on your own hardware', paid: 'None — only your PC’s power (a good graphics card helps)', about: 'An AI that runs on your own PC or home network — private, and it works without internet.', name: 'Local AI', by: 'Your own', mono: 'L', account: 'Runs on your PC — nothing leaves it', local: true,
       can: [['Chat', 'free'], ['Private', 'free', 'runs on your own PC or home network'], ['Offline', 'free', 'works without internet once the model is downloaded']] },
-    { id: 'local2', about: 'A second AI of your own on this PC or your home network — for example one for chat and one for pictures.', name: 'Local AI 2', by: 'Your own', mono: 'L2', account: 'Runs on your PC — nothing leaves it', local: true,
+    { id: 'local2', best: 'A second model of your own, e.g. one for pictures', free: 'Everything — it runs on your own hardware', paid: 'None — only your PC’s power', about: 'A second AI of your own on this PC or your home network — for example one for chat and one for pictures.', name: 'Local AI 2', by: 'Your own', mono: 'L2', account: 'Runs on your PC — nothing leaves it', local: true,
       can: [['Chat', 'free'], ['Private', 'free', 'runs on your own PC or home network'], ['Offline', 'free', 'works without internet once the model is downloaded']] }
   ];
   const LOCALS = ['local', 'local2'];   // up to two AIs of your own; only one "+" shows at a time
@@ -39,9 +39,10 @@
   const LOCAL_PRESETS = [['Open WebUI (Ollama)', 'http://localhost:3000'], ['text-generation-webui', 'http://127.0.0.1:7860'], ['ComfyUI (pictures)', 'http://127.0.0.1:8188'],
     ['AnythingLLM', 'http://localhost:3001'], ['LocalAI', 'http://localhost:8080']];
   // each AI's own logo (its site's icon, the same way the Software chapter shows them); the letter if it can't load
+  const badLogo = new Set();
   const logo = (s) => {
     const src = s.local ? local(s.id).logo : s.site ? `https://www.google.com/s2/favicons?domain=${s.site}&sz=128` : '';
-    return src ? `<span class="ai-mono logo"><img class="ai-logo" src="${esc(src)}" alt="" data-mono="${esc(s.mono)}"></span>` : `<span class="ai-mono">${esc(s.mono)}</span>`;
+    return src && !badLogo.has(src) ? `<span class="ai-mono logo"><img class="ai-logo" src="${esc(src)}" alt="" data-mono="${esc(s.mono)}"></span>` : `<span class="ai-mono">${esc(s.mono)}</span>`;
   };
   const KIND = { image: '🖼', audio: '🎵', video: '🎬', file: '📄' };
 
@@ -114,7 +115,22 @@
     };
     const s = SERVICES.find((x) => x.id === exp);
     const lid = editLocal ? editLocal.id : s && s.local ? s.id : '';
-    el.innerHTML = `<div class="ai-icons">${SERVICES.map(icon).join('')}</div>${s || editLocal ? `<div class="ai-fold">${lid ? localCard(lid) : cardOf(s)}</div>` : ''}`;
+    // only what changed is redrawn: the logos are not loaded again and the card does not blink
+    const icons = SERVICES.map(icon).join(''), fold = s || editLocal ? (lid ? localCard(lid) : cardOf(s)) : '';
+    if (!el.querySelector('.ai-icons')) el.innerHTML = '<div class="ai-icons"></div><div class="ai-fold"></div>';
+    const ic = el.querySelector('.ai-icons'), fo = el.querySelector('.ai-fold');
+    if (ic._h !== icons) {
+      const tmp = document.createElement('div'); tmp.innerHTML = icons;
+      const now = [...ic.children], next = [...tmp.children];
+      if (now.length === next.length && now.every((b, i) => b.dataset.ai === next[i].dataset.ai && b.innerHTML === next[i].innerHTML)) now.forEach((b, i) => { b.className = next[i].className; b.title = next[i].title; });
+      else ic.innerHTML = icons;
+      ic._h = icons;
+    }
+    if (fo._h !== fold) {
+      const keepFocus = fo.contains(document.activeElement) && document.activeElement.matches('input');
+      if (!keepFocus) { fo.innerHTML = fold; fo._h = fold; }
+    }
+    fo.hidden = !fold;
   }
   function cardOf(s) {
     return `<div class="ai-card ${s.id === pick ? 'open' : ''}" data-id="${s.id}" tabindex="0" title="Show ${esc(s.name)} on the right page">
@@ -130,6 +146,7 @@
           <button class="chip ai-web" data-id="${s.id}" title="Open ${esc(s.name)} in your own web browser instead">In browser</button>
         </div>
         <p class="ai-about">${esc(s.about || '')}</p>
+        <dl class="ai-more"><dt>Best for</dt><dd>${esc(s.best || '')}</dd><dt>Free</dt><dd>${esc(s.free || '')}</dd><dt>Paid</dt><dd>${esc(s.paid || '')}</dd>${s.account ? `<dt>Account</dt><dd>${esc(s.account)}</dd>` : ''}${s.site ? `<dt>Website</dt><dd>${esc(s.site)}</dd>` : ''}</dl>
       </div>`;
   }
   // the sixth: your own AI. Not added yet → a button; open form → name, address and/or program
@@ -280,7 +297,7 @@
         if (LOCALS.includes(id) && !localSet(id)) { exp = id; editLocal = editLocal ? null : { id, name: '', url: '', exe: '' }; if (editLocal) hideNow(); localStorage.setItem('twb-ai-exp', exp); renderCards(); if (!editLocal) sync(); return; }
         if (editLocal) editLocal = null;
         // a new AI: pick it and show its card. The one already showing: its card folds away or back out.
-        if (id !== pick) exp = id; else exp = exp === id ? '' : id;
+        exp = id;
         localStorage.setItem('twb-ai-exp', exp);
         if (!LOCALS.includes(id) || local(id).url) choose(id);
         return renderCards();
@@ -338,7 +355,7 @@
       if (card && !b && !e.target.closest('input') && !card.classList.contains('ai-localadd') && !card.classList.contains('ai-localform')) choose(card.dataset.id);
     });
     // a logo that can't load (offline): the letter instead
-    L.addEventListener('error', (e) => { const i = e.target; if (i && i.classList && i.classList.contains('ai-logo')) { const m = i.parentElement; m.classList.remove('logo'); m.textContent = i.dataset.mono || ''; } }, true);
+    L.addEventListener('error', (e) => { const i = e.target; if (i && i.classList && i.classList.contains('ai-logo')) { badLogo.add(i.getAttribute('src')); const m = i.parentElement; m.classList.remove('logo'); m.textContent = i.dataset.mono || ''; } }, true);
     L.addEventListener('keydown', (e) => { if (e.target.matches('input')) { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') e.stopPropagation(); if (e.key === 'Enter') L.querySelector('.ai-l-save')?.click(); return; } const c = e.target.closest('.ai-card'); if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); choose(c.dataset.id); } });
     R.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;

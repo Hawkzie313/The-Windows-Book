@@ -28,3 +28,7 @@ PORT-STATUS.md
 
 # measuring copy of the book (test builds)
 src-tauri/target-measure/
+
+# cargo logs from local builds
+cc.log
+ct.log

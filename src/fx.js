@@ -10,7 +10,18 @@
   let ctx = null, noise = null, master = null, bell = null, alarmG = null;
   const pref = { on: true, vol: 0.5, nOn: true, nVol: 0.6, aOn: true, aVol: 0.8, aKind: 'bells' };
 
+  // ⚙ › Background & startup › Quiet while a game runs: the book looks every 20 s whether one of your games is running
+  let gameOn = false, gqT = 0;
+  const quietOn = () => { try { return !!(JSON.parse(localStorage.getItem('twb-bgwork') || '{}') || {}).gameQuiet; } catch { return false; } };
+  async function gameCheck() {
+    clearTimeout(gqT);
+    if (!quietOn()) { gameOn = false; return; }
+    try { const g = window.hawkzy && window.hawkzy.games && await window.hawkzy.games.list(); const l = g && (g.games || g); gameOn = Array.isArray(l) && l.some((x) => x.running); } catch {}
+    gqT = setTimeout(gameCheck, 20000);
+  }
+  window.addEventListener('twb-bgwork', gameCheck); setTimeout(gameCheck, 5000);
   function audio(forBell) {
+    if (forBell !== 'alarm' && gameOn) return null;
     if (forBell === 'alarm' ? (!pref.aOn || pref.aVol <= 0) : forBell ? (!pref.nOn || pref.nVol <= 0) : (!pref.on || pref.vol <= 0)) return null;
     try {
       if (!ctx) {
