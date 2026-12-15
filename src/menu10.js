@@ -15,6 +15,12 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.7.14', date: '2026-12-15', title: 'Units, Data, Currency and Calculator each with a look of their own', items: [
+      'Handy Tools › Units: a dial with the category’s sign and a needle that shows how many of the new unit make one of the old, the answer in big letters, and each category in its own colour',
+      'Handy Tools › Data: a rack that lights one step for every thousand (B, KB, MB, GB, TB … or bps, Mbps, Gbps), with the answer and what Windows shows in big letters',
+      'Handy Tools › Currency: two coins with each currency’s own sign — they flip when you change currency — and the amount in big letters',
+      'Handy Tools › Calculator: looks like a real little calculator — a case, a glowing screen and raised keys that press down'
+    ] },
     { v: '0.7.13', date: '2026-12-15', title: 'Post-it notes, usage meters for the AIs, wikis like the maps and a genre filter', items: [
       'Main › Things to do: now a board of post-it notes — add as many as you like, drag them by the top strip, resize them from the corner, give each a colour, and write in bold, italic, underline, strike-through, lists and a bigger or smaller text. Your open to-dos became notes; ticked notes still go to the History',
       'Gaming: right-click a game (Favorites and every launcher tab) to rename it — “Original” puts the launcher’s own name back',
@@ -715,7 +721,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI'];
   const api = () => (window.hawkzy && window.hawkzy.about) || {
-    info: async () => ({ version: '0.7.13', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
+    info: async () => ({ version: '0.7.14', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
     installUpdate: async () => ({ error: 'dev' }),
     security: async () => null,
     checkUpdate: async () => ({ state: 'preview' }), open: async () => {}

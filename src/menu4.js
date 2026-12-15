@@ -158,7 +158,15 @@
       <section class="pane cv-main only-units">
         <div class="pane-head"><h3>Imperial ⇄ Metric</h3><span class="cv-catname"></span></div>
         <div class="pane-body">
-          <div class="cats">${ORDER.map((k) => `<button class="cat" data-c="${k}" title="${C[k].name}"><span>${C[k].icon}</span><small>${C[k].name}</small></button>`).join('')}</div>
+          <div class="cats">${ORDER.map((k, i) => `<button class="cat" data-c="${k}" title="${C[k].name}" style="--uh:${(i * 29 + 170) % 360}"><span>${C[k].icon}</span><small>${C[k].name}</small></button>`).join('')}</div>
+          <div class="tl-hero un-hero">
+            <div class="tl-dial un-dial" title="How many of the new unit make one of the old">
+              <svg viewBox="0 0 120 120"><circle class="tl-r0" cx="60" cy="60" r="50"/><path class="tl-arc" d="M16.7 85A50 50 0 1 1 103.3 85" pathLength="100"/><g class="tl-ticks">${Array.from({ length: 25 }, (_, i) => `<line x1="60" y1="9" x2="60" y2="${i % 6 ? 14 : 18}" transform="rotate(${-120 + i * 10} 60 60)"/>`).join('')}</g>
+                <g class="un-needle"><path d="M60 60L57.5 56L60 22L62.5 56Z"/><circle cx="60" cy="60" r="5"/></g></svg>
+              <span class="un-ico"></span><span class="un-x"></span>
+            </div>
+            <div class="tl-side"><small class="tl-k un-from"></small><b class="tl-big un-to"></b><small class="tl-sub un-names"></small></div>
+          </div>
           <div class="cv-box">
             <label>From</label>
             <div class="cv-row">
@@ -181,6 +189,10 @@
         <div class="pane-head"><h3>Currency</h3><span class="cur-date"></span></div>
         <div class="pane-body">
           <div class="cur-quick"></div>
+          <div class="tl-hero cur-hero">
+            <div class="cur-coins"><span class="cur-coin c1"><b></b><small></small></span><span class="cur-coin c2"><b></b><small></small></span></div>
+            <div class="tl-side"><small class="tl-k cur-hfrom"></small><b class="tl-big cur-hto"></b><small class="tl-sub cur-hrate"></small></div>
+          </div>
           <div class="cv-box">
             <label>Amount</label>
             <div class="cv-row">
@@ -253,6 +265,16 @@
     const one = convert(st.cat, 1, st.from, st.to);
     const f = C[st.cat].toBase ? (st.cat === 'temp' ? tempFormula() : `1 ${st.from} = ${fmt(one)} ${st.to}`) : `1 ${st.from} = ${fmt(one)} ${st.to}   ·   1 ${st.to} = ${fmt(1 / one)} ${st.from}`;
     L.querySelector('.cv-formula').textContent = f;
+    // the dial: how many of the new unit make one of the old (a needle from ×0.000001 to ×1,000,000)
+    const uName = (id) => (C[st.cat].units.find((u) => u[0] === id) || [])[1] || id;
+    L.querySelector('.un-ico').textContent = C[st.cat].icon;
+    L.querySelector('.un-from').textContent = isFinite(v) ? `${fmt(v)} ${st.from} =` : '';
+    L.querySelector('.un-to').innerHTML = isFinite(out) ? `${esc(fmt(out))} <i>${esc(st.to)}</i>` : '—';
+    L.querySelector('.un-names').textContent = `${uName(st.from)} → ${uName(st.to)}`;
+    const lg = st.cat === 'temp' ? 0 : Math.max(-6, Math.min(6, Math.log10(Math.abs(one) || 1)));
+    L.querySelector('.un-needle').style.transform = `rotate(${lg * 20}deg)`;
+    L.querySelector('.un-x').textContent = st.cat === 'temp' ? '' : `×${fmt(one)}`;
+    const catOn = L.querySelector('.cat.on'); L.querySelector('.cv-main.only-units').style.setProperty('--uh', catOn ? catOn.style.getPropertyValue('--uh') : 190);
 
     // every unit list
     const c = C[st.cat];
@@ -339,6 +361,12 @@
     L.querySelector('.cur-in').classList.toggle('bad', cur.value.trim() !== '' && !isFinite(amt));
     L.querySelectorAll('.qk').forEach((b) => b.classList.toggle('on', b.dataset.c === cur.to));
     const r = fx(1, cur.from, cur.to);
+    // the two coins: each currency's own sign, and the amount in big letters beside them
+    const sym = (c) => { try { return new Intl.NumberFormat('en', { style: 'currency', currency: c, currencyDisplay: 'narrowSymbol' }).formatToParts(0).find((p) => p.type === 'currency').value; } catch { return c; } };
+    [[cur.from, '.c1'], [cur.to, '.c2']].forEach(([c, k]) => { const el = L.querySelector('.cur-coin' + k); if (el.dataset.c !== c) { el.dataset.c = c; el.querySelector('b').textContent = sym(c); el.querySelector('small').textContent = c; el.classList.remove('flip'); void el.offsetWidth; el.classList.add('flip'); } });
+    L.querySelector('.cur-hfrom').textContent = isFinite(amt) ? `${money(amt)} ${cname(cur.from)} =` : '';
+    L.querySelector('.cur-hto').innerHTML = rates && isFinite(out) ? `${esc(money(out))} <i>${esc(cur.to)}</i>` : (ratesLoading ? 'Loading…' : '—');
+    L.querySelector('.cur-hrate').textContent = rates ? `1 ${cur.from} = ${money(r)} ${cur.to}` : '';
     L.querySelector('.cur-rate').textContent = rates ? `1 ${cur.from} = ${money(r)} ${cur.to}   ·   1 ${cur.to} = ${money(1 / r)} ${cur.from}` : (ratesErr || '');
     const d = ratesInfo && ratesInfo.date ? new Date(ratesInfo.date) : null;
     L.querySelector('.cur-date').textContent = d ? 'Rates of ' + d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';

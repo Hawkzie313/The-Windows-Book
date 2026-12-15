@@ -76,6 +76,10 @@
           <div class="dt-modes"><button class="chip" data-m="size">Size</button><button class="chip" data-m="speed">Speed</button></div></div>
         <div class="pane-body">
           <div class="dt-quick"></div>
+          <div class="tl-hero dt-hero">
+            <div class="dt-rack" title="How big it is: each step is 1000 times the one below"></div>
+            <div class="tl-side"><small class="tl-k dt-hfrom"></small><b class="tl-big dt-hto"></b><small class="tl-sub dt-hsub"></small></div>
+          </div>
           <div class="cv-box">
             <label>From</label>
             <div class="cv-row"><input class="cv-in dt-in" inputmode="decimal" spellcheck="false" autocomplete="off"><select class="dt-from"></select></div>
@@ -126,6 +130,13 @@
     const bits = v * dUnit(dt.from)[3];
     L.querySelector('.dt-win').textContent = dt.mode === 'size' && isFinite(bits) ? `Windows shows this as ${windowsShows(bits)}` :
       (dt.mode === 'speed' && isFinite(bits) ? `= ${fmt(bits / 8e6, 6)} MB/s · ${fmt(bits / 1e6, 6)} Mbps` : '');
+    // the rack: one lit step per thousand (B, KB, MB … or bps, Kbps, Mbps …), the top lit one glows
+    const steps = dt.mode === 'size' ? ['B', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB'] : ['bps', 'Kbps', 'Mbps', 'Gbps', 'Tbps'];
+    const base = dt.mode === 'size' ? bits / 8 : bits, lvl = isFinite(base) && base >= 1 ? Math.min(steps.length - 1, Math.floor(Math.log10(base) / 3 + 1e-9)) : -1;
+    L.querySelector('.dt-rack').innerHTML = steps.map((n, i) => `<span class="dt-u ${i <= lvl ? 'lit' : ''} ${i === lvl ? 'top' : ''}"><i></i><i></i><i></i><b>${n}</b></span>`).reverse().join('');
+    L.querySelector('.dt-hfrom').textContent = isFinite(v) ? `${fmt(v)} ${dt.from} =` : '';
+    L.querySelector('.dt-hto').innerHTML = isFinite(out) ? `${esc(fmt(out, 10))} <i>${esc(dt.to)}</i>` : '—';
+    L.querySelector('.dt-hsub').textContent = L.querySelector('.dt-win').textContent;
     const one = dConv(1, dt.from, dt.to);
     L.querySelector('.dt-formula').textContent = `1 ${dt.from} = ${fmt(one, 10)} ${dt.to}   ·   1 ${dt.to} = ${fmt(1 / one, 10)} ${dt.from}`;
     R.querySelector('.dt-all-sub').textContent = isFinite(v) ? `${fmt(v)} ${dt.from}` : '';

@@ -2,6 +2,15 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 0.7.14 — Units, Data, Currency and Calculator each with a look of their own
+
+*2026-12-15*
+
+- Handy Tools › Units: a dial with the category’s sign and a needle that shows how many of the new unit make one of the old, the answer in big letters, and each category in its own colour
+- Handy Tools › Data: a rack that lights one step for every thousand (B, KB, MB, GB, TB … or bps, Mbps, Gbps), with the answer and what Windows shows in big letters
+- Handy Tools › Currency: two coins with each currency’s own sign — they flip when you change currency — and the amount in big letters
+- Handy Tools › Calculator: looks like a real little calculator — a case, a glowing screen and raised keys that press down
+
 ## 0.7.13 — Post-it notes, usage meters for the AIs, wikis like the maps and a genre filter
 
 *2026-12-15*
