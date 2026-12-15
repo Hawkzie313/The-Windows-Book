@@ -2,10 +2,21 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
-## 0.7.13 — Usage meters for the AIs, a bigger search box and a way back from Suggested games
+## 0.7.13 — Post-it notes, usage meters for the AIs, wikis like the maps and a genre filter
 
 *2026-12-15*
 
+- Main › Things to do: now a board of post-it notes — add as many as you like, drag them by the top strip, resize them from the corner, give each a colour, and write in bold, italic, underline, strike-through, lists and a bigger or smaller text. Your open to-dos became notes; ticked notes still go to the History
+- Gaming: right-click a game (Favorites and every launcher tab) to rename it — “Original” puts the launcher’s own name back
+- Gaming: a Genre menu on This PC, Steam and every launcher tab — tick one or more genres to show only those games (the genres are looked up once per game)
+- Gaming: bigger Play buttons
+- Gaming Tools › Wiki: works like the maps now — the wiki’s own website shows in the book, so every wiki works. Keep as many as you like, each with your own name, game and start page (“📌 Start here” keeps the page you’re on)
+- Gaming Tools › Map: each kept map page of a game can be renamed (✎)
+- Calendar: week numbers down the left side of the month
+- Fancy frames: softer in every theme — a gentle glow instead of sharp edges
+- Titles in the panes sit a few pixels lower, clear of the frames
+- PC Monitor: the small icons inside the gauges stay small, so the rings show again
+- The round buttons at the bottom of the menu sit higher, clear of the frame’s corner
 - AI: every AI card has a usage meter in its lower right corner — how many messages you sent in the book against the plan’s limit, how many are left and when the next one comes back; it turns amber and red as you get close. The sites don’t tell what’s left, so it counts your sends (never what you write) and uses the free plan’s usual limit; click it to set your own plan’s numbers or start the count again
 - AI: bigger icons for each AI, with more room between them
 - Main: Things to do is now above Events, keeping the same split between them

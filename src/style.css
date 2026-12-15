@@ -4649,10 +4649,95 @@ body.hl-pdrag, body.hl-pdrag * { cursor: grabbing !important; user-select: none 
 .bs-size input { width: 80px; accent-color: var(--gold); }
 
 /* ===== PC Monitor: the gauge's little icon stays little (the dial's own svg rule was stretching it) — 0.7.13 ===== */
-.gauge .g-mid svg.g-ico { flex: none !important; width: 13px !important; height: 13px !important; max-width: 13px !important; min-height: 0; overflow: hidden; }
+.gauge { container-type: inline-size; }
+.gauge .g-mid svg.g-ico { flex: none !important; width: clamp(11px, 13cqw, 17px) !important; height: clamp(11px, 13cqw, 17px) !important; max-width: 17px !important; min-height: 0; overflow: hidden; }
 
 /* ===== Gaming › Suggested games: a clear way back (0.7.13) ===== */
 .gm-back { font-weight: 600; border-color: rgba(var(--gold-rgb),.55) !important; color: var(--gold-hi, var(--gold)) !important; }
 .gm-back:hover { background: rgba(var(--gold-rgb),.14) !important; }
 .gm-back-l { margin-right: 8px; }
 .gm-back-r { position: sticky; top: 0; z-index: 5; display: block; margin: 0 0 8px; background: rgba(var(--ink-rgb),.85) !important; backdrop-filter: blur(4px); }
+
+/* ===== Gaming: genre filter, renaming and a bigger Play (0.7.13) ===== */
+.gm-gw { position: relative; display: inline-block; margin-right: 6px; }
+.gm-gbtn.on { border-color: var(--gold) !important; color: var(--gold-hi, var(--gold)) !important; }
+.gm-gdrop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 40; width: 250px; padding: 10px; border-radius: 12px; }
+.gm-ghead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.gm-ghead b { font-family: var(--serif); font-weight: 500; color: var(--gold); letter-spacing: .06em; }
+.gm-glist { max-height: 300px; overflow: auto; display: grid; gap: 1px; }
+.gm-gopt { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 7px; cursor: pointer; color: var(--text); font-size: 12.5px; }
+.gm-gopt:hover { background: rgba(var(--gold-rgb),.1); }
+.gm-gopt input { accent-color: var(--gold); margin: 0; }
+.gm-gopt span { flex: 1; } .gm-gopt small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.gm-gnote { margin: 6px 0 0; font-size: 11px; }
+.gm-renm { padding: 10px !important; min-width: 250px; }
+.gm-renl { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--muted); }
+.gm-renin { height: 30px; padding: 0 8px; border-radius: 8px; border: 1px solid rgba(var(--gold-rgb),.45); background: rgba(var(--ink-rgb),.7); color: var(--text); font-size: 13px; }
+.gm-renb { display: flex; gap: 5px; margin-top: 8px; }
+.gm-quick { width: 40px !important; height: 40px !important; font-size: 17px !important; right: 7px !important; bottom: 7px !important; }
+.gm-pgplay, .gd-launch { font-size: 15px !important; padding: 9px 26px !important; min-height: 40px; }
+
+/* ===== Gaming Tools › Wiki: your wikis, each with its own name, the site shown in the book (0.7.13) ===== */
+.wk-list { display: grid; gap: 4px; }
+.wk-list .wk-item { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 10px; border: 1px solid transparent; cursor: pointer; }
+.wk-list .wk-item:hover { background: rgba(var(--gold-rgb),.07); }
+.wk-list .wk-item.on { border-color: rgba(var(--gold-rgb),.5); background: rgba(var(--gold-rgb),.1); }
+.wk-list .wk-fav { width: 18px; height: 18px; border-radius: 4px; flex: none; }
+.wk-pick { all: unset; flex: 1; min-width: 0; display: flex; flex-direction: column; cursor: pointer; }
+.wk-pick b { color: var(--text); font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-pick small { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-add { padding: 8px; margin-bottom: 8px; border-radius: 10px; border: 1px solid rgba(var(--gold-rgb),.3); background: rgba(var(--gold-rgb),.05); }
+.wk-abtns { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.wk-tipsrow { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 10px; }
+.wk-tips { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.mp-sren { opacity: .6; } .mp-sren:hover { opacity: 1; }
+.mp-sname { width: 140px; height: 22px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--gold); background: rgba(var(--ink-rgb),.7); color: var(--text); font-size: 12px; }
+
+/* ===== Calendar: week numbers in the grid (0.7.13) ===== */
+.cal-grid { grid-template-columns: minmax(22px, .55fr) repeat(7, 1fr) !important; }
+.cal-wk { display: grid; place-items: center; font-family: var(--serif); font-size: 10.5px; color: var(--gold-lo, var(--muted)); background: rgba(var(--gold-rgb),.05);
+  border-right: 1px solid rgba(var(--gold-rgb),.22); border-bottom: 1px solid rgba(var(--gold-rgb),.13); font-variant-numeric: tabular-nums; }
+.cal-wk.now { color: var(--gold-hi, var(--gold)); background: rgba(var(--gold-rgb),.14); font-weight: 600; }
+.cal-wkh { font-size: 9px !important; letter-spacing: .04em !important; border-right: 1px solid rgba(var(--gold-rgb),.22); }
+
+/* ===== Titles sit a few pixels lower, clear of the fancy frames (0.7.13) ===== */
+.pane-head { padding-top: 12px; }
+.pl-head { padding-top: 6px; }
+.hw-photos .pane-head { padding-top: 9px; }
+
+/* ===== Main › Things to do: a board of post-it notes (0.7.13) ===== */
+.todo-pane .pi-body { padding: 0 !important; overflow: auto; position: relative; }
+.todo-pane .pane-body.pi-body { background: radial-gradient(circle, rgba(var(--gold-rgb),.10) 1px, transparent 1.5px) 0 0 / 18px 18px !important; }
+.pi-board { position: relative; min-height: 100%; min-width: 100%; }
+.pi-board[hidden] { display: none; }
+.pi-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--muted); font-style: italic; pointer-events: none; }
+.pi-empty small { font-style: normal; font-size: 11px; opacity: .8; }
+.pi-note { position: absolute; display: flex; flex-direction: column; min-width: 120px; min-height: 90px; max-width: 900px; max-height: 900px; resize: both; overflow: hidden;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--pc) 88%, #fff) 0%, var(--pc) 22%, color-mix(in srgb, var(--pc) 92%, #000) 100%);
+  color: #2a2230; border-radius: 3px 3px 10px 3px; box-shadow: 0 1px 1px rgba(0,0,0,.25), 0 8px 18px rgba(0,0,0,.35); }
+.pi-note.dark { color: #f1ecfa; }
+.pi-note.moving { box-shadow: 0 2px 3px rgba(0,0,0,.3), 0 16px 32px rgba(0,0,0,.45); transform: rotate(-1.2deg); }
+.pi-note.done .pi-text { opacity: .55; text-decoration: line-through; text-decoration-thickness: 1px; }
+.pi-top { flex: none; height: 22px; display: flex; align-items: center; gap: 4px; padding: 0 3px 0 4px; cursor: grab; background: rgba(0,0,0,.07); user-select: none; }
+.pi-note.moving .pi-top { cursor: grabbing; }
+.pi-top button { all: unset; cursor: pointer; min-width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; font-size: 12px; color: inherit; opacity: .6; padding: 0 2px; }
+.pi-top button:hover { opacity: 1; background: rgba(0,0,0,.12); }
+.pi-top .pi-del.armed { border-radius: 6px; font-size: 10px; opacity: 1; background: rgba(200,30,60,.85); color: #fff; padding: 0 6px; }
+.pi-note.done .pi-done { opacity: 1; color: #1c8a4a; font-weight: 700; }
+.pi-date { flex: 1; font-size: 10px; opacity: .55; text-align: center; }
+.pi-text { flex: 1; overflow: auto; padding: 6px 10px 12px; outline: none; font-size: var(--fs, 14px); line-height: 1.35; font-family: var(--sans, inherit); word-break: break-word; }
+.pi-text:empty::before { content: attr(data-ph); opacity: .45; font-style: italic; }
+.pi-text ul, .pi-text ol { margin: 2px 0; padding-left: 1.2em; }
+.pi-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; padding: 4px 10px; border-bottom: 1px solid rgba(var(--gold-rgb),.18); background: rgba(var(--ink-rgb),.35); }
+.pi-bar[hidden] { display: none; }
+.pi-bar button { all: unset; cursor: pointer; min-width: 26px; height: 24px; padding: 0 5px; box-sizing: border-box; display: grid; place-items: center; border-radius: 6px; font-size: 12.5px; color: var(--text); border: 1px solid rgba(var(--gold-rgb),.22); }
+.pi-bar button:hover { border-color: var(--gold); background: rgba(var(--gold-rgb),.12); }
+.pi-sep { width: 1px; height: 16px; background: rgba(var(--gold-rgb),.25); margin: 0 3px; }
+.pi-cols { display: inline-flex; gap: 3px; }
+.pi-bar .pi-col { min-width: 18px; width: 18px; height: 18px; padding: 0; border-radius: 50%; background: var(--c); border: 1px solid rgba(0,0,0,.3); }
+.pi-bar .pi-col.on { outline: 2px solid var(--gold); outline-offset: 1px; }
+.todo-pane .pane-body.pi-body::before { opacity: .045; }
+
+/* ===== Sidebar: the round buttons at the bottom sit clear of the frame's corner (0.7.13) ===== */
+.sb-foot { padding-bottom: 30px !important; padding-left: 20px !important; padding-right: 20px !important; }
+:root.sb-icons .sb-foot { padding-bottom: 26px !important; padding-left: 6px !important; padding-right: 6px !important; }

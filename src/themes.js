@@ -554,15 +554,18 @@
     const C = { gold: v('--gold', '#d4a640'), goldHi: v('--gold-hi', '#f3d98b'), accent: v('--accent', '#b77be8'), violet: v('--violet', '#6a2fb5'), purple: v('--purple', '#3a1466'), night: k, black: v('--black', '#000'), accent2: c[2] };
     const key = t + c.join() + JSON.stringify(C); if (key === frameKey) return; frameKey = key;
     const fix = (x) => x.replace(/var\(--k\)/g, k).replace(/var\(--a\)/g, C.accent), corner = fix(MINI[t] || MINI.royal), edge = fix(EDGE[t] || EDGE.royal);
-    const head = `<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="40" y2="40"><stop offset="0" stop-color="${c[0]}"/><stop offset=".45" stop-color="${c[1]}"/><stop offset=".7" stop-color="${c[2]}"/><stop offset="1" stop-color="${c[3]}"/></linearGradient></defs>`;
+    const head = `<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="40" y2="40"><stop offset="0" stop-color="${c[0]}"/><stop offset=".45" stop-color="${c[1]}"/><stop offset=".7" stop-color="${c[2]}"/><stop offset="1" stop-color="${c[3]}"/></linearGradient>`
+      // soft frames: the ornaments get a gentle glow and slightly softened edges, so nothing looks sharp or spiky
+      + `<filter id="soft" filterUnits="userSpaceOnUse" x="-10" y="-10" width="140" height="140" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceGraphic" stdDeviation="1.6" result="b"/><feComponentTransfer in="b" result="glow"><feFuncA type="linear" slope=".55"/></feComponentTransfer><feGaussianBlur in="SourceGraphic" stdDeviation=".28" result="s"/><feMerge><feMergeNode in="glow"/><feMergeNode in="s"/></feMerge></filter></defs>`;
+    const soft = (b) => `<g filter="url(#soft)" opacity=".86">${b}</g>`;
     const url = (body, vb) => 'url("data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg"${vb === '0 0 120 120' ? ' width="120" height="120"' : ''} viewBox="${vb}" preserveAspectRatio="${vb === '0 0 1600 600' ? 'xMidYMax slice' : 'none'}">${body}</svg>`) + '")';
     // one 120 × 120 picture: 4 corners + 4 edges; CSS border-image keeps the corners and repeats the edges along each side
     const E = (tf) => `<g transform="${tf}"><svg width="40" height="40" viewBox="0 0 40 40" overflow="hidden">${edge}</svg></g>`;
     const edges = E('translate(40 0)') + E('translate(40 120) scale(1 -1)') + E('translate(0 40) matrix(0 1 1 0 0 0)') + E('translate(120 40) matrix(0 1 -1 0 0 0)');
     const corners = [['', 0, 0], ['translate(120 0) scale(-1 1)'], ['translate(0 120) scale(1 -1)'], ['translate(120 120) scale(-1 -1)']].map(([tf]) => `<g transform="${tf}">${corner}</g>`).join('');
     const r = document.documentElement.style;
-    r.setProperty('--frb', url(head + edges + corners, '0 0 120 120'));
-    r.setProperty('--frb-e', url(head + edges, '0 0 120 120'));
+    r.setProperty('--frb', url(head + soft(edges + corners), '0 0 120 120'));
+    r.setProperty('--frb-e', url(head + soft(edges), '0 0 120 120'));
     r.setProperty('--scene', (window.TwbScenes && TwbScenes[t] || SCENE[t]) ? url((window.TwbScenes && TwbScenes[t] || SCENE[t])(C), '0 0 1600 600') : 'none');
     r.setProperty('--ci-col', ICON[t] || C.goldHi);
   }

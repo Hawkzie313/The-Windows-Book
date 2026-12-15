@@ -363,14 +363,17 @@
           <div class="pane-head">
             <h3>Things to do</h3>
             <span class="todo-count"></span>
-            <button class="chip todo-hist" title="Things you finished, and when">History</button>
-            <button class="chip todo-clear">Clear done</button>
+            <button class="chip pi-new" title="Put a new note on the board">+ Note</button>
+            <button class="chip todo-hist" title="Notes you finished, and when">History</button>
+            <button class="chip todo-clear" title="Move the notes you ticked as done to the History">Clear done</button>
           </div>
-          <div class="pane-body"><ul class="list todo-list"></ul></div>
-          <form class="add-row todo-form">
-            <input class="todo-text" placeholder="Something to do…" required>
-            <button class="add" title="Add">+</button>
-          </form>
+          <div class="pi-bar" hidden>
+            <button data-x="bold" title="Bold (Ctrl+B)"><b>B</b></button><button data-x="italic" title="Italic (Ctrl+I)"><i>I</i></button><button data-x="underline" title="Underline (Ctrl+U)"><u>U</u></button><button data-x="strikeThrough" title="Strike through"><s>S</s></button>
+            <i class="pi-sep"></i><button data-x="smaller" title="Smaller text">A−</button><button data-x="bigger" title="Bigger text">A+</button>
+            <i class="pi-sep"></i><button data-x="insertUnorderedList" title="Bullet list">•≡</button><button data-x="removeFormat" title="Plain text again">⌫ Style</button>
+            <i class="pi-sep"></i><span class="pi-cols"></span>
+          </div>
+          <div class="pane-body pi-body"><div class="pi-board"></div><ul class="list todo-list" hidden></ul></div>
         </section>
         ${splitter('right')}
         <section class="pane ev-pane">
@@ -422,9 +425,11 @@
       const start = new Date(viewY, viewM, 1 - ((first.getDay() + 6) % 7)); // Monday first
       const has = new Set(events.map((e) => e.date));
       const marks = (k) => { const l = dayEvents(k); return `<span class="cal-marks" title="${l.length} event${l.length === 1 ? '' : 's'}">${l.slice(0, 4).map((e, i) => `<i style="--c:${EV_COLORS[i % EV_COLORS.length]}"></i>`).join('')}${l.length > 4 ? `<b>+${l.length - 4}</b>` : ''}</span>`; };
-      let html = ['Mo','Tu','We','Th','Fr','Sa','Su'].map((d) => `<div class="cal-dow">${d}</div>`).join('');
+      let html = '<div class="cal-dow cal-wkh" title="Week number">Wk</div>' + ['Mo','Tu','We','Th','Fr','Sa','Su'].map((d) => `<div class="cal-dow">${d}</div>`).join('');
+      const nowWk = isoWeek(new Date()), nowY = new Date().getFullYear();
       for (let n = 0; n < 42; n++) {
         const d = new Date(start); d.setDate(start.getDate() + n);
+        if (n % 7 === 0) { const th = new Date(d); th.setDate(d.getDate() + 3); const w = isoWeek(d); html += `<div class="cal-wk ${w === nowWk && th.getFullYear() === nowY ? 'now' : ''}" title="Week ${w}">${w}</div>`; }
         const k = iso(d);
         const cls = ['cal-day',
           d.getMonth() !== viewM && 'out',
@@ -553,51 +558,117 @@
       renderEvents(); renderCal();
     });
 
-    // todos
-    const tdList = R.querySelector('.todo-list');
+    // things to do: a board of post-it notes — drag them by the top strip, resize from the corner, pick a colour,
+    // and write with bold, italic, underline, strike-through, lists and a bigger or smaller text
+    const tdList = R.querySelector('.todo-list'), board = R.querySelector('.pi-board'), bar = R.querySelector('.pi-bar');
     const day = (t) => new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+    const PI_COLS = [['#fff1a8', 'Yellow'], ['#ffc9de', 'Pink'], ['#c8ecff', 'Blue'], ['#cdf5c4', 'Green'], ['#ffd8b0', 'Orange'], ['#e2d3ff', 'Lilac'], ['#f4f4f0', 'White'], ['#2b2440', 'Dark']];
+    let notes = load('hawkzy-todos-notes', null);
+    if (!notes) {   // the list you had becomes notes, once
+      notes = todos.filter((t) => !t.done).map((t, i) => ({ id: t.id || uid(), html: esc(t.text), col: PI_COLS[i % 6][0], x: 12 + (i % 3) * 190, y: 12 + Math.floor(i / 3) * 150, w: 175, h: 135, fs: 14, at: t.at || Date.now(), done: false }));
+      const fin = todos.filter((t) => t.done);
+      if (fin.length) { todoDone = [...fin.map((t) => ({ id: t.id, text: t.text, at: t.at, doneAt: t.doneAt || Date.now() })), ...todoDone].slice(0, 500); save('hawkzy-todos-done', todoDone); }
+      save('hawkzy-todos-notes', notes);
+    }
+    const nSave = () => save('hawkzy-todos-notes', notes);
+    const plain = (html) => { const d = document.createElement('div'); d.innerHTML = html; d.querySelectorAll('li, div, p, br').forEach((e) => e.append(' ')); return d.textContent.replace(/\s+/g, ' ').trim(); };
+    // only simple formatting is kept: no links, pictures, scripts or styles from a paste
+    const KEEP = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'BR', 'DIV', 'P', 'UL', 'OL', 'LI', 'SPAN']);
+    function clean(html) {
+      const d = document.createElement('div'); d.innerHTML = html;
+      const walk = (el) => [...el.childNodes].forEach((n) => {
+        if (n.nodeType === 3) return;
+        if (n.nodeType !== 1 || !KEEP.has(n.tagName)) { if (n.nodeType === 1 && !/^(SCRIPT|STYLE|IFRAME|OBJECT|IMG|SVG)$/.test(n.tagName)) { walk(n); n.replaceWith(...n.childNodes); } else n.remove(); return; }
+        [...n.attributes].forEach((a) => n.removeAttribute(a.name)); walk(n);
+      });
+      walk(d); return d.innerHTML.slice(0, 20000);
+    }
+    const dark = (c) => c === '#2b2440';
+    let focusId = '';
+    function noteHTML(n) {
+      return `<div class="pi-note ${n.done ? 'done' : ''} ${dark(n.col) ? 'dark' : ''}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px;width:${n.w}px;height:${n.h}px;--pc:${n.col};--fs:${n.fs || 14}px;z-index:${n.z || 1}">
+        <div class="pi-top" title="Drag to move"><button class="pi-done" title="${n.done ? 'Not done' : 'Done'}">${n.done ? '✓' : '○'}</button><span class="pi-date">${new Date(n.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span><button class="pi-del" title="Delete this note">×</button></div>
+        <div class="pi-text" contenteditable="true" spellcheck="true" data-ph="Write here…">${n.html}</div></div>`;
+    }
     function renderTodos() {
       R.querySelector('.todo-hist').classList.toggle('on', tdHist);
       R.querySelector('.todo-clear').textContent = tdHist ? 'Clear history' : 'Clear done';
-      R.querySelector('.todo-form').hidden = tdHist;
+      R.querySelector('.pi-new').hidden = tdHist;
+      board.hidden = tdHist; tdList.hidden = !tdHist; if (tdHist) bar.hidden = true;
       if (tdHist) {
-        const all = [...todos.filter((t) => t.done).map((t) => ({ ...t, open: true })), ...todoDone].sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
+        const all = [...notes.filter((t) => t.done).map((t) => ({ id: t.id, text: plain(t.html), at: t.at, doneAt: t.doneAt, open: true })), ...todoDone].sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
         tdList.innerHTML = all.length ? all.map((t) => `<li data-hid="${t.id}" class="done"><span class="badge">${t.doneAt ? day(t.doneAt) : 'Done'}</span>
-            <span class="txt">${esc(t.text)}${t.at ? `<small>added ${day(t.at)}</small>` : ''}</span>${t.open ? '' : '<button class="chip td-back" title="Put it back on the list">Again</button>'}</li>`).join('')
-          : '<li class="empty">Nothing finished yet — ticked things show up here with their date</li>';
+            <span class="txt">${esc(t.text)}${t.at ? `<small>added ${day(t.at)}</small>` : ''}</span>${t.open ? '' : '<button class="chip td-back" title="Put it back on the board">Again</button>'}</li>`).join('')
+          : '<li class="empty">Nothing finished yet — notes you tick as done show up here with their date</li>';
         R.querySelector('.todo-count').textContent = `${all.length} done`;
         return;
       }
-      tdList.innerHTML = todos.length ? todos.map((t) => `
-        <li data-id="${t.id}" class="${t.done ? 'done' : ''}">
-          <button class="check" title="Done"><span>${t.done ? '✓' : ''}</span></button>
-          <span class="txt">${esc(t.text)}</span>
-          <button class="del" title="Delete">×</button>
-        </li>`).join('') : `<li class="empty">Nothing to do — enjoy</li>`;
-      const left = todos.filter((t) => !t.done).length;
+      board.innerHTML = notes.map(noteHTML).join('') || '<div class="pi-empty">Nothing to do — enjoy.<small>Press “+ Note” to put a note on the board.</small></div>';
+      const left = notes.filter((t) => !t.done).length;
       R.querySelector('.todo-count').textContent = `${left} left`;
+      if (focusId) { const t = board.querySelector(`.pi-note[data-id="${focusId}"] .pi-text`); if (t) { t.focus(); const r = document.createRange(); r.selectNodeContents(t); r.collapse(false); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); } focusId = ''; }
     }
+    const noteOf = (el) => { const e = el && el.closest('.pi-note'); return e ? notes.find((x) => x.id === e.dataset.id) : null; };
+    const topZ = () => Math.max(1, ...notes.map((n) => n.z || 1)) + 1;
+    function addNote(html = '') {
+      const bw = board.clientWidth || 400, k = notes.length;
+      const n = { id: uid(), html, col: PI_COLS[k % 6][0], x: Math.max(6, Math.min(bw - 186, 12 + (k % 4) * 26)) + board.scrollLeft, y: 12 + (k % 4) * 22 + board.scrollTop, w: 180, h: 140, fs: 14, at: Date.now(), done: false, z: topZ() };
+      notes.push(n); nSave(); focusId = n.id; renderTodos();
+    }
+    R.querySelector('.pi-new').onclick = () => addNote();
+    board.addEventListener('dblclick', (e) => { if (e.target === board) addNote(); });
+    // typing: saved as you write (cleaned), the toolbar follows the note you write in
+    let tSave = 0, curNote = null;
+    board.addEventListener('input', (e) => { const n = noteOf(e.target); if (!n) return; clearTimeout(tSave); tSave = setTimeout(() => { n.html = clean(e.target.closest('.pi-text').innerHTML); nSave(); }, 350); });
+    board.addEventListener('focusin', (e) => { if (!e.target.classList.contains('pi-text')) return; curNote = e.target.closest('.pi-note'); bar.hidden = false; paintCols(); });
+    board.addEventListener('focusout', (e) => { const n = noteOf(e.target); if (n && e.target.classList.contains('pi-text')) { n.html = clean(e.target.innerHTML); nSave(); } setTimeout(() => { if (!R.contains(document.activeElement) || (!bar.contains(document.activeElement) && !board.contains(document.activeElement))) { if (!bar.matches(':hover')) bar.hidden = true; } }, 150); });
+    board.addEventListener('paste', (e) => { if (!e.target.closest('.pi-text')) return; e.preventDefault(); const t = e.clipboardData.getData('text/plain'); document.execCommand('insertText', false, t); });
+    function paintCols() { const n = noteOf(curNote); R.querySelector('.pi-cols').innerHTML = PI_COLS.map(([c, nm]) => `<button class="pi-col ${n && n.col === c ? 'on' : ''}" data-col="${c}" style="--c:${c}" title="${nm}"></button>`).join(''); }
+    bar.addEventListener('mousedown', (e) => e.preventDefault());   // keep the text selected while you press a button
+    bar.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); const n = noteOf(curNote); if (!b || !n) return;
+      const el = curNote;
+      if (b.dataset.col) { n.col = b.dataset.col; el.style.setProperty('--pc', n.col); el.classList.toggle('dark', dark(n.col)); nSave(); paintCols(); return; }
+      const x = b.dataset.x;
+      if (x === 'bigger' || x === 'smaller') { n.fs = Math.max(10, Math.min(40, (n.fs || 14) + (x === 'bigger' ? 2 : -2))); el.style.setProperty('--fs', n.fs + 'px'); nSave(); return; }
+      el.querySelector('.pi-text').focus(); document.execCommand(x, false, null);
+      n.html = clean(el.querySelector('.pi-text').innerHTML); nSave();
+    });
+    board.addEventListener('click', (e) => {
+      const n = noteOf(e.target); if (!n) return;
+      if (e.target.closest('.pi-done')) { n.done = !n.done; n.doneAt = n.done ? Date.now() : undefined; nSave(); renderTodos(); }
+      else if (e.target.closest('.pi-del')) {
+        const b = e.target.closest('.pi-del');
+        if (plain(n.html) && !b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = 'Sure?'; setTimeout(() => { b.classList.remove('armed'); b.textContent = '×'; }, 2500); return; }
+        if (n.done) archive([{ id: n.id, text: plain(n.html), at: n.at, doneAt: n.doneAt }]);
+        notes = notes.filter((x) => x !== n); nSave(); renderTodos();
+      }
+    });
+    // move: drag the top strip; a note comes to the front when you touch it
+    board.addEventListener('pointerdown', (e) => {
+      const el = e.target.closest('.pi-note'); if (!el) return; const n = noteOf(el);
+      if ((n.z || 1) < topZ() - 1) { n.z = topZ(); el.style.zIndex = n.z; nSave(); }
+      if (!e.target.closest('.pi-top') || e.target.closest('button') || e.button !== 0) return;
+      e.preventDefault();
+      const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+      const s0 = { x: e.clientX, y: e.clientY, nx: n.x, ny: n.y };
+      el.classList.add('moving'); el.setPointerCapture(e.pointerId);
+      const mv = (ev) => { n.x = Math.max(0, Math.round(s0.nx + (ev.clientX - s0.x) / z)); n.y = Math.max(0, Math.round(s0.ny + (ev.clientY - s0.y) / z)); el.style.left = n.x + 'px'; el.style.top = n.y + 'px'; };
+      const up = () => { el.classList.remove('moving'); el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); nSave(); };
+      el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    });
+    // resize: the corner (CSS resize) — the new size is kept
+    const ro = new ResizeObserver((list) => { let ch = false; list.forEach((r) => { const el = r.target, n = noteOf(el); if (!n) return; const w = Math.round(el.offsetWidth), h = Math.round(el.offsetHeight); if (w > 20 && h > 20 && (w !== n.w || h !== n.h)) { n.w = w; n.h = h; ch = true; } }); if (ch) nSave(); });
+    new MutationObserver(() => board.querySelectorAll('.pi-note').forEach((el) => ro.observe(el))).observe(board, { childList: true });
     tdList.addEventListener('click', (e) => {
       const hb = e.target.closest('.td-back');
-      if (hb) { const h = todoDone.find((x) => x.id === hb.closest('li').dataset.hid); if (h) { todos.push({ id: uid(), text: h.text, done: false, at: Date.now() }); save('hawkzy-todos', todos); tdHist = false; renderTodos(); } return; }
-      const li = e.target.closest('li[data-id]'); if (!li) return;
-      const t = todos.find((x) => x.id === li.dataset.id);
-      if (e.target.classList.contains('check')) { t.done = !t.done; t.doneAt = t.done ? Date.now() : undefined; }
-      else if (e.target.classList.contains('del')) { if (t.done) archive([t]); todos = todos.filter((x) => x !== t); }
-      else return;
-      save('hawkzy-todos', todos); renderTodos();
+      if (hb) { const h = todoDone.find((x) => x.id === hb.closest('li').dataset.hid); if (h) { tdHist = false; addNote(esc(h.text)); } }
     });
-    R.querySelector('.todo-form').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const inp = R.querySelector('.todo-text');
-      todos.push({ id: uid(), text: inp.value.trim(), done: false, at: Date.now() });
-      save('hawkzy-todos', todos); inp.value = ''; renderTodos();
-    });
-    // finished things move to the history when cleared (the newest 500 are kept)
+    // finished notes move to the history when cleared (the newest 500 are kept)
     const archive = (list) => { todoDone = [...list.map((t) => ({ id: t.id, text: t.text, at: t.at, doneAt: t.doneAt || Date.now() })), ...todoDone].slice(0, 500); save('hawkzy-todos-done', todoDone); };
     R.querySelector('.todo-clear').onclick = () => {
       if (tdHist) { if (!todoDone.length) return; const b = R.querySelector('.todo-clear'); if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = 'Click again to clear'; setTimeout(() => { b.classList.remove('armed'); renderTodos(); }, 3000); return; } todoDone = []; save('hawkzy-todos-done', todoDone); return renderTodos(); }
-      archive(todos.filter((t) => t.done)); todos = todos.filter((t) => !t.done); save('hawkzy-todos', todos); renderTodos();
+      archive(notes.filter((t) => t.done).map((t) => ({ id: t.id, text: plain(t.html), at: t.at, doneAt: t.doneAt }))); notes = notes.filter((t) => !t.done); nSave(); renderTodos();
     };
     R.querySelector('.todo-hist').onclick = () => { tdHist = !tdHist; renderTodos(); };
 

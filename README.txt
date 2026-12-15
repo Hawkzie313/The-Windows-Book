@@ -1,7 +1,7 @@
 THE WINDOWS BOOK
 ================
 Your PC, bound in gold - made by Hawkzy
-TEST VERSION 0.7.13 - Usage meters for the AIs, a bigger search box and a way back from Suggested games
+TEST VERSION 0.7.13 - Post-it notes, usage meters for the AIs, wikis like the maps and a genre filter
 
 FIRST TIME (one-time setup)
 1. Install Node.js (LTS) from https://nodejs.org

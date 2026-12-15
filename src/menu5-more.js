@@ -93,7 +93,7 @@
     L.querySelector('.mp-name').value = m.name; L.querySelector('.mp-game').value = m.game;
     L.querySelector('.mp-site').value = m.site; const own = !/^https:/.test(m.img); L.querySelector('.mp-img').value = own ? '' : m.img; L.querySelector('.mp-img').placeholder = own && m.img ? 'A picture from a file is in use (or paste a picture link)' : 'https://… a picture link, or choose a file';
     L.querySelector('.mp-hidedone').checked = !!m.hideDone;
-    L.querySelector('.mp-sites').innerHTML = (m.sites || []).map((x, i) => `<span class="mp-sitechip ${x.url === m.site ? 'on' : ''}"><button class="mp-sgo" data-i="${i}" title="${esc(x.url)}">${esc(x.name)}</button><button class="mp-sdel" data-i="${i}" title="Remove this map">×</button></span>`).join('');
+    L.querySelector('.mp-sites').innerHTML = (m.sites || []).map((x, i) => `<span class="mp-sitechip ${x.url === m.site ? 'on' : ''}"><button class="mp-sgo" data-i="${i}" title="${esc(x.url)}">${esc(x.name)}</button><button class="mp-sren" data-i="${i}" title="Rename this map">✎</button><button class="mp-sdel" data-i="${i}" title="Remove this map">×</button></span>`).join('');
   }
   function mpRenderCats() {
     const m = curMap(); const box = L.querySelector('.mp-cats');
@@ -212,7 +212,7 @@
     const p = url ? webSpot() : null;
     webBusy = true;
     try {
-      if (!p) { if (webShown) { webShown = null; await api.hide(!R || !R.isConnected); } }
+      if (!p) { if (webShown) { webShown = null; await api.hide(!R || !R.isConnected || !R.querySelector('.mp-web')); } }
       else if (!webShown || webShown.url !== url || webWant || force) { const go = webWant; webWant = null; await api.view(url, p, go); webShown = { url, ...p }; }
       else if (Math.abs(webShown.x - p.x) + Math.abs(webShown.y - p.y) + Math.abs(webShown.w - p.w) + Math.abs(webShown.h - p.h) > 1) { await api.move(p); webShown = { url, ...p }; }
     } catch { webShown = null; }
@@ -242,6 +242,7 @@
   const mpAll = () => { mpRenderList(); mpRenderCats(); mpRenderPic(); mpRenderPins(); mpRenderShow(); };
 
   function mapInit() {
+    stopWikiWeb();
     if (!mp.maps.length) { mp.maps.push(newMap()); mp.sel = mp.maps[0].id; }
     // a map added from a ready-made one before it had more than one map: give it the others too
     mp.maps.forEach((m) => { const x = MAP_SITES.find((q) => q.sites && q.sites.some((y) => y.url === m.site)); if (x && !m.sites) m.sites = x.sites; });
@@ -276,19 +277,27 @@
     R.querySelector('.mp-pickmap').onchange = (e) => { const m = m0(); if (!m) return; m.site = e.target.value; mpSave(); mpRenderList(); mpRenderShow(); };
     L.querySelector('.mp-sites').onclick = (e) => {
       const m = m0(); if (!m || !m.sites) return;
-      const g = e.target.closest('.mp-sgo'), d = e.target.closest('.mp-sdel');
+      const g = e.target.closest('.mp-sgo'), d = e.target.closest('.mp-sdel'), rn = e.target.closest('.mp-sren');
+      if (rn) {   // rename one of this game's maps in place
+        const chip = rn.closest('.mp-sitechip'), x = m.sites[+rn.dataset.i];
+        chip.innerHTML = `<input class="mp-sname" maxlength="60" spellcheck="false">`; const inp = chip.querySelector('input'); inp.value = x.name; inp.focus(); inp.select();
+        const done = (keep) => { if (keep && inp.value.trim()) x.name = inp.value.trim(); mpSave(); mpRenderList(); mpRenderShow(); };
+        inp.onkeydown = (ev) => { ev.stopPropagation(); if (ev.key === 'Enter') done(true); if (ev.key === 'Escape') done(false); };
+        inp.onblur = () => done(true);
+        return;
+      }
       if (g) { m.site = m.sites[+g.dataset.i].url; m.show = 'web'; m.finding = false; }
       if (d) { const x = m.sites.splice(+d.dataset.i, 1)[0]; if (x && m.site === x.url) m.site = (m.sites[0] || {}).url || ''; }
       mpSave(); mpRenderList(); mpRenderShow();
     };
     // the site went to another page: a map page is kept for this game by itself
-    if (!window.__twbMapUrl && hz() && hz().web && hz().web.onUrl) { window.__twbMapUrl = true; hz().web.onUrl((p) => { const m = curMap(); if (m && showWeb(m) && p && p.url) keepMap(p.url, false); }); }
+    if (!window.__twbMapUrl && hz() && hz().web && hz().web.onUrl) { window.__twbMapUrl = true; hz().web.onUrl((p) => { const m = curMap(); if (R && R.isConnected && R.querySelector('.mp-web') && m && showWeb(m) && p && p.url) keepMap(p.url, false); }); }
     R.querySelector('.mp-sw').onchange = (e) => { const m = m0(); if (!m || !m.sites) return; m.site = m.sites[e.target.checked ? 1 : 0].url; mpSave(); mpRenderList(); mpRenderShow(); };
     R.querySelector('.mp-wback').onclick = () => { webWant = 'back'; webSync(); };
     R.querySelector('.mp-wre').onclick = () => { webWant = 'reload'; webSync(); };
     R.querySelector('.mp-whome').onclick = () => { webWant = 'home'; webSync(); };
     clearInterval(webTimer);
-    webTimer = setInterval(() => { if (!R || !R.isConnected) { clearInterval(webTimer); webSync(); return; } webSync(); }, 250);
+    webTimer = setInterval(() => { if (!R || !R.isConnected || !R.querySelector('.mp-web')) { clearInterval(webTimer); webTimer = null; webSync(); return; } webSync(); }, 250);
     if (!window.__twbMapWeb) { window.__twbMapWeb = true; document.addEventListener('click', (e) => { if (e.target.closest('#menu, .close-book, .sb-close') && hz() && hz().web) { webShown = null; hz().web.hide(true).catch(() => {}); } }, true); }
     L.querySelector('.mp-img').onchange = (e) => { const m = m0(); const u = httpsUrl(e.target.value); if (!m || (e.target.value && !u)) return; m.img = u; mpSave(); mpRenderPic(); };
     L.querySelector('.mp-open').onclick = () => { const m = m0(); m && openOut(m.site); };
@@ -365,211 +374,137 @@
   }
 
   /* =======================================================
-     WIKI
+     WIKI — like the maps: the wiki's own website shows on the right page (a view of its own),
+     so every wiki works, not only the ones the book could read. Keep as many as you like, each with your own name.
      ======================================================= */
   const WIKI_TIPS = [['Star Citizen', 'https://starcitizen.tools/Main_Page'], ['World of Warcraft', 'https://warcraft.wiki.gg/wiki/Warcraft_Wiki'], ['Path of Exile 2', 'https://www.poe2wiki.net/wiki/Path_of_Exile_2_Wiki'],
     ['Diablo', 'https://diablo.fandom.com/wiki/Diablo_Wiki'], ["Baldur's Gate 3", 'https://bg3.wiki/wiki/Main_Page'], ['Terraria', 'https://terraria.wiki.gg/wiki/Terraria_Wiki'], ['Minecraft', 'https://minecraft.wiki/w/Minecraft_Wiki']];
-  let wk = load('hawkzy-wikis', null) || { list: [], sel: '' };
-  wk.links = Array.isArray(wk.links) ? wk.links : [];       // your own wiki links, for any game, grouped by game (like Handy Links)
-  let page = null, back = [], fwd = [], busy = 0;
-  const wkSave = () => save('hawkzy-wikis', wk);
+  const wkOld = load('hawkzy-wikis', null);
+  let wq = load('hawkzy-wiki-sites', null);
+  if (!wq) {   // from the reader the book had before: your links and kept wikis become wikis of their own
+    wq = { sel: '', list: [] };
+    if (wkOld) {
+      (wkOld.links || []).forEach((x) => x && httpsUrl(x.url) && wq.list.push({ id: uid(), name: x.name || '', game: x.game || '', url: x.url }));
+      (wkOld.list || []).forEach((x) => x && httpsUrl(x.url) && !wq.list.some((y) => y.url === x.url) && wq.list.push({ id: uid(), name: x.name || '', game: '', url: x.url }));
+    }
+    save('hawkzy-wiki-sites', wq);
+  }
+  const wqSave = () => save('hawkzy-wiki-sites', wq);
+  const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+  const curWiki = () => wq.list.find((w) => w.id === wq.sel) || wq.list[0];
+  const wName = (w) => w.name || w.game || hostOf(w.url) || 'Wiki';
 
   const wikiLeft = () => `
     <section class="pane">
-      <div class="pane-head"><h3>Wikis</h3></div>
+      <div class="pane-head"><h3>My wikis</h3><button class="chip wk-new" title="Add a wiki: give it a name and paste its link">+ Add wiki</button></div>
       <div class="pane-body">
-        <div class="wk-list"></div>
-        <div class="mp-row"><input class="wk-url" placeholder="Paste a wiki page link (https://…)"><button class="chip wk-go">Open</button></div>
-        <div class="sub-h wk-mh">My wiki links <button class="chip wk-addt" title="Add a wiki link for any game">+ Add</button></div>
         <div class="wk-add" hidden>
-          <input class="wk-ag" list="wk-games" maxlength="60" placeholder="Game"><datalist id="wk-games"></datalist>
-          <input class="wk-an" maxlength="60" placeholder="Name (optional)">
-          <input class="wk-au" maxlength="600" placeholder="https://… wiki link" spellcheck="false">
-          <span class="wk-abtn"><small class="wk-amsg muted-s"></small><button class="chip wk-acancel">Cancel</button><button class="gold-btn sm wk-asave">Add link</button></span>
+          <div class="frm two"><label>Name<input class="wk-an" maxlength="60" placeholder="e.g. SC ships, WoW quests" spellcheck="false"></label><label>Game<input class="wk-ag" maxlength="60" placeholder="optional" spellcheck="false" list="wk-games"></label></div>
+          <label class="frm-row">Link<input class="wk-au" maxlength="600" placeholder="https://… any wiki page — it opens right in the book" spellcheck="false"></label>
+          <div class="wk-abtns"><button class="gold-btn sm wk-asave">Add</button><button class="chip wk-acancel">Cancel</button><span class="muted-s wk-amsg"></span></div>
         </div>
-        <div class="wk-mine"></div>
-        <div class="wk-tips"></div>
-        <div class="note">Works with game wikis built on MediaWiki: Fandom, wiki.gg, starcitizen.tools, poe2wiki and most others.</div>
+        <datalist id="wk-games"></datalist>
+        <div class="wk-list"></div>
+        <div class="wk-tipsrow"><span class="muted-s">Ready-made:</span><span class="wk-tips"></span></div>
       </div>
     </section>
-    <section class="pane">
-      <div class="pane-head"><h3>Search this wiki</h3></div>
-      <div class="pane-body"><input class="wk-q" placeholder="Search…"><div class="wk-res"></div></div>
-    </section>
-    <section class="pane grow">
-      <div class="pane-head"><h3>Contents</h3></div>
-      <div class="pane-body"><div class="wk-toc"></div></div>
+    <section class="pane wk-set">
+      <div class="pane-head"><h3>Wiki</h3><button class="chip wk-del" title="Remove this wiki from the list">Delete</button></div>
+      <div class="pane-body">
+        <div class="frm two"><label>Name<input class="wk-name" maxlength="60" placeholder="Your name for it" spellcheck="false"></label><label>Game<input class="wk-game" maxlength="60" placeholder="optional" spellcheck="false" list="wk-games"></label></div>
+        <label class="frm-row">Start page<span class="mp-row"><input class="wk-link" maxlength="600" placeholder="https://…" spellcheck="false"><button class="chip wk-out" title="Open it in your own browser">In browser</button></span></label>
+        <div class="note">The wiki’s own website shows on the right page: search it, follow its links. Found a page you want to start on? Press “📌 Start here”.</div>
+      </div>
     </section>`;
-
   const wikiRight = () => `
-    <section class="pane grow wk-pane">
-      <div class="pane-head"><span class="wk-nav"><button class="ico wk-back" title="Back">‹</button><button class="ico wk-fwd" title="Forward">›</button></span><h3 class="wk-title">Wiki</h3>
-        <span class="wk-tools"><button class="chip wk-keep" title="Keep this wiki in the list">☆ Keep</button><button class="chip wk-site" title="Open this page on the wiki's own site">Open on site</button></span></div>
-      <div class="pane-body wk-body"><div class="wk-art"><div class="note">Paste a page link from a game wiki on the left, or pick a wiki below it.</div></div></div>
+    <section class="pane grow mp-pane wk-pane">
+      <div class="pane-head"><h3 class="wk-title">Wiki</h3>
+        <span class="mp-webtools wk-tools"><button class="chip wk-start" title="Make the page that's showing this wiki's start page">📌 Start here</button><button class="ico wk-wback" title="Back">←</button><button class="ico wk-wre" title="Reload">⟳</button><button class="chip wk-whome" title="Back to this wiki's start page">Home</button></span>
+      </div>
+      <div class="pane-body mp-body"><div class="mp-web wk-web"><div class="mp-webwait wk-wait"></div></div></div>
     </section>`;
 
-  // the article from the wiki, cleaned: no scripts, no styles of its own, pictures made safe, links kept in the book
-  function clean(html, base) {
-    const doc = new DOMParser().parseFromString(`<div>${html}</div>`, 'text/html'), root = doc.body.firstElementChild;
-    root.querySelectorAll('script,style,link,meta,iframe,object,embed,form,input,button,textarea,select,noscript,audio,video,svg,.mw-editsection,.printfooter,.mw-empty-elt,.navbox-styles,.noprint,.toc,#toc,.mw-references-wrap .mw-cite-backlink').forEach((n) => n.remove());
-    root.querySelectorAll('*').forEach((el) => {
-      for (const a of [...el.attributes]) {
-        const n = a.name.toLowerCase();
-        if (n.startsWith('on') || n === 'style' || n === 'srcset' || n === 'sizes' || n === 'id' && !/^[\w.-]+$/.test(a.value)) el.removeAttribute(a.name);
-      }
-      if (el.tagName === 'IMG') {
-        let s = el.getAttribute('data-src') || el.getAttribute('src') || '';
-        if (s.startsWith('//')) s = 'https:' + s; else if (s.startsWith('/')) s = base.origin + s;
-        if (!/^https:\/\//.test(s)) { el.remove(); return; }
-        el.setAttribute('src', s); el.setAttribute('loading', 'lazy'); el.removeAttribute('data-src');
-        const w = +el.getAttribute('width'); if (w > 0) el.style.width = Math.min(w, 640) + 'px';
-        el.removeAttribute('height');
-      }
-      if (el.tagName === 'A') {
-        const h = el.getAttribute('href') || '';
-        el.removeAttribute('target');
-        if (el.classList.contains('image') || el.classList.contains('mw-file-description') || /\/(File|Image|Datei|Fichier):/i.test(h)) { el.removeAttribute('href'); return; }
-        if (h.startsWith('#')) { el.dataset.anchor = h.slice(1); el.setAttribute('href', '#'); return; }
-        let u; try { u = new URL(h, base); } catch { el.removeAttribute('href'); return; }
-        if (u.protocol !== 'https:' && u.protocol !== 'http:') { el.removeAttribute('href'); return; }
-        if (u.host === base.host && !/\/(api|index|load)\.php$/.test(u.pathname) && !u.searchParams.has('action')) {
-          const t = u.searchParams.get('title') || u.pathname.replace(/^\/(wiki|w)\//, '/').replace(/^\//, '');
-          el.dataset.page = decodeURIComponent(t).replace(/_/g, ' ');
-          if (u.hash) el.dataset.hash = u.hash.slice(1);
-        } else el.dataset.out = u.href;
-        el.setAttribute('href', '#');
-      }
-    });
-    return root.innerHTML;
+  function wkRender() {
+    const w = curWiki();
+    L.querySelector('.wk-list').innerHTML = wq.list.map((x) => `<div class="wk-item ${x === w ? 'on' : ''}" data-id="${x.id}">
+        <img class="wk-fav" alt="" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostOf(x.url))}&sz=32">
+        <button class="wk-pick" title="${esc(x.url)}"><b>${esc(wName(x))}</b><small>${esc([x.game, hostOf(x.url)].filter(Boolean).join(' · '))}</small></button></div>`).join('')
+      || '<div class="note">No wikis yet — press “+ Add wiki” or pick a ready-made one.</div>';
+    const have = new Set(wq.list.map((x) => hostOf(x.url)));
+    L.querySelector('.wk-tips').innerHTML = WIKI_TIPS.filter(([, u]) => !have.has(hostOf(u))).map(([n, u]) => `<button class="chip wk-tip" data-n="${esc(n)}" data-u="${esc(u)}">+ ${esc(n)}</button>`).join(' ') || '<span class="muted-s">all added</span>';
+    L.querySelector('#wk-games').innerHTML = [...new Set([...wq.list.map((x) => x.game).filter(Boolean), ...WIKI_TIPS.map(([n]) => n)])].map((g) => `<option value="${esc(g)}">`).join('');
+    const set = L.querySelector('.wk-set'); set.style.display = w ? '' : 'none';
+    if (w) {
+      const f = (c, v) => { const i = L.querySelector(c); if (document.activeElement !== i) i.value = v; };
+      f('.wk-name', w.name || ''); f('.wk-game', w.game || ''); f('.wk-link', w.url || '');
+    }
+    R.querySelector('.wk-title').textContent = w ? wName(w) : 'Wiki';
+    R.querySelector('.wk-tools').hidden = !w;
+    R.querySelector('.wk-wait').innerHTML = !w ? 'Add a wiki on the left page.' : hz() ? `Opening <b>${esc(wName(w))}</b>…<small>If nothing shows, press ⟳ or “In browser”.</small>` : `<b>${esc(wName(w))}</b> shows here in the app.<small>(This is the browser preview.)</small>`;
   }
-  const baseOf = (api) => { const u = new URL(api); return new URL(u.origin + '/'); };
-  const pageUrl = (api, title) => { const u = new URL(api); const pre = u.pathname.replace(/api\.php$/, ''); const path = pre === '/' && /fandom|wiki\.gg|poe2wiki|bg3\.wiki/.test(u.host) ? '/wiki/' : pre === '/w/' ? (u.host === 'minecraft.wiki' ? '/w/' : '/wiki/') : pre; return u.origin + path + encodeURIComponent(title.replace(/ /g, '_')).replace(/%2F/g, '/').replace(/%3A/g, ':'); };
-
-  // without the app core (the preview in a normal browser) the wiki API is called directly; MediaWiki allows that with origin=*
-  async function direct(api, params) {
-    const u = new URL(api); Object.entries({ ...params, format: 'json', formatversion: '2', origin: '*' }).forEach(([k, v]) => u.searchParams.set(k, v));
-    const j = await (await fetch(u)).json(); return j;
+  /* keep the wiki site exactly over the right page (the same view the maps use) */
+  let wkShown = null, wkBusy = false, wkWant = null, wkTimer = null;
+  function wkSpot() {
+    const box = R && R.isConnected && R.querySelector('.wk-web');
+    if (!box || document.hidden) return null;
+    const r = box.getBoundingClientRect();
+    if (r.width < 60 || r.height < 60) return null;
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (!hit || !box.contains(hit)) return null;
+    const k = window.devicePixelRatio || 1;
+    return { x: (r.left + 1) * k, y: (r.top + 1) * k, w: (r.width - 2) * k, h: (r.height - 2) * k };
   }
-  async function fetchByUrl(url) {
-    if (hz()) return hz().wiki(url);
-    const u = new URL(url); const t = decodeURIComponent(u.searchParams.get('title') || u.pathname.replace(/^\/(wiki|w)\//, '/').replace(/^\//, '')).replace(/_/g, ' ') || 'Main Page';
-    for (const p of ['/api.php', '/w/api.php']) { try { return await fetchByTitle(u.origin + p, t); } catch (e) { var last = e; } }
-    throw last;
-  }
-  async function fetchByTitle(api, title) {
-    if (hz()) return hz().wikiPage(api, title);
-    const j = await direct(api, { action: 'parse', page: title, prop: 'text|displaytitle|sections', redirects: '1', disableeditsection: '1', disabletoc: '1' });
-    if (!j.parse) throw new Error((j.error && j.error.info) || 'no such page');
-    return { api, title: j.parse.title, display: j.parse.displaytitle, html: j.parse.text, sections: j.parse.sections };
-  }
-  async function search(api, q) {
-    if (hz()) return hz().wikiSearch(api, q);
-    const j = await direct(api, { action: 'opensearch', search: q, limit: '12', namespace: '0' }); return j[1] || [];
-  }
-
-  function wkRenderMine() {
-    const box = L.querySelector('.wk-mine'); if (!box) return;
-    const games = [...new Set(wk.links.map((x) => x.game))].sort((a, b) => a.localeCompare(b));
-    L.querySelector('#wk-games').innerHTML = [...new Set([...games, ...WIKI_TIPS.map(([n]) => n), 'Conan Exiles'])].map((g) => `<option value="${esc(g)}">`).join('');
-    box.innerHTML = games.map((g) => `<div class="wk-g"><b>${esc(g)}</b>${wk.links.filter((x) => x.game === g).map((x) => `<div class="wk-item wk-my" data-id="${x.id}">
-        <img class="wk-fav" alt="" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(new URL(x.url).hostname)}&sz=32">
-        <button class="wk-myopen" title="Open in the book: ${esc(x.url)}">${esc(x.name)}</button><button class="ico wk-myout" title="Open on the wiki’s own site">↗</button><button class="del show wk-mydel" title="Remove">×</button></div>`).join('')}</div>`).join('')
-      || '<div class="note">Add the wiki of any game: its name and a link. Links are kept by game, like in Handy Links.</div>';
-  }
-  function wkRenderList() {
-    wkRenderMine();
-    const cur = page && page.api;
-    L.querySelector('.wk-list').innerHTML = wk.list.map((w, i) => `<div class="wk-item ${w.api === cur ? 'on' : ''}" data-i="${i}"><button class="wk-open" title="${esc(w.url)}">${esc(w.name)}</button><button class="del show wk-del" title="Remove">×</button></div>`).join('');
-    const have = new Set(wk.list.map((w) => new URL(w.url).host));
-    L.querySelector('.wk-tips').innerHTML = WIKI_TIPS.filter(([, u]) => !have.has(new URL(u).host)).map(([n, u]) => `<button class="chip wk-tip" data-u="${u}">${esc(n)}</button>`).join(' ');
-  }
-  function wkRenderPage() {
-    const art = R.querySelector('.wk-art');
-    R.querySelector('.wk-back').disabled = !back.length; R.querySelector('.wk-fwd').disabled = !fwd.length;
-    if (!page) return;
-    const tmp = document.createElement('div'); tmp.innerHTML = page.display || page.title;
-    R.querySelector('.wk-title').textContent = tmp.textContent || page.title;
-    art.innerHTML = `<div class="wk-host muted-s">${esc(new URL(page.api).host)}</div>` + clean(page.html, baseOf(page.api));
-    R.querySelector('.wk-body').scrollTop = 0;
-    L.querySelector('.wk-toc').innerHTML = (page.sections || []).filter((s) => +s.toclevel <= 2).map((s) => `<button class="wk-sec l${s.toclevel}" data-a="${esc(s.anchor)}">${esc(String(s.line).replace(/<[^>]+>/g, ''))}</button>`).join('') || '<div class="note">No sections.</div>';
-    const kept = wk.list.some((w) => w.api === page.api);
-    R.querySelector('.wk-keep').textContent = kept ? '★ Kept' : '☆ Keep';
-    wkRenderList();
-  }
-  async function go(fn, push = true) {
-    const art = R.querySelector('.wk-art'), my = ++busy;
-    art.classList.add('loading');
+  async function wkSync(force) {
+    const api = hz() && hz().web; if (!api || wkBusy) return;
+    const w = curWiki(), url = w ? httpsUrl(w.url) : '';
+    const p = url ? wkSpot() : null;
+    wkBusy = true;
     try {
-      const p = await fn(); if (my !== busy) return;
-      if (push && page) { back.push({ api: page.api, title: page.title }); fwd = []; }
-      page = p; wk.last = { api: p.api, title: p.title }; wkSave(); wkRenderPage();
-    } catch (e) {
-      if (my !== busy) return;
-      art.innerHTML = `<div class="note">Could not open that page: ${esc(e && e.message || e)}.</div>`;
-    } finally { art.classList.remove('loading'); }
+      if (!p) { if (wkShown) { wkShown = null; await api.hide(!R || !R.isConnected || !R.querySelector('.wk-web')); } }
+      else if (!wkShown || wkShown.url !== url || wkWant || force) { const go = wkWant; wkWant = null; await api.view(url, p, go); wkShown = { url, ...p }; }
+      else if (Math.abs(wkShown.x - p.x) + Math.abs(wkShown.y - p.y) + Math.abs(wkShown.w - p.w) + Math.abs(wkShown.h - p.h) > 1) { await api.move(p); wkShown = { url, ...p }; }
+    } catch { wkShown = null; }
+    wkBusy = false;
   }
-  const scrollToAnchor = (a) => { const el = R.querySelector(`.wk-art [id="${CSS.escape(a)}"]`); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
-
   function wikiInit() {
-    const urlIn = L.querySelector('.wk-url');
-    const openUrl = (u) => { const x = httpsUrl(u); if (!x) { urlIn.focus(); return; } go(() => fetchByUrl(x)); };
-    L.querySelector('.wk-go').onclick = () => openUrl(urlIn.value);
-    urlIn.onkeydown = (e) => { if (e.key === 'Enter') openUrl(urlIn.value); };
-    // your own wiki links
+    stopMapWeb();
+    if (!wq.sel && wq.list[0]) wq.sel = wq.list[0].id;
     const addBox = L.querySelector('.wk-add'), aq = (c) => addBox.querySelector(c);
-    const showAdd = (on) => { addBox.hidden = !on; aq('.wk-amsg').textContent = ''; if (on) { aq('.wk-ag').value = page ? (wk.links.find((x) => new URL(x.url).host === new URL(page.api).host) || {}).game || '' : ''; aq('.wk-an').value = ''; aq('.wk-au').value = page ? pageUrl(page.api, page.title) : ''; aq('.wk-ag').focus(); } };
-    L.querySelector('.wk-addt').onclick = () => showAdd(addBox.hidden);
+    const showAdd = (on) => { addBox.hidden = !on; aq('.wk-amsg').textContent = ''; if (on) { aq('.wk-an').value = ''; aq('.wk-ag').value = ''; aq('.wk-au').value = ''; aq('.wk-an').focus(); } };
+    L.querySelector('.wk-new').onclick = () => showAdd(addBox.hidden);
     aq('.wk-acancel').onclick = () => showAdd(false);
+    const pick = (id) => { wq.sel = id; wqSave(); wkRender(); wkSync(true); };
     const addIt = () => {
-      const game = aq('.wk-ag').value.trim(), v = aq('.wk-au').value.trim(), u = httpsUrl(/^[a-z][a-z0-9+.-]*:/i.test(v) ? v : 'https://' + v);
-      if (!game) { aq('.wk-amsg').textContent = 'Which game?'; return aq('.wk-ag').focus(); }
-      if (!u) { aq('.wk-amsg').textContent = 'Paste a web link (https://…)'; return aq('.wk-au').focus(); }
-      const host = new URL(u).hostname.replace(/^www\./, '');
-      wk.links.push({ id: Date.now().toString(36), game, name: aq('.wk-an').value.trim() || host, url: u });
-      wkSave(); showAdd(false); wkRenderMine();
+      const v = aq('.wk-au').value.trim(), u = httpsUrl(/^[a-z][a-z0-9+.-]*:/i.test(v) ? v : 'https://' + v);
+      if (!v || !u) { aq('.wk-amsg').textContent = 'Paste the wiki’s link (https://…)'; return aq('.wk-au').focus(); }
+      const x = { id: uid(), name: aq('.wk-an').value.trim(), game: aq('.wk-ag').value.trim(), url: u };
+      wq.list.push(x); showAdd(false); pick(x.id);
     };
     aq('.wk-asave').onclick = addIt;
     addBox.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') addIt(); if (e.key === 'Escape') showAdd(false); });
-    L.querySelector('.wk-mine').onclick = (e) => {
-      const row = e.target.closest('.wk-my'); if (!row) return; const x = wk.links.find((y) => y.id === row.dataset.id); if (!x) return;
-      if (e.target.closest('.wk-mydel')) { const b = e.target.closest('.wk-mydel'); if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = 'Sure?'; return; } wk.links = wk.links.filter((y) => y !== x); wkSave(); return wkRenderMine(); }
-      if (e.target.closest('.wk-myout')) return openOut(x.url);
-      // MediaWiki wikis open inside the book; any other site opens in your browser
-      go(async () => { try { return await fetchByUrl(x.url); } catch { openOut(x.url); throw new Error('this site isn’t a wiki the book can read, so it opened in your browser'); } });
+    L.querySelector('.wk-list').onclick = (e) => { const row = e.target.closest('.wk-item'); if (row) pick(row.dataset.id); };
+    L.querySelector('.wk-list').addEventListener('error', (e) => { if (e.target.classList && e.target.classList.contains('wk-fav')) e.target.style.visibility = 'hidden'; }, true);
+    L.querySelector('.wk-tips').onclick = (e) => { const b = e.target.closest('.wk-tip'); if (!b) return; const x = { id: uid(), name: b.dataset.n, game: b.dataset.n, url: b.dataset.u }; wq.list.push(x); pick(x.id); };
+    // rename, game and start page: saved as you type
+    const bindW = (c, k) => { L.querySelector(c).oninput = (e) => { const w = curWiki(); if (!w) return; w[k] = e.target.value.trim(); wqSave();
+      wkRender(); }; };
+    bindW('.wk-name', 'name'); bindW('.wk-game', 'game');
+    L.querySelector('.wk-link').onchange = (e) => { const w = curWiki(), v = e.target.value.trim(), u = httpsUrl(/^[a-z][a-z0-9+.-]*:/i.test(v) ? v : 'https://' + v); if (!w || !u) return; w.url = u; wqSave(); wkRender(); wkSync(true); };
+    L.querySelector('.wk-out').onclick = () => { const w = curWiki(); w && openOut(w.url); };
+    L.querySelector('.wk-del').onclick = (e) => {
+      const b = e.target; if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'Sure?'; setTimeout(() => { b.classList.remove('sure'); b.textContent = 'Delete'; }, 2500); return; }
+      const w = curWiki(); wq.list = wq.list.filter((x) => x !== w); wq.sel = (wq.list[0] || {}).id || ''; wqSave(); wkRender(); wkSync(true);
     };
-    L.querySelector('.wk-mine').addEventListener('error', (e) => { if (e.target.classList && e.target.classList.contains('wk-fav')) e.target.style.visibility = 'hidden'; }, true);
-    L.querySelector('.wk-tips').onclick = (e) => { const b = e.target.closest('.wk-tip'); if (b) openUrl(b.dataset.u); };
-    L.querySelector('.wk-list').onclick = (e) => {
-      const row = e.target.closest('.wk-item'); if (!row) return; const w = wk.list[+row.dataset.i];
-      if (e.target.closest('.wk-del')) { wk.list.splice(+row.dataset.i, 1); wkSave(); wkRenderList(); if (page) wkRenderPage(); return; }
-      go(() => fetchByTitle(w.api, w.home || 'Main Page').catch(() => fetchByUrl(w.url)));
-    };
-    let qt = 0;
-    L.querySelector('.wk-q').oninput = (e) => {
-      clearTimeout(qt); const q = e.target.value.trim(), box = L.querySelector('.wk-res');
-      if (!page || !q) { box.innerHTML = page ? '' : '<div class="note">Open a wiki first.</div>'; return; }
-      qt = setTimeout(async () => { try { const r = await search(page.api, q); box.innerHTML = r.map((t) => `<button class="wk-hit" data-t="${esc(t)}">${esc(t)}</button>`).join('') || '<div class="note">Nothing found.</div>'; } catch { box.innerHTML = '<div class="note">Search failed.</div>'; } }, 300);
-    };
-    L.querySelector('.wk-res').onclick = (e) => { const b = e.target.closest('.wk-hit'); if (b && page) go(() => fetchByTitle(page.api, b.dataset.t)); };
-    L.querySelector('.wk-toc').onclick = (e) => { const b = e.target.closest('.wk-sec'); if (b) scrollToAnchor(b.dataset.a); };
-    R.querySelector('.wk-art').onclick = (e) => {
-      const a = e.target.closest('a'); if (!a) return; e.preventDefault();
-      if (a.dataset.anchor) scrollToAnchor(a.dataset.anchor);
-      else if (a.dataset.page && page) { const h = a.dataset.hash; go(() => fetchByTitle(page.api, a.dataset.page)).then(() => h && setTimeout(() => scrollToAnchor(h), 80)); }
-      else if (a.dataset.out) openOut(a.dataset.out);
-    };
-    R.querySelector('.wk-back').onclick = () => { if (!back.length) return; const b = back.pop(); if (page) fwd.push({ api: page.api, title: page.title }); go(() => fetchByTitle(b.api, b.title), false); };
-    R.querySelector('.wk-fwd').onclick = () => { if (!fwd.length) return; const f = fwd.pop(); if (page) back.push({ api: page.api, title: page.title }); go(() => fetchByTitle(f.api, f.title), false); };
-    R.querySelector('.wk-site').onclick = () => page && openOut(pageUrl(page.api, page.title));
-    R.querySelector('.wk-keep').onclick = () => {
-      if (!page) return; const i = wk.list.findIndex((w) => w.api === page.api);
-      if (i >= 0) wk.list.splice(i, 1);
-      else wk.list.push({ name: new URL(page.api).host.replace(/^www\./, '').replace(/\.(fandom\.com|wiki\.gg)$/, (m) => ' ' + m.slice(1)), api: page.api, url: pageUrl(page.api, page.title), home: page.title });
-      wkSave(); wkRenderPage();
-    };
-    wkRenderList(); wkRenderPage();
-    if (wk.last && !page) go(() => fetchByTitle(wk.last.api, wk.last.title), false);
+    R.querySelector('.wk-start').onclick = async () => { const w = curWiki(), a = hz() && hz().web; if (!w || !a) return; const u = await a.url().catch(() => ''); if (httpsUrl(u)) { w.url = u; wkShown = { ...(wkShown || {}), url: u }; wqSave(); wkRender(); } };
+    R.querySelector('.wk-wback').onclick = () => { wkWant = 'back'; wkSync(); };
+    R.querySelector('.wk-wre').onclick = () => { wkWant = 'reload'; wkSync(); };
+    R.querySelector('.wk-whome').onclick = () => { wkWant = 'home'; wkSync(); };
+    clearInterval(wkTimer);
+    wkTimer = setInterval(() => { if (!R || !R.isConnected || !R.querySelector('.wk-web')) { clearInterval(wkTimer); wkTimer = null; wkSync(); return; } wkSync(); }, 250);
+    wkShown = null; wkRender(); wkSync(true);
   }
+  function stopWikiWeb() { clearInterval(wkTimer); wkTimer = null; wkShown = null; }
+  function stopMapWeb() { clearInterval(webTimer); webTimer = null; webShown = null; }
 
   /* ---------- handed to Gaming Tools (menu5.js) ---------- */
   window.GtMore = {

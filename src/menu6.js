@@ -65,6 +65,54 @@
   const PLAT_NAME = Object.fromEntries(PLATS);
   let plat = load('hawkzy-gm-plat', 'fav'), platData = null, platAt = 0, platBusy = false, platSel = {}, platMsg = '';
   let pSort = load('hawkzy-gm-psort', {}), foldOpen = false;
+  // your own names for launcher games (some launchers show a wrong or odd name): 'plat:id' → name
+  let myNames = load('hawkzy-gm-names', {});
+  const nameKey = (g) => `${g.plat}:${g.id}`;
+  function applyNames() { ((platData && platData.games) || []).forEach((g) => { if (g._orig == null) g._orig = g.name; g.name = myNames[nameKey(g)] || g._orig; }); }
+  /* ---------- genres: each game's Steam genres and tags (looked up once, kept 30 days), and a filter with many ticks ---------- */
+  let gTags = load('hawkzy-gm-tags', {}), gPick = load('hawkzy-gm-genres', []), gOpen = false, gBusy = false;
+  const GENRE_LIST = ['Action', 'Adventure', 'RPG', 'Open World', 'Strategy', 'Simulation', 'Survival', 'Shooter', 'FPS', 'Racing', 'Sports', 'Puzzle', 'Horror',
+    'Platformer', 'Roguelike', 'Souls-like', 'MMORPG', 'Sandbox', 'Building', 'City Builder', 'Space', 'Sci-fi', 'Fantasy', 'Co-op', 'Multiplayer', 'Story Rich',
+    'Turn-Based Strategy', 'Card Game', 'Fighting', 'Stealth', 'Farming Sim', 'Management', 'Battle Royale', 'Metroidvania', 'Exploration', 'Crafting', 'Tactical', 'Casual', 'Indie'];
+  const tagKey = (g) => g.plat === 'steam' ? `s:${g.id}` : g.kind === 'steam' && g.appid ? `s:${g.appid}` : `n:${String(g._orig || g.name).toLowerCase()}`;
+  const genresOf = (g) => { const t = gTags[tagKey(g)]; return t && t.g ? t.g : null; };
+  const sugApi = () => window.hawkzy && window.hawkzy.games && window.hawkzy.games.sugApp ? window.hawkzy.games : null;
+  async function lookGenres(list) {
+    if (gBusy) return; gBusy = true;
+    const now = Date.now(), todo = list.filter((g) => { const t = gTags[tagKey(g)]; return !t || now - t.at > 30 * 864e5 && !t.g.length; });
+    for (const g of todo) {
+      if (!L || !L.isConnected) break;
+      const k = tagKey(g), sid = k.startsWith('s:') ? k.slice(2) : null;
+      let tags = [];
+      try {
+        const a = sugApi();
+        if (a) { const r = await a.sugApp(sid, sid ? null : (g._orig || g.name)); tags = [...String(r.genre || '').split(',').map((x) => x.trim()), ...(r.tags || [])]; }
+        else tags = DEMO_GENRES[[...g.name].reduce((a, c) => a + c.charCodeAt(0), 0) % DEMO_GENRES.length];
+      } catch {}
+      gTags[k] = { at: Date.now(), g: [...new Set(tags.filter((t) => GENRE_LIST.includes(t)))] };
+      save('hawkzy-gm-tags', gTags);
+      if (gOpen) renderGenreMenu();
+      if (gPick.length) renderLeft();
+      await new Promise((r) => setTimeout(r, sugApi() ? 1100 : 30));   // the genre list (SteamSpy) asks for about one look-up a second
+    }
+    gBusy = false; if (gOpen) renderGenreMenu();
+  }
+  const DEMO_GENRES = [['Action', 'RPG', 'Open World', 'Fantasy'], ['Shooter', 'FPS', 'Multiplayer', 'Action'], ['Survival', 'Crafting', 'Open World', 'Co-op'], ['Strategy', 'Simulation', 'Management'], ['MMORPG', 'RPG', 'Fantasy', 'Multiplayer'], ['Space', 'Sci-fi', 'Simulation', 'Exploration']];
+  const byGenre = (list) => !gPick.length ? list : list.filter((g) => { const t = genresOf(g); return t && gPick.some((p) => t.includes(p)); });
+  function genreBtn() {
+    return `<span class="gm-gw"><button class="chip gm-gbtn ${gPick.length ? 'on' : ''}" title="Show only games of the genres you tick">Genre${gPick.length ? `: ${esc(gPick.length === 1 ? gPick[0] : gPick.length + ' picked')}` : ''} ▾</button>${gOpen ? '<div class="fx-drop gm-gdrop"></div>' : ''}</span>`;
+  }
+  function genreList() { return plat === 'fav' ? data.games : platGames(plat); }
+  function renderGenreMenu() {
+    const d = L && L.querySelector('.gm-gdrop'); if (!d) return;
+    const list = genreList(), count = {};
+    list.forEach((g) => (genresOf(g) || []).forEach((t) => { count[t] = (count[t] || 0) + 1; }));
+    const known = list.filter((g) => genresOf(g)).length;
+    const names = [...new Set([...gPick, ...Object.keys(count)])].sort((a, b) => (count[b] || 0) - (count[a] || 0) || a.localeCompare(b));
+    d.innerHTML = `<div class="gm-ghead"><b>Genres</b>${gPick.length ? '<button class="chip gm-gclear">Show all</button>' : ''}</div>
+      ${names.length ? `<div class="gm-glist">${names.map((t) => `<label class="gm-gopt"><input type="checkbox" data-genre="${esc(t)}" ${gPick.includes(t) ? 'checked' : ''}><span>${esc(t)}</span><small>${count[t] || 0}</small></label>`).join('')}</div>` : ''}
+      <p class="muted-s gm-gnote">${known < list.length ? `Looking up genres… ${known} of ${list.length} games` : 'Tick one or more — a game shows if it has any of them'}</p>`;
+  }
   function platSorted(list) {
     const k = pSort[plat] || 'az', l = [...list], az = (a, b) => a.name.localeCompare(b.name);
     if (k === 'za') l.sort((a, b) => az(b, a));
@@ -243,10 +291,12 @@
     renderPlatTabs();
     if (panel === 'sug' && SG()) { if (!platData) loadPlats(); const r = SG().left(L, morph); backBtn(L.querySelector('.gm-note'), 'gm-back-l'); return r; }
     if (plat !== 'fav' && panel !== 'gstats') return renderPlatLeft();
-    L.querySelector('.gm-note').textContent = api().demo ? 'Demo games — your own show in the app' : '';
+    L.querySelector('.gm-note').innerHTML = genreBtn() + (api().demo ? ' <span>Demo games — your own show in the app</span>' : '');
+    if (gOpen) renderGenreMenu();
     L.querySelector('.gm-sort').value = sortBy;
     const grid = L.querySelector('.gm-grid');
-    morph(grid, sorted().map((g) => `
+    if (data.games.length) lookGenres(data.games);
+    morph(grid, sorted(byGenre(data.games)).map((g) => `
       <button class="gm-box ${g.id === sel && (panel === 'detail' || panel === 'gstats') ? 'on' : ''} ${g.running ? 'live' : ''}" data-id="${g.id}" draggable="${sortBy === 'mine'}" title="${esc(g.name)}">
         <div class="gm-cover">${coverHTML(g)}<span class="gm-quick" data-quick="${g.id}" title="Play ${esc(g.name)}">▶</span></div>
         ${g.running ? '<span class="gm-live">Playing</span>' : ''}
@@ -372,6 +422,7 @@
     if (platBusy || (!force && platData && Date.now() - platAt < 120000)) return;
     platBusy = true; renderLeft();
     try { platData = await (api().platforms ? api().platforms() : demoApi.platforms()); platAt = Date.now(); } catch { platData = platData || { games: [], launchers: {} }; }
+    applyNames();
     platBusy = false; renderLeft(); renderRight();
   }
   const platGames = (p) => ((platData && platData.games) || []).filter((g) => g.plat === p);
@@ -386,12 +437,15 @@
     if (!platData) loadPlats();
     // the folders this launcher's games are looked for in (+ choose more)
     const dirs = ((platData && platData.folders) || {})[plat] || [];
-    L.querySelector('.gm-note').innerHTML = `<span class="gm-pfold-w"><button class="chip gm-pfold ${foldOpen ? 'on' : ''}" title="Choose the folders where ${esc(PLAT_NAME[plat])} keeps its games — the book looks in them too">📁 Game folders${dirs.length ? ` <small>${dirs.length}</small>` : ''} ▾</button>
+    L.querySelector('.gm-note').innerHTML = genreBtn() + `<span class="gm-pfold-w"><button class="chip gm-pfold ${foldOpen ? 'on' : ''}" title="Choose the folders where ${esc(PLAT_NAME[plat])} keeps its games — the book looks in them too">📁 Game folders${dirs.length ? ` <small>${dirs.length}</small>` : ''} ▾</button>
       ${foldOpen ? `<div class="fx-drop gm-pfdrop">${dirs.map((d) => `<div class="gm-pfrow"><span title="${esc(d)}">${esc(d)}</span><button class="gm-pfx" data-pfx="${esc(d)}" title="Stop looking in this folder">×</button></div>`).join('') || `<p class="muted-s">The book finds ${esc(PLAT_NAME[plat])}’s own games by itself. Games somewhere else? Add their folder.</p>`}
         <hr><button class="gm-pfadd">+ Add a folder…</button></div>` : ''}</span>${platBusy ? ' <span class="muted-s">Reading games…</span>' : ''}`;
     L.querySelector('.gm-sort').hidden = true;
+    if (gOpen) renderGenreMenu();
     const ps = L.querySelector('.gm-psort'); ps.hidden = false; ps.value = pSort[plat] || 'az';
-    const list = platSorted(platGames(plat)), grid = L.querySelector('.gm-grid'), ln = platData && platData.launchers || {};
+    const all = platGames(plat), list = platSorted(byGenre(all)), grid = L.querySelector('.gm-grid'), ln = platData && platData.launchers || {};
+    if (all.length) lookGenres(all);
+    if (!list.length && all.length) { grid.innerHTML = `<p class="muted-s gm-fgempty">None of your ${esc(PLAT_NAME[plat])} games ${gPick.length > 1 ? 'have these genres' : 'has this genre'}${gBusy ? ' (still looking up genres…)' : ''}. <button class="chip gm-gclear">Show all</button></p>`; return; }
     if (!list.length) {
       grid.innerHTML = `<p class="muted-s gm-fgempty">${!platData ? 'Reading your games…' : ln[plat] ? `${PLAT_NAME[plat]} is on this PC, but it has no games installed.` : `${PLAT_NAME[plat]} isn’t installed on this PC (or the book can’t find its games).`}</p>`;
       return;
@@ -437,18 +491,52 @@
     document.querySelectorAll('.gm-ctx').forEach((m) => m.remove());
     const m = document.createElement('div');
     m.className = 'fx-menu gm-ctx';
-    m.innerHTML = `<button data-a="play">▶ Play</button>${g.fav ? '<button data-a="open">★ Open in Favorites</button>' : '<button data-a="fav">☆ Add to Favorites</button>'}`;
+    m.innerHTML = `<button data-a="play">▶ Play</button>${g.fav ? '<button data-a="open">★ Open in Favorites</button>' : '<button data-a="fav">☆ Add to Favorites</button>'}<hr><button data-a="ren">✎ Rename…</button>`;
     document.body.appendChild(m);
     const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1, r = m.getBoundingClientRect();
     m.style.left = Math.min(e.clientX / z, innerWidth / z - r.width / z - 8) + 'px';
     m.style.top = Math.min(e.clientY / z, innerHeight / z - r.height / z - 8) + 'px';
-    const off = (ev) => { if (!m.contains(ev.target) || ev.type === 'keydown') { m.remove(); document.removeEventListener('pointerdown', off, true); document.removeEventListener('keydown', off, true); } };
+    const off = (ev) => { if (!document.body.contains(m) || !m.contains(ev.target) && ev.type !== 'keydown' || ev.type === 'keydown' && (ev.key === 'Escape' || !m.contains(ev.target))) { m.remove(); document.removeEventListener('pointerdown', off, true); document.removeEventListener('keydown', off, true); } };
     setTimeout(() => { document.addEventListener('pointerdown', off, true); document.addEventListener('keydown', off, true); });
     m.onclick = (ev) => {
       const a = ev.target.closest('[data-a]'); if (!a) return;
+      if (a.dataset.a === 'ren') return renameIn(m, g._orig || g.name, g.name, (v) => {
+        const k = nameKey(g); if (!v || v === g._orig) delete myNames[k]; else myNames[k] = v;
+        save('hawkzy-gm-names', myNames); applyNames(); renderLeft(); renderRight();
+      });
       m.remove();
       platSel[plat] = g.id; panel = 'plat'; platMsg = '';
       if (a.dataset.a === 'play') platPlay(g); else if (a.dataset.a === 'fav') platAddFav(g); else platOpenFav(g);
+    };
+  }
+  // the menu turns into a name field: Enter or Save keeps it, "Original" puts the launcher's own name back
+  function renameIn(m, orig, now, done) {
+    m.classList.add('gm-renm');
+    m.innerHTML = `<label class="gm-renl">New name<input class="gm-renin" maxlength="120" spellcheck="false"></label>
+      <div class="gm-renb"><button class="gold-btn sm" data-r="ok">Save</button><button class="chip" data-r="orig" title="${esc(orig)}">Original</button><button class="chip" data-r="x">Cancel</button></div>`;
+    const inp = m.querySelector('.gm-renin'); inp.value = now; inp.focus(); inp.select();
+    const finish = (v) => { m.remove(); if (v !== null) done(v.trim()); };
+    m.onclick = (ev) => { const b = ev.target.closest('[data-r]'); if (!b) return; ev.stopPropagation(); finish(b.dataset.r === 'ok' ? inp.value : b.dataset.r === 'orig' ? '' : null); };
+    inp.onkeydown = (ev) => { ev.stopPropagation(); if (ev.key === 'Enter') finish(inp.value); if (ev.key === 'Escape') finish(null); };
+  }
+  // right-click a game in Favorites: play or rename it
+  function favMenu(e, g) {
+    e.preventDefault();
+    document.querySelectorAll('.gm-ctx').forEach((m) => m.remove());
+    const m = document.createElement('div');
+    m.className = 'fx-menu gm-ctx';
+    m.innerHTML = '<button data-a="play">▶ Play</button><button data-a="ren">✎ Rename…</button>';
+    document.body.appendChild(m);
+    const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1, r = m.getBoundingClientRect();
+    m.style.left = Math.min(e.clientX / z, innerWidth / z - r.width / z - 8) + 'px';
+    m.style.top = Math.min(e.clientY / z, innerHeight / z - r.height / z - 8) + 'px';
+    const off = (ev) => { if (!document.body.contains(m)) return cleanup(); if (!m.contains(ev.target) || (ev.type === 'keydown' && ev.key === 'Escape')) { m.remove(); cleanup(); } };
+    const cleanup = () => { document.removeEventListener('pointerdown', off, true); document.removeEventListener('keydown', off, true); };
+    setTimeout(() => { document.addEventListener('pointerdown', off, true); document.addEventListener('keydown', off, true); });
+    m.onclick = (ev) => {
+      const a = ev.target.closest('[data-a]'); if (!a) return;
+      if (a.dataset.a === 'play') { m.remove(); cleanup(); api().launch(g.id); toastPlay(g.name); return; }
+      renameIn(m, g.name, g.name, async (v) => { cleanup(); if (v && v !== g.name) { await api().update(g.id, { name: v }); refresh(true); } });
     };
   }
   const sessionsHTML = (g) => (g.sessions || []).slice(0, 12).map((s) => `<li><span class="txt">${new Date(s.start).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} · ${new Date(s.start).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span><span class="badge">${dur(s.end - s.start)}</span></li>`).join('') || '<li class="empty">Sessions show up here once the book has seen you play</li>';
@@ -1024,9 +1112,25 @@
       document.addEventListener('pointerdown', (e) => { if (foldOpen && L && L.isConnected && !e.target.closest('.gm-pfold-w')) { foldOpen = false; renderLeft(); } });
     }
     grid.addEventListener('contextmenu', (e) => {
-      const pg = e.target.closest('[data-pg]'); if (!pg) return;
-      const g = platGames(plat).find((x) => x.id === pg.dataset.pg); if (g) platMenu(e, g);
+      const pg = e.target.closest('[data-pg]');
+      if (pg) { const g = platGames(plat).find((x) => x.id === pg.dataset.pg); if (g) platMenu(e, g); return; }
+      const fb = e.target.closest('.gm-box[data-id]'); if (!fb || fb.dataset.id === '__add' || remote()) return;
+      const g = data.games.find((x) => String(x.id) === fb.dataset.id); if (g) favMenu(e, g);
     });
+    // the genre filter: open / tick / show all
+    L.addEventListener('click', (e) => {
+      if (e.target.closest('.gm-gbtn')) { gOpen = !gOpen; renderLeft(); return; }
+      if (e.target.closest('.gm-gclear')) { gPick = []; save('hawkzy-gm-genres', gPick); renderLeft(); }
+    });
+    L.addEventListener('change', (e) => {
+      const c = e.target.closest('[data-genre]'); if (!c) return;
+      const t = c.dataset.genre; gPick = c.checked ? [...new Set([...gPick, t])] : gPick.filter((x) => x !== t);
+      save('hawkzy-gm-genres', gPick); renderLeft();
+    });
+    if (!window.__twbGmGenreOff) {
+      window.__twbGmGenreOff = true;
+      document.addEventListener('pointerdown', (e) => { if (gOpen && L && L.isConnected && !e.target.closest('.gm-gw')) { gOpen = false; renderLeft(); } });
+    }
     L.querySelector('.gm-plats').addEventListener('click', (e) => {
       const b = e.target.closest('[data-plat]'); if (!b) return;
       if (b.dataset.plat === 'sug' && plat !== 'sug') { prevPlat = plat; save('hawkzy-gm-prevplat', prevPlat); }
