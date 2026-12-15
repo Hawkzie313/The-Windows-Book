@@ -19,6 +19,43 @@ use tauri_plugin_opener::OpenerExt;
 const PREFIX: &str = "twb-ai-";
 /// the book's colours on the AI sites (on unless you turn it off in the chapter)
 const THEME_JS: &str = include_str!("ai_theme.js");
+/// counts the messages you send (see ai_usage.js: only a marker in the title, never what you type)
+const USAGE_JS: &str = include_str!("ai_usage.js");
+const USAGE_MARK: &str = "\u{2063}twb-sent\u{2063}";
+const USAGE_FILE: &str = "ai-usage.json";
+const USAGE_KEEP_MS: u64 = 8 * 24 * 3600 * 1000;
+static USAGE_LOCK: Mutex<()> = Mutex::new(());
+fn usage_read() -> serde_json::Map<String, Value> {
+    std::fs::read(util::data_file(USAGE_FILE)).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+        .and_then(|v| v.as_object().cloned()).unwrap_or_default()
+}
+/// one more message sent on this AI: kept as a time, for the last 8 days (at most 3000 per AI)
+fn usage_add(app: &AppHandle, id: &str) {
+    let _g = USAGE_LOCK.lock().unwrap();
+    let now = util::now_ms();
+    let mut all = usage_read();
+    let mut list: Vec<u64> = all.get(id).and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_u64()).filter(|t| now.saturating_sub(*t) < USAGE_KEEP_MS).collect()).unwrap_or_default();
+    list.push(now);
+    if list.len() > 3000 { let cut = list.len() - 3000; list.drain(..cut); }
+    all.insert(id.to_string(), json!(list));
+    if let Ok(b) = serde_json::to_vec(&Value::Object(all)) { let _ = util::write_atomic(&util::data_file(USAGE_FILE), &b); }
+    let _ = app.emit_to("main", "ai:usage", json!({ "id": id, "at": now }));
+}
+/// the messages you sent on each AI (times, last 8 days)
+#[tauri::command]
+pub fn ai_usage() -> Value {
+    let _g = USAGE_LOCK.lock().unwrap();
+    Value::Object(usage_read())
+}
+/// start counting again for one AI (after its limit was reset, or the count was off)
+#[tauri::command]
+pub fn ai_usage_reset(id: String) -> Value {
+    let _g = USAGE_LOCK.lock().unwrap();
+    let mut all = usage_read();
+    if service(&id).is_some() { all.remove(&id); }
+    if let Ok(b) = serde_json::to_vec(&Value::Object(all.clone())) { let _ = util::write_atomic(&util::data_file(USAGE_FILE), &b); }
+    Value::Object(all)
+}
 static THEMED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 /// ask the site for its dark look (the book's colours are made from it)
 fn prefer_dark(v: &tauri::Webview) {
@@ -536,15 +573,18 @@ pub async fn ai_view(app: AppHandle, id: String, x: f64, y: f64, w: f64, h: f64,
         None => {
             let main = app.get_window("main").ok_or("No book window")?;
             let start = if go.as_deref() == Some("signin") { signin.clone() } else { ask.clone().or(again).unwrap_or_else(|| home.clone()) };
-            let (a1, a2, a3) = (app.clone(), app.clone(), app.clone());
+            let (a1, a2, a3, a4) = (app.clone(), app.clone(), app.clone(), app.clone());
             let local = s.local;
+            let sid = s.id.clone();
             let b = tauri::webview::WebviewBuilder::new(&label, WebviewUrl::External(start))
                 .background_color(tauri::window::Color(20, 14, 28, 255))
                 .data_directory(profile_dir())
                 .on_navigation(move |u| nav_ok(u) || (local && local_ok(u)))
                 .on_new_window(move |u, f| popup(&a1, u, f))
                 .on_download(move |_, e| on_download(&a2, e))
-                .on_page_load(move |_, p| if matches!(p.event(), tauri::webview::PageLoadEvent::Finished) { emit_main(&a3); });
+                .on_page_load(move |_, p| if matches!(p.event(), tauri::webview::PageLoadEvent::Finished) { emit_main(&a3); })
+                .on_document_title_changed(move |_, t| if t.starts_with(USAGE_MARK) { usage_add(&a4, &sid); })
+                .initialization_script(USAGE_JS);
             let b = if want { b.initialization_script(THEME_JS) } else { b };
             let v = main.add_child(b, pos, size).map_err(|e| e.to_string())?;
             let _ = v.set_auto_resize(false);

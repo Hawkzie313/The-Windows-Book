@@ -129,6 +129,8 @@
   const mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
   const resolvedMode = (look) => (look.mode === 'auto' ? (mq && mq.matches ? 'light' : 'dark') : look.mode === 'light' ? 'light' : 'dark');
 
+  // how strong the theme's frames show, 0–100 (older books had only on/off)
+  const frameOp = (L) => { const v = L && L.frameOp; return v == null || isNaN(+v) ? (L && L.frames === false ? 0 : 100) : Math.max(0, Math.min(100, Math.round(+v))); };
   function applyLook(look) {
     look = { ...DEF_LOOK, ...look };
     const p = palette(look), f = FONTS[look.font] || FONTS.classic, r = document.documentElement;
@@ -149,10 +151,12 @@
     r.dataset.twbMode = resolvedMode(look);
     r.dataset.twbTheme = look.theme;
     r.classList.toggle('calm', !look.motion);
-    r.classList.toggle('twb-noframes', look.frames === false);   // the theme's fancy frames, or the plain thin outlines
+    r.classList.toggle('twb-noframes', !frameOp(look));          // the theme's fancy frames, or the plain thin outlines
+    r.style.setProperty('--fr-op', String(frameOp(look) / 100));    // ⚙ Look › Fancy frames: how strong they show
     r.classList.toggle('twb-plainicons', look.icols === false);  // each chapter icon in its own soft colour, or all in the theme's
     r.classList.toggle('twb-noscene', look.scene === false);     // the theme's picture behind the book, or only its colours
     applyBg(look);
+    if (window.__twbSbFit) window.__twbSbFit();                       // the menu's narrowest width follows the text size and font
     // Size zooms the whole page like Ctrl + / −. The app window zooms itself down to 25 %; below that (and in a
     // plain browser) the page is zoomed too, and made bigger by the same amount so it still fills the window.
     const size = sizeOf(look.size), own = window.hawkzy && window.hawkzy.uiFit;
@@ -367,7 +371,7 @@
       </div>
       <div class="aps-sec aps-two">
         <div><h4>Animations</h4><label class="tg-row aps-tg"><span>Page turns, glows and button effects</span>${sw('aps-motion', L.motion)}</label></div>
-        <div><h4>Fancy frames</h4><label class="tg-row aps-tg"><span>The theme's own decorated frames around the window, menu, pages and boxes</span>${sw('aps-frames', L.frames !== false)}</label></div>
+        <div><h4>Fancy frames</h4><div class="aps-vol" title="The theme's own decorated frames around the window, menu, pages and boxes. 0 %: plain thin outlines instead"><input type="range" class="aps-framer" min="0" max="100" step="5" value="${frameOp(L)}"><output>${frameOp(L) ? frameOp(L) + ' %' : 'Off'}</output></div><small class="muted-s aps-frnote">The theme's decorated frames — how strong they show (0 % = plain outlines)</small></div>
         <div><h4>Coloured chapter icons</h4><label class="tg-row aps-tg"><span>Each chapter's symbol in the menu gets its own soft colour, blended with the theme</span>${sw('aps-icols', L.icols !== false)}</label></div>
       </div>
       <div class="aps-sec aps-two">
@@ -668,7 +672,7 @@
   async function onChange(e) {
     const t = e.target, p = active();
     if (t.classList.contains('aps-motion')) return setLook('motion', t.checked);
-    if (t.classList.contains('aps-frames')) return setLook('frames', t.checked);
+    if (t.classList.contains('aps-framer')) { const p0 = active(); p0.look.frameOp = +t.value; p0.look.frames = +t.value > 0; save(); applyLook(p0.look); return; }
     if (t.classList.contains('aps-icols')) return setLook('icols', t.checked);
     if (t.classList.contains('aps-sound')) return setLook('sound', t.checked);
     if (t.classList.contains('aps-sizer')) return setLook('size', sizeOf(t.value));
@@ -701,6 +705,7 @@
     }
   }
   function onInput(e) {
+    if (e.target.classList.contains('aps-framer')) { const v = +e.target.value; e.target.nextElementSibling.textContent = v ? v + ' %' : 'Off'; applyLook({ ...active().look, frameOp: v }); return; }
     if (['aps-volr', 'aps-sizer', 'aps-texter', 'aps-nvolr', 'aps-avolr'].some((c) => e.target.classList.contains(c))) { e.target.nextElementSibling.textContent = e.target.value + ' %'; return; }
     if (e.target.classList.contains('st-dim') || e.target.classList.contains('st-blur')) {
       const blur = e.target.classList.contains('st-blur'); e.target.nextElementSibling.textContent = e.target.value + (blur ? ' px' : ' %');

@@ -189,6 +189,14 @@
   const DEF_NAMES = new Set(DEFAULTS.map(([n]) => n.toLowerCase()));
   const guessKind = (a, c) => (/^From /.test(a.note || '') || !DEF_NAMES.has(String(c.name).toLowerCase())) ? 'bm' : /^misc$/i.test(c.name) ? 'misc' : 'app';
   { let moved = false; lib.forEach((c) => c.apps.forEach((a) => { if (!KINDS[a.kind] || a.kind === 'fav') { a.kind = guessKind(a, c); moved = true; } })); if (moved && localStorage.getItem('hawkzy-lib')) save('hawkzy-lib', lib); }
+  // a link that came in with “Import bookmarks” (it says which browser it came from)
+  const isImported = (a) => a.kind === 'bm' && /^From /.test(a.note || '');
+  const imported = () => lib.flatMap((c) => c.apps.filter(isImported));
+  function removeImported() {
+    lib.forEach((c) => { c.apps = c.apps.filter((a) => !isImported(a)); });
+    // sections the import made (browser folders, “Needs attention”) go too once they are empty
+    lib = lib.filter((c) => c.apps.length || DEF_NAMES.has(String(c.name).toLowerCase()) || c.mine);
+  }
   const addedAt = (a) => a.added || parseInt(String(a.id).slice(0, -4), 36) || 0;
   const SORTS = { mine: 'Your order', used: 'Most used', rated: 'Best rated', recent: 'Recently opened', newest: 'Newest', az: 'A – Z' };
   const SHOWS = { all: 'All links', top: 'Rated ★★★★ and up', rated: 'Rated', used: 'Opened before', unused: 'Never opened' };
@@ -395,7 +403,7 @@
       let target;
       if (q('.hl-chap').value === '__new') {
         const sn = q('.hl-secname').value.trim(); if (!sn) return msg('Name the new section'), q('.hl-secname').focus();
-        target = lib.find((c) => c.name.toLowerCase() === sn.toLowerCase()) || (lib.push({ id: uid(), name: sn, apps: [] }), lib[lib.length - 1]);
+        target = lib.find((c) => c.name.toLowerCase() === sn.toLowerCase()) || (lib.push({ id: uid(), name: sn, apps: [], mine: true }), lib[lib.length - 1]);
       } else target = lib.find((c) => c.id === q('.hl-chap').value) || lib[0];
       const data = { name, url, note: q('.hl-note').value.trim(), plat, kind, fav };
       if (!a) target.apps.push({ id: uid(), added: Date.now(), ...data });
@@ -627,7 +635,7 @@
     el.className = 'twb-ask hl-win hl-mgr-win';
     el.innerHTML = `<div class="twb-ask-card hl-card hl-mgr" role="dialog" aria-modal="true" aria-label="Link manager">
       <div class="fx-phead"><span class="hl-ico">🗂</span><h3>Link manager</h3><button class="ico hl-x" title="Close (Esc)">×</button></div>
-      <div class="hl-mbar"><input class="hl-mfind" placeholder="Find a link in every category…"><button class="chip hl-mnewc" title="A new category">+ Category</button><button class="chip hl-mundo" title="Undo the last change">↶ Undo</button></div>
+      <div class="hl-mbar"><input class="hl-mfind" placeholder="Find a link in every category…"><button class="chip hl-mnewc" title="A new category">+ Category</button><button class="chip hl-mundo" title="Undo the last change">↶ Undo</button><span class="hl-mimp"></span></div>
       <div class="hl-mbody">
         <div class="hl-mcats"></div>
         <div class="hl-mright"><div class="hl-mtools"></div><div class="hl-mlinks"></div></div>
@@ -659,6 +667,10 @@
         <button class="ico hl-medit" title="Edit everything about this link">✎</button><button class="ico hl-mopen" title="Open ${esc(h)}">↗</button></div>`; }).join('')
         : `<div class="note">${find ? 'Nothing found.' : 'No links here yet — drag some in from another category.'}</div>`;
       q('.hl-mundo').disabled = !undoStack.length;
+      // the links that came in with “Import bookmarks”: take them all out, or put them back
+      const ni = imported().length, bak = load('twb-hl-before-rm', null);
+      q('.hl-mimp').innerHTML = (ni ? `<button class="chip hl-mrmimp" title="Take out every link that came in from your browsers’ bookmarks — the book’s own links and the ones you added yourself stay">Remove imported (${ni})</button>` : '')
+        + (bak && bak.n ? `<button class="chip hl-mputback" title="Put back the ${bak.n} imported links you removed">↺ Put back ${bak.n} imported</button>` : '');
       const r = el.querySelector('.hl-mren'); if (r) { r.focus(); r.select(); }
     }
     function rename(v) {
@@ -755,9 +767,30 @@
       }
       if (t.closest('.hl-mnewc')) {
         let name = 'New category', i = 2; while (lib.some((c) => c.name === name)) name = `New category ${i++}`;
-        const c = { id: uid(), name, apps: [] }; lib.push(c); cat = c.id; ren = c.id; find = ''; saveLib(); renderToc(); return paint();
+        const c = { id: uid(), name, apps: [], mine: true }; lib.push(c); cat = c.id; ren = c.id; find = ''; saveLib(); renderToc(); return paint();
       }
       if (t.closest('.hl-mundo')) { undoLib(); return paint(); }
+      const rmi = t.closest('.hl-mrmimp');
+      if (rmi) {
+        if (!rmi.classList.contains('armed')) { rmi.classList.add('armed'); rmi.textContent = `Sure? Remove ${imported().length} links`; return; }
+        const n = imported().length;
+        save('twb-hl-before-rm', { n, lib: JSON.parse(JSON.stringify(lib)), at: Date.now() });   // kept, so they can be put back later
+        removeImported();
+        q('.hl-msg').textContent = `Removed ${n} imported link${n === 1 ? '' : 's'} — only the links from before are left (↺ Put back brings them back)`;
+        return changed();
+      }
+      if (t.closest('.hl-mputback')) {
+        const bak = load('twb-hl-before-rm', null); if (!bak || !bak.lib) return;
+        // the links that were removed come back where they were; what you changed since stays
+        const have = new Set(lib.flatMap((c) => c.apps.map((a) => a.id)));
+        for (const oc of bak.lib) {
+          const back = oc.apps.filter((a) => isImported(a) && !have.has(a.id)); if (!back.length) continue;
+          let c = lib.find((x) => x.id === oc.id || x.name === oc.name);
+          if (!c) { c = { ...oc, apps: [] }; lib.push(c); }
+          c.apps.push(...back);
+        }
+        save('twb-hl-before-rm', null); q('.hl-msg').textContent = `Put back ${bak.n} imported links`; return changed();
+      }
       if (t.closest('.hl-mdone') || t.closest('.hl-x')) return close();
     });
     el.addEventListener('change', (e) => {

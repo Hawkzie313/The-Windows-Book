@@ -154,6 +154,7 @@
     } catch (e) { S.err[kind] = String(e.message || e); }
     S.loading[kind] = false;
     paint();
+    if (L && L.querySelector('.hw-shopurl') && S.shopQ) { const i = L.querySelector('.hw-shopurl'); if (!i.value) { i.value = S.shopQ; if (S.shopFocus) { i.focus({ preventScroll: true }); i.setSelectionRange(i.value.length, i.value.length); } } shopResults(); }
     if (S.my) showCombo();
     return S.parts[kind];
   }
@@ -546,8 +547,49 @@
   const shopPane = () => { const sh = myShop(), l = shopList();
     return `<section class="pane hw-shop"><div class="pane-head"><h3>Your shop</h3><span class="muted-s">${LOC.country ? `${esc(LOC.country)} · prices in ${esc(LOC.cur)}` : 'prices in US dollars'}</span></div><div class="pane-body">
       <div class="frm two"><label>Prices from<select class="hw-shopsel">${l.map(([n, t]) => `<option value="${esc(t)}" ${t === sh.tpl ? 'selected' : ''}>${esc(n)}</option>`).join('')}${l.some(([, t]) => t === sh.tpl) ? '' : `<option value="${esc(sh.tpl)}" selected>${esc(sh.name)}</option>`}</select></label>
-        <label>Or your own shop<span class="hw-shoprow"><input class="hw-shopurl" placeholder="Search a part on your shop, paste the link" spellcheck="false"><button class="chip hw-shopset">Use</button></span></label></div>
+        <label>Or your own shop<span class="hw-shoprow"><input class="hw-shopurl" placeholder="Type a part (Ryzen 9 9950X, RTX 5080…) or paste a shop link" spellcheck="false" autocomplete="off"><button class="chip hw-shopset">Use</button></span><div class="hw-shopres" hidden></div></label></div>
       <small class="muted-s hw-shopmsg">${LOC.country ? `From the town on the Main page (${esc(LOC.country)}). ` : 'Set your town on the Main page to get prices in your currency and your country’s shops. '}Every “Prices ↗” opens ${esc(sh.name)}.</small></div></section>`; };
+
+  /* ---------- the shop box: type a part → a short list of matching parts with prices, and a button for each of your shops ---------- */
+  const SHOP_KINDS = ['cpu', 'gpu', 'ram', 'storage', 'board', 'psu', 'cooler', 'case', 'fan'];
+  const SHOP_KN = { cpu: 'Processor', gpu: 'Graphics card', ram: 'Memory', storage: 'Drive', board: 'Motherboard', psu: 'Power supply', cooler: 'Cooler', case: 'Case', fan: 'Fan' };
+  // short ways people write parts: r9 → ryzen 9, 4080s → 4080 super, ti → ti
+  const shopWords = (q) => String(q || '').toLowerCase()
+    .replace(/\br([3579])\b/g, 'ryzen $1').replace(/\bi([3579])\s+(?=\d)/g, 'i$1-').replace(/\b(\d{4})s\b/g, '$1 super').replace(/\b(\d{4})ti\b/g, '$1 ti')
+    .split(/[\s,]+/).filter(Boolean);
+  function shopFind(q) {
+    const w = shopWords(q); if (!w.length) return [];
+    const out = [];
+    for (const k of SHOP_KINDS) for (const x of S.parts[k] || []) {
+      const l = x._l || '';
+      // every word must be in the name (a number may start a longer one: 9950 finds 9950X and 9950X3D)
+      if (!w.every((t) => (/^\d/.test(t) ? new RegExp('(^|[^0-9])' + t.replace(/[^0-9a-z]/g, '')).test(l) : l.includes(t)))) continue;
+      const exact = w.every((t) => new RegExp('(^|[^a-z0-9])' + t.replace(/[^0-9a-z-]/g, '') + '($|[^a-z0-9])').test(l));
+      out.push({ k, x, score: (exact ? 0 : 1) + l.length / 400 + (x.y ? (2026 - x.y) / 50 : 0.2) });
+    }
+    return out.sort((a, b) => a.score - b.score).slice(0, 8);
+  }
+  function shopResults() {
+    const box = L && L.querySelector('.hw-shopres'), inp = L && L.querySelector('.hw-shopurl'); if (!box || !inp) return;
+    const q = inp.value.trim();
+    if (q.length < 2 || /^https?:|\.[a-z]{2,}(\/|$)/i.test(q)) { box.hidden = true; box.innerHTML = ''; return; }
+    const missing = SHOP_KINDS.filter((k) => !S.parts[k]);
+    missing.forEach((k) => loadParts(k));
+    const list = shopFind(q), shops = shopList(), mine = myShop();
+    const btns = (name) => shops.map(([n, t]) => `<a class="hw-sbtn ${t === mine.tpl ? 'on' : ''}" data-go="${esc(t.replace('{q}', encodeURIComponent(name)))}" title="Search ${esc(n)} for ${esc(name)}">${esc(n)}</a>`).join('');
+    box.hidden = false;
+    // right under the box, across the whole “Your shop” pane
+    let y = inp.offsetHeight, n = inp; const body = box.offsetParent;
+    while (n && n !== body) { y += n.offsetTop; n = n.offsetParent; }
+    box.style.top = (y + 4) + 'px';
+    box.innerHTML = (list.length ? list.map(({ k, x }) => { const pr = D().price(k, x), spec = specLine(k, x);
+      return `<div class="hw-sr" data-go="${esc(mine.tpl.replace('{q}', encodeURIComponent(x.n)))}" title="Open ${esc(x.n)} in ${esc(mine.name)}">
+        <span class="hw-srk">${SHOP_KN[k] || k}</span><span class="hw-srn"><b>${esc(x.n)}</b>${spec ? `<small>${esc(spec)}</small>` : ''}</span>${pr ? `<span class="hw-srp">≈ ${money(pr)}</span>` : ''}
+        <span class="hw-srb">${btns(x.n)}</span></div>`; }).join('')
+      : `<div class="hw-sr0">${missing.length ? 'Looking through the parts list…' : `No part called “${esc(q)}” in the book’s list — search your shops for it:`}</div>`)
+      + `<div class="hw-srall"><span>Search every shop for “${esc(q)}”:</span>${btns(q)}</div>
+      <small class="hw-srnote">≈ prices are typical prices in ${esc(LOC.cur || 'USD')} from the book’s parts list; the shop shows today’s price.</small>`;
+  }
 
   /* ---------- page HTML ---------- */
   function left() {
@@ -1142,9 +1184,12 @@
       const myo = t.closest('[data-myother]');
       if (myo && (S.my === 'other' || S.my === 'gear')) { const [k, i] = myo.dataset.myother.split(':'); const { _l, ...x } = S.parts[k][+i]; setPick(S.my, { ...x, k }); S.my = ''; S.myQ = ''; paintLeft(); return paintRight(); }
       if (t.closest('[data-myfree]') && (S.my === 'other' || S.my === 'gear') && S.myQ.trim()) { setPick(S.my, { n: S.myQ.trim().slice(0, 120), k: 'free', free: true }); S.my = ''; S.myQ = ''; paintLeft(); return paintRight(); }
+      if (!t.closest('.hw-shop')) { const b = L.querySelector('.hw-shopres'); if (b && !b.hidden) { b.hidden = true; S.shopFocus = false; } }
+      const go = t.closest('.hw-shopres [data-go]');
+      if (go) { e.stopPropagation(); window.open(go.dataset.go, '_blank'); return; }
       if (t.closest('.hw-shopset')) {
         const inp = L.querySelector('.hw-shopurl'), tpl = shopTemplate(inp.value.trim()), msg = L.querySelector('.hw-shopmsg');
-        if (!tpl) { if (msg) msg.textContent = 'That is not a web link — search a part on your shop and paste the address of the results page.'; return; }
+        if (!tpl || !/^https?:|\.[a-z]{2,}(\/|$)/i.test(inp.value.trim())) { if (inp.value.trim()) shopResults(); else if (msg) msg.textContent = 'Type a part to see it in your shops, or paste the address of a search on your own shop to use that shop.'; return; }
         let name = ''; try { name = new URL(tpl.replace('{q}', 'x')).hostname.replace(/^www\./, ''); if (/google\.com$/.test(name)) name = decodeURIComponent((/site%3A([^+&]+)/.exec(tpl) || [])[1] || name); } catch {}
         save('twb-hw-shop', { name, tpl }); return paint();
       }
@@ -1175,6 +1220,7 @@
       if (t.closest('.hw-dclear')) { SLOTS.forEach(([s]) => delete dr[s]); dr.parts = []; dr.gear = []; save('twb-hw-dream', dr); paintLeft(); return paintRight(); }
     });
     L.addEventListener('input', (e) => {
+      if (e.target.classList.contains('hw-shopurl')) { S.shopQ = e.target.value; S.shopFocus = true; clearTimeout(S.shopT); S.shopT = setTimeout(shopResults, 160); return; }
       if (e.target.classList.contains('hw-q')) { S.slotQ = e.target.value; return paintLeft(); }
       // the results open under the box: keep them in sight (the add row is often the last in the list)
       if (e.target.classList.contains('hw-myq')) { S.myQ = e.target.value; paintLeft(); return showCombo(); }
@@ -1195,6 +1241,8 @@
       if (!e.target.matches('input')) return;
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') e.stopPropagation();
       if (e.key === 'Enter' && e.target.classList.contains('hw-q')) { const f = L.querySelector('.hw-opts [data-pick]') || L.querySelector('.hw-opts [data-dother]') || L.querySelector('.hw-opts [data-free]') || L.querySelector('.hw-opts [data-dfree]'); if (f) f.click(); }
+      if (e.key === 'Enter' && e.target.classList.contains('hw-shopurl')) { L.querySelector('.hw-shopset').click(); return; }
+      if (e.key === 'Escape' && e.target.classList.contains('hw-shopurl')) { e.stopPropagation(); e.target.value = ''; return shopResults(); }
       if (e.key === 'Enter' && e.target.classList.contains('hw-myq')) { const f = L.querySelector('[data-mypick], [data-myother], [data-myfree]'); if (f) f.click(); }
       if (e.key === 'Escape' && (S.slot || S.my)) { e.stopPropagation(); S.slot = ''; S.my = ''; paintLeft(); }
     });

@@ -75,32 +75,48 @@
   setInterval(() => { if (cd.running && Date.now() >= cd.end + (alarm() ? 1500 : 0)) cdDone(false); }, 1000);   // backup only
 
   /* ---------- the left page ---------- */
-  const face = (cls) => `<div class="tm-face tt-face ${cls}"><svg viewBox="0 0 200 200">
-      <circle cx="100" cy="100" r="92" class="tt-track"/>${Array.from({ length: 60 }, (_, i) => `<line x1="100" y1="${i % 5 ? 12 : 8}" x2="100" y2="16" transform="rotate(${i * 6} 100 100)" class="tt-tick ${i % 5 ? '' : 'big'}"/>`).join('')}
-      <circle cx="100" cy="100" r="80" class="tt-sweep" transform="rotate(-90 100 100)"/></svg>
+  // two different clock faces: a chronograph with a sweeping hand for the stopwatch, a ring of lit segments for the countdown
+  const P = (r, deg) => { const a = (deg - 90) * Math.PI / 180; return [(100 + r * Math.cos(a)).toFixed(2), (100 + r * Math.sin(a)).toFixed(2)]; };
+  const swFace = () => `<div class="tm-face tt-face tt-chrono sw-face"><svg viewBox="0 0 200 200">
+      <circle cx="100" cy="100" r="97" class="tt-bez"/><circle cx="100" cy="100" r="88" class="tt-dial"/>
+      ${Array.from({ length: 60 }, (_, i) => { const [x1, y1] = P(i % 5 ? 84 : 80, i * 6), [x2, y2] = P(88, i * 6); return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="tt-tick ${i % 5 ? '' : 'big'}"/>`; }).join('')}
+      ${Array.from({ length: 12 }, (_, i) => { const [x, y] = P(70, i * 30); return `<text x="${x}" y="${y}" class="tt-num">${i ? i * 5 : 60}</text>`; }).join('')}
+      <g class="tt-subd"><circle cx="100" cy="62" r="17"/>${Array.from({ length: 6 }, (_, i) => `<line x1="100" y1="46" x2="100" y2="49.5" transform="rotate(${i * 60} 100 62)"/>`).join('')}<text x="100" y="72.5">MIN</text>
+        <line x1="100" y1="62" x2="100" y2="49" class="tt-subh"/><circle cx="100" cy="62" r="1.8" class="tt-cap"/></g>
+      <g class="tt-hand"><line x1="100" y1="116" x2="100" y2="16"/><circle cx="100" cy="100" r="5" class="tt-cap"/><circle cx="100" cy="100" r="2" class="tt-capi"/></g></svg>
+      <div class="tt-digits"></div><div class="tt-under"></div></div>`;
+  const cdFace = () => `<div class="tm-face tt-face tt-ring cd-face"><svg viewBox="0 0 200 200">
+      <circle cx="100" cy="100" r="97" class="tt-bez"/>
+      ${Array.from({ length: 60 }, (_, i) => { const [x1, y1] = P(76, i * 6 + 3), [x2, y2] = P(92, i * 6 + 3); return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="tt-seg"/>`; }).join('')}
+      <circle cx="100" cy="100" r="68" class="tt-dial"/>
+      ${Array.from({ length: 12 }, (_, i) => { const [x, y] = P(62, i * 30); return `<circle cx="${x}" cy="${y}" r="${i % 3 ? 1 : 1.8}" class="tt-dot"/>`; }).join('')}</svg>
       <div class="tt-digits"></div><div class="tt-under"></div></div>`;
   const tmLeft = () => `
     <section class="pane grow tt-left">
       <div class="pane-head"><h3>Stopwatch &amp; countdown</h3></div>
       <div class="pane-body tt-two">
         <div class="tt-card tt-up">
-          <div class="tt-ch"><i>▲</i><span><b>Stopwatch</b><small>Counts <em>up</em> from zero — how long something takes</small></span></div>
-          ${face('sw-face')}
-          <div class="tm-btns"><button class="gold-btn sw-go">Start</button><button class="chip sw-lap">Lap</button><button class="chip sw-reset">Reset</button></div>
-          <ul class="tt-laps sw-laps"></ul>
+          ${swFace()}
+          <div class="tt-side">
+            <div class="tt-ch"><i>▲</i><span><b>Stopwatch</b><small>Counts <em>up</em> from zero — how long something takes</small></span></div>
+            <div class="tm-btns"><button class="gold-btn sw-go">Start</button><button class="chip sw-lap">Lap</button><button class="chip sw-reset">Reset</button></div>
+            <ul class="tt-laps sw-laps"></ul>
+          </div>
         </div>
         <div class="tt-card tt-down">
-          <div class="tt-ch"><i>▼</i><span><b>Countdown</b><small>Counts <em>down</em> to zero — then it rings</small></span><label class="tm-snd" title="Ring when it is done"><input type="checkbox" class="cd-sound"> 🔔</label></div>
-          <input class="cd-label tt-label" maxlength="60" placeholder="What is it for? (respawn, oven…)">
-          ${face('cd-face')}
-          <div class="cd-set tt-set">
-            <label>h<input class="cd-h" type="number" min="0" max="99"></label>
-            <label>min<input class="cd-m" type="number" min="0" max="59"></label>
-            <label>sec<input class="cd-s" type="number" min="0" max="59"></label>
+          ${cdFace()}
+          <div class="tt-side">
+            <div class="tt-ch"><i>▼</i><span><b>Countdown</b><small>Counts <em>down</em> to zero — then it rings</small></span><label class="tm-snd" title="Ring when it is done"><input type="checkbox" class="cd-sound"> 🔔</label></div>
+            <input class="cd-label tt-label" maxlength="60" placeholder="What is it for? (respawn, oven…)">
+            <div class="cd-set tt-set">
+              <label>h<input class="cd-h" type="number" min="0" max="99"></label>
+              <label>min<input class="cd-m" type="number" min="0" max="59"></label>
+              <label>sec<input class="cd-s" type="number" min="0" max="59"></label>
+            </div>
+            <div class="cd-presets">${[1, 3, 5, 10, 15, 30, 60].map((m) => `<button class="chip cd-p" data-m="${m}">${m < 60 ? m + 'm' : '1h'}</button>`).join('')}</div>
+            <label class="tt-cyc"><input type="checkbox" class="cd-cycle"><span>Focus cycle</span><input class="cd-fo" type="number" min="1" max="180" title="Focus minutes"><small>min work</small><input class="cd-re" type="number" min="1" max="60" title="Break minutes"><small>min break</small></label>
+            <div class="tm-btns"><button class="gold-btn cd-go">Start</button><button class="chip cd-reset">Reset</button></div>
           </div>
-          <div class="cd-presets">${[1, 3, 5, 10, 15, 30, 60].map((m) => `<button class="chip cd-p" data-m="${m}">${m < 60 ? m + 'm' : '1h'}</button>`).join('')}</div>
-          <label class="tt-cyc"><input type="checkbox" class="cd-cycle"><span>Focus cycle</span><input class="cd-fo" type="number" min="1" max="180" title="Focus minutes"><small>min work</small><input class="cd-re" type="number" min="1" max="60" title="Break minutes"><small>min break</small></label>
-          <div class="tm-btns"><button class="gold-btn cd-go">Start</button><button class="chip cd-reset">Reset</button></div>
         </div>
       </div>
     </section>`;
@@ -162,16 +178,18 @@
   function tmRender() {
     armAlarm();
     if (!L || !L.querySelector('.sw-face')) return;
-    const t = swTime(), C = 502.65;
+    const t = swTime();
     L.querySelector('.sw-face .tt-digits').innerHTML = clock(t);
     L.querySelector('.sw-face .tt-under').textContent = sw.running ? 'running ▲' : t ? 'paused' : 'ready';
-    L.querySelector('.sw-face .tt-sweep').style.strokeDasharray = `${((t % 60000) / 60000) * C} 600`;
+    L.querySelector('.sw-face .tt-hand').setAttribute('transform', `rotate(${((t % 60000) / 60000 * 360).toFixed(2)} 100 100)`);
+    L.querySelector('.sw-face .tt-subh').setAttribute('transform', `rotate(${((t % 1800000) / 1800000 * 360).toFixed(2)} 100 62)`);
     L.querySelector('.sw-face').classList.toggle('run', sw.running);
     L.querySelector('.sw-go').textContent = sw.running ? 'Pause' : (t ? 'Resume' : 'Start');
     const left = cdLeft();
     L.querySelector('.cd-face .tt-digits').innerHTML = clock(Math.ceil(left / 1000) * 1000, false);
     L.querySelector('.cd-face .tt-under').textContent = cd.done && !cd.cycle ? 'done!' : cd.cycle ? `${cd.phase === 'focus' ? 'focus' : 'break'} · round ${cd.rounds + (cd.phase === 'focus' ? 1 : 0)}` : cd.running ? 'running ▼' : left < cd.dur && left > 0 ? 'paused' : 'ready';
-    L.querySelector('.cd-face .tt-sweep').style.strokeDasharray = `${(cd.dur ? left / cd.dur : 0) * C} 600`;
+    const lit = cd.dur ? Math.ceil(left / cd.dur * 60) : 0;
+    L.querySelectorAll('.cd-face .tt-seg').forEach((g, i) => g.classList.toggle('on', i < lit));
     L.querySelector('.cd-go').textContent = cd.running ? 'Pause' : (left < cd.dur && left > 0 ? 'Resume' : 'Start');
     const f = L.querySelector('.cd-face');
     f.classList.toggle('done', cd.done && !cd.running); f.classList.toggle('low', cd.running && left < 10000); f.classList.toggle('run', cd.running); f.classList.toggle('rest', cd.cycle && cd.phase === 'rest');

@@ -174,14 +174,22 @@
   function renderLibs() {
     const el = L && L.querySelector('.gm-libs'); if (!el) return;
     el.hidden = false;
-    el.innerHTML = `<button class="chip ${lib === 'local' && !OWN.includes(panel) ? 'on' : ''}" data-lib="local">This PC</button>` +
-      `<button class="chip gm-statstab ${panel === 'gstats' ? 'on' : ''}" title="Everything each game keeps about you: kills, missions, achievements, characters …">Game stats</button>` +
-      `<button class="chip gm-freetab ${panel === 'free' ? 'on' : ''}" title="Games that are free to keep — or free to play for a while — right now">Free games${freeNew() ? ` <b class="gm-freen">${freeNew()}</b>` : ''}</button>` +
-      `<button class="chip gm-salestab ${panel === 'sales' ? 'on' : ''}" title="When the next big sales start on Steam, Epic, GOG and the other PC stores">Major sales${salesNew() ? ` <b class="gm-freen">${salesNew()}</b>` : ''}</button>` +
-      (GT() ? `<button class="chip gm-updtab ${panel === 'gupd' ? 'on' : ''}" title="Which of your games need an update — and update them">Updates${GT().needCount() ? ` <b class="gm-freen">${GT().needCount()}</b>` : ''}</button>` +
-      `<button class="chip gm-notestab ${panel === 'gnotes' ? 'on' : ''}" title="The newest patch notes of every game on this PC">Patch notes</button>` : '') +
-      (rapi() ? pcs.map((p) => `<button class="chip ${lib === p.id && !OWN.includes(panel) ? 'on' : ''}" data-lib="${esc(p.id)}" title="Play ${esc(p.name)}'s games on this screen">⇢ ${esc(p.name)}</button>`).join('') +
-      `<button class="chip gm-libadd ${panel === 'pair' ? 'on' : ''}" title="Play the games of another PC with the book on this screen">+ Stream from a PC</button>` : '');
+    // bigger tabs in the theme's style, each with its own small picture
+    const I = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+    const ICO = { pc: I('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'), stats: I('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),
+      free: I('<rect x="3" y="8" width="18" height="13" rx="1.5"/><path d="M12 8v13M3 12h18M12 8c-2-5-7-4-5-1 1 1 5 1 5 1Zm0 0c2-5 7-4 5-1-1 1-5 1-5 1Z"/>'),
+      sales: I('<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/>'),
+      upd: I('<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>'), notes: I('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"/><path d="M14 3v6h6M8 13h8M8 17h6"/>'),
+      pcs: I('<path d="M5 12h14M13 6l6 6-6 6"/>'), add: I('<path d="M12 5v14M5 12h14"/>') };
+    el.classList.add('gm-ltabs');
+    el.innerHTML = `<button class="chip ${lib === 'local' && !OWN.includes(panel) ? 'on' : ''}" data-lib="local">${ICO.pc}<b>This PC</b></button>` +
+      `<button class="chip gm-statstab ${panel === 'gstats' ? 'on' : ''}" title="Everything each game keeps about you: kills, missions, achievements, characters …">${ICO.stats}<b>Game stats</b></button>` +
+      `<button class="chip gm-freetab ${panel === 'free' ? 'on' : ''}" title="Games that are free to keep — or free to play for a while — right now">${ICO.free}<b>Free games</b>${freeNew() ? ` <b class="gm-freen">${freeNew()}</b>` : ''}</button>` +
+      `<button class="chip gm-salestab ${panel === 'sales' ? 'on' : ''}" title="When the next big sales start on Steam, Epic, GOG and the other PC stores">${ICO.sales}<b>Major sales</b>${salesNew() ? ` <b class="gm-freen">${salesNew()}</b>` : ''}</button>` +
+      (GT() ? `<button class="chip gm-updtab ${panel === 'gupd' ? 'on' : ''}" title="Which of your games need an update — and update them">${ICO.upd}<b>Updates</b>${GT().needCount() ? ` <b class="gm-freen">${GT().needCount()}</b>` : ''}</button>` +
+      `<button class="chip gm-notestab ${panel === 'gnotes' ? 'on' : ''}" title="The newest patch notes of every game on this PC">${ICO.notes}<b>Patch notes</b></button>` : '') +
+      (rapi() ? pcs.map((p) => `<button class="chip ${lib === p.id && !OWN.includes(panel) ? 'on' : ''}" data-lib="${esc(p.id)}" title="Play ${esc(p.name)}'s games on this screen">${ICO.pcs}<b>${esc(p.name)}</b></button>`).join('') +
+      `<button class="chip gm-libadd ${panel === 'pair' ? 'on' : ''}" title="Play the games of another PC with the book on this screen">${ICO.add}<b>Stream from a PC</b></button>` : '');
   }
   async function loadRemote(force) {
     const r = rapi(); if (!r || lib === 'local') return;
@@ -233,7 +241,7 @@
       <div class="stat"><label>Games</label><b>${data.games.length}</b></div>
       <div class="stat"><label>${playing.length ? 'Playing now' : 'Most played'}</label><b class="${playing.length ? 'live' : ''}">${esc(playing.length ? playing.map((g) => g.name).join(', ') : top ? top.name : '—')}</b></div>`);
     renderPlatTabs();
-    if (panel === 'sug' && SG()) { if (!platData) loadPlats(); return SG().left(L, morph); }
+    if (panel === 'sug' && SG()) { if (!platData) loadPlats(); const r = SG().left(L, morph); backBtn(L.querySelector('.gm-note'), 'gm-back-l'); return r; }
     if (plat !== 'fav' && panel !== 'gstats') return renderPlatLeft();
     L.querySelector('.gm-note').textContent = api().demo ? 'Demo games — your own show in the app' : '';
     L.querySelector('.gm-sort').value = sortBy;
@@ -467,11 +475,25 @@
     if (f) renderStats(box, f, true);
   }
 
+  // Suggested games: always a way back to where you were before (the launcher or Favorites you came from)
+  let prevPlat = load('hawkzy-gm-prevplat', 'fav');
+  const backName = () => prevPlat === 'fav' ? 'Favorites' : PLAT_NAME[prevPlat] || 'your games';
+  function backBtn(host, cls) {
+    if (!host) return;
+    let b = host.querySelector('.gm-back');
+    if (!b) { b = document.createElement('button'); b.className = `chip gm-back ${cls}`; b.dataset.gmback = '1'; host.prepend(b); }
+    b.textContent = `← Back to ${backName()}`; b.title = `Leave Suggested games and go back to ${backName()}`;
+  }
+  function goBack() {
+    plat = prevPlat && prevPlat !== 'sug' ? prevPlat : 'fav'; save('hawkzy-gm-plat', plat); platMsg = '';
+    panel = plat === 'fav' ? 'detail' : 'plat'; if (plat !== 'fav') loadPlats();
+    renderLeft(); renderRight();
+  }
   function renderRight() {
     if (!R || !R.querySelector('.gm-right')) return;
     const box = R.querySelector('.gm-right');
     fixPanel();
-    if (panel === 'sug' && !remote() && SG()) return SG().right(box);
+    if (panel === 'sug' && !remote() && SG()) { const r = SG().right(box); backBtn(box, 'gm-back-r'); return r; }
     if (panel === 'plat' && !remote()) return renderPlatRight(box);
     if (panel === 'pair') return renderPair(box);
     if (isGT()) return GT().right(panel, box);
@@ -1007,10 +1029,13 @@
     });
     L.querySelector('.gm-plats').addEventListener('click', (e) => {
       const b = e.target.closest('[data-plat]'); if (!b) return;
+      if (b.dataset.plat === 'sug' && plat !== 'sug') { prevPlat = plat; save('hawkzy-gm-prevplat', prevPlat); }
       plat = b.dataset.plat; save('hawkzy-gm-plat', plat); platMsg = '';
       if (plat === 'fav') { panel = 'detail'; } else if (plat === 'sug') { panel = 'sug'; } else { panel = 'plat'; loadPlats(); }
       renderLeft(); renderRight();
     });
+    L.addEventListener('click', (e) => { if (e.target.closest('[data-gmback]')) { e.stopPropagation(); goBack(); } }, true);
+    R.addEventListener('click', (e) => { if (e.target.closest('[data-gmback]')) { e.stopPropagation(); goBack(); } }, true);
     R.querySelector('.gm-right').addEventListener('click', async (e) => {
       if (panel !== 'plat') return;
       const g = platGames(plat).find((x) => x.id === platSel[plat]); if (!g) return;

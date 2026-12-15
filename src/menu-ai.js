@@ -59,7 +59,9 @@
       localLogo: async (clear, id = 'local') => { st[id] = { ...st[id], logo: clear ? null : 'https://www.google.com/s2/favicons?domain=openwebui.com&sz=128' }; return st[id]; },
       localSet: async (name, url, exe, id = 'local') => { st[id] = url || exe ? { name: name || 'Local AI', url, exe } : {}; return st[id]; }, localPick: async () => 'C:\\Program Files\\LM Studio\\LM Studio.exe', localRun: async () => {},
       forget: async () => { st.signedIn = false; st.signed = {}; return { done: true }; }, onChanged: () => {},
-      signout: async (id) => { st.signed = { ...st.signed, [id]: false }; return { signed: st.signed }; }
+      signout: async (id) => { st.signed = { ...st.signed, [id]: false }; return { signed: st.signed }; },
+      usage: async () => ({ chatgpt: [now - 4 * 36e5, now - 3 * 36e5, now - 2 * 36e5, now - 36e5, now - 6e5, now - 3e5, now - 1e5], claude: [now - 2 * 36e5, now - 9e5] }),
+      usageReset: async () => ({})
     };
   })();
   const api = () => (window.hawkzy && window.hawkzy.ai) || demo;
@@ -132,6 +134,30 @@
     }
     fo.hidden = !fold;
   }
+  /* ---------- how close you are to each AI's limit ----------
+     The sites never tell how much is left, so the book counts the messages you send on them (the app core sees each send)
+     and compares that with the free plan's usual limit — a guide you can change to your own plan's numbers. */
+  const LIMITS = { chatgpt: [10, 5], copilot: [50, 24], claude: [15, 5], gemini: [50, 24], grok: [15, 2] };   // [messages, hours]
+  let usage = {}, limEdit = '';
+  const myLimits = () => { try { return JSON.parse(localStorage.getItem('twb-ai-limits') || '{}') || {}; } catch { return {}; } };
+  const limitOf = (id) => { const m = myLimits()[id]; return m && m[0] > 0 && m[1] > 0 ? [+m[0], +m[1], true] : LIMITS[id] ? [...LIMITS[id], false] : null; };
+  async function loadUsage() { try { usage = (await api().usage()) || {}; } catch { usage = {}; } if (L && L.isConnected && !editLocal) renderCards(); }
+  const hm = (ms) => { const m = Math.max(1, Math.ceil(ms / 60000)); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60 ? (m % 60) + ' min' : ''}`.trim() : `${m} min`; };
+  function meterOf(s) {
+    const lim = limitOf(s.id); if (!lim) return '';
+    const [max, hrs, own] = lim, win = hrs * 36e5, now = Date.now();
+    const sent = (usage[s.id] || []).filter((t) => now - t < win).sort((a, b) => a - b);
+    const n = sent.length, pct = Math.min(1, n / max), lvl = pct >= 0.9 ? 'red' : pct >= 0.7 ? 'amber' : 'ok';
+    const C = 2 * Math.PI * 22, free = sent.length ? hm(sent[0] + win - now) : '';
+    if (limEdit === s.id) return `<div class="ai-meter edit" data-id="${s.id}"><b>Your limit</b>
+      <label><input class="ai-lim-n" type="number" min="1" max="9999" value="${max}"> messages</label>
+      <label>every <input class="ai-lim-h" type="number" min="1" max="720" value="${hrs}"> h</label>
+      <span><button class="chip ai-lim-save">Save</button><button class="chip ai-lim-def" title="The free plan's usual limit">Usual</button><button class="chip ai-lim-zero" title="Start counting from zero">Reset count</button></span></div>`;
+    return `<div class="ai-meter ${lvl}" data-id="${s.id}" title="Messages you sent on ${esc(s.name)} in the book in the last ${hrs} h. The sites don't show what's left, so this is a guide: ${own ? 'your own limit' : 'the free plan’s usual limit'}. Click to change it.">
+      <svg viewBox="0 0 54 54"><circle cx="27" cy="27" r="22" class="ai-mt"/><circle cx="27" cy="27" r="22" class="ai-mv" style="stroke-dasharray:${(pct * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 27 27)"/></svg>
+      <span class="ai-mn"><b>${n}</b><small>/ ${max}</small></span>
+      <span class="ai-ml"><b>${n >= max ? 'Limit reached' : `${max - n} left`}</b><small>in ${hrs} h${free && n ? ` · 1 back in ${free}` : ''}</small><i>${own ? 'your limit' : 'usual free limit'} ✎</i></span></div>`;
+  }
   function cardOf(s) {
     return `<div class="ai-card ${s.id === pick ? 'open' : ''}" data-id="${s.id}" tabindex="0" title="Show ${esc(s.name)} on the right page">
         ${logo(s)}
@@ -147,6 +173,7 @@
         </div>
         <p class="ai-about">${esc(s.about || '')}</p>
         <dl class="ai-more"><dt>Best for</dt><dd>${esc(s.best || '')}</dd><dt>Free</dt><dd>${esc(s.free || '')}</dd><dt>Paid</dt><dd>${esc(s.paid || '')}</dd>${s.account ? `<dt>Account</dt><dd>${esc(s.account)}</dd>` : ''}${s.site ? `<dt>Website</dt><dd>${esc(s.site)}</dd>` : ''}</dl>
+        ${meterOf(s)}
       </div>`;
   }
   // the sixth: your own AI. Not added yet → a button; open form → name, address and/or program
@@ -288,10 +315,23 @@
   /* ---------- mount ---------- */
   function mount(l, r) {
     L = l; R = r; shown = null;
+    loadUsage();
     if (exp && exp !== pick) exp = pick;     // the card that's open always belongs to the AI that's showing
     L.addEventListener('click', async (e) => {
       const b = e.target.closest('button');
       const a = api();
+      const mt = e.target.closest('.ai-meter');
+      if (mt) {
+        e.stopPropagation();
+        const id = mt.dataset.id;
+        if (!mt.classList.contains('edit')) { limEdit = id; return renderCards(); }
+        if (!b) return;
+        const all = myLimits();
+        if (b.classList.contains('ai-lim-save')) { const n = Math.round(+mt.querySelector('.ai-lim-n').value), h = Math.round(+mt.querySelector('.ai-lim-h').value); if (n > 0 && h > 0) all[id] = [n, h]; }
+        if (b.classList.contains('ai-lim-def')) delete all[id];
+        if (b.classList.contains('ai-lim-zero')) { try { usage = (await a.usageReset(id)) || {}; } catch {} delete usage[id]; }
+        localStorage.setItem('twb-ai-limits', JSON.stringify(all)); limEdit = ''; return renderCards();
+      }
       if (b && b.classList.contains('ai-ico')) {
         const id = b.dataset.ai;
         if (LOCALS.includes(id) && !localSet(id)) { exp = id; editLocal = editLocal ? null : { id, name: '', url: '', exe: '' }; if (editLocal) hideNow(); localStorage.setItem('twb-ai-exp', exp); renderCards(); if (!editLocal) sync(); return; }
@@ -368,6 +408,8 @@
       window.__twbAiEvents = true;
       const a = api();
       a.onChanged && a.onChanged(() => refresh());
+      a.onUsage && a.onUsage(() => loadUsage());
+      setInterval(() => { if (L && L.isConnected && !editLocal && !limEdit) renderCards(); }, 60000);   // a message drops out of the window
       // leaving the chapter: step aside at once, before the page turns
       document.addEventListener('click', (e) => { if (e.target.closest('#menu, .close-book, .sb-close')) hideNow(); }, true);
     }

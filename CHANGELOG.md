@@ -2,6 +2,29 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 0.7.13 — Usage meters for the AIs, a bigger search box and a way back from Suggested games
+
+*2026-12-15*
+
+- AI: every AI card has a usage meter in its lower right corner — how many messages you sent in the book against the plan’s limit, how many are left and when the next one comes back; it turns amber and red as you get close. The sites don’t tell what’s left, so it counts your sends (never what you write) and uses the free plan’s usual limit; click it to set your own plan’s numbers or start the count again
+- AI: bigger icons for each AI, with more room between them
+- Main: Things to do is now above Events, keeping the same split between them
+- Main › Search the book: a size slider for the text, starting at twice the normal size
+- PC Monitor: the gauges no longer show big icons behind the numbers
+- Gaming › Suggested games: a “← Back” button on both pages takes you back to where you were
+
+## 0.7.12 — Shop search, new timers, a menu that always fits and quieter frames
+
+*2026-12-15*
+
+- Hardware › Your shop: type a part (like “r9 9950”) and a short list of matching parts opens, with typical prices in your currency and a button for each of your shops; a shop link still sets your own shop
+- Handy Tools › Stopwatch & countdown: one above the other, half and half, with two new clocks in the theme’s colours — a chronograph with a sweeping hand for the stopwatch and a ring of lit segments for the countdown
+- Gaming: bigger tabs with small pictures, in the theme’s style, and a bigger launcher row
+- The chapter menu: dragging its edge works again in the app, its narrowest width always fits every chapter name and bubble (it follows your text size and font), it can grow wider on big screens, and a drag that ends over a chapter no longer opens it
+- ⚙ › Look › Fancy frames: a slider for how strong the frames show, instead of only on or off
+- Handy Links › Link manager: “Remove imported” takes out every link that came in from your browsers’ bookmarks, keeping the links from before — and “Put back” brings them back
+- Main: quiet pictures behind Things to do (a notepad, with ruled lines) and Events (a calendar page, with a dotted planner grid)
+
 ## 0.7.11 — Six new themes, a fuller Background & startup and profiles you choose
 
 *2026-12-15*

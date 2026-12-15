@@ -350,6 +350,7 @@
       <section class="pane bs-box">
         <div class="pane-head">
           <h3>Search the book</h3>
+          <label class="bs-size" title="Text size of the search box"><span>A</span><input type="range" class="bs-sz" min="100" max="300" step="10"><span class="big">A</span></label>
           <button class="chip bs-guide-btn" title="How the book works, with tips for every chapter">Guide</button>
         </div>
         <div class="bs-field">
@@ -358,7 +359,21 @@
         </div>
       </section>
       <div class="panes" data-split="right">
-        <section class="pane">
+        <section class="pane todo-pane">
+          <div class="pane-head">
+            <h3>Things to do</h3>
+            <span class="todo-count"></span>
+            <button class="chip todo-hist" title="Things you finished, and when">History</button>
+            <button class="chip todo-clear">Clear done</button>
+          </div>
+          <div class="pane-body"><ul class="list todo-list"></ul></div>
+          <form class="add-row todo-form">
+            <input class="todo-text" placeholder="Something to do…" required>
+            <button class="add" title="Add">+</button>
+          </form>
+        </section>
+        ${splitter('right')}
+        <section class="pane ev-pane">
           <div class="pane-head">
             <h3>Events</h3>
             <div class="tabs"><button class="chip ev-tab" data-m="day">Day</button><button class="chip ev-tab" data-m="up">Upcoming</button><button class="chip ev-tab" data-m="past" title="Events you had before today">History</button></div>
@@ -369,20 +384,6 @@
             <input class="ev-title" placeholder="New event…" required>
             <input class="ev-date" type="date">
             <input class="ev-time" type="time">
-            <button class="add" title="Add">+</button>
-          </form>
-        </section>
-        ${splitter('right')}
-        <section class="pane">
-          <div class="pane-head">
-            <h3>Things to do</h3>
-            <span class="todo-count"></span>
-            <button class="chip todo-hist" title="Things you finished, and when">History</button>
-            <button class="chip todo-clear">Clear done</button>
-          </div>
-          <div class="pane-body"><ul class="list todo-list"></ul></div>
-          <form class="add-row todo-form">
-            <input class="todo-text" placeholder="Something to do…" required>
             <button class="add" title="Add">+</button>
           </form>
         </section>
@@ -397,6 +398,11 @@
     if (bs && window.HawkzyBookSearch) {
       window.HawkzyBookSearch.mountSearch(bs);
       bs.querySelector('.bs-guide-btn').onclick = () => window.HawkzyBookSearch.guide();
+      // the text size of the search box: 2 × the normal size unless you change it (kept per profile)
+      const sz = bs.querySelector('.bs-sz'), setSz = (v) => { bs.style.setProperty('--bs-k', String(v / 100)); };
+      const v0 = +localStorage.getItem('twb-bs-size') || 200; sz.value = v0; setSz(v0);
+      sz.oninput = () => setSz(+sz.value);
+      sz.onchange = () => localStorage.setItem('twb-bs-size', sz.value);
     }
     L.querySelector('.wc-city').addEventListener('change', (e) => { localStorage.setItem(WC_KEY, e.target.value); wcTick(new Date()); });
     L.querySelector('.uc:not(.wc-box)').addEventListener('change', () => {

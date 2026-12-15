@@ -15,6 +15,23 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.7.13', date: '2026-12-15', title: 'Usage meters for the AIs, a bigger search box and a way back from Suggested games', items: [
+      'AI: every AI card has a usage meter in its lower right corner — how many messages you sent in the book against the plan’s limit, how many are left and when the next one comes back; it turns amber and red as you get close. The sites don’t tell what’s left, so it counts your sends (never what you write) and uses the free plan’s usual limit; click it to set your own plan’s numbers or start the count again',
+      'AI: bigger icons for each AI, with more room between them',
+      'Main: Things to do is now above Events, keeping the same split between them',
+      'Main › Search the book: a size slider for the text, starting at twice the normal size',
+      'PC Monitor: the gauges no longer show big icons behind the numbers',
+      'Gaming › Suggested games: a “← Back” button on both pages takes you back to where you were'
+    ] },
+    { v: '0.7.12', date: '2026-12-15', title: 'Shop search, new timers, a menu that always fits and quieter frames', items: [
+      'Hardware › Your shop: type a part (like “r9 9950”) and a short list of matching parts opens, with typical prices in your currency and a button for each of your shops; a shop link still sets your own shop',
+      'Handy Tools › Stopwatch & countdown: one above the other, half and half, with two new clocks in the theme’s colours — a chronograph with a sweeping hand for the stopwatch and a ring of lit segments for the countdown',
+      'Gaming: bigger tabs with small pictures, in the theme’s style, and a bigger launcher row',
+      'The chapter menu: dragging its edge works again in the app, its narrowest width always fits every chapter name and bubble (it follows your text size and font), it can grow wider on big screens, and a drag that ends over a chapter no longer opens it',
+      '⚙ › Look › Fancy frames: a slider for how strong the frames show, instead of only on or off',
+      'Handy Links › Link manager: “Remove imported” takes out every link that came in from your browsers’ bookmarks, keeping the links from before — and “Put back” brings them back',
+      'Main: quiet pictures behind Things to do (a notepad, with ruled lines) and Events (a calendar page, with a dotted planner grid)'
+    ] },
     { v: '0.7.11', date: '2026-12-15', title: 'Six new themes, a fuller Background & startup and profiles you choose', items: [
       'Six new themes, each with its own fonts, frame art, emblem, chapter-icon frame, scene behind the book, page-turn effect and sounds: Sakura (cherry blossom and moonlight — Dancing Script, Italiana, Nunito) and Mermaid (lagoon, pearl and coral — Sacramento, Josefin Sans) as soft, feminine themes; Tactical (olive drab and stencil — Stardos Stencil, Barlow); Nordic (oat, birch and sage, calm and neutral — DM Serif Display, Work Sans); Pirate (night sea and doubloons — Pirata One, Almendra); and Terminal (a phosphor-green screen — VT323, Share Tech Mono)',
       '⚙ › Background & startup: choose where the book opens (the closed cover, where you left off, or one chapter), a welcome chime, the theme’s scene on or off, your own picture behind the book with blur, how dark the background is, how often free games and sales are looked up, and quiet sounds while a game runs',
@@ -687,7 +704,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI'];
   const api = () => (window.hawkzy && window.hawkzy.about) || {
-    info: async () => ({ version: '0.7.11', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
+    info: async () => ({ version: '0.7.13', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
     installUpdate: async () => ({ error: 'dev' }),
     security: async () => null,
     checkUpdate: async () => ({ state: 'preview' }), open: async () => {}

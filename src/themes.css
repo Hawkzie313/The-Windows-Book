@@ -460,3 +460,9 @@
 :root[data-twb-theme="sakura"] .sb-name, :root[data-twb-theme="sakura"] .tb-title, :root[data-twb-theme="mermaid"] .sb-name, :root[data-twb-theme="mermaid"] .tb-title { font-family: var(--serif); }
 :root[data-twb-theme="mermaid"] .chap-title, :root[data-twb-theme="mermaid"] .cover-content h1 { font-size: 1.55em; line-height: 1.1; }
 :root[data-twb-theme="sakura"] .chap-title, :root[data-twb-theme="sakura"] .cover-content h1 { font-size: 1.2em; }
+
+/* ⚙ Look › Fancy frames: a slider for how strong the frames show (0.7.12) */
+.app::after, .aps::after, .me-card::after, .twb-ask-card::after, .hz-toast::after, .fx-menu::after { opacity: var(--fr-op, 1); }
+.page::after, .pane::after { opacity: calc(var(--fr-op, 1) * .9); }
+.card::after { opacity: calc(var(--fr-op, 1) * .85); }
+:root:not(.twb-noframes) .sidebar::after { opacity: var(--fr-op, 1); }

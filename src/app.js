@@ -378,46 +378,79 @@ addEventListener('wheel', (e) => {
 /* ---------- resizable menu: drag the gold grip on its right edge (or use the arrow keys on it) ---------- */
 (() => {
   const handle = $('sbResizer');
-  const MIN = 210, MAX = 460;
-  const setW = (w) => { w = Math.round(Math.max(MIN, Math.min(MAX, w))); document.documentElement.style.setProperty('--sidebar', w + 'px'); handle.setAttribute('aria-valuenow', w); return w; };
+  // narrowest: every chapter name and its bubble still fit (measured, so it follows the text size and the theme's font);
+  // widest: a third of the window, so it can grow on big screens too
+  const BASE_MIN = 210;
+  const needW = () => {
+    const sb = $('sidebar'), root = document.documentElement; if (!sb || root.classList.contains('sb-icons')) return BASE_MIN;
+    // measured at the smallest width, with the slide animation off, so the boxes are where they will be
+    const was = root.style.getPropertyValue('--sidebar'), tr = sb.style.transition;
+    sb.style.transition = 'none'; root.style.setProperty('--sidebar', BASE_MIN + 'px');
+    const z = parseFloat(getComputedStyle(root).zoom) || 1;
+    let over = 0;
+    sb.querySelectorAll('.menu li .label').forEach((l) => {
+      over = Math.max(over, l.scrollWidth - l.clientWidth);        // how much of the name is hidden at this width
+    });
+    root.style.setProperty('--sidebar', was); void sb.offsetWidth; sb.style.transition = tr;
+    return Math.max(BASE_MIN, Math.ceil(BASE_MIN + over + 10));
+  };
+  const minW = () => Math.max(BASE_MIN, MIN_NOW);
+  let MIN_NOW = BASE_MIN;
+  const maxW = () => Math.max(460, Math.round(innerWidth / (parseFloat(getComputedStyle(document.documentElement).zoom) || 1) * 0.34), MIN_NOW + 40);
+  const setW = (w) => { w = Math.round(Math.max(minW(), Math.min(maxW(), w))); document.documentElement.style.setProperty('--sidebar', w + 'px'); handle.setAttribute('aria-valuenow', w); return w; };
   const saved = +localStorageGet('hawkzy-sidebar');
   if (saved) setW(saved);
   handle.setAttribute('role', 'separator'); handle.setAttribute('aria-orientation', 'vertical'); handle.setAttribute('aria-label', 'Menu width');
-  handle.setAttribute('aria-valuemin', MIN); handle.setAttribute('aria-valuemax', MAX); handle.tabIndex = 0;
+  handle.tabIndex = 0;
   const mini = () => document.documentElement.classList.contains('sb-icons');
   const width = () => parseInt(getComputedStyle(document.documentElement).getPropertyValue('--sidebar')) || 270;
   // the width you chose is kept (never the narrow icons-only width)
   const keep = () => { if (!mini()) localStorageSet('hawkzy-sidebar', width()); };
+  // the narrowest width is measured again when the text size, theme or font changes (and once the fonts are in)
+  const fit = () => { if (mini()) return; MIN_NOW = needW(); handle.setAttribute('aria-valuemin', MIN_NOW); handle.setAttribute('aria-valuemax', maxW()); if (width() < MIN_NOW) setW(MIN_NOW); };
+  window.__twbSbFit = () => requestAnimationFrame(fit);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => setTimeout(fit, 50));
+  setTimeout(fit, 600); setTimeout(fit, 2500); addEventListener('resize', () => { clearTimeout(fit.t); fit.t = setTimeout(fit, 200); });
   // one slide covers both: narrower than the smallest menu → icons only; wider again → names back
   const SNAP = 150;
   const slideTo = (w) => {
-    if (mini()) { if (w > SNAP) { window.__twbSbMini && window.__twbSbMini(false); setW(w); } }
+    if (mini()) { if (w > SNAP) { window.__twbSbMini && window.__twbSbMini(false); setW(w); requestAnimationFrame(fit); } }
     else if (w < SNAP) window.__twbSbMini && window.__twbSbMini(true);
     else setW(w);
   };
-  // the press is caught for the whole window (capture phase), by position: nothing on the page can swallow it,
-  // and the moves are followed on the window itself, so it works even if pointer capture is refused
+  // the press is caught for the whole window (capture phase), by position: nothing on the page can swallow it.
+  // The drag follows the mouse until the button is really let go (buttons = 0) — never ended by a lost focus
+  // or a cancelled pointer, which the app's window can send right after the press.
   const onGrip = (x, y) => { const r = handle.getBoundingClientRect(); return x >= r.left - 4 && x <= r.right + 4 && y >= r.top && y <= r.bottom; };
-  let drag = null, lastPress = 0, moved = false;
+  let drag = null, lastPress = 0, moved = false, eatClick = false;
   const startDrag = (e) => {
     if (drag || e.button !== 0 || !onGrip(e.clientX, e.clientY)) return;
     e.preventDefault(); e.stopPropagation();
     const now = Date.now();
     if (now - lastPress < 400 && !moved) { lastPress = 0; if (mini() && window.__twbSbMini) window.__twbSbMini(false); setW(270); keep(); return; }    // double-click: back to the normal width
     lastPress = now; moved = false;
-    drag = { x: e.clientX, w: $('sidebar').offsetWidth };
+    fit();                                                  // the narrowest width, measured fresh
+    drag = { x: e.clientX, w: $('sidebar').getBoundingClientRect().width / (parseFloat(getComputedStyle(document.documentElement).zoom) || 1) };
     try { if (e.pointerId != null) handle.setPointerCapture(e.pointerId); } catch {}
-    try { handle.focus({ preventScroll: true }); } catch {}
     document.body.classList.add('sb-resizing');
   };
-  const moveDrag = (e) => { if (drag) { if (Math.abs(e.clientX - drag.x) > 3) moved = true; if (moved) slideTo(drag.w + e.clientX - drag.x); if (e.cancelable) e.preventDefault(); } };
-  const endDrag = () => { if (!drag) return; drag = null; document.body.classList.remove('sb-resizing'); keep(); };
+  const moveDrag = (e) => {
+    if (!drag) return;
+    if (e.buttons === 0 && e.type !== 'pointerrawupdate') return endDrag();     // the button was let go somewhere we did not hear
+    const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+    if (Math.abs(e.clientX - drag.x) > 3) moved = true;
+    if (moved) slideTo(drag.w + (e.clientX - drag.x) / z);
+    if (e.cancelable) e.preventDefault();
+  };
+  const endDrag = () => { if (!drag) return; drag = null; document.body.classList.remove('sb-resizing'); if (moved) { eatClick = true; setTimeout(() => { eatClick = false; }, 0); } keep(); };
   addEventListener('pointerdown', startDrag, true); addEventListener('mousedown', startDrag, true);
   addEventListener('pointermove', moveDrag, true); addEventListener('mousemove', moveDrag, true);
-  addEventListener('pointerup', endDrag, true); addEventListener('mouseup', endDrag, true); addEventListener('pointercancel', endDrag, true); addEventListener('blur', endDrag);
+  addEventListener('pointerup', endDrag, true); addEventListener('mouseup', endDrag, true);
+  // a drag that ends over a chapter does not open it
+  addEventListener('click', (e) => { if (eatClick) { eatClick = false; e.preventDefault(); e.stopPropagation(); } }, true);
   handle.addEventListener('keydown', (e) => {
     const d = e.key === 'ArrowLeft' ? -10 : e.key === 'ArrowRight' ? 10 : 0;
-    if (!d) return; e.preventDefault(); e.stopPropagation(); slideTo(mini() ? (d > 0 ? MIN : 0) : width() + d); keep();
+    if (!d) return; e.preventDefault(); e.stopPropagation(); slideTo(mini() ? (d > 0 ? minW() : 0) : width() + d); keep();
   });
 })();
 
@@ -427,7 +460,7 @@ function localStorageSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
 /* ---------- "TEST VERSION" label in the title bar ---------- */
 (async () => {
   try {
-    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.7.11' };
+    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.7.13' };
     if (/test|beta|alpha/i.test(i.version)) {
       const b = document.createElement('span'); b.className = 'tb-test'; b.textContent = 'Test version ' + i.version; b.title = 'This is a test build — please report anything strange';
       document.querySelector('.tb-left').appendChild(b);

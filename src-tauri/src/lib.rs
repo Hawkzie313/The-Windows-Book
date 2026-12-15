@@ -277,6 +277,8 @@ pub fn run() {
         ai::ai_view,
         ai::ai_view_move,
         ai::ai_view_hide,
+        ai::ai_usage,
+        ai::ai_usage_reset,
         ai::ai_signout,
         ai::ai_local_set,
         ai::ai_local_pick,

@@ -95,6 +95,7 @@
       localSet: (name, url, exe, id) => call('ai_local_set', { name, url, exe, id: id || 'local' }), localPick: () => call('ai_local_pick'), localRun: (id) => call('ai_local_run', { id: id || 'local' }), localLogo: (clear, id) => call('ai_local_logo', { clear: !!clear, id: id || 'local' }),
       view: (id, p, go) => call('ai_view', { id, x: p.x, y: p.y, w: p.w, h: p.h, go: go || null, themed: localStorage.getItem('twb-ai-theme') !== '0' }),
       move: (p) => call('ai_view_move', { x: p.x, y: p.y, w: p.w, h: p.h }), hide: (leave) => call('ai_view_hide', { leave: !!leave }),
+      usage: () => call('ai_usage'), usageReset: (id) => call('ai_usage_reset', { id }), onUsage: on('ai:usage'),
       onChanged: on('ai:changed')
     },
     router: {
