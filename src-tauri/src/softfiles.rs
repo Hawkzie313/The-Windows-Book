@@ -146,6 +146,24 @@ pub async fn sw_save(app: AppHandle, kind: String, path: Option<String>, name: S
     remember(&kind, &target);
     Ok(json!({ "path": target.display().to_string(), "name": target.file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default() }))
 }
+/// rename the open file on disk (same folder, same kind of file); the recent list follows it
+#[tauri::command]
+pub fn sw_rename(kind: String, path: String, name: String) -> Result<Value, String> {
+    let p = PathBuf::from(&path);
+    if !may_write(&kind, &p) || !p.is_file() { return Err("Unknown file".into()); }
+    let clean: String = name.trim().chars().filter(|c| !"/\\:*?\"<>|".contains(*c) && !c.is_control()).take(150).collect();
+    let clean = clean.trim().trim_end_matches('.').to_string();
+    if clean.is_empty() { return Err("Give it a name".into()); }
+    let ext = p.extension().map(|x| x.to_string_lossy().to_string()).unwrap_or_default();
+    let file = if ext.is_empty() || clean.to_lowercase().ends_with(&format!(".{}", ext.to_lowercase())) { clean } else { format!("{clean}.{ext}") };
+    let to = p.with_file_name(&file);
+    if to == p { return Ok(json!({ "path": path, "name": file })); }
+    if to.exists() && key(&to) != key(&p) { return Err(format!("There is already a file called {file}")); }
+    std::fs::rename(&p, &to).map_err(|e| format!("Could not rename it: {e}"))?;
+    let _ = sw_forget(kind.clone(), path);
+    remember(&kind, &to);
+    Ok(json!({ "path": to.display().to_string(), "name": file }))
+}
 /// open the file's folder in File Explorer, with the file selected
 #[tauri::command]
 pub fn sw_reveal(kind: String, path: String) -> Result<(), String> {

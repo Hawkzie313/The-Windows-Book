@@ -334,6 +334,10 @@ fn slow() {
             .collect();
         with(|s| s.drives = Some(drives));
     }
+    temps();
+}
+/// the temperatures that don't come from the book's own reader: every 10 s, every second during a stress test
+fn temps() {
     // ACPI thermal zone (most PCs hide it; LibreHardwareMonitor gives the real one)
     let t = WMIConnection::with_namespace_path(r"ROOT\WMI").ok().and_then(|c| {
         let v: Vec<f64> = query(&c, "SELECT CurrentTemperature FROM MSAcpi_ThermalZoneTemperature").iter()
@@ -749,7 +753,7 @@ fn start() {
         }
         let nvml = nvml_wrapper::Nvml::init().ok();
         let perf = pdh::Pdh::new(nvml.is_none());
-        let (mut last_slow, mut last_health_try) = (0u64, 0u64);
+        let (mut last_slow, mut last_health_try, mut last_temps) = (0u64, 0u64, 0u64);
         loop {
             let now = util::now_ms();
             if now.saturating_sub(LAST_ASK.load(Ordering::SeqCst)) > 6000 {
@@ -764,8 +768,11 @@ fn start() {
                 with(|s| s.perf = Some(p));
             }
             if now.saturating_sub(last_slow) >= 10_000 {
-                last_slow = now;
+                last_slow = now; last_temps = now;
                 slow();
+            } else if crate::stress::running() && now.saturating_sub(last_temps) >= 1000 {
+                last_temps = now;
+                temps();
             }
             let stale = with(|s| s.health.as_ref().and_then(|h| h.get("at")).and_then(Value::as_u64).is_none_or(|at| now.saturating_sub(at) > 600_000));
             if stale && now.saturating_sub(last_health_try) >= 60_000 {

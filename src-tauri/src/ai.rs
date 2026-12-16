@@ -79,12 +79,13 @@ struct Service {
     /// address that opens a new chat with a question already typed in ({q})
     ask: Option<&'static str>,
 }
-const SERVICES: [Service; 5] = [
+const SERVICES: [Service; 6] = [
     Service { id: "chatgpt", name: "ChatGPT", home: "https://chatgpt.com/", ask: Some("https://chatgpt.com/?q={q}") },
     Service { id: "copilot", name: "Copilot", home: "https://copilot.microsoft.com/", ask: Some("https://copilot.microsoft.com/?q={q}") },
     Service { id: "claude", name: "Claude", home: "https://claude.ai/new", ask: Some("https://claude.ai/new?q={q}") },
     Service { id: "gemini", name: "Gemini", home: "https://gemini.google.com/app", ask: None },
     Service { id: "grok", name: "Grok", home: "https://grok.com/", ask: Some("https://grok.com/?q={q}") },
+    Service { id: "perplexity", name: "Perplexity", home: "https://www.perplexity.ai/", ask: Some("https://www.perplexity.ai/search?q={q}") },
 ];
 /// one AI, built-in or your own local one
 #[derive(Clone)]
@@ -367,16 +368,17 @@ fn in_folder(name: &str) -> Option<PathBuf> {
 }
 
 /* =================== commands =================== */
-/// which of the five you are signed in to, read from each site's own sign-in cookie (async: WebView2 cookie calls
+/// which of the six you are signed in to, read from each site's own sign-in cookie (async: WebView2 cookie calls
 /// deadlock in a main-thread command). Needs one of the sites open; otherwise the last answer is kept.
 static SIGNED: Lazy<Mutex<Value>> = Lazy::new(|| Mutex::new(json!({})));
 /// (service, address to read cookies for, cookie names that mean "signed in")
-const SIGN_COOKIES: [(&str, &str, &[&str]); 5] = [
+const SIGN_COOKIES: [(&str, &str, &[&str]); 6] = [
     ("chatgpt", "https://chatgpt.com/", &["__Secure-next-auth.session-token", "__Secure-next-auth.session-token.0"]),
     ("claude", "https://claude.ai/", &["sessionKey"]),
     ("gemini", "https://gemini.google.com/", &["__Secure-1PSID", "SID"]),
     ("copilot", "https://login.live.com/", &["__Host-MSAAUTH", "__Host-MSAAUTHP", "MSPAuth"]),
     ("grok", "https://grok.com/", &["sso", "sso-rw"]),
+    ("perplexity", "https://www.perplexity.ai/", &["__Secure-next-auth.session-token"]),
 ];
 /// the sites whose cookies "Sign out" clears for each service
 fn sign_sites(id: &str) -> &'static [&'static str] {
@@ -385,6 +387,7 @@ fn sign_sites(id: &str) -> &'static [&'static str] {
         "claude" => &["https://claude.ai/", "https://www.anthropic.com/"],
         "gemini" => &["https://gemini.google.com/", "https://accounts.google.com/", "https://www.google.com/", "https://google.com/"],
         "grok" => &["https://grok.com/", "https://accounts.x.ai/", "https://x.ai/"],
+        "perplexity" => &["https://www.perplexity.ai/", "https://perplexity.ai/"],
         "copilot" => &["https://copilot.microsoft.com/", "https://login.live.com/", "https://login.microsoftonline.com/", "https://www.bing.com/", "https://account.microsoft.com/"],
         _ => &[],
     }
@@ -480,7 +483,7 @@ pub async fn ai_signout(app: AppHandle, id: String) -> Result<Value, String> {
     Ok(json!({ "removed": n, "signed": signed }))
 }
 
-/// sign out of all five at once: close their windows and delete the sites' profile (sign-ins, cookies, history)
+/// sign out of all six at once: close their windows and delete the sites' profile (sign-ins, cookies, history)
 #[tauri::command]
 pub async fn ai_forget(app: AppHandle) -> Value {
     for w in ai_windows(&app) { let _ = w.destroy(); }
@@ -519,7 +522,8 @@ fn signin_url(id: &str) -> &'static str {
         "claude" => "https://claude.ai/login",
         "grok" => "https://accounts.x.ai/sign-in?redirect=grok-com",
         "gemini" => "https://accounts.google.com/AccountChooser?continue=https%3A%2F%2Fgemini.google.com%2Fapp&service=bard",
-        // Copilot signs in from its own page (the Sign in button at the top)
+        "perplexity" => "https://www.perplexity.ai/",
+        // Copilot and Perplexity sign in from their own page (the Sign in button at the top)
         _ => "https://copilot.microsoft.com/",
     }
 }

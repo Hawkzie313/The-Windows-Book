@@ -88,7 +88,7 @@
       disconnect: () => call('rm_disconnect'), games: (id) => call('rm_games', { id }), play: (id, game) => call('rm_play', { id, game }),
       onHost: on('rm:host'), onClient: on('rm:client')
     },
-    hw: { parts: (kind) => call('hw_parts', { kind }), update: () => call('hw_update'), mine: () => call('hw_mine') },
+    hw: { parts: (kind) => call('hw_parts', { kind }), update: () => call('hw_update'), mine: () => call('hw_mine'), shopLook: (url) => call('hw_shop_look', { url }) },
     ai: {
       state: () => call('ai_state'), open: (id, q) => call('ai_open', { id, q }), close: (id) => call('ai_close', { id }),
       browser: (id) => call('ai_browser', { id }), file: (name, how) => call('ai_file', { name, how }), forget: () => call('ai_forget'), signout: (id) => call('ai_signout', { id }),
@@ -104,9 +104,14 @@
       rename: (key, name) => call('rt_rename', { key, name }), login: (user, pass) => call('rt_login', { user, pass }), browser: () => call('rt_browser'),
       view: (p, go) => call('rt_view', { x: p.x, y: p.y, w: p.w, h: p.h, go: go || null }), move: (p) => call('rt_view_move', { x: p.x, y: p.y, w: p.w, h: p.h }), hide: () => call('rt_view_hide')
     },
+    uninst: {
+      drivers: () => call('un_drivers'), remove: (infs, gpu, blockWu, restore) => call('un_driver_remove', { infs, gpu: gpu || null, blockWu, restore }),
+      wuDrivers: (allow) => call('un_wu_drivers', { allow }), state: () => call('un_state'), safeMode: (on, restart) => call('un_safe_mode', { on, restart }),
+      apps: () => call('un_apps'), run: (id) => call('un_app_run', { id }), leftovers: (id) => call('un_leftovers', { id }), clean: (id, ids) => call('un_clean', { id, ids }), backups: () => call('un_open_backups')
+    },
     rec: {
       get: () => call('rec_get'), cams: () => call('rec_cams'), set: (p) => call('rec_set', { p }), pickFolder: () => call('rec_pick_folder'), toggle: () => call('rec_toggle'),
-      list: () => call('rec_list'), show: (name) => call('rec_show', { name }), cut: (name) => call('rec_cut', { name }),
+      list: () => call('rec_list'), show: (name) => call('rec_show', { name }), cut: (name) => call('rec_cut', { name }), remove: (names) => call('rec_remove', { names }),
       onState: on('rec:state'), onSaved: on('rec:saved')
     },
     tweaks: {
@@ -118,14 +123,14 @@
       store: (id) => call('tw_store', { id })
     },
     snip: {
-      state: () => call('snip_state'), take: (mode, delay) => call('snip_take', { mode, delay }), set: (key, value) => call('snip_set', { key, value }),
+      state: () => call('snip_state'), take: (mode, delay, win) => call('snip_take', { mode, delay, win: win || null }), windows: () => call('snip_windows'), set: (key, value) => call('snip_set', { key, value }),
       pickFolder: () => call('snip_pick_folder'), openFolder: () => call('snip_open_folder'), copy: (name) => call('snip_copy', { name }),
       del: (name) => call('snip_delete', { name }), saveAs: (name) => call('snip_save_as', { name }), reveal: (name) => call('snip_reveal', { name }),
       data: (name) => call('snip_data', { name }), onNew: on('snip:new')
     },
     soft: {
       open: (kind) => call('sw_open', { kind }), reopen: (kind, path) => call('sw_reopen', { kind, path }), recent: (kind) => call('sw_recent', { kind }),
-      forget: (kind, path) => call('sw_forget', { kind, path }), reveal: (kind, path) => call('sw_reveal', { kind, path }),
+      forget: (kind, path) => call('sw_forget', { kind, path }), reveal: (kind, path) => call('sw_reveal', { kind, path }), rename: (kind, path, name) => call('sw_rename', { kind, path, name }),
       save: (o) => call('sw_save', { kind: o.kind, path: o.path || null, name: o.name || '', text: o.text ?? null, b64: o.b64 ?? null, enc: o.enc || null, ext: o.ext || null })
     },
     notify: {
@@ -162,6 +167,7 @@
     keys: {
       state: () => call('kb_state'), set: (binds) => call('kb_set', { binds }), scan: () => call('kb_scan'), onGo: on('kb:go'),
       apps: () => call('kb_apps'), pickFile: () => call('kb_pick_file'), pause: (on) => call('kb_pause', { on: !!on }),
+      macros: () => call('kb_macros'), setMacros: (macros) => call('kb_macros_set', { macros }), testMacro: (id) => call('kb_macro_test', { id }), playing: () => call('kb_playing'),
       games: { list: () => call('gk_list'), add: () => call('gk_add'), remove: (id) => call('gk_remove', { id }), rename: (id, name) => call('gk_rename', { id, name }), read: (id) => call('gk_read', { id }) }
     },
     drivers: { devices: () => call('drv_devices'), peripherals: () => call('drv_peripherals'), wu: () => call('drv_wu'), wuInstall: (ids) => call('drv_wu_install', { ids }), nvidia: () => call('drv_nvidia'),

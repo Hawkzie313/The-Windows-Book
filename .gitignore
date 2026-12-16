@@ -32,3 +32,4 @@ src-tauri/target-measure/
 # cargo logs from local builds
 cc.log
 ct.log
+build.log

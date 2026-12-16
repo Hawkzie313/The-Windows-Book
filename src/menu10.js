@@ -15,6 +15,34 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.7.15', date: '2026-12-15', title: 'An uninstaller like DDU, My Inventory, macros, a stress test with a score and shop prices in the book', items: [
+      'Software › Uninstaller (new): removes old drivers the way DDU does — a clean NVIDIA, AMD or Intel graphics driver removal, or any driver you tick, with a restore point first, Safe Mode on one click and Windows Update kept from putting the driver back. For apps: uninstall, then it finds the leftover folders and registry keys and removes the ones you tick (registry keys are backed up first, folders go to the Recycle Bin)',
+      'Every chapter: its name is the big title, with “Chapter V” on a badge under it — each theme has its own badge',
+      'Titles everywhere a little bigger and bold; the small section titles (Video editing, Software panels, lists) are easier to see',
+      'The filled gold buttons have a calmer, deeper tone in every theme — still easy to spot',
+      'Settings: a grid of square tiles with a drawn icon on top and the name under it',
+      'Advanced: no more “Home + Pro” on every tweak — only the ones that need Pro say “Pro”. More Interface options, a GPU › NVIDIA group (DLSS indicator, Auto HDR, variable refresh rate, windowed-game optimizations, MPO), and more Maintenance (flush or reset caches, shader caches, Store cache, DISM, drive check, network reset)',
+      'Windows cleaner (was File cleaner): a Windows tab and an Apps tab with only the apps installed on this PC, how many files and how much space each one takes, and what to clean',
+      'Router: devices sorted by Wi-Fi band (2.4, 5 and 6 GHz), a New port forwarding tab — the device by name or IP, a single port or a range, TCP, UDP or both — that can also make the Windows Firewall rules, and a prompt when the router has UPnP off',
+      'PC Monitor: bigger gauges with a moving temperature ring that turns from cool to warm to hot by the normal ranges for each part (hover to see them); the power cells are now small gauges too; All sensors is the first tab on the right; the sort arrow in Processes sits right next to the column name',
+      'PC Monitor › Stress test: pick what you use the PC for (gaming, streaming, creating, coding, office, overclocking) and it tests what that needs; temperatures update every second while it runs; a score out of 100 with what it means and tips, each run folds away and earlier runs are kept in a list',
+      'Gaming Tools › My Inventory (new): your items per game, with Favorites, Critical, Mats, For sale and General tabs, a warning when something runs low, worth for what you sell, search and sorting',
+      'Gaming Tools › Dice: every die has its own shape and material (ruby, bone, sapphire, emerald, obsidian, gold, marble), bigger in the middle; “Loot available” with Need / Greed / Pass for each player, an “I’m here” button, and the results in separate Need, Greed and Pass sections',
+      'Gaming Tools › Names: a longer list showing each name’s style, and new moods: neutral, they/them, cool, cute and romantic',
+      'Keybinds: “Add macro” — a key that types text, presses keys and waits, in any program. A new Keybind helper tab: sees the game you are playing, suggests free keys that don’t clash with that game and can ask the book’s AI for ideas',
+      'Handy Tools › Data: 1 GB is 1024 MB as Windows counts it (with the 1000-based units still there for drive boxes), a bits / bytes picker between From and To and many more units',
+      'Handy Tools › Calculator: half as wide with shortcuts beside it, history and tips under it, and a sheet on the right page that writes out every step of how the answer was found',
+      'Handy Tools › Recorder: an × on each recording and a Clear button',
+      'Software › Screenshots: capture just one window — the game you are playing, a browser or an app',
+      'Software › Coding: a history box, more fonts, looks and options',
+      'Software › Photo edit: a library of filters, emoji, stickers and GIFs, half-width sliders and a panel for your project’s details and specs',
+      'Software › PDF reader: rename the document, deleted pages close properly, tools on the left (mark up, page tools, settings) and signatures you can draw and put on the page',
+      'Software › Writy: many more file formats and page sizes; Mathy: drag rows taller or shorter; both with lighter panels in the book’s style',
+      'Hardware: “Show more” at the bottom of every long search list',
+      'Hardware › Your shop: click a shop to see what it sells for that part, with prices, right in the book — the 5 cheapest on price sites like Prisjakt — and a “What your shop sells” button on every part in Dream build',
+      'Hardware › Dream build: a “Server & workstation only” filter (Xeon, EPYC, Threadripper, workstation graphics, ECC memory, enterprise drives…), and older parts are shown from the start',
+      'AI: Perplexity is one of the choices, between Grok and your local AI, with its own usage meter'
+    ] },
     { v: '0.7.14', date: '2026-12-15', title: 'Units, Data, Currency and Calculator each with a look of their own', items: [
       'Handy Tools › Units: a dial with the category’s sign and a needle that shows how many of the new unit make one of the old, the answer in big letters, and each category in its own colour',
       'Handy Tools › Data: a rack that lights one step for every thousand (B, KB, MB, GB, TB … or bps, Mbps, Gbps), with the answer and what Windows shows in big letters',
@@ -721,7 +749,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI'];
   const api = () => (window.hawkzy && window.hawkzy.about) || {
-    info: async () => ({ version: '0.7.14', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
+    info: async () => ({ version: '0.7.15', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
     installUpdate: async () => ({ error: 'dev' }),
     security: async () => null,
     checkUpdate: async () => ({ state: 'preview' }), open: async () => {}

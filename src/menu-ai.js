@@ -29,6 +29,8 @@
       can: [['Chat', 'free'], ['Pictures', 'free'], ['Voice', 'free'], ['Music', 'free', 'free: 30-second tracks · paid: up to 3 minutes'], ['Video', 'paid', 'Veo, mostly on paid plans']] },
     { id: 'grok', best: 'Breaking news and trends from X, a looser tone', free: 'Chat with limits, a few pictures a day', paid: 'SuperGrok or X Premium — more use, video', about: 'xAI’s assistant with live posts from X: news as it happens, pictures and short videos.', name: 'Grok', by: 'xAI', mono: 'Gk', site: 'grok.com', account: 'Needs a free account (xAI or X)',
       can: [['Chat', 'free'], ['Pictures', 'free', 'Grok Imagine, a few a day free'], ['Voice', 'free'], ['Video', 'paid', 'Grok Imagine video, mostly on paid plans']] },
+    { id: 'perplexity', best: 'Research with sources: every answer shows where it came from', free: 'Unlimited quick searches, a few Pro searches a day', paid: 'Pro about $20 a month — many Pro searches, newer models, files', about: 'An answer engine: it searches the web for you and writes the answer with numbered sources you can check.', name: 'Perplexity', by: 'Perplexity AI', mono: 'Px', site: 'perplexity.ai', account: 'Search works without an account',
+      can: [['Search', 'free', 'answers with sources from the web'], ['Chat', 'free'], ['Files', 'paid', 'reading your own files, mostly on Pro'], ['Pictures', 'paid']] },
     { id: 'local', best: 'Privacy, working offline, no limits', free: 'Everything — it runs on your own hardware', paid: 'None — only your PC’s power (a good graphics card helps)', about: 'An AI that runs on your own PC or home network — private, and it works without internet.', name: 'Local AI', by: 'Your own', mono: 'L', account: 'Runs on your PC — nothing leaves it', local: true,
       can: [['Chat', 'free'], ['Private', 'free', 'runs on your own PC or home network'], ['Offline', 'free', 'works without internet once the model is downloaded']] },
     { id: 'local2', best: 'A second model of your own, e.g. one for pictures', free: 'Everything — it runs on your own hardware', paid: 'None — only your PC’s power', about: 'A second AI of your own on this PC or your home network — for example one for chat and one for pictures.', name: 'Local AI 2', by: 'Your own', mono: 'L2', account: 'Runs on your PC — nothing leaves it', local: true,
@@ -137,7 +139,7 @@
   /* ---------- how close you are to each AI's limit ----------
      The sites never tell how much is left, so the book counts the messages you send on them (the app core sees each send)
      and compares that with the free plan's usual limit — a guide you can change to your own plan's numbers. */
-  const LIMITS = { chatgpt: [10, 5], copilot: [50, 24], claude: [15, 5], gemini: [50, 24], grok: [15, 2] };   // [messages, hours]
+  const LIMITS = { chatgpt: [10, 5], copilot: [50, 24], claude: [15, 5], gemini: [50, 24], grok: [15, 2], perplexity: [5, 24] };   // [messages, hours]
   let usage = {}, limEdit = '';
   const myLimits = () => { try { return JSON.parse(localStorage.getItem('twb-ai-limits') || '{}') || {}; } catch { return {}; } };
   const limitOf = (id) => { const m = myLimits()[id]; return m && m[0] > 0 && m[1] > 0 ? [+m[0], +m[1], true] : LIMITS[id] ? [...LIMITS[id], false] : null; };
@@ -176,7 +178,7 @@
         ${meterOf(s)}
       </div>`;
   }
-  // the sixth: your own AI. Not added yet → a button; open form → name, address and/or program
+  // after the six sites: your own AI. Not added yet → a button; open form → name, address and/or program
   function localCard(id) {
     const s = SERVICES.find((x) => x.id === id), l = local(id), e = editLocal, isSet = localSet(id);
     if (e) return `<div class="ai-card ai-localform open" data-id="${id}">

@@ -131,6 +131,7 @@ fn base_rules() -> Vec<Rule> {
     let mat = |mut t: Target, m: &'static str, rec: bool| { t.mat = Some(m); t.rec = rec; t };
     let admin = |mut x: Rule| { x.admin = true; x };
     let epic = j(&l, &["EpicGamesLauncher", "Saved"]);
+    let ll = j(&e("USERPROFILE"), &["AppData", "LocalLow"]).display().to_string();
     vec![
         rule("win.temp", "Windows", "Temporary files", true, "Leftovers in your Temp folder older than a day (newer ones may still be in use by installers).", t![age(d(temp), DAY)]),
         Rule { special: "recycle", ..rule("win.recycle", "Windows", "Empty Recycle Bin", true, "Permanently deletes everything in the Recycle Bin on all drives.", none()) },
@@ -154,20 +155,54 @@ fn base_rules() -> Vec<Rule> {
         admin(rule("sys.logs", "System", "Old Windows log files", false, "Setup and update logs older than 7 days.",
             t![age(mat(d(j(&w, &["Logs"])), r"(?i)\.(log|etl|cab)$", true), 7.0 * DAY), age(mat(d(j(&w, &["Panther"])), r"(?i)\.(log|etl)$", true), 7.0 * DAY)])),
         admin(Rule { special: "wu", ..rule("sys.wu", "System", "Windows Update downloads", false, "Already installed update files. Windows Update is paused for a moment while cleaning.", none()) }),
-        Rule { closes: vec!["discord.exe"], ..rule("app.discord", "Apps", "Discord cache", true, "Pictures, videos and code Discord saved. It downloads what it needs again.",
+        Rule { closes: vec!["discord.exe"], ..rule("app.discord", "Discord", "Cache", true, "Pictures, videos and code Discord saved. It downloads what it needs again.",
             { let v: Vec<Target> = ["Cache", "Code Cache", "GPUCache", "DawnGraphiteCache", "DawnWebGPUCache"].iter().map(|x| d(j(&r, &["discord", x]))).collect(); Box::new(move || v.clone()) }) },
-        Rule { closes: vec!["steam.exe", "steamwebhelper.exe"], ..rule("app.steam", "Apps", "Steam web cache", true, "Store and community pages Steam saved. Games are not touched.", t![d(j(&l, &["Steam", "htmlcache"]))]) },
-        Rule { closes: vec!["battle.net.exe"], ..rule("app.battlenet", "Apps", "Battle.net cache", true, "Web pages and pictures the Battle.net app saved. Games are not touched.",
+        Rule { closes: vec!["discord.exe"], ..rule("app.discord.logs", "Discord", "Logs and crash files", false, "Log files Discord writes. Only useful when reporting a bug.", t![d(j(&r, &["discord", "logs"])), d(j(&r, &["discord", "Crashpad"]))]) },
+        Rule { closes: vec!["steam.exe", "steamwebhelper.exe"], ..rule("app.steam", "Steam", "Web cache", true, "Store and community pages Steam saved. Games are not touched.", t![d(j(&l, &["Steam", "htmlcache"]))]) },
+        Rule { closes: vec!["battle.net.exe"], ..rule("app.battlenet", "Battle.net", "Cache", true, "Web pages and pictures the Battle.net app saved. Games are not touched.",
             t![d(j(&l, &["Battle.net", "BrowserCaches"])), d(j(&l, &["Battle.net", "Cache"]))]) },
-        Rule { closes: vec!["epicgameslauncher.exe"], ..rule("app.epic", "Apps", "Epic Games Launcher cache", true, "Web pages the Epic launcher saved.",
+        Rule { closes: vec!["battle.net.exe"], ..rule("app.battlenet.logs", "Battle.net", "Logs", false, "Log files of the Battle.net app.", t![d(j(&l, &["Battle.net", "Logs"])), d(j(&l, &["Blizzard Entertainment", "Battle.net", "Logs"]))]) },
+        Rule { closes: vec!["epicgameslauncher.exe"], ..rule("app.epic", "Epic Games Launcher", "Web cache", true, "Web pages the Epic launcher saved.",
             Box::new(move || subdirs(&epic).into_iter().filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().to_lowercase().starts_with("webcache"))).map(d).collect())) },
-        Rule { closes: vec!["spotify.exe"], warn: "Songs you listened to recently stream again instead of playing from the cache.", ..rule("app.spotify", "Apps", "Spotify cache", false, "Music Spotify saved while streaming.", t![d(j(&l, &["Spotify", "Data"]))]) },
-        Rule { closes: vec!["code.exe"], ..rule("app.vscode", "Apps", "VS Code cache", false, "Caches of Visual Studio Code. Your projects and settings are kept.",
+        Rule { closes: vec!["epicgameslauncher.exe"], ..rule("app.epic.logs", "Epic Games Launcher", "Logs", false, "Log files of the Epic launcher.", t![d(j(&l, &["EpicGamesLauncher", "Saved", "Logs"]))]) },
+        Rule { closes: vec!["spotify.exe"], warn: "Songs you listened to recently stream again instead of playing from the cache.", ..rule("app.spotify", "Spotify", "Music cache", false, "Music Spotify saved while streaming.", t![d(j(&l, &["Spotify", "Data"]))]) },
+        Rule { closes: vec!["spotify.exe"], ..rule("app.spotify.web", "Spotify", "Web cache", true, "Pictures and pages of the Spotify app.", t![d(j(&l, &["Spotify", "Browser", "Cache"])), d(j(&l, &["Spotify", "Browser", "Code Cache"]))]) },
+        Rule { closes: vec!["code.exe"], ..rule("app.vscode", "VS Code", "Cache", false, "Caches of Visual Studio Code. Your projects and settings are kept.",
             { let v: Vec<Target> = ["Cache", "CachedData", "Code Cache", "GPUCache"].iter().map(|x| d(j(&r, &["Code", x]))).collect(); Box::new(move || v.clone()) }) },
+        Rule { closes: vec!["code.exe"], ..rule("app.vscode.logs", "VS Code", "Logs", false, "Log files of VS Code.", t![d(j(&r, &["Code", "logs"]))]) },
+        Rule { closes: vec!["ms-teams.exe"], ..rule("app.teams", "Microsoft Teams", "Cache", true, "Pictures and pages Teams saved. Chats and files stay online.",
+            t![d(j(&l, &["Packages", "MSTeams_8wekyb3d8bbwe", "LocalCache", "Microsoft", "MSTeams", "EBWebView", "Default", "Cache"])), d(j(&l, &["Packages", "MSTeams_8wekyb3d8bbwe", "LocalCache", "Microsoft", "MSTeams", "EBWebView", "Default", "Code Cache"]))]) },
+        Rule { closes: vec!["ms-teams.exe"], ..rule("app.teams.logs", "Microsoft Teams", "Logs", false, "Log files of Teams.", t![d(j(&l, &["Packages", "MSTeams_8wekyb3d8bbwe", "LocalCache", "Microsoft", "MSTeams", "Logs"]))]) },
+        Rule { closes: vec!["slack.exe"], ..rule("app.slack", "Slack", "Cache", true, "Pictures and pages Slack saved.",
+            { let v: Vec<Target> = ["Cache", "Code Cache", "GPUCache", "Service Worker\\CacheStorage"].iter().map(|x| d(j(&r, &["Slack", x]))).collect(); Box::new(move || v.clone()) }) },
+        Rule { closes: vec!["slack.exe"], ..rule("app.slack.logs", "Slack", "Logs", false, "Log files of Slack.", t![d(j(&r, &["Slack", "logs"]))]) },
+        Rule { closes: vec!["obs64.exe"], ..rule("app.obs.logs", "OBS Studio", "Logs and crash reports", true, "Old log files and crash reports from OBS. Your scenes and recordings are kept.",
+            t![age(d(j(&r, &["obs-studio", "logs"])), DAY), d(j(&r, &["obs-studio", "crashes"])), d(j(&r, &["obs-studio", "updates"]))]) },
+        Rule { closes: vec!["eadesktop.exe"], ..rule("app.ea", "EA app", "Web cache", true, "Pages and pictures the EA app saved. Games are not touched.",
+            t![d(j(&l, &["Electronic Arts", "EA Desktop", "CEF", "BrowserCache"])), d(j(&l, &["Electronic Arts", "EA Desktop", "cache"]))]) },
+        Rule { closes: vec!["eadesktop.exe"], ..rule("app.ea.logs", "EA app", "Logs", false, "Log files of the EA app.", t![d(j(&l, &["Electronic Arts", "EA Desktop", "Logs"]))]) },
+        Rule { closes: vec!["upc.exe", "ubisoftconnect.exe"], ..rule("app.ubi", "Ubisoft Connect", "Cache", true, "Pages and pictures Ubisoft Connect saved. Games are not touched.",
+            t![d(j(&l, &["Ubisoft Game Launcher", "cache"])), d(j(&l, &["Ubisoft Game Launcher", "logs"]))]) },
+        Rule { closes: vec!["riotclientservices.exe"], ..rule("app.riot.logs", "Riot Client", "Logs", false, "Log files of the Riot Client.", t![d(j(&l, &["Riot Games", "Riot Client", "Logs"]))]) },
+        Rule { closes: vec!["nvidia app.exe"], ..rule("app.nvidia", "NVIDIA app", "Web cache", true, "Pages and pictures the NVIDIA app saved. Drivers are not touched.",
+            t![d(j(&l, &["NVIDIA Corporation", "NVIDIA app", "CefCache"])), d(j(&l, &["NVIDIA Corporation", "NVIDIA Overlay", "CefCache"]))]) },
+        Rule { warn: "Premiere and After Effects rebuild these files when you open a project, which takes a while.", ..rule("app.adobe", "Adobe", "Media cache", false, "Audio and video cache files Premiere Pro and After Effects make. Often many GB.",
+            t![d(j(&r, &["Adobe", "Common", "Media Cache Files"])), d(j(&r, &["Adobe", "Common", "Media Cache"])), d(j(&r, &["Adobe", "Common", "Peak Files"]))]) },
+        rule("app.java", "Java", "Download cache", true, "Old Java applet and Web Start downloads.", t![d(j(&ll, &["Sun", "Java", "Deployment", "cache"]))]),
+        rule("app.npm", "Node.js (npm)", "Package cache", false, "Packages npm downloaded. It downloads them again when needed.", t![d(j(&l, &["npm-cache", "_cacache"]))]),
+        rule("app.pip", "Python (pip)", "Package cache", false, "Packages pip downloaded. It downloads them again when needed.", t![d(j(&l, &["pip", "cache"]))]),
+        rule("app.nuget", "NuGet", "Package cache", false, "Packages NuGet downloaded for .NET projects.", t![d(j(&l, &["NuGet", "v3-cache"])), d(j(&l, &["NuGet", "plugins-cache"]))]),
+        rule("app.unity", "Unity", "Asset cache", false, "Unity's global cache of downloaded packages. Projects are kept.", t![d(j(&l, &["Unity", "cache"]))]),
+        rule("app.unreal", "Unreal Engine", "Shared shader cache", false, "Unreal's shared Derived Data Cache. Projects rebuild it when opened.", t![d(j(&l, &["UnrealEngine", "Common", "DerivedDataCache"]))]),
     ]
 }
 static RULES: Lazy<Vec<Rule>> = Lazy::new(|| { let mut v = base_rules(); v.extend(browser_rules()); v });
-const GROUP_ORDER: &[&str] = &["Windows", "System", "Google Chrome", "Microsoft Edge", "Firefox", "Brave", "Opera", "Opera GX", "Vivaldi", "Apps"];
+const GROUP_ORDER: &[&str] = &["Windows", "System", "Google Chrome", "Microsoft Edge", "Firefox", "Brave", "Opera", "Opera GX", "Vivaldi"];
+/// an app's item only shows when that app is on this PC (one of its folders is there)
+fn present(r: &Rule) -> bool {
+    if r.group == "Windows" || r.group == "System" || !r.special.is_empty() { return true; }
+    (r.targets)().iter().any(|t| match &t.file { Some(f) => t.dir.join(f).exists(), None => t.dir.exists() })
+}
 fn rule_by_id(id: &str) -> Option<&'static Rule> {
     RULES.iter().find(|r| r.id == id)
 }
@@ -178,7 +213,8 @@ pub fn safe_dir(dir: &Path) -> bool {
     let n = dir.display().to_string().to_lowercase().replace('/', "\\");
     if n.split('\\').any(|p| p == "..") { return false; }
     let n = n.trim_end_matches('\\').to_string();
-    let roots: Vec<String> = ["LOCALAPPDATA", "APPDATA", "TEMP", "ProgramData", "SystemRoot"].iter().map(|k| e(k)).filter(|x| !x.is_empty()).map(|x| x.to_lowercase().trim_end_matches('\\').to_string()).collect();
+    let mut roots: Vec<String> = ["LOCALAPPDATA", "APPDATA", "TEMP", "ProgramData", "SystemRoot"].iter().map(|k| e(k)).filter(|x| !x.is_empty()).map(|x| x.to_lowercase().trim_end_matches('\\').to_string()).collect();
+    if !e("USERPROFILE").is_empty() { roots.push(format!("{}\\appdata\\locallow", e("USERPROFILE").to_lowercase().trim_end_matches('\\'))); }
     n.split('\\').filter(|x| !x.is_empty()).count() >= 3 && roots.iter().any(|r| n == *r || n.starts_with(&format!("{r}\\")))
 }
 
@@ -658,7 +694,7 @@ fn ids_of(x: &Value) -> Vec<String> {
 pub fn clean_rules() -> Value {
     let mut v: Vec<&Rule> = RULES.iter().collect();
     v.sort_by_key(|r| GROUP_ORDER.iter().position(|g| *g == r.group).unwrap_or(99));
-    json!({ "rules": v.iter().map(|r| json!({ "id": r.id, "group": r.group, "name": r.name, "desc": r.desc, "def": r.def, "admin": r.admin, "warn": r.warn, "closes": r.closes })).collect::<Vec<_>>(),
+    json!({ "rules": v.iter().map(|r| json!({ "id": r.id, "group": r.group, "name": r.name, "desc": r.desc, "def": r.def, "admin": r.admin, "warn": r.warn, "closes": r.closes, "present": present(r), "tab": if r.group == "Windows" || r.group == "System" { "windows" } else { "apps" } })).collect::<Vec<_>>(),
         "groups": GROUP_ORDER, "windows": true })
 }
 #[tauri::command]

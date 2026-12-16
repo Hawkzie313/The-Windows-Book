@@ -16,7 +16,8 @@
   const parseAddr = (a) => { const m = /^\$?([A-Za-z]{1,3})\$?(\d{1,7})$/.exec(a); return m ? { r: +m[2] - 1, c: colNum(m[1]) } : null; };
 
   /* ---------- the workbook ---------- */
-  const blankSheet = (name) => ({ name, cells: {}, colW: {}, rows: 100, cols: 26 });
+  const blankSheet = (name) => ({ name, cells: {}, colW: {}, rowH: {}, rows: 100, cols: 26 });
+  const RH = (sh) => sh.rowH || (sh.rowH = {});
   const S = { book: { sheets: [blankSheet('Sheet1')] }, si: 0, sel: { r: 0, c: 0, r2: 0, c2: 0 }, edit: null, name: 'Workbook.xlsx', path: '', dirty: false, undo: [], redo: [], clip: null };
   const sheet = () => S.book.sheets[S.si];
   const cell = (sh, r, c) => sh.cells[addr(r, c)];
@@ -274,7 +275,8 @@
     let h = '<colgroup><col class="xl-hcol">' + Array.from({ length: sh.cols }, (_, c) => `<col style="width:${sh.colW[c] || 90}px">`).join('') + '</colgroup>';
     h += '<thead><tr><th class="xl-corner"></th>' + Array.from({ length: sh.cols }, (_, c) => `<th data-ch="${c}">${colName(c)}<i class="xl-rs" data-rs="${c}"></i></th>`).join('') + '</tr></thead><tbody>';
     for (let r = 0; r < sh.rows; r++) {
-      h += `<tr><th data-rh="${r}">${r + 1}</th>`;
+      const rh = RH(sh)[r];
+      h += `<tr${rh ? ` style="height:${rh}px"` : ''}><th data-rh="${r}"${rh ? ` style="height:${rh}px"` : ''}>${r + 1}<i class="xl-rrs" data-rrs="${r}"></i></th>`;
       for (let c = 0; c < sh.cols; c++) {
         const ce = sh.cells[addr(r, c)], s = (ce && ce.s) || {}, v = ce ? shown(S.si, r, c) : { t: '', k: '' };
         const st = [s.b && 'font-weight:700', s.i && 'font-style:italic', s.u && 'text-decoration:underline', s.fg && 'color:' + s.fg, s.bg && 'background:' + s.bg, s.a && 'text-align:' + s.a].filter(Boolean).join(';');
@@ -423,6 +425,7 @@
       });
       sh.cells = next;
     });
+    if (what === 'row') { const h2 = {}; Object.entries(RH(sheet())).forEach(([r, v]) => { r = +r; if (del && r >= at && r < at - n) return; h2[r >= at ? r + n : r] = v; }); sheet().rowH = h2; }
     if (what === 'col') { const w = {}; Object.entries(sheet().colW).forEach(([c, v]) => { c = +c; if (del && c >= at && c < at - n) return; w[c >= at ? c + n : c] = v; }); sheet().colW = w; }
     PARSED.clear(); dirty(); draw();
   }
@@ -463,6 +466,7 @@
       const rid = s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id'); let p = rels[rid] || ''; p = p.startsWith('/') ? p.slice(1) : 'xl/' + p;
       const sx = T().xml(get(p) || '<w/>'); const sh = blankSheet(s.getAttribute('name') || 'Sheet' + (sheets.length + 1));
       for (const col of sx.getElementsByTagNameNS(NS, 'col')) { const w = Math.round(+col.getAttribute('width') * 7 + 5); for (let c = +col.getAttribute('min') - 1; c < Math.min(+col.getAttribute('max'), 200); c++) sh.colW[c] = Math.max(24, Math.min(600, w)); }
+      for (const rw of sx.getElementsByTagNameNS(NS, 'row')) { const ht = +rw.getAttribute('ht'), r = +rw.getAttribute('r') - 1; if (ht && rw.getAttribute('customHeight') === '1' && r >= 0 && r < 100000) sh.rowH[r] = Math.max(14, Math.min(400, Math.round(ht / 0.75))); }
       for (const c of sx.getElementsByTagNameNS(NS, 'c')) {
         const a = c.getAttribute('r'), t = c.getAttribute('t'), f = c.getElementsByTagNameNS(NS, 'f')[0], v = c.getElementsByTagNameNS(NS, 'v')[0], sIdx = c.getAttribute('s');
         let raw = '';
@@ -497,8 +501,9 @@
     const sheetXml = S.book.sheets.map((sh, si) => {
       const rows = {};
       Object.entries(sh.cells).forEach(([k, ce]) => { const a = parseAddr(k); if (a) (rows[a.r] = rows[a.r] || []).push([a.c, k, ce]); });
+      Object.keys(RH(sh)).forEach((r) => { rows[r] = rows[r] || []; });
       const cols = Object.entries(sh.colW).map(([c, w]) => `<col min="${+c + 1}" max="${+c + 1}" width="${((w - 5) / 7).toFixed(2)}" customWidth="1"/>`).join('');
-      const data = Object.keys(rows).map(Number).sort((a, b2) => a - b2).map((r) => `<row r="${r + 1}">${rows[r].sort((a, b2) => a[0] - b2[0]).map(([c, k, ce]) => {
+      const data = Object.keys(rows).map(Number).sort((a, b2) => a - b2).map((r) => `<row r="${r + 1}"${RH(sh)[r] ? ` ht="${(RH(sh)[r] * 0.75).toFixed(2)}" customHeight="1"` : ''}>${rows[r].sort((a, b2) => a[0] - b2[0]).map(([c, k, ce]) => {
         const sId = styleId(ce.s), sa = sId ? ` s="${sId}"` : '', raw = String(ce.v ?? '');
         if (raw[0] === '=' && raw.length > 1) { const v = value(si, r, c); const cached = isErr(v) ? `<v>${X(v.err)}</v>` : typeof v === 'number' ? `<v>${v}</v>` : typeof v === 'boolean' ? `<v>${+v}</v>` : v == null ? '' : `<v>${X(v)}</v>`; const t = isErr(v) ? ' t="e"' : typeof v === 'string' ? ' t="str"' : typeof v === 'boolean' ? ' t="b"' : ''; return `<c r="${k}"${sa}${t}><f>${X(raw.slice(1))}</f>${cached}</c>`; }
         if (raw === '') return `<c r="${k}"${sa}/>`;
@@ -594,7 +599,12 @@
     side.querySelector('.xl-cur').value = T().load('twb-excel-cur', 'NOK');
     let dragging = false;
     scroll.addEventListener('mousedown', (e) => {
-      const t = e.target.closest('td'), ch = e.target.closest('th[data-ch]'), rh = e.target.closest('th[data-rh]'), rs = e.target.closest('[data-rs]');
+      const t = e.target.closest('td'), ch = e.target.closest('th[data-ch]'), rh = e.target.closest('th[data-rh]'), rs = e.target.closest('[data-rs]'), rr = e.target.closest('[data-rrs]');
+      if (rr) { // drag a row taller or shorter
+        e.preventDefault(); const r = +rr.dataset.rrs, y0 = e.clientY, tr = rr.closest('tr'), h0 = RH(sheet())[r] || tr.getBoundingClientRect().height / (parseFloat(getComputedStyle(document.documentElement).zoom) || 1);
+        const mv = (ev) => { const v = Math.round(Math.max(14, Math.min(400, h0 + (ev.clientY - y0)))); RH(sheet())[r] = v; tr.style.height = v + 'px'; tr.firstElementChild.style.height = v + 'px'; };
+        const upf = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', upf); dirty(); }; addEventListener('mousemove', mv); addEventListener('mouseup', upf); return;
+      }
       if (rs) { e.preventDefault(); const c = +rs.dataset.rs, x0 = e.clientX, w0 = sheet().colW[c] || 90; const mv = (ev) => { sheet().colW[c] = Math.max(24, w0 + (ev.clientX - x0)); grid.querySelectorAll('col')[c + 1].style.width = sheet().colW[c] + 'px'; fitWidth(); }; const upf = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', upf); dirty(); }; addEventListener('mousemove', mv); addEventListener('mouseup', upf); return; }
       if (S.edit && fbar.value.startsWith('=') === false && input.value.startsWith('=') && t) { // click a cell while typing a formula: put its address in
         e.preventDefault(); const a = addr(+t.dataset.r, +t.dataset.c); input.setRangeText(a, input.selectionStart, input.selectionEnd, 'end'); return;

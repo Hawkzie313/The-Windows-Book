@@ -72,7 +72,7 @@
     const shown = all.filter((x) => (S.show === 'all' || (S.show === 'on') === !!x.value) && (!q || `${x.title} ${x.pub || ''} ${x.sub || ''}`.toLowerCase().includes(q)));
     const on = all.filter((x) => x.value).length;
     box.innerHTML = `<div class="lib-head"><span class="chap-num">Startup</span><h2 class="chap-title small">Startup apps</h2><div class="adv-sub">${esc(SECTIONS[0][2])}</div>
-        <div class="adv-ed"><span class="tw-b ed">Home + Pro</span> Works on Windows Home and Pro · admin only for apps set up for all users</div></div>
+        <div class="adv-ed">Admin only for apps set up for all users</div></div>
       ${api().demo ? '<div class="adv-note">Preview — made-up apps.</div>' : ''}
       ${S.err ? `<div class="adv-note bad">${esc(S.err)}</div>` : ''}
       <div class="sa-tools">

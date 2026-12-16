@@ -33,31 +33,40 @@
      group: b = bits, d = bytes, decimal (drive makers, networks), i = bytes, binary (Windows)
      ===================================================== */
   const K = 1024;
-  const SIZE = [
-    ['bit', 'Bit', 'b', 1], ['kbit', 'Kilobit', 'b', 1e3], ['Mbit', 'Megabit', 'b', 1e6], ['Gbit', 'Gigabit', 'b', 1e9], ['Tbit', 'Terabit', 'b', 1e12],
-    ['B', 'Byte', 'd', 8], ['KB', 'Kilobyte', 'd', 8e3], ['MB', 'Megabyte', 'd', 8e6], ['GB', 'Gigabyte', 'd', 8e9], ['TB', 'Terabyte', 'd', 8e12],
-    ['PB', 'Petabyte', 'd', 8e15], ['EB', 'Exabyte', 'd', 8e18],
-    ['KiB', 'Kibibyte', 'i', 8 * K], ['MiB', 'Mebibyte', 'i', 8 * K ** 2], ['GiB', 'Gibibyte', 'i', 8 * K ** 3], ['TiB', 'Tebibyte', 'i', 8 * K ** 4],
-    ['PiB', 'Pebibyte', 'i', 8 * K ** 5], ['EiB', 'Exbibyte', 'i', 8 * K ** 6]
-  ];
-  const SPEED = [
-    ['bps', 'Bits per second', 'b', 1], ['kbps', 'Kilobits per second', 'b', 1e3], ['Mbps', 'Megabits per second', 'b', 1e6],
-    ['Gbps', 'Gigabits per second', 'b', 1e9], ['Tbps', 'Terabits per second', 'b', 1e12],
-    ['B/s', 'Bytes per second', 'd', 8], ['KB/s', 'Kilobytes per second', 'd', 8e3], ['MB/s', 'Megabytes per second', 'd', 8e6], ['GB/s', 'Gigabytes per second', 'd', 8e9],
-    ['KiB/s', 'Kibibytes per second', 'i', 8 * K], ['MiB/s', 'Mebibytes per second', 'i', 8 * K ** 2], ['GiB/s', 'Gibibytes per second', 'i', 8 * K ** 3]
-  ];
-  const GROUPS = {
-    size: { b: 'Bits', d: 'Bytes · decimal (drive boxes, internet)', i: 'Bytes · binary (what Windows counts)' },
-    speed: { b: 'Bits per second (what internet plans sell)', d: 'Bytes per second · decimal', i: 'Bytes per second · binary (Steam, browsers)' }
+  // every unit: [id, name, group, bits]. Groups: yi = bytes counted in 1024s (Windows, RAM — the usual meaning of KB/MB/GB),
+  // yd = bytes in 1000s (drive boxes), bi = bits in 1024s, bd = bits in 1000s (internet, networks)
+  const PRE = [['K', 'Kilo'], ['M', 'Mega'], ['G', 'Giga'], ['T', 'Tera'], ['P', 'Peta'], ['E', 'Exa'], ['Z', 'Zetta'], ['Y', 'Yotta']];
+  const mk = (per) => {
+    const sp = per ? '/s' : '', ps = per ? ' per second' : '';
+    const u = [[per ? 'bps' : 'bit', 'Bit' + ps, 'bd', 1]];
+    if (!per) u.push(['nibble', 'Nibble (4 bits)', 'bd', 4]);
+    u.push(['B' + sp, 'Byte' + ps, 'yi', 8]);
+    PRE.forEach(([p, n], i) => {
+      u.push([`${p}B${sp}`, `${n}byte${ps}`, 'yi', 8 * K ** (i + 1)]);
+      u.push([`${p}B${sp}·1000`, `${n}byte${ps} (1000)`, 'yd', 8 * 1000 ** (i + 1)]);
+      u.push([per ? `${p}bps·1024` : `${p}b·1024`, `${n}bit${ps} (1024)`, 'bi', K ** (i + 1)]);
+      u.push([per ? `${p}bps` : `${p}bit`, `${n}bit${ps}`, 'bd', 1000 ** (i + 1)]);
+    });
+    return u;
   };
-  const DT_DEF = { size: ['TB', 'GiB'], speed: ['Mbps', 'MB/s'] };
+  const SIZE = mk(false), SPEED = mk(true);
+  // the short label shown next to a number (the "·1000" / "·1024" marks only tell the two counts apart)
+  const lab = (id) => String(id).replace('·1000', '').replace('·1024', '');
+  const GROUPS = {
+    size: { yi: 'Bytes · 1024 (Windows, RAM, files)', yd: 'Bytes · 1000 (printed on drive boxes)', bd: 'Bits · 1000 (networks)', bi: 'Bits · 1024' },
+    speed: { bd: 'Bits per second (internet plans)', yi: 'Bytes per second · 1024 (Steam, browsers)', yd: 'Bytes per second · 1000', bi: 'Bits per second · 1024' }
+  };
+  // the dropdown between From and To: which family the lists show
+  const FAM = [['bytes', 'Bytes', ['yi', 'yd']], ['bits', 'Bits', ['bd', 'bi']], ['all', 'Bits + bytes', ['yi', 'yd', 'bd', 'bi']]];
+  const DT_DEF = { size: ['TB·1000', 'GB'], speed: ['Mbps', 'MB/s'] };
   const DT_QUICK = {
-    size: [['1 TB drive', '1', 'TB', 'TiB'], ['2 TB drive', '2', 'TB', 'TiB'], ['500 GB drive', '500', 'GB', 'GiB'], ['16 GB RAM', '16', 'GiB', 'GB'],
-      ['1 GB → MB', '1', 'GB', 'MB'], ['1 byte → bits', '1', 'B', 'bit']],
+    size: [['1 TB drive', '1', 'TB·1000', 'GB'], ['2 TB drive', '2', 'TB·1000', 'GB'], ['500 GB drive', '500', 'GB·1000', 'GB'], ['16 GB RAM', '16', 'GB', 'MB'],
+      ['1 GB → MB', '1', 'GB', 'MB'], ['1024 MB → GB', '1024', 'MB', 'GB'], ['1 byte → bits', '1', 'B', 'bit']],
     speed: [['100 Mbps', '100', 'Mbps', 'MB/s'], ['500 Mbps', '500', 'Mbps', 'MB/s'], ['1 Gbps', '1', 'Gbps', 'MB/s'], ['2.5 Gbps', '2.5', 'Gbps', 'MB/s'],
       ['10 MB/s', '10', 'MB/s', 'Mbps'], ['USB 3 · 5 Gbps', '5', 'Gbps', 'MB/s']]
   };
-  let dt = load('twb-data', { mode: 'size', value: '1', from: 'TB', to: 'GiB' });
+  let dt = load('twb-data', { mode: 'size', value: '1', from: 'TB·1000', to: 'GB', fam: 'all' });
+  if (!dt.v2) { dt = { mode: dt.mode || 'size', value: dt.value || '1', from: DT_DEF.size[0], to: DT_DEF.size[1], fam: 'all', v2: 1 }; if (dt.mode === 'speed') [dt.from, dt.to] = DT_DEF.speed; }
   const dUnits = () => (dt.mode === 'speed' ? SPEED : SIZE);
   const dUnit = (id) => dUnits().find((u) => u[0] === id);
   const dConv = (v, from, to) => v * dUnit(from)[3] / dUnit(to)[3];
@@ -83,7 +92,8 @@
           <div class="cv-box">
             <label>From</label>
             <div class="cv-row"><input class="cv-in dt-in" inputmode="decimal" spellcheck="false" autocomplete="off"><select class="dt-from"></select></div>
-            <button class="cv-swap dt-swap" title="Swap units">⇅</button>
+            <div class="dt-mid"><button class="cv-swap dt-swap" title="Swap units">⇅</button>
+              <label class="dt-fam" title="Which units the lists show"><select class="dt-famsel">${FAM.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></label></div>
             <label>To</label>
             <div class="cv-row"><div class="cv-out dt-out" title="Click to copy"></div><select class="dt-to"></select></div>
             <div class="cv-extra dt-win"></div>
@@ -107,14 +117,17 @@
             <li><span class="badge">Bit · Byte</span><span class="txt">1 byte = 8 bits. Small <b>b</b> is bits, big <b>B</b> is bytes.</span></li>
             <li><span class="badge">Windows</span><span class="txt">Windows counts in 1024s but writes “GB”. That is why a 1 TB drive shows as 931 GB.<small>1 GB on the box = 0.93 GB in Windows</small></span></li>
             <li><span class="badge">Internet</span><span class="txt">Plans are sold in megabits (Mbps). Divide by 8 for megabytes: 100 Mbps ≈ 12.5 MB/s.</span></li>
-            <li><span class="badge">KiB · MiB</span><span class="txt">KiB, MiB, GiB are the exact 1024-based names. 1 GiB = 1024 MiB = 1,073,741,824 bytes.</span></li>
+            <li><span class="badge">1024</span><span class="txt">Computers count in powers of two: 1 2 4 8 16 32 64 128 256 512 <b>1024</b>. So 1 GB = 1024 MB, 1 MB = 1024 KB. Drive makers print 1000s — those units are marked “(1000)”.<small>1 GB = 1024 MB = 1,073,741,824 bytes</small></span></li>
           </ul></div>
         </section>
       </div>`;
   }
   function fillData() {
-    const opts = (sel) => Object.entries(GROUPS[dt.mode]).map(([g, name]) => `<optgroup label="${esc(name)}">` +
-      dUnits().filter((u) => u[2] === g).map((u) => `<option value="${esc(u[0])}" ${u[0] === sel ? 'selected' : ''}>${esc(u[1])} (${esc(u[0])})</option>`).join('') + '</optgroup>').join('');
+    const fam = (FAM.find((x) => x[0] === dt.fam) || FAM[2])[2];
+    // a unit in use always stays in its list, even when the family doesn't show it
+    const opts = (sel) => Object.entries(GROUPS[dt.mode]).filter(([g]) => fam.includes(g) || dUnit(sel)?.[2] === g).map(([g, name]) => `<optgroup label="${esc(name)}">` +
+      dUnits().filter((u) => u[2] === g && (fam.includes(g) || u[0] === sel)).map((u) => `<option value="${esc(u[0])}" ${u[0] === sel ? 'selected' : ''}>${esc(u[1])} (${esc(lab(u[0]))})</option>`).join('') + '</optgroup>').join('');
+    L.querySelector('.dt-famsel').value = dt.fam || 'all';
     L.querySelector('.dt-from').innerHTML = opts(dt.from);
     L.querySelector('.dt-to').innerHTML = opts(dt.to);
     L.querySelectorAll('.dt-modes .chip').forEach((b) => b.classList.toggle('on', b.dataset.m === dt.mode));
@@ -132,22 +145,24 @@
       (dt.mode === 'speed' && isFinite(bits) ? `= ${fmt(bits / 8e6, 6)} MB/s · ${fmt(bits / 1e6, 6)} Mbps` : '');
     // the rack: one lit step per thousand (B, KB, MB … or bps, Kbps, Mbps …), the top lit one glows
     const steps = dt.mode === 'size' ? ['B', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB'] : ['bps', 'Kbps', 'Mbps', 'Gbps', 'Tbps'];
-    const base = dt.mode === 'size' ? bits / 8 : bits, lvl = isFinite(base) && base >= 1 ? Math.min(steps.length - 1, Math.floor(Math.log10(base) / 3 + 1e-9)) : -1;
+    const base = dt.mode === 'size' ? bits / 8 : bits, lvl = isFinite(base) && base >= 1 ? Math.min(steps.length - 1, Math.floor(Math.log(base) / Math.log(dt.mode === 'size' ? 1024 : 1000) + 1e-9)) : -1;
     L.querySelector('.dt-rack').innerHTML = steps.map((n, i) => `<span class="dt-u ${i <= lvl ? 'lit' : ''} ${i === lvl ? 'top' : ''}"><i></i><i></i><i></i><b>${n}</b></span>`).reverse().join('');
-    L.querySelector('.dt-hfrom').textContent = isFinite(v) ? `${fmt(v)} ${dt.from} =` : '';
-    L.querySelector('.dt-hto').innerHTML = isFinite(out) ? `${esc(fmt(out, 10))} <i>${esc(dt.to)}</i>` : '—';
+    const F_ = lab(dt.from) + (dt.from.includes('·1000') ? ' (1000)' : ''), T_ = lab(dt.to) + (dt.to.includes('·1000') ? ' (1000)' : '');
+    L.querySelector('.dt-hfrom').textContent = isFinite(v) ? `${fmt(v)} ${F_} =` : '';
+    L.querySelector('.dt-hto').innerHTML = isFinite(out) ? `${esc(fmt(out, 10))} <i>${esc(lab(dt.to))}</i>` : '—';
     L.querySelector('.dt-hsub').textContent = L.querySelector('.dt-win').textContent;
     const one = dConv(1, dt.from, dt.to);
-    L.querySelector('.dt-formula').textContent = `1 ${dt.from} = ${fmt(one, 10)} ${dt.to}   ·   1 ${dt.to} = ${fmt(1 / one, 10)} ${dt.from}`;
-    R.querySelector('.dt-all-sub').textContent = isFinite(v) ? `${fmt(v)} ${dt.from}` : '';
+    L.querySelector('.dt-formula').textContent = `1 ${F_} = ${fmt(one, 10)} ${T_}   ·   1 ${T_} = ${fmt(1 / one, 10)} ${F_}`;
+    R.querySelector('.dt-all-sub').textContent = isFinite(v) ? `${fmt(v)} ${F_}` : '';
     R.querySelector('.dt-all').innerHTML = Object.entries(GROUPS[dt.mode]).map(([g, name]) => `<div class="sub-h">${esc(name)}</div>` +
       dUnits().filter((u) => u[2] === g).map((u) => `<div class="cv-unit ${u[0] === dt.to ? 'on' : ''} ${u[0] === dt.from ? 'src' : ''}" data-u="${esc(u[0])}" title="Show as ${esc(u[1])}">
-        <span class="cu-name">${esc(u[1])}</span><span class="cu-val">${fmt(dConv(v, dt.from, u[0]))}</span><span class="cu-id">${esc(u[0])}</span></div>`).join('')).join('');
+        <span class="cu-name">${esc(u[1])}</span><span class="cu-val">${fmt(dConv(v, dt.from, u[0]))}</span><span class="cu-id">${esc(lab(u[0]))}</span></div>`).join('')).join('');
     save('twb-data', dt);
   }
   function mountData() {
     const inp = L.querySelector('.dt-in');
-    if (!['size', 'speed'].includes(dt.mode)) dt = { mode: 'size', value: '1', from: 'TB', to: 'GiB' };
+    if (!['size', 'speed'].includes(dt.mode)) dt = { mode: 'size', value: '1', from: DT_DEF.size[0], to: DT_DEF.size[1], fam: 'all', v2: 1 };
+    L.querySelector('.dt-famsel').onchange = (e) => { dt.fam = e.target.value; fillData(); renderData(); };
     inp.value = dt.value;
     fillData(); renderData();
     inp.addEventListener('input', () => { dt.value = inp.value; renderData(); });
@@ -264,7 +279,7 @@
     };
     try { const r = sum(); return i === t.length ? r : NaN; } catch { return NaN; }
   }
-  const tidy = (r) => (Math.abs(r) < 1e-15 ? 0 : +r.toPrecision(12));
+  const tidy = (r) => (typeof r !== 'number' ? NaN : Math.abs(r) < 1e-15 ? 0 : isFinite(r) ? +r.toPrecision(12) : r);
   function calcText(r) {
     if (r === Infinity || r === -Infinity) return 'Too big';
     if (!isFinite(r)) return 'Error';
@@ -293,44 +308,209 @@
   ];
   const keyBtn = ([lab, act, cls]) => `<button class="ck ${cls || ''}" data-a="${esc(act)}">${esc(lab)}</button>`;
 
+  // shortcuts next to the keys: the most used calculator steps, one click each
+  const SHORTS = [
+    ['x²', '@sq', 'Square what is in the sum'], ['√x', '@sqrt', 'Square root of the sum'], ['1/x', '@inv', 'One divided by the sum'], ['x³', '@cube', 'Cube'],
+    ['+25 %', '@pct:1.25', 'Add 25 % (VAT)'], ['−20 %', '@pct:0.8', 'Take 20 % off'], ['+15 %', '@pct:1.15', 'Add a 15 % tip'], ['% of', '@pctof', 'x % of y: type x, press this, type y'],
+    ['½', '@half', 'Half'], ['×2', '@dbl', 'Double'], ['Round', '@round', 'Round to 2 decimals'], ['Ans', 'Ans', 'The last answer'],
+    ['π', 'π', 'Pi'], ['( )', '@wrap', 'Put the sum in brackets'], ['±', '@neg', 'Plus / minus'], ['mod', ' mod ', 'Remainder after dividing']
+  ];
+  const TIPS = [
+    ['Keyboard', 'Type straight in: Enter is =, Esc clears, * and / work too.'],
+    ['Order', 'Brackets first, then powers, then × ÷, then + − — the working window shows every step.'],
+    ['Percent', '200 + 10% = 220 and 200 − 10% = 180, like a desk calculator. 10% alone is 0.1.'],
+    ['No × needed', '2π, 3(4+1) and 2sin30 multiply by themselves.'],
+    ['Ans', 'Ans is the last answer — 5 × Ans keeps going from where you were.'],
+    ['Big & small', '2e6 is 2 000 000 and 3e-3 is 0.003.'],
+    ['Advanced', 'sin, cos, tan in degrees or radians · ln, log, n!, mod, |x|, ∛, eˣ, 10ˣ and memory M+ M− MR MC.'],
+    ['Copy', 'Click the answer, a base or a history line to copy or reuse it.']
+  ];
   function leftCalc() {
     return `
       <section class="pane cv-main only-calc">
         <div class="pane-head"><h3>Calculator</h3>
           <div class="dt-modes calc-modes"><button class="chip" data-m="normal">Normal</button><button class="chip" data-m="adv">Advanced</button></div></div>
-        <div class="pane-body calc-body">
-          <div class="calc-disp">
-            <div class="calc-top"><span class="calc-flags"></span><span class="calc-last"></span></div>
-            <input class="calc-in" spellcheck="false" autocomplete="off" placeholder="0" aria-label="Sum">
-            <div class="calc-prev" title="Click to copy"></div>
+        <div class="pane-body calc-body calc-v2">
+          <div class="calc-row">
+            <div class="calc-dev">
+              <div class="calc-disp">
+                <div class="calc-top"><span class="calc-flags"></span><span class="calc-last"></span></div>
+                <input class="calc-in" spellcheck="false" autocomplete="off" placeholder="0" aria-label="Sum">
+                <div class="calc-prev" title="Click to copy"></div>
+              </div>
+              <div class="calc-advbar">
+                <div class="calc-angle"><button class="chip" data-d="1">Deg</button><button class="chip" data-d="0">Rad</button></div>
+                <div class="calc-mem"><button class="chip" data-a="@mc" title="Clear memory">MC</button><button class="chip" data-a="@mr" title="Put memory in the sum">MR</button>
+                  <button class="chip" data-a="@mp" title="Add the answer to memory">M+</button><button class="chip" data-a="@mm" title="Take the answer from memory">M−</button></div>
+              </div>
+              <div class="calc-pad">
+                <div class="calc-adv">${ADV_KEYS.map((k) => keyBtn([k[0], k[1], 'fn'])).join('')}</div>
+                <div class="calc-keys">${NORMAL_KEYS.map(keyBtn).join('')}</div>
+              </div>
+            </div>
+            <div class="calc-side">
+              <div class="calc-sh-h">Shortcuts</div>
+              <div class="calc-shorts">${SHORTS.map(([l, a, t]) => `<button class="ck cs-k" data-a="${esc(a)}" title="${esc(t)}">${esc(l)}</button>`).join('')}</div>
+              <div class="calc-sh-h">Memory <span class="calc-memv"></span></div>
+              <div class="calc-bases"></div>
+            </div>
           </div>
-          <div class="calc-advbar">
-            <div class="calc-angle"><button class="chip" data-d="1">Deg</button><button class="chip" data-d="0">Rad</button></div>
-            <div class="calc-mem"><button class="chip" data-a="@mc" title="Clear memory">MC</button><button class="chip" data-a="@mr" title="Put memory in the sum">MR</button>
-              <button class="chip" data-a="@mp" title="Add the answer to memory">M+</button><button class="chip" data-a="@mm" title="Take the answer from memory">M−</button></div>
+          <div class="calc-box calc-histbox">
+            <div class="calc-box-h"><b>History</b><button class="chip calc-hclear">Clear</button></div>
+            <ul class="list calc-hist"></ul>
           </div>
-          <div class="calc-pad">
-            <div class="calc-adv">${ADV_KEYS.map((k) => keyBtn([k[0], k[1], 'fn'])).join('')}</div>
-            <div class="calc-keys">${NORMAL_KEYS.map(keyBtn).join('')}</div>
+          <div class="calc-box calc-tipbox">
+            <div class="calc-box-h"><b>Tips &amp; advanced</b></div>
+            <div class="calc-tips">${TIPS.map(([k, t]) => `<div class="calc-tip"><span class="badge">${esc(k)}</span><span>${esc(t)}</span></div>`).join('')}</div>
           </div>
         </div>
       </section>`;
   }
   function rightCalc() {
     return `
-      <div class="panes only-calc" data-split="calc">
-        <section class="pane">
-          <div class="pane-head"><h3>History</h3><button class="chip calc-hclear">Clear</button></div>
-          <div class="pane-body"><ul class="list calc-hist"></ul></div>
-        </section>
-        <div class="splitter"><svg><use href="#divider"/></svg></div>
-        <section class="pane">
-          <div class="pane-head"><h3>Answer in other bases</h3><span class="calc-memv"></span></div>
-          <div class="pane-body"><div class="calc-bases"></div>
-            <p class="tool-note">Type straight on the keyboard: Enter is =, Esc clears. Works with 2π, 3(4+1), 200+10% and sin 30.</p></div>
+      <div class="panes only-calc calc-right">
+        <section class="pane calc-workpane">
+          <div class="pane-head"><h3>The working</h3><button class="chip calc-wreplay" title="Write it out again">↻ Replay</button></div>
+          <div class="pane-body"><div class="calc-work" aria-live="polite"><div class="cw-paper"></div></div></div>
         </section>
       </div>`;
   }
+
+  /* ---------- the working: the sum as a tree, solved one step at a time ---------- */
+  // nodes: {n:number} {cn:'π'|'e'|'Ans', v} {u:'-', a} {b:op, a, c} {f:name, a} {p:'!'|'%', a}
+  function tree(src) {
+    const t = tokens(String(src)); if (!t || !t.length) return null;
+    let i = 0;
+    const peek = () => t[i], next = () => t[i++], lower = (k) => (k || '').toLowerCase();
+    const startsPrim = (k) => k !== undefined && (/^[\d.]/.test(k) || k === '(' || (/^[a-z]/i.test(k) && lower(k) !== 'mod'));
+    const prim = () => {
+      const k = next(); if (k === undefined) throw 0;
+      if (k === '(') { const v = sum(); if (peek() === ')') next(); else if (peek() !== undefined) throw 0; return { g: v }; }
+      if (/^[\d.]/.test(k)) { const n = parseFloat(k); if (!isFinite(n)) throw 0; return { n }; }
+      const w = lower(k);
+      if (w === 'pi') return { cn: 'π', v: Math.PI };
+      if (w === 'e') return { cn: 'e', v: Math.E };
+      if (w === 'ans') return { cn: 'Ans', v: +cs.ans || 0 };
+      if (FN[w]) return { f: w, a: peek() === '(' ? prim() : post() };
+      throw 0;
+    };
+    const post = () => { let v = prim(); while (peek() === '!' || peek() === '%') v = { p: next(), a: v }; return v; };
+    const pow = () => { const b = post(); if (peek() === '^') { next(); return { b: '^', a: b, c: unary() }; } return b; };
+    const unary = () => { if (peek() === '-') { next(); return { u: '-', a: unary() }; } if (peek() === '+') { next(); return unary(); } return pow(); };
+    const prod = () => {
+      let v = unary();
+      for (;;) {
+        const k = peek();
+        if (k === '*') { next(); v = { b: '×', a: v, c: unary() }; }
+        else if (k === '/') { next(); v = { b: '÷', a: v, c: unary() }; }
+        else if (lower(k) === 'mod') { next(); v = { b: 'mod', a: v, c: unary() }; }
+        else if (startsPrim(k)) v = { b: '×', a: v, c: unary() };
+        else return v;
+      }
+    };
+    const sum = () => {
+      let v = prod();
+      while (peek() === '+' || peek() === '-') {
+        const op = next(), r = prod();
+        v = { b: t[i - 1] === '%' && r.p === '%' ? (op === '+' ? '+%' : '−%') : (op === '+' ? '+' : '−'), a: v, c: r };
+      }
+      return v;
+    };
+    try { const r = sum(); return i === t.length ? r : null; } catch { return null; }
+  }
+  const PREC = { '+': 1, '−': 1, '+%': 1, '−%': 1, '×': 2, '÷': 2, mod: 2, '^': 4 };
+  const isNum = (x) => 'n' in x;
+  const nt = (v) => { const s = calcText(v); return s; };
+  function show(x, parent, right) {
+    if ('n' in x) return x.n < 0 ? `(−${nt(-x.n)})` : nt(x.n);
+    if ('cn' in x) return x.cn;
+    if ('g' in x) return `(${show(x.g)})`;
+    if ('u' in x) return `−${show(x.a, 3)}`;
+    if ('f' in x) { const inner = show(x.a); return `${x.f}${'g' in x.a ? inner : `(${inner})`}`; }
+    if ('p' in x) return `${show(x.a, 5)}${x.p}`;
+    const op = x.b, p = PREC[op];
+    const txt = op === '^' ? `${show(x.a, 4.5)}^${show(x.c, 4, true)}` : `${show(x.a, p)} ${op === '+%' ? '+' : op === '−%' ? '−' : op} ${show(x.c, p, true)}`;
+    return parent !== undefined && (p < parent || (right && p === parent && /[−÷^]|mod/.test(op))) ? `(${txt})` : txt;
+  }
+  // value of one step whose parts are all numbers
+  function one(x) {
+    const deg = !!cs.deg;
+    if ('cn' in x) return { v: x.v, why: `${x.cn} = ${nt(x.v)}` };
+    if ('g' in x) return { v: x.g.n, why: 'brackets done' };
+    if ('u' in x) return { v: -x.a.n, why: `−${nt(x.a.n)}` };
+    if ('f' in x) { const v = FN[x.f](x.a.n, deg); return { v, why: `${x.f}(${nt(x.a.n)})${/^(a?sin|a?cos|a?tan)$/.test(x.f) ? (deg ? ' in degrees' : ' in radians') : ''} = ${nt(v)}` }; }
+    if ('p' in x) { const v = x.p === '!' ? fact(x.a.n) : x.a.n / 100; return { v, why: x.p === '!' ? `${nt(x.a.n)}! = ${nt(v)}` : `${nt(x.a.n)}% = ${nt(v)}` }; }
+    const a = x.a.n, c = 'p' in x.c ? x.c.a.n / 100 : x.c.n;
+    switch (x.b) {
+      case '+': return { v: a + c, why: `${nt(a)} + ${nt(c)} = ${nt(a + c)}` };
+      case '−': return { v: a - c, why: `${nt(a)} − ${nt(c)} = ${nt(a - c)}` };
+      case '×': return { v: a * c, why: `${nt(a)} × ${nt(c)} = ${nt(a * c)}` };
+      case '÷': return { v: a / c, why: c === 0 ? 'dividing by 0 has no answer' : `${nt(a)} ÷ ${nt(c)} = ${nt(a / c)}` };
+      case 'mod': { const v = ((a % c) + c) % c; return { v, why: `${nt(a)} mod ${nt(c)} = ${nt(v)} (what is left after dividing)` }; }
+      case '^': { const v = Math.pow(a, c); return { v, why: `${nt(a)}^${nt(c)} = ${nt(v)}` }; }
+      case '+%': { const v = a + a * c; return { v, why: `${nt(c * 100)}% of ${nt(a)} is ${nt(a * c)}, added: ${nt(v)}` }; }
+      case '−%': { const v = a - a * c; return { v, why: `${nt(c * 100)}% of ${nt(a)} is ${nt(a * c)}, taken off: ${nt(v)}` }; }
+    }
+    return { v: NaN, why: '' };
+  }
+  const kids = (x) => ('g' in x ? [x.g] : 'u' in x || 'f' in x || 'p' in x ? [x.a] : 'b' in x ? [x.a, x.c] : []);
+  // the first part (left to right, deepest first) that can be worked out now
+  function reduce(x) {
+    if (isNum(x)) return null;
+    for (const k of kids(x)) {
+      if ((x.b === '+%' || x.b === '−%') && k === x.c && 'p' in k && isNum(k.a)) continue;   // "200 + 10%" stays as it is written
+      const r = reduce(k);
+      if (r) { if ('g' in x) x.g = r.node; else if ('u' in x || 'f' in x || 'p' in x) x.a = r.node; else if (k === x.a) x.a = r.node; else x.c = r.node; return { node: x, why: r.why, kind: r.kind }; }
+    }
+    if ('g' in x && !isNum(x.g)) return null;
+    const o = one(x);
+    const kind = 'g' in x ? 'Brackets' : 'cn' in x ? 'Value' : 'f' in x ? 'Function' : 'p' in x ? (x.p === '!' ? 'Factorial' : 'Percent') : 'u' in x ? 'Sign' : x.b === '^' ? 'Power' : /[×÷]|mod/.test(x.b) ? 'Multiply / divide' : 'Add / subtract';
+    return { node: { n: tidy(o.v) }, why: o.why, kind };
+  }
+  function working(src) {
+    let x = tree(src); if (!x) return null;
+    const lines = [{ k: 'Sum', t: show(x) }];
+    for (let n = 0; n < 60 && !isNum(x); n++) {
+      const r = reduce(x); if (!r) break;
+      x = r.node;
+      if (r.kind === 'Brackets') continue;                         // "(5)" → "5" is not worth a line
+      lines.push({ k: r.kind, t: show(x), why: r.why });
+      if (!isFinite(x.n) && isNum(x)) break;
+    }
+    return { lines, v: isNum(x) ? x.n : NaN };
+  }
+  // the typewriter: writes the working out smoothly, quick but readable
+  let typeJob = 0, lastWork = '', workT = null;
+  function writeWork(force) {
+    const paper = R && R.querySelector('.cw-paper'); if (!paper) return;
+    const e = cs.expr.trim() || (hist[0] ? hist[0].e : '');
+    if (!force && e === lastWork) return;
+    lastWork = e;
+    const job = ++typeJob;
+    if (!e) { paper.innerHTML = '<div class="cw-empty">Type a sum — every step of how the answer is found is written out here.</div>'; return; }
+    const w = working(e);
+    if (!w) { paper.innerHTML = `<div class="cw-line"><span class="cw-k">Sum</span><span class="cw-t">${esc(e)}</span></div><div class="cw-empty">Keep typing…</div>`; return; }
+    const parts = w.lines.map((l, i) => ({ k: i ? `Step ${i} · ${l.k}` : 'Sum', t: l.t, why: l.why || '' }));
+    if (parts.length > 1 || isFinite(w.v)) parts.push({ k: 'Answer', t: isFinite(w.v) ? calcText(w.v) : (w.v === Infinity || w.v === -Infinity ? 'Too big' : 'No answer'), why: '', ans: true });
+    paper.innerHTML = parts.map((p) => `<div class="cw-line ${p.ans ? 'ans' : ''}"><span class="cw-k">${esc(p.k)}</span><span class="cw-t"></span>${p.why ? '<span class="cw-why"></span>' : ''}</div>`).join('');
+    const rows = [...paper.querySelectorAll('.cw-line')];
+    const cps = 140;                                               // characters per second
+    let li = 0, field = 'cw-t', pos = 0, last = performance.now();
+    const step = (now) => {
+      if (job !== typeJob) return;
+      let n = Math.max(1, Math.round((now - last) * cps / 1000)); last = now;
+      while (n > 0 && li < parts.length) {
+        const txt = field === 'cw-t' ? parts[li].t : parts[li].why, el = rows[li].querySelector('.' + field);
+        const take = Math.min(n, txt.length - pos); pos += take; n -= take;
+        if (el) { el.textContent = txt.slice(0, pos); rows[li].classList.add('on'); }
+        if (pos >= txt.length) { pos = 0; if (field === 'cw-t' && parts[li].why) field = 'cw-why'; else { field = 'cw-t'; li++; } }
+      }
+      paper.parentElement.scrollTop = paper.parentElement.scrollHeight;
+      if (li < parts.length) requestAnimationFrame(step); else rows.forEach((r) => r.classList.add('on'));
+    };
+    requestAnimationFrame(step);
+  }
+  const workSoon = () => { clearTimeout(workT); workT = setTimeout(() => writeWork(false), 380); };
   let calcIn = null;
   function renderCalc() {
     if (!L || !calcIn) return;
@@ -343,10 +523,11 @@
     prev.textContent = cs.expr.trim() === '' ? '0' : (isFinite(r) ? '= ' + calcText(r) : (r === Infinity || r === -Infinity ? 'Too big' : '…'));
     prev.classList.toggle('bad', cs.expr.trim() !== '' && !isFinite(r));
     L.querySelector('.calc-flags').textContent = (cs.mode === 'adv' ? (cs.deg ? 'DEG' : 'RAD') : '') + (cs.mem ? '   M' : '');
-    R.querySelector('.calc-memv').textContent = cs.mem ? 'Memory ' + calcText(cs.mem) : '';
+    L.querySelector('.calc-memv').textContent = cs.mem ? calcText(cs.mem) : 'empty';
+    workSoon();
     // bases for whole-number answers
     const v = isFinite(r) && cs.expr.trim() ? tidy(r) : tidy(+cs.ans || 0);
-    const bx = R.querySelector('.calc-bases');
+    const bx = L.querySelector('.calc-bases');
     if (Number.isInteger(v) && Math.abs(v) <= Number.MAX_SAFE_INTEGER) {
       const sign = v < 0 ? '−' : '', a = Math.abs(v);
       const grp = (s, n) => s.replace(new RegExp(`\\B(?=(.{${n}})+$)`, 'g'), ' ');
@@ -356,7 +537,7 @@
     save('twb-calc', cs);
   }
   function renderHist() {
-    const ul = R && R.querySelector('.calc-hist'); if (!ul) return;
+    const ul = L && L.querySelector('.calc-hist'); if (!ul) return;
     ul.innerHTML = hist.length ? hist.map((h, i) => `<li data-i="${i}" title="Use this sum again"><span class="txt"><small>${esc(h.e)} =</small>${esc(h.r)}</span><button class="del" title="Remove">×</button></li>`).join('')
       : '<li class="empty">Your sums show up here</li>';
   }
@@ -377,6 +558,7 @@
     hist = [{ e, r: calcText(r) }, ...hist.filter((h) => h.e !== e)].slice(0, 40);
     save('twb-calc-hist', hist); renderHist();
     setExpr(rawText(r).replace(/^-/, '−'));
+    clearTimeout(workT); lastWork = ''; cs.expr = e; writeWork(true); cs.expr = calcIn.value; lastWork = cs.expr.trim();
   }
   function act(a) {
     const r = () => { const v = evaluate(cs.expr); return isFinite(v) ? v : (+cs.ans || 0); };
@@ -403,12 +585,21 @@
         break;
       }
       case '@inv': setExpr(cs.expr.trim() ? '1÷(' + cs.expr.trim() + ')' : '1÷'); break;
+      case '@sq': case '@cube': { const s = cs.expr.trim() || 'Ans'; setExpr((/^[\d.]+$|^Ans$/.test(s) ? s : '(' + s + ')') + (a === '@sq' ? '^2' : '^3')); break; }
+      case '@sqrt': setExpr('√(' + (cs.expr.trim() || 'Ans') + ')'); break;
+      case '@half': setExpr('(' + (cs.expr.trim() || 'Ans') + ')÷2'); break;
+      case '@dbl': setExpr('(' + (cs.expr.trim() || 'Ans') + ')×2'); break;
+      case '@wrap': setExpr('(' + cs.expr.trim() + ')'); break;
+      case '@round': { const v = r(); setExpr(String(Math.round(v * 100) / 100).replace(/^-/, '−')); break; }
+      case '@pctof': setExpr((cs.expr.trim() || '0') + '%×'); break;
       case '@eval': calcEval(); break;
       case '@mc': cs.mem = 0; break;
       case '@mr': insert(rawText(cs.mem).replace(/^-/, '−')); break;
       case '@mp': cs.mem = tidy((+cs.mem || 0) + r()); break;
       case '@mm': cs.mem = tidy((+cs.mem || 0) - r()); break;
-      default: insert(a);
+      default:
+        if (a.startsWith('@pct:')) { setExpr('(' + (cs.expr.trim() || 'Ans') + ')×' + a.slice(5)); break; }
+        insert(a);
     }
     renderCalc();
   }
@@ -423,6 +614,7 @@
     body.addEventListener('mousedown', (e) => { if (e.target.closest('.ck, .calc-mem .chip')) e.preventDefault(); });
     body.addEventListener('click', (e) => {
       const k = e.target.closest('.ck, .calc-mem .chip'); if (!k) return;
+      if (k.closest('.calc-hist, .calc-hclear')) return;
       k.classList.remove('hit'); void k.offsetWidth; k.classList.add('hit');
       if (document.activeElement !== calcIn) { calcIn.focus(); calcIn.setSelectionRange(calcIn.value.length, calcIn.value.length); }
       act(k.dataset.a);
@@ -448,13 +640,15 @@
     L.querySelector('.calc-angle').onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; cs.deg = b.dataset.d === '1'; renderCalc(); calcIn.focus(); };
     const prev = L.querySelector('.calc-prev');
     prev.onclick = () => { const v = evaluate(cs.expr); if (isFinite(v)) copyFrom(prev, rawText(v)); };
-    R.querySelector('.calc-hist').addEventListener('click', (e) => {
+    R.querySelector('.calc-wreplay').onclick = () => { lastWork = ''; writeWork(true); };
+    lastWork = ''; writeWork(true);
+    L.querySelector('.calc-hist').addEventListener('click', (e) => {
       const li = e.target.closest('li[data-i]'); if (!li) return;
       if (e.target.classList.contains('del')) { hist.splice(+li.dataset.i, 1); save('twb-calc-hist', hist); return renderHist(); }
       setExpr(hist[+li.dataset.i].e); renderCalc(); calcIn.focus();
     });
-    R.querySelector('.calc-hclear').onclick = () => { hist = []; save('twb-calc-hist', hist); renderHist(); };
-    R.querySelector('.calc-bases').addEventListener('click', (e) => {
+    L.querySelector('.calc-hclear').onclick = () => { hist = []; save('twb-calc-hist', hist); renderHist(); };
+    L.querySelector('.calc-bases').addEventListener('click', (e) => {
       const row = e.target.closest('.calc-base'); if (row) copyFrom(row, row.querySelector('.cu-val').textContent.replace(/[ ,]/g, '').replace('−', '-'));
     });
   }

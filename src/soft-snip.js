@@ -31,22 +31,42 @@
   })();
   const api = () => T().snip() || DEMO;
   const src = (it, thumb) => it.url || `http://twbimg.localhost/${thumb ? 'snipt' : 'snip'}/${encodeURIComponent(it.name)}?t=${it.t || ''}`;
-  const S = { st: null, view: '', busy: false, keys: [], delArm: '' };
+  const S = { st: null, view: '', busy: false, keys: [], delArm: '', wins: [], win: '', winTitle: (() => { try { return localStorage.getItem('twb-snip-win') || ''; } catch { return ''; } })() };
 
   function left() {
     return `<section class="pane only-snip sw-side sn-side">
       <button class="gold-btn sn-take"><span>⛶</span> Take a screenshot</button>
       <h4 class="sw-h">What to take</h4>
-      <div class="sn-modes">${[['area', '⬚', 'An area', 'Drag a box around what you want'], ['screen', '▭', 'This screen', 'The screen the mouse is on'], ['all', '▭▭', 'All screens', 'Every screen as one picture']].map(([k, i, n, d]) => `<button class="sn-mode" data-m="${k}" title="${d}"><b>${i}</b><span>${n}</span></button>`).join('')}</div>
-      <div class="frm two"><label>Wait first<select class="sn-delay">${[0, 3, 5, 10].map((s) => `<option value="${s}">${s ? s + ' seconds' : 'No wait'}</option>`).join('')}</select></label><label>&nbsp;<span class="sn-hint">The book hides itself while it takes it.</span></label></div>
-      <label class="sw-check"><input type="checkbox" class="sn-copy"> Copy it to the clipboard too</label>
-      <h4 class="sw-h">Keybind</h4>
-      <div class="sn-key"><span class="sn-keys">…</span><button class="chip sn-setkey" title="Opens the Keybinds page with a new keybind for screenshots, ready to fill in">⌨ Set keybind</button></div>
-      <p class="sw-tip">The keybind takes an area screenshot wherever you are — in a game, on the desktop, with the book in the tray.</p>
-      <h4 class="sw-h">Saved in</h4>
-      <div class="sn-folder" title=""></div>
-      <div class="sw-btnrow"><button class="chip sn-chfolder">Change folder…</button><button class="chip sn-openfolder">Open folder</button></div>
+      <div class="sn-modes">${[['area', '⬚', 'An area', 'Drag a box around what you want'], ['screen', '▭', 'This screen', 'The screen the mouse is on'], ['all', '▭▭', 'All screens', 'Every screen as one picture'], ['window', '▣', 'A window', 'Only one window or game — no title bar, nothing around it']].map(([k, i, n, d]) => `<button class="sn-mode" data-m="${k}" title="${d}"><b>${i}</b><span>${n}</span></button>`).join('')}</div>
+      <div class="sn-card sn-wincard" hidden>
+        <div class="sn-card-h"><b>▣ Which window</b><button class="chip sn-wrefresh" title="Look again">⟳</button></div>
+        <select class="sn-win"></select>
+        <span class="sn-hint">Only the inside of the window is taken — perfect for a game. It is brought to the front first.</span>
+      </div>
+      <div class="sn-card">
+        <div class="sn-card-h"><b>⏱ Timing</b></div>
+        <div class="sn-delays">${[0, 3, 5, 10].map((s) => `<button class="sn-dl" data-d="${s}">${s ? s + ' s' : 'Now'}</button>`).join('')}</div>
+        <label class="sw-check"><input type="checkbox" class="sn-copy"> Copy it to the clipboard too</label>
+        <span class="sn-hint">The book hides itself while it takes it.</span>
+      </div>
+      <div class="sn-card">
+        <div class="sn-card-h"><b>⌨ Keybind</b></div>
+        <div class="sn-key"><span class="sn-keys">…</span><button class="chip sn-setkey" title="Opens the Keybinds page with a new keybind for screenshots, ready to fill in">Set keybind</button></div>
+        <span class="sn-hint">The keybind takes an area screenshot wherever you are — in a game, on the desktop, with the book in the tray.</span>
+      </div>
+      <div class="sn-card">
+        <div class="sn-card-h"><b>📁 Saved in</b></div>
+        <div class="sn-folder" title=""></div>
+        <div class="sw-btnrow"><button class="chip sn-chfolder">Change folder…</button><button class="chip sn-openfolder">Open folder</button></div>
+      </div>
     </section>`;
+  }
+  // the windows to pick from (the game you are playing, a browser, an app)
+  async function loadWins() {
+    const a = api();
+    S.wins = a.windows ? await a.windows().catch(() => []) : [{ id: '1', title: 'Your game', exe: 'game.exe' }, { id: '2', title: 'A browser window', exe: 'msedge.exe' }];
+    if (!S.wins.some((w) => w.id === S.win)) { const pick = S.wins.find((w) => w.title === S.winTitle) || S.wins[0]; S.win = pick ? pick.id : ''; }
+    paintSide();
   }
   function right() {
     return `<section class="pane grow only-snip sw-work sn-box">
@@ -61,7 +81,13 @@
   function paintSide() {
     if (!side || !S.st) return;
     side.querySelectorAll('.sn-mode').forEach((b) => b.classList.toggle('on', b.dataset.m === S.st.mode));
-    side.querySelector('.sn-delay').value = S.st.delay || 0; side.querySelector('.sn-copy').checked = S.st.copy !== false;
+    side.querySelectorAll('.sn-dl').forEach((b) => b.classList.toggle('on', +b.dataset.d === +(S.st.delay || 0)));
+    side.querySelector('.sn-copy').checked = S.st.copy !== false;
+    const wc = side.querySelector('.sn-wincard'); wc.hidden = S.st.mode !== 'window';
+    if (!wc.hidden) {
+      const sel = side.querySelector('.sn-win');
+      sel.innerHTML = S.wins.length ? S.wins.map((w) => `<option value="${esc(w.id)}" ${w.id === S.win ? 'selected' : ''}>${esc(w.title.length > 60 ? w.title.slice(0, 58) + '…' : w.title)}${w.exe ? ' — ' + esc(w.exe.replace(/\.exe$/i, '')) : ''}${w.min ? ' (minimised)' : ''}</option>`).join('') : '<option value="">No windows open</option>';
+    }
     const f = side.querySelector('.sn-folder'); f.textContent = S.st.folder; f.title = S.st.folder;
     side.querySelector('.sn-keys').innerHTML = S.keys.length ? S.keys.map((k) => `<kbd>${esc(k)}</kbd>`).join(' ') : '<em>No keybind yet</em>';
     const tk = side.querySelector('.sn-take'); tk.disabled = S.busy; tk.lastElementChild ? 0 : 0;
@@ -87,7 +113,8 @@
   async function take() {
     if (S.busy) return; S.busy = true; paintSide();
     try {
-      const r = await api().take(S.st.mode || 'area', +(S.st.delay || 0));
+      if (S.st.mode === 'window' && !S.win) throw new Error('Pick a window first');
+      const r = await api().take(S.st.mode || 'area', +(S.st.delay || 0), S.st.mode === 'window' ? S.win : null);
       if (r && r.name) { T().toast(r.copied ? 'Saved and copied — paste it anywhere' : 'Saved', '⛶'); S.view = r.name; }
     } catch (e) { T().toast(String(e.message || e), '!'); }
     S.busy = false; await refresh();
@@ -99,13 +126,15 @@
     side.addEventListener('click', async (e) => {
       const t = e.target;
       if (t.closest('.sn-take')) return take();
-      const m = t.closest('.sn-mode'); if (m) { S.st = await api().set('mode', m.dataset.m); return paintSide(); }
+      const m = t.closest('.sn-mode'); if (m) { S.st = await api().set('mode', m.dataset.m); if (m.dataset.m === 'window') loadWins(); return paintSide(); }
+      const dl = t.closest('.sn-dl'); if (dl) { S.st = await api().set('delay', +dl.dataset.d); return paintSide(); }
+      if (t.closest('.sn-wrefresh')) return loadWins();
       if (t.closest('.sn-setkey')) return window.TwbKeysFor && window.TwbKeysFor(ACTION);
       if (t.closest('.sn-chfolder')) { S.st = await act(() => api().pickFolder()) || S.st; return refresh(); }
       if (t.closest('.sn-openfolder')) return act(() => api().openFolder());
     });
     side.addEventListener('change', async (e) => {
-      if (e.target.classList.contains('sn-delay')) S.st = await api().set('delay', +e.target.value);
+      if (e.target.classList.contains('sn-win')) { S.win = e.target.value; const w = S.wins.find((x) => x.id === S.win); S.winTitle = w ? w.title : ''; try { localStorage.setItem('twb-snip-win', S.winTitle); } catch {} }
       if (e.target.classList.contains('sn-copy')) S.st = await api().set('copy', e.target.checked);
       paintSide();
     });
@@ -125,7 +154,7 @@
     });
     box.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.view) { S.view = ''; paintView(); } });
     if (api().onNew && !window.__twbSnipNew) { window.__twbSnipNew = true; api().onNew(() => { if (box && box.isConnected) refresh(); }); }
-    refresh(); keys();
+    refresh().then(() => { if (S.st && S.st.mode === 'window') loadWins(); }); keys();
   }
   function shown(on) { if (on && box) { refresh(); keys(); } }
   (window.SoftTools = window.SoftTools || {}).snip = { left, right, mount, shown };

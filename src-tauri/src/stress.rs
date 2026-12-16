@@ -42,6 +42,8 @@ static STOP: Lazy<Mutex<Arc<AtomicBool>>> = Lazy::new(|| Mutex::new(Arc::new(Ato
 static WORK: [AtomicU64; 5] = [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)];
 const TESTS: [&str; 5] = ["cpu", "fpu", "cache", "mem", "disk"];
 
+/// a test is running now (PC Monitor then reads the temperatures every second)
+pub fn running() -> bool { with(|r| r.running) }
 fn with<R>(f: impl FnOnce(&mut Run) -> R) -> R { let mut g = RUN.lock().unwrap_or_else(|e| e.into_inner()); f(&mut g) }
 fn log(msg: impl Into<String>) { let m = msg.into(); with(|r| { r.log.push((crate::util::now_ms(), m)); if r.log.len() > 200 { r.log.remove(0); } }); }
 fn error(test: &str, thread: Option<usize>) {

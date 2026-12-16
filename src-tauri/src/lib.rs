@@ -45,11 +45,13 @@ mod rates;
 mod recorder;
 mod remote;
 mod shell;
+mod shoplook;
 mod snip;
 mod webtune;
 mod softfiles;
 mod tools;
 mod tweaks;
+mod uninst;
 mod update;
 mod util;
 mod videocut;
@@ -193,7 +195,7 @@ pub fn run() {
         winset::ws_set,
         winset::ws_batch,
         gtools::gt_wiki, gtools::gt_wiki_page, gtools::gt_wiki_search, gtools::gt_open, gtools::gt_map_pick, gtools::gt_map_forget, gtools::gt_web_view, gtools::gt_web_move, gtools::gt_web_hide, gtools::gt_web_url, hwcheck::hw_tools, hwcheck::hw_install, hwcheck::hw_run, hwcheck::hw_site,
-        freegames::fg_list, freegames::fg_open, freegames::sales_list, freegames::sales_open, freegames::fg_apps, freegames::fg_claim, freegames::fg_info, freegames::fg_steam_page, freegames::fg_key_site, games::games_platforms, games::games_plat_play, games::games_plat_fav, games::games_plat_folders, games::games_updates, games::games_update_game, snip::snip_state, snip::snip_take, snip::snip_set, snip::snip_pick_folder, snip::snip_open_folder, snip::snip_copy, snip::snip_delete, snip::snip_save_as, snip::snip_reveal, snip::snip_data, softfiles::sw_open, softfiles::sw_reopen, softfiles::sw_recent, softfiles::sw_forget, softfiles::sw_save, softfiles::sw_reveal, games::games_notes_list, games::games_notes, games::games_plat_folder_add, games::games_plat_folder_remove,
+        freegames::fg_list, freegames::fg_open, freegames::sales_list, freegames::sales_open, freegames::fg_apps, freegames::fg_claim, freegames::fg_info, freegames::fg_steam_page, freegames::fg_key_site, games::games_platforms, games::games_plat_play, games::games_plat_fav, games::games_plat_folders, games::games_updates, games::games_update_game, snip::snip_state, snip::snip_take, snip::snip_windows, uninst::un_drivers, uninst::un_driver_remove, uninst::un_wu_drivers, uninst::un_state, uninst::un_safe_mode, uninst::un_apps, uninst::un_app_run, uninst::un_leftovers, uninst::un_clean, uninst::un_open_backups, snip::snip_set, snip::snip_pick_folder, snip::snip_open_folder, snip::snip_copy, snip::snip_delete, snip::snip_save_as, snip::snip_reveal, snip::snip_data, softfiles::sw_open, softfiles::sw_reopen, softfiles::sw_recent, softfiles::sw_forget, softfiles::sw_save, softfiles::sw_reveal, softfiles::sw_rename, games::games_notes_list, games::games_notes, games::games_plat_folder_add, games::games_plat_folder_remove,
         drivers::drv_devices,
         peripherals::drv_peripherals, drivers::drv_wu, drivers::drv_wu_install, drivers::drv_nvidia, drivers::drv_apps, drivers::drv_open, drivers::drv_locate, drivers::drv_run,
         files::fx_places,
@@ -285,12 +287,12 @@ pub fn run() {
         ai::ai_local_run,
         ai::ai_local_logo,
         keybinds::kb_state,
-        keybinds::kb_set,
+        keybinds::kb_set, keybinds::kb_macros, keybinds::kb_macros_set, keybinds::kb_macro_test, keybinds::kb_playing,
         keybinds::kb_scan,
         keybinds::kb_apps,
         hardware::hw_parts,
         hardware::hw_update,
-        hardware::hw_mine,
+        hardware::hw_mine, shoplook::hw_shop_look,
         keybinds::kb_pick_file,
         keybinds::kb_pause,
         gamekeys::gk_list,
@@ -320,7 +322,7 @@ pub fn run() {
         recorder::rec_toggle,
         recorder::rec_list,
         recorder::rec_show,
-        recorder::rec_cut,
+        recorder::rec_cut, recorder::rec_remove,
         notify::notify_list, notify::notify_notes, notify::notify_gh_notes, notify::notify_web_notes, games::sug_tag, games::sug_app,
         notify::notify_scan_pc,
         notify::notify_check,

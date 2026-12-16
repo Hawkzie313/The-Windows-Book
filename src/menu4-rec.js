@@ -63,7 +63,7 @@
         </div>
       </section>
       <section class="pane grow">
-        <div class="pane-head"><h3>Recordings</h3><button class="chip rc-open">Open folder</button></div>
+        <div class="pane-head"><h3>Recordings</h3><span class="rc-hbtns"><button class="chip rc-clear" title="Empty the list">Clear history</button><button class="chip rc-open">Open folder</button></span></div>
         <div class="pane-body"><ul class="list rc-list"><li class="empty">Your recordings show up here</li></ul></div>
       </section>
     </div>`;
@@ -128,11 +128,29 @@
   }
   async function renderList() {
     const a = api(); if (!a || !R) return;
-    const list = await a.list().catch(() => []);
+    const hid = hidden();
+    const all = await a.list().catch(() => []);
+    const list = all.filter((r) => !hid.includes(r.name));
+    shownNames = list.map((r) => r.name);
     const ul = R.querySelector('.rc-list');
+    R.querySelector('.rc-clear').disabled = !list.length;
     ul.innerHTML = list.length ? list.map((r) => `<li><span class="txt">${esc(r.name)}<small>${new Date(r.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · ${r.mb} MB</small></span>
-      <button class="chip rc-cut" data-n="${esc(r.name)}" title="Open it in Video editing">✂ Edit</button><button class="chip rc-show" data-n="${esc(r.name)}" title="Show in folder">Folder</button></li>`).join('')
+      <button class="chip rc-cut" data-n="${esc(r.name)}" title="Open it in Video editing">✂ Edit</button><button class="chip rc-show" data-n="${esc(r.name)}" title="Show in folder">Folder</button><button class="ico sm rc-x" data-n="${esc(r.name)}" title="Remove from the list">×</button></li>`).join('')
       : '<li class="empty">Your recordings show up here</li>';
+  }
+  let shownNames = [];
+  const hidden = () => { try { return JSON.parse(localStorage.getItem('twb-rec-hidden') || '[]'); } catch { return []; } };
+  const hide = (names) => { const h = [...new Set([...hidden(), ...names])].slice(-2000); try { localStorage.setItem('twb-rec-hidden', JSON.stringify(h)); } catch {} };
+  // the × and Clear: only off the list, or the video files too (to the Recycle Bin, so it can be undone)
+  async function removeRecs(names) {
+    if (!names.length) return;
+    const ask = window.TwbSoft && window.TwbSoft.ask;
+    const one = names.length === 1;
+    const r = ask ? await ask(one ? 'Remove this recording?' : `Clear ${names.length} recordings?`, [{ key: 'w', label: one ? names[0] : 'Your recordings list', value: 'list', options: [['list', 'Only take it off the list (the file stays)'], ['bin', 'Delete the video file too (to the Recycle Bin)']] }], one ? 'Remove' : 'Clear') : { w: 'list' };
+    if (!r) return;
+    if (r.w === 'bin') { try { await api().remove(names); } catch (e) { return window.TwbSoft && window.TwbSoft.toast(String(e.message || e), '!'); } }
+    else hide(names);
+    renderList(); window.HandyVideo && window.HandyVideo.recordings && window.HandyVideo.recordings();
   }
   function set(p) { const a = api(); if (a) a.set(p).then((x) => { v = x; paint(); }).catch(() => {}); }
 
@@ -163,10 +181,12 @@
     R.querySelector('.rc-fmt').onclick = (e) => { const b = e.target.closest('.vc-mode'); if (b) set({ format: b.dataset.fm }); };
     R.querySelector('.rc-pick').onclick = () => a.pickFolder().then((x) => { v = x; paint(); renderList(); }).catch(() => {});
     R.querySelector('.rc-open').onclick = () => a.show('');
+    R.querySelector('.rc-clear').onclick = () => removeRecs(shownNames.slice());
     R.querySelector('.rc-list').addEventListener('click', async (e) => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.classList.contains('rc-show')) a.show(b.dataset.n);
       if (b.classList.contains('rc-cut')) openInCutter(b.dataset.n);
+      if (b.classList.contains('rc-x')) removeRecs([b.dataset.n]);
     });
     if (!window.__twbRecEvents) {
       window.__twbRecEvents = true;

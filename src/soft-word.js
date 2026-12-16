@@ -12,15 +12,35 @@
   const FONTS = ['Calibri', 'Cambria', 'Georgia', 'Garamond', 'Palatino Linotype', 'Times New Roman', 'Arial', 'Segoe UI', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Consolas', 'Courier New', 'Comic Sans MS'];
   const SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 72];
   const STYLES = [['p', 'Normal text'], ['title', 'Title'], ['h1', 'Heading 1'], ['h2', 'Heading 2'], ['h3', 'Heading 3'], ['h4', 'Heading 4'], ['blockquote', 'Quote'], ['pre', 'Code']];
+  const FMTS = [['docx', 'Word', 'Microsoft Word document'], ['odt', 'OpenDocument', 'LibreOffice / OpenOffice Writer'], ['rtf', 'Rich text', 'Opens in WordPad, Word and almost everything'], ['pdf', 'PDF', 'Print to PDF — pick “Microsoft Print to PDF”'], ['html', 'Web page', 'Opens in any browser'], ['md', 'Markdown', 'For notes apps, GitHub and wikis'], ['txt', 'Plain text', 'Only the words, no styling']];
+  // px at 96 dpi and twips (1/1440 inch) for Word
+  const PAGES = { a4: { n: 'A4', w: 794, h: 1123, tw: 11906, th: 16838 }, letter: { n: 'Letter', w: 816, h: 1056, tw: 12240, th: 15840 }, legal: { n: 'Legal', w: 816, h: 1344, tw: 12240, th: 20160 }, a5: { n: 'A5', w: 559, h: 794, tw: 8391, th: 11906 }, a3: { n: 'A3', w: 1123, h: 1587, tw: 16838, th: 23811 }, b5: { n: 'B5', w: 665, h: 944, tw: 9979, th: 14175 }, exec: { n: 'Executive', w: 696, h: 1008, tw: 10440, th: 15120 } };
+  const MARG = { normal: { n: 'Normal (2.5 cm)', in: 1 }, narrow: { n: 'Narrow (1.27 cm)', in: 0.5 }, moderate: { n: 'Moderate (1.9 cm)', in: 0.75 }, wide: { n: 'Wide (3.8 cm)', in: 1.5 } };
+  const PCOL = { cream: { n: 'Book cream', c: '#fbf7ee', w: 'FBF7EE' }, white: { n: 'White', c: '#ffffff', w: '' }, ivory: { n: 'Ivory', c: '#fffff0', w: 'FFFFF0' }, blue: { n: 'Soft blue', c: '#eef4fb', w: 'EEF4FB' }, green: { n: 'Soft green', c: '#eef7ef', w: 'EEF7EF' }, rose: { n: 'Soft rose', c: '#fbeff1', w: 'FBEFF1' }, grey: { n: 'Light grey', c: '#f2f2f2', w: 'F2F2F2' } };
+  const PG = Object.assign({ size: 'a4', marg: 'normal', line: '1.15', pcol: 'cream', orient: 'p', pnum: false }, (() => { try { return JSON.parse(localStorage.getItem('twb-word-page') || '{}'); } catch { return {}; } })());
   const S = { name: 'Document.docx', path: '', dirty: false, zoom: 100, fq: '', fr: '' };
 
   function left() {
     return `<section class="pane only-word sw-side wd-side">
       <div class="sw-btnrow"><button class="chip wd-new">＋ New</button><button class="chip wd-open">Open…</button><button class="gold-btn sm wd-save" title="Save (Ctrl+S)">Save</button><button class="chip wd-saveas">Save as…</button><button class="chip wd-print" title="Print or save as PDF (Ctrl+P)">⎙ Print</button></div>
-      <div class="frm two"><label>Save as<select class="wd-fmt"><option value="docx">Word (.docx)</option><option value="html">Web page (.html)</option><option value="txt">Plain text (.txt)</option></select></label><label>Page<select class="wd-page"><option value="a4">A4</option><option value="letter">Letter</option></select></label></div>
-      <h4 class="sw-h">Find & replace</h4>
-      <div class="frm"><label>Find<input class="wd-fq" spellcheck="false"></label><label>Replace with<input class="wd-fr" spellcheck="false"></label></div>
-      <div class="sw-btnrow"><button class="chip sm wd-fnext">Find next</button><button class="chip sm wd-rone">Replace</button><button class="chip sm wd-rall">Replace all</button><span class="wd-fcount"></span></div>
+      <div class="sn-card"><div class="sn-card-h"><b>💾 Save as</b></div>
+        <div class="wd-fmts">${FMTS.map(([k, n, d]) => `<button class="wd-fm" data-fm="${k}" title="${d}"><b>.${k}</b><span>${n}</span></button>`).join('')}</div>
+        <select class="wd-fmt" hidden>${FMTS.map(([k]) => `<option value="${k}">${k}</option>`).join('')}</select>
+      </div>
+      <div class="sn-card"><div class="sn-card-h"><b>📄 Page</b></div>
+        <div class="frm two wd-pgset">
+          <label>Size<select class="wd-page">${Object.entries(PAGES).map(([k, p]) => `<option value="${k}">${p.n}</option>`).join('')}</select></label>
+          <label>Margins<select class="wd-marg">${Object.entries(MARG).map(([k, m]) => `<option value="${k}">${m.n}</option>`).join('')}</select></label>
+          <label>Line spacing<select class="wd-line">${[['1', 'Single'], ['1.15', '1.15'], ['1.5', '1.5'], ['2', 'Double']].map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select></label>
+          <label>Paper colour<select class="wd-pcol">${Object.entries(PCOL).map(([k, c]) => `<option value="${k}">${c.n}</option>`).join('')}</select></label>
+        </div>
+        <div class="seg wd-orient"><button class="chip" data-o="p">▯ Upright</button><button class="chip" data-o="l">▭ Sideways</button></div>
+        <label class="sw-check"><input type="checkbox" class="wd-pnum"> Page numbers (print, Word, OpenDocument)</label>
+      </div>
+      <div class="sn-card"><div class="sn-card-h"><b>🔍 Find & replace</b><span class="wd-fcount"></span></div>
+        <input class="wd-fq wd-in" spellcheck="false" placeholder="Find…"><input class="wd-fr wd-in" spellcheck="false" placeholder="Replace with…">
+        <div class="sw-btnrow"><button class="chip sm wd-fnext">Find next</button><button class="chip sm wd-rone">Replace</button><button class="chip sm wd-rall">Replace all</button></div>
+      </div>
       <h4 class="sw-h">Headings in this document</h4><div class="wd-nav sw-list"></div>
       <h4 class="sw-h">Recent</h4><div class="wd-recent sw-list"></div>
       <p class="sw-tip">Ctrl+B bold · Ctrl+I italic · Ctrl+U underline · Ctrl+K link · Ctrl+Z undo · Ctrl+Enter page break</p>
@@ -295,11 +315,13 @@
     };
     const wrapList = (l) => { const d = document.createElement('div'); d.appendChild(l.cloneNode(true)); return d; };
     walk(ed, 0);
-    const pg = side && side.querySelector('.wd-page').value === 'letter' ? 'w:w="12240" w:h="15840"' : 'w:w="11906" w:h="16838"';
+    const P0 = PAGES[PG.size] || PAGES.a4, land = PG.orient === 'l', mg = Math.round((MARG[PG.marg] || MARG.normal).in * 1440);
+    const pg = land ? `w:w="${P0.th}" w:h="${P0.tw}" w:orient="landscape"` : `w:w="${P0.tw}" w:h="${P0.th}"`;
+    const bgc = PCOL[PG.pcol] && PCOL[PG.pcol].w;
     const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
-    const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:document ${NS}><w:body>${body.join('') || '<w:p/>'}<w:sectPr><w:pgSz ${pg}/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+    const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:document ${NS}>${bgc ? `<w:background w:color="${bgc}"/>` : ''}<w:body>${body.join('') || '<w:p/>'}<w:sectPr>${PG.pnum ? '<w:footerReference w:type="default" r:id="rIdF1"/>' : ''}<w:pgSz ${pg}/><w:pgMar w:top="${mg}" w:right="${mg}" w:bottom="${mg}" w:left="${mg}" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`;
     const hd = (id, name, sz, color, extra) => `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="80"/>${extra || ''}</w:pPr><w:rPr><w:rFonts w:ascii="Cambria" w:hAnsi="Cambria"/><w:b/><w:color w:val="${color}"/><w:sz w:val="${sz}"/></w:rPr></w:style>`;
-    const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri" w:eastAsia="Calibri"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="en-GB"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
+    const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri" w:eastAsia="Calibri"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="en-GB"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="${Math.round(240 * (+PG.line || 1.15))}" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
 <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>${hd('Title', 'Title', 56, '3B1A5C')}${hd('Heading1', 'heading 1', 36, '3B1A5C')}${hd('Heading2', 'heading 2', 30, '6B34A3')}${hd('Heading3', 'heading 3', 26, '8A6420')}${hd('Heading4', 'heading 4', 24, '8A6420')}
 <w:style w:type="paragraph" w:styleId="Quote"><w:name w:val="Quote"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:ind w:left="720" w:right="720"/></w:pPr><w:rPr><w:i/><w:color w:val="595959"/></w:rPr></w:style>
 <w:style w:type="paragraph" w:styleId="Code"><w:name w:val="Code"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="0"/></w:pPr><w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/><w:sz w:val="20"/></w:rPr></w:style>
@@ -309,12 +331,14 @@
     const numXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="hybridMultilevel"/>${lvl(true)}</w:abstractNum><w:abstractNum w:abstractNumId="1"><w:multiLevelType w:val="hybridMultilevel"/>${lvl(false)}</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num></w:numbering>`;
     const exts = [...new Set(media.map(([n]) => n.split('.').pop()))];
     const files = [
-      ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${exts.map((e) => `<Default Extension="${e}" ContentType="image/${e === 'jpg' ? 'jpeg' : e}"/>`).join('')}<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>`],
+      ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${exts.map((e) => `<Default Extension="${e}" ContentType="image/${e === 'jpg' ? 'jpeg' : e}"/>`).join('')}<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>${PG.pnum ? '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>' : ''}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>`],
       ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>`],
       ['docProps/core.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${X(S.name.replace(/\.[^.]+$/, ''))}</dc:title><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString().slice(0, 19)}Z</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${new Date().toISOString().slice(0, 19)}Z</dcterms:modified></cp:coreProperties>`],
       ['docProps/app.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>The Windows Book</Application></Properties>`],
       ['word/document.xml', documentXml], ['word/styles.xml', stylesXml], ['word/numbering.xml', numXml],
-      ['word/_rels/document.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>${rels.join('')}</Relationships>`],
+      ['word/_rels/document.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>${PG.pnum ? '<Relationship Id="rIdF1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>' : ''}<Relationship Id="rIdS1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>${rels.join('')}</Relationships>`],
+      ['word/settings.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">${bgc ? '<w:displayBackgroundShape/>' : ''}</w:settings>`],
+      ...(PG.pnum ? [['word/footer1.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>`]] : []),
       ...media,
     ];
     return T().zip.write(files);
@@ -353,7 +377,7 @@
       else html = f.text.split(/\r?\n/).map((l) => `<p>${esc(l) || '<br>'}</p>`).join('');
       ed.innerHTML = clean(html) || '<p><br></p>';
       S.name = f.name; S.path = f.path || ''; S.dirty = false;
-      side.querySelector('.wd-fmt').value = /^html?$/.test(f.ext) ? 'html' : f.ext === 'txt' || f.ext === 'md' ? 'txt' : 'docx';
+      setFmt(/^html?$/.test(f.ext) ? 'html' : ['txt', 'md'].includes(f.ext) ? f.ext : 'docx');
       T().save('twb-word-draft', { html: ed.innerHTML.length < 4e6 ? ed.innerHTML : '', name: S.name, path: S.path, dirty: false });
       status(); nav(); recent(); box.querySelector('.wd-scroll').scrollTop = 0;
     } catch (e) { T().toast('Could not open it: ' + (e.message || e), '!'); }
@@ -365,16 +389,21 @@
   }
   async function newDoc() {
     if (!(await confirmDrop())) return;
-    ed.innerHTML = '<p><br></p>'; S.name = 'Document.docx'; S.path = ''; S.dirty = false; side.querySelector('.wd-fmt').value = 'docx';
+    ed.innerHTML = '<p><br></p>'; S.name = 'Document.docx'; S.path = ''; S.dirty = false; setFmt('docx');
     T().save('twb-word-draft', null); status(); nav(); ed.focus();
   }
   async function saveDoc(as) {
-    const fmt = side.querySelector('.wd-fmt').value, base = S.name.replace(/\.[^.]+$/, '') || 'Document', name = `${base}.${fmt}`;
+    const fmt = side.querySelector('.wd-fmt').value;
+    if (fmt === 'pdf') { T().toast('Pick “Microsoft Print to PDF” as the printer to save a PDF', '⎙'); return printDoc(); }
+    const base = S.name.replace(/\.[^.]+$/, '') || 'Document', name = `${base}.${fmt}`;
     const same = S.path && S.path.toLowerCase().endsWith('.' + fmt);
     const o = { kind: 'word', path: as || !same ? null : S.path, name, ext: [fmt] };
     try {
       if (fmt === 'docx') o.b64 = T().bytesToB64(await htmlToDocx());
       else if (fmt === 'html') o.text = `<!DOCTYPE html>\n<html><head><meta charset="utf-8"><title>${esc(base)}</title><style>body{font-family:Calibri,Arial,sans-serif;max-width:46em;margin:2em auto;line-height:1.5}table{border-collapse:collapse}td{border:1px solid #8a6420;padding:4px 8px}.wd-title{font-size:2.2em}hr.wd-pb{page-break-after:always;border:0}</style></head><body>\n${ed.innerHTML}\n</body></html>`;
+      else if (fmt === 'md') o.text = htmlToMd(ed);
+      else if (fmt === 'rtf') o.text = htmlToRtf(ed);
+      else if (fmt === 'odt') o.b64 = T().bytesToB64(await htmlToOdt(ed, base));
       else o.text = ed.innerText.replace(/\n{3,}/g, '\n\n');
     } catch (e) { return T().toast('Could not make the file: ' + (e.message || e), '!'); }
     let r; try { r = await T().saveFile(o); } catch (e) { return T().toast('Could not save: ' + (e.message || e), '!'); }
@@ -385,12 +414,184 @@
   }
   function printDoc() {
     const host = document.createElement('div'); host.className = 'wd-printdoc'; host.innerHTML = ed.innerHTML;
+    const P0 = PAGES[PG.size] || PAGES.a4, mg = (MARG[PG.marg] || MARG.normal).in, land = PG.orient === 'l';
+    let st = document.getElementById('wd-pagecss'); if (!st) { st = document.createElement('style'); st.id = 'wd-pagecss'; document.head.appendChild(st); }
+    st.textContent = `@page { size: ${((land ? P0.h : P0.w) / 96).toFixed(2)}in ${((land ? P0.w : P0.h) / 96).toFixed(2)}in; margin: ${mg}in; ${PG.pnum ? '@bottom-center { content: counter(page); font: 10pt Calibri, sans-serif; }' : ''} } .wd-printdoc { line-height: ${PG.line}; }`;
     window.TwbPrint(host);
   }
   async function recent() {
     if (!side) return; const el = side.querySelector('.wd-recent'), a = T().api();
     const list = a ? await a.recent('word').catch(() => []) : [];
     el.innerHTML = list.length ? list.slice(0, 8).map((f) => `<div class="sw-li ${f.exists ? '' : 'gone'}" data-path="${esc(f.path)}" title="${esc(f.path)}"><span class="sw-lin">${esc(f.name)}</span><button class="ico sm" data-forget="${esc(f.path)}" title="Remove from the list">×</button></div>`).join('') : '<p class="sw-empty">Documents you open show here.</p>';
+  }
+
+  /* ---------- the page: size, sideways, margins, line spacing, paper ---------- */
+  function setFmt(k) { if (!side) return; side.querySelector('.wd-fmt').value = k; side.querySelectorAll('.wd-fm').forEach((b) => b.classList.toggle('on', b.dataset.fm === k)); }
+  function applyPage() {
+    if (!box) return;
+    const P0 = PAGES[PG.size] || PAGES.a4, land = PG.orient === 'l', mg = (MARG[PG.marg] || MARG.normal).in * 96;
+    const paper = q('.wd-paper');
+    paper.style.width = (land ? P0.h : P0.w) + 'px'; paper.style.minHeight = (land ? P0.w : P0.h) + 'px';
+    paper.style.padding = `${mg}px`; paper.style.background = (PCOL[PG.pcol] || PCOL.cream).c;
+    ed.style.lineHeight = PG.line;
+    try { localStorage.setItem('twb-word-page', JSON.stringify(PG)); } catch {}
+    if (side) {
+      side.querySelector('.wd-page').value = PG.size; side.querySelector('.wd-marg').value = PG.marg; side.querySelector('.wd-line').value = PG.line; side.querySelector('.wd-pcol').value = PG.pcol;
+      side.querySelector('.wd-pnum').checked = !!PG.pnum; side.querySelectorAll('.wd-orient .chip').forEach((b) => b.classList.toggle('on', b.dataset.o === PG.orient));
+    }
+  }
+  const hasBlocks = (c) => [...c.children].some((x) => /^(P|H\d|UL|OL|TABLE|DIV|BLOCKQUOTE|PRE)$/.test(x.tagName));
+
+  /* ---------- more kinds of file: Markdown, RTF, OpenDocument ---------- */
+  function htmlToMd(root) {
+    const inl = (n) => [...n.childNodes].map((c) => {
+      if (c.nodeType === 3) return c.textContent.replace(/([*_`[\]])/g, '\\$1');
+      if (c.nodeType !== 1) return '';
+      const t = c.tagName, x = inl(c);
+      if (t === 'B' || t === 'STRONG') return x.trim() ? `**${x}**` : x;
+      if (t === 'I' || t === 'EM') return x.trim() ? `*${x}*` : x;
+      if (t === 'S' || t === 'STRIKE' || t === 'DEL') return `~~${x}~~`;
+      if (t === 'CODE') return '`' + c.textContent + '`';
+      if (t === 'A') return `[${x}](${c.getAttribute('href') || ''})`;
+      if (t === 'IMG') { const src = c.getAttribute('src') || ''; return src.startsWith('data:') ? '' : `![](${src})`; }
+      if (t === 'BR') return '  \n';
+      return x;
+    }).join('');
+    const out = [];
+    const block = (el, depth) => {
+      for (const c of el.children) {
+        const t = c.tagName;
+        if (/^H[1-4]$/.test(t)) out.push('#'.repeat(+t[1]) + ' ' + inl(c).trim());
+        else if (c.classList.contains('wd-title')) out.push('# ' + inl(c).trim());
+        else if (t === 'UL' || t === 'OL') {
+          let i = 1; const lines = [];
+          for (const li of c.children) {
+            const own = li.cloneNode(true); own.querySelectorAll('ul,ol').forEach((x) => x.remove());
+            lines.push('  '.repeat(depth) + (t === 'OL' ? `${i++}. ` : '- ') + inl(own).trim());
+            li.querySelectorAll(':scope > ul, :scope > ol').forEach((sub) => { const d = document.createElement('div'); d.appendChild(sub.cloneNode(true)); const keep = out.length; block(d, depth + 1); lines.push(...out.splice(keep)); });
+          }
+          out.push(lines.join('\n'));
+        }
+        else if (t === 'BLOCKQUOTE') out.push(inl(c).trim().split('\n').map((l) => '> ' + l).join('\n'));
+        else if (t === 'PRE') out.push('```\n' + c.textContent + '\n```');
+        else if (t === 'HR') out.push('---');
+        else if (t === 'TABLE') {
+          const rows = [...c.querySelectorAll('tr')].map((r) => [...r.children].map((td) => inl(td).trim().replace(/\|/g, '\\|')));
+          if (rows.length) out.push(['| ' + rows[0].join(' | ') + ' |', '|' + rows[0].map(() => ' --- |').join(''), ...rows.slice(1).map((r) => '| ' + r.join(' | ') + ' |')].join('\n'));
+        }
+        else if (t === 'DIV' && hasBlocks(c)) block(c, depth);
+        else out.push(inl(c).trim());
+      }
+    };
+    block(root, 0);
+    return out.filter((x) => x !== '').join('\n\n').trim() + '\n';
+  }
+  function htmlToRtf(root) {
+    const u = (s) => s.replace(/[\\{}]/g, (m) => '\\' + m).replace(/[^\x00-\x7f]/g, (ch) => { const n = ch.charCodeAt(0); return `\\u${n > 32767 ? n - 65536 : n}?`; }).replace(/\r?\n/g, ' ');
+    const colors = ['1f5fbf'];
+    const col = (css) => {
+      const m = String(css || '').match(/rgb\((\d+),\s*(\d+),\s*(\d+)/);
+      const hx = m ? m.slice(1, 4).map((v) => (+v).toString(16).padStart(2, '0')).join('') : (String(css || '').match(/#([0-9a-f]{6})/i) || [])[1];
+      if (!hx) return 0;
+      let i = colors.indexOf(hx.toLowerCase()); if (i < 0) { colors.push(hx.toLowerCase()); i = colors.length - 1; }
+      return i + 1;
+    };
+    const inl = (n) => [...n.childNodes].map((c) => {
+      if (c.nodeType === 3) return u(c.textContent);
+      if (c.nodeType !== 1) return '';
+      const t = c.tagName, x = inl(c);
+      if (t === 'B' || t === 'STRONG') return `{\\b ${x}}`;
+      if (t === 'I' || t === 'EM') return `{\\i ${x}}`;
+      if (t === 'U') return `{\\ul ${x}}`;
+      if (t === 'S' || t === 'STRIKE' || t === 'DEL') return `{\\strike ${x}}`;
+      if (t === 'SUP') return `{\\super ${x}}`;
+      if (t === 'SUB') return `{\\sub ${x}}`;
+      if (t === 'BR') return '\\line ';
+      if (t === 'A') return `{\\field{\\*\\fldinst HYPERLINK "${u(c.getAttribute('href') || '')}"}{\\fldrslt{\\ul\\cf1 ${x}}}}`;
+      const fc = c.style && c.style.color ? col(c.style.color) : 0;
+      return fc ? `{\\cf${fc} ${x}}` : x;
+    }).join('');
+    const out = [];
+    const SZ = { H1: 36, H2: 30, H3: 26, H4: 24 };
+    const block = (el) => {
+      for (const c of el.children) {
+        const t = c.tagName, al = ({ center: '\\qc', right: '\\qr', justify: '\\qj' })[c.style && c.style.textAlign] || '';
+        if (SZ[t] || c.classList.contains('wd-title')) out.push(`{\\pard${al}\\sb240\\sa80\\b\\f1\\fs${c.classList.contains('wd-title') ? 56 : SZ[t]} ${inl(c)}\\par}`);
+        else if (t === 'UL' || t === 'OL') { let i = 1; for (const li of c.children) out.push(`{\\pard\\fi-360\\li720 ${t === 'OL' ? `${i++}.` : '\\bullet'}\\tab ${inl(li)}\\par}`); }
+        else if (t === 'BLOCKQUOTE') out.push(`{\\pard\\li720\\ri720\\i ${inl(c)}\\par}`);
+        else if (t === 'PRE') out.push(`{\\pard\\f2\\fs20 ${c.textContent.split('\n').map(u).join('\\line ')}\\par}`);
+        else if (t === 'HR') out.push('\\page ');
+        else if (t === 'TABLE') for (const r of c.querySelectorAll('tr')) { const cells = [...r.children]; out.push('\\trowd\\trgaph108' + cells.map((_, i) => `\\clbrdrt\\brdrs\\clbrdrl\\brdrs\\clbrdrb\\brdrs\\clbrdrr\\brdrs\\cellx${(i + 1) * Math.floor(9000 / cells.length)}`).join('') + cells.map((td) => `\\pard\\intbl ${inl(td)}\\cell`).join('') + '\\row'); }
+        else if (t === 'DIV' && hasBlocks(c)) block(c);
+        else out.push(`{\\pard${al}\\sa160 ${inl(c)}\\par}`);
+      }
+    };
+    block(root);
+    const P0 = PAGES[PG.size] || PAGES.a4, land = PG.orient === 'l', mg = Math.round((MARG[PG.marg] || MARG.normal).in * 1440);
+    const ctbl = colors.map((h) => `\\red${parseInt(h.slice(0, 2), 16)}\\green${parseInt(h.slice(2, 4), 16)}\\blue${parseInt(h.slice(4), 16)};`).join('');
+    return `{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0 Calibri;}{\\f1 Cambria;}{\\f2 Consolas;}}{\\colortbl;${ctbl}}\n\\paperw${land ? P0.th : P0.tw}\\paperh${land ? P0.tw : P0.th}${land ? '\\landscape' : ''}\\margl${mg}\\margr${mg}\\margt${mg}\\margb${mg}\\f0\\fs22\\sl${Math.round(240 * (+PG.line || 1.15))}\\slmult1\n${out.join('\n')}\n}`;
+  }
+  async function htmlToOdt(root, title) {
+    const X = T().xesc;
+    const span = (n) => [...n.childNodes].map((c) => {
+      if (c.nodeType === 3) return X(c.textContent);
+      if (c.nodeType !== 1) return '';
+      const t = c.tagName, x = span(c);
+      const st = { B: 'Tb', STRONG: 'Tb', I: 'Ti', EM: 'Ti', U: 'Tu', S: 'Ts', STRIKE: 'Ts', DEL: 'Ts', SUP: 'Tsup', SUB: 'Tsub' }[t];
+      if (st) return `<text:span text:style-name="${st}">${x}</text:span>`;
+      if (t === 'BR') return '<text:line-break/>';
+      if (t === 'A') return `<text:a xlink:type="simple" xlink:href="${X(c.getAttribute('href') || '')}">${x}</text:a>`;
+      return x;
+    }).join('');
+    const out = [];
+    const block = (el) => {
+      for (const c of el.children) {
+        const t = c.tagName;
+        if (/^H[1-4]$/.test(t)) out.push(`<text:h text:style-name="Heading_20_${t[1]}" text:outline-level="${t[1]}">${span(c)}</text:h>`);
+        else if (c.classList.contains('wd-title')) out.push(`<text:p text:style-name="Title">${span(c)}</text:p>`);
+        else if (t === 'UL' || t === 'OL') out.push(`<text:list text:style-name="${t === 'OL' ? 'LNum' : 'LBul'}">${[...c.children].map((li) => `<text:list-item><text:p text:style-name="Standard">${span(li)}</text:p></text:list-item>`).join('')}</text:list>`);
+        else if (t === 'BLOCKQUOTE') out.push(`<text:p text:style-name="Quotations">${span(c)}</text:p>`);
+        else if (t === 'PRE') out.push(...c.textContent.split('\n').map((l) => `<text:p text:style-name="Preformatted_20_Text">${X(l)}</text:p>`));
+        else if (t === 'HR') out.push('<text:p text:style-name="PBreak"/>');
+        else if (t === 'TABLE') { const rows = [...c.querySelectorAll('tr')], n = Math.max(1, ...rows.map((r) => r.children.length)); out.push(`<table:table table:name="Table${out.length + 1}"><table:table-column table:number-columns-repeated="${n}"/>${rows.map((r) => `<table:table-row>${[...r.children].map((td) => `<table:table-cell office:value-type="string" table:style-name="Cell"><text:p>${span(td)}</text:p></table:table-cell>`).join('')}</table:table-row>`).join('')}</table:table>`); }
+        else if (t === 'DIV' && hasBlocks(c)) block(c);
+        else out.push(`<text:p text:style-name="Standard">${span(c)}</text:p>`);
+      }
+    };
+    block(root);
+    const P0 = PAGES[PG.size] || PAGES.a4, land = PG.orient === 'l', mg = ((MARG[PG.marg] || MARG.normal).in * 2.54).toFixed(2) + 'cm';
+    const cm = (px) => (px / 96 * 2.54).toFixed(2) + 'cm';
+    const NS = 'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.3"';
+    const content = `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-content ${NS}><office:automatic-styles>
+<style:style style:name="Tb" style:family="text"><style:text-properties fo:font-weight="bold"/></style:style>
+<style:style style:name="Ti" style:family="text"><style:text-properties fo:font-style="italic"/></style:style>
+<style:style style:name="Tu" style:family="text"><style:text-properties style:text-underline-style="solid" style:text-underline-width="auto" style:text-underline-color="font-color"/></style:style>
+<style:style style:name="Ts" style:family="text"><style:text-properties style:text-line-through-style="solid"/></style:style>
+<style:style style:name="Tsup" style:family="text"><style:text-properties style:text-position="super 58%"/></style:style>
+<style:style style:name="Tsub" style:family="text"><style:text-properties style:text-position="sub 58%"/></style:style>
+<style:style style:name="PBreak" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:break-after="page"/></style:style>
+<style:style style:name="Cell" style:family="table-cell"><style:table-cell-properties fo:border="0.5pt solid #8a6420" fo:padding="0.1cm"/></style:style>
+<text:list-style style:name="LBul"><text:list-level-style-bullet text:level="1" text:bullet-char="•"><style:list-level-properties text:space-before="0.6cm" text:min-label-width="0.6cm"/></text:list-level-style-bullet></text:list-style>
+<text:list-style style:name="LNum"><text:list-level-style-number text:level="1" style:num-format="1" style:num-suffix="."><style:list-level-properties text:space-before="0.6cm" text:min-label-width="0.6cm"/></text:list-level-style-number></text:list-style>
+</office:automatic-styles><office:body><office:text>${out.join('') || '<text:p/>'}</office:text></office:body></office:document-content>`;
+    const hs = (n, sz, c) => `<style:style style:name="Heading_20_${n}" style:display-name="Heading ${n}" style:family="paragraph" style:parent-style-name="Standard" style:next-style-name="Standard" style:default-outline-level="${n}"><style:paragraph-properties fo:margin-top="0.42cm" fo:margin-bottom="0.14cm"/><style:text-properties fo:font-family="Cambria" fo:font-size="${sz}pt" fo:font-weight="bold" fo:color="${c}"/></style:style>`;
+    const bg = PCOL[PG.pcol] && PCOL[PG.pcol].w ? ` fo:background-color="${PCOL[PG.pcol].c}"` : '';
+    const styles = `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-styles ${NS}><office:styles>
+<style:default-style style:family="paragraph"><style:paragraph-properties fo:line-height="${Math.round((+PG.line || 1.15) * 100)}%"/><style:text-properties fo:font-family="Calibri" fo:font-size="11pt"/></style:default-style>
+<style:style style:name="Standard" style:family="paragraph"><style:paragraph-properties fo:margin-bottom="0.28cm"/></style:style>
+<style:style style:name="Title" style:family="paragraph" style:parent-style-name="Standard"><style:text-properties fo:font-family="Cambria" fo:font-size="28pt" fo:color="#3b1a5c"/></style:style>
+${hs(1, 18, '#3b1a5c')}${hs(2, 15, '#6b34a3')}${hs(3, 13, '#8a6420')}${hs(4, 12, '#8a6420')}
+<style:style style:name="Quotations" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:margin-left="1cm" fo:margin-right="1cm"/><style:text-properties fo:font-style="italic" fo:color="#595959"/></style:style>
+<style:style style:name="Preformatted_20_Text" style:display-name="Preformatted Text" style:family="paragraph"><style:paragraph-properties fo:margin-bottom="0cm"/><style:text-properties fo:font-family="Consolas" fo:font-size="10pt"/></style:style>
+</office:styles><office:automatic-styles><style:page-layout style:name="PL"><style:page-layout-properties fo:page-width="${cm(land ? P0.h : P0.w)}" fo:page-height="${cm(land ? P0.w : P0.h)}" style:print-orientation="${land ? 'landscape' : 'portrait'}" fo:margin-top="${mg}" fo:margin-bottom="${mg}" fo:margin-left="${mg}" fo:margin-right="${mg}"${bg}/></style:page-layout></office:automatic-styles>
+<office:master-styles><style:master-page style:name="Standard" style:page-layout-name="PL">${PG.pnum ? '<style:footer><text:p><text:page-number text:select-page="current">1</text:page-number></text:p></style:footer>' : ''}</style:master-page></office:master-styles></office:document-styles>`;
+    const meta = `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-meta ${NS}><office:meta><dc:title>${X(title)}</dc:title><meta:generator>The Windows Book</meta:generator></office:meta></office:document-meta>`;
+    const manifest = `<?xml version="1.0" encoding="UTF-8"?>
+<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3"><manifest:file-entry manifest:full-path="/" manifest:version="1.3" manifest:media-type="application/vnd.oasis.opendocument.text"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/></manifest:manifest>`;
+    return T().zip.write([['mimetype', 'application/vnd.oasis.opendocument.text'], ['content.xml', content], ['styles.xml', styles], ['meta.xml', meta], ['META-INF/manifest.xml', manifest]]);
   }
 
   function mount(L, R) {
@@ -442,6 +643,8 @@
     side.addEventListener('click', async (e) => {
       const t = e.target;
       if (t.closest('.wd-new')) return newDoc();
+      const fm = t.closest('.wd-fm'); if (fm) return setFmt(fm.dataset.fm);
+      const or = t.closest('.wd-orient .chip'); if (or) { PG.orient = or.dataset.o; return applyPage(); }
       if (t.closest('.wd-open')) return openDoc();
       if (t.closest('.wd-saveas')) return saveDoc(true);
       if (t.closest('.wd-save')) return saveDoc(false);
@@ -453,6 +656,11 @@
       const fg = t.closest('[data-forget]'); if (fg) return T().api().forget('word', fg.dataset.forget).then(recent);
       const rc = t.closest('.wd-recent .sw-li'); if (rc) { if (!(await confirmDrop())) return; return T().api().reopen('word', rc.dataset.path).then(load).catch((er) => T().toast(String(er.message || er), '!')); }
     });
+    side.addEventListener('change', (e) => {
+      const t = e.target, c = [...t.classList].find((x) => /^wd-(page|marg|line|pcol)$/.test(x)), k = c && { 'wd-page': 'size', 'wd-marg': 'marg', 'wd-line': 'line', 'wd-pcol': 'pcol' }[c];
+      if (k) { PG[k] = t.value; applyPage(); }
+      if (t.classList.contains('wd-pnum')) { PG.pnum = t.checked; applyPage(); }
+    });
     side.addEventListener('input', (e) => { if (e.target.classList.contains('wd-fq')) { S.fq = e.target.value; side.querySelector('.wd-fcount').textContent = ''; } if (e.target.classList.contains('wd-fr')) S.fr = e.target.value; });
     side.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('.wd-fq, .wd-fr')) { e.preventDefault(); e.target.classList.contains('wd-fr') ? replaceOne() : findNext(); } });
     box.addEventListener('dragover', (e) => { if ([...e.dataTransfer.items].some((x) => x.kind === 'file')) e.preventDefault(); });
@@ -463,7 +671,9 @@
       const ext = (f.name.split('.').pop() || '').toLowerCase();
       load(ext === 'docx' ? { name: f.name, ext, b64: T().bytesToB64(new Uint8Array(await f.arrayBuffer())) } : { name: f.name, ext, text: await f.text() });
     });
-    zoom(); status(); nav(); recent();
+    const ex = (S.name.split('.').pop() || '').toLowerCase();
+    setFmt(FMTS.some(([k]) => k === ex) ? ex : 'docx');
+    applyPage(); zoom(); status(); nav(); recent();
   }
   function shown(on) { if (on && ed) setTimeout(() => ed.focus({ preventScroll: true }), 60); }
   (window.SoftTools = window.SoftTools || {}).word = { left, right, mount, shown, _toDocx: () => htmlToDocx(), _fromDocx: (b) => docxToHtml(b) };

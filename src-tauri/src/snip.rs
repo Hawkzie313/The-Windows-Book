@@ -143,8 +143,64 @@ fn screen_at_cursor(app: &AppHandle) -> Option<(i32, i32, i32, i32)> {
         .or(mons.first())?;
     Some((m.position().x, m.position().y, m.size().width as i32, m.size().height as i32))
 }
-/// mode: area · screen · all. hide: the book steps aside first (when you press the button in the book)
+/// the windows you can take a picture of: visible app windows with a title (not the book's own)
+pub fn windows_now() -> Vec<Value> {
+    use windows::core::BOOL;
+    use windows::Win32::Foundation::{HWND, LPARAM};
+    use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindow, GetWindowLongPtrW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible, GWL_EXSTYLE, GW_OWNER, WS_EX_TOOLWINDOW};
+    unsafe extern "system" fn each(h: HWND, lp: LPARAM) -> BOOL {
+        unsafe {
+            let v = &mut *(lp.0 as *mut Vec<(isize, String, u32, bool)>);
+            if !IsWindowVisible(h).as_bool() { return true.into(); }
+            if GetWindow(h, GW_OWNER).is_ok_and(|o| !o.0.is_null()) { return true.into(); }
+            if (GetWindowLongPtrW(h, GWL_EXSTYLE) as u32) & WS_EX_TOOLWINDOW.0 != 0 { return true.into(); }
+            let mut buf = [0u16; 256];
+            let n = GetWindowTextW(h, &mut buf);
+            if n <= 0 { return true.into(); }
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(h, Some(&mut pid));
+            v.push((h.0 as isize, String::from_utf16_lossy(&buf[..n as usize]), pid, IsIconic(h).as_bool()));
+            true.into()
+        }
+    }
+    let mut v: Vec<(isize, String, u32, bool)> = vec![];
+    unsafe { let _ = EnumWindows(Some(each), LPARAM(&mut v as *mut _ as isize)); }
+    let me = std::process::id();
+    let Ok(mut sys) = sysinfo::System::new() else { return vec![] };
+    sys.refresh_processes_specifics(sysinfo::ProcessesToUpdate::All, true, sysinfo::ProcessRefreshKind::nothing());
+    v.into_iter().filter(|(_, t, pid, _)| *pid != me && !["Program Manager", "Windows Input Experience", "Settings"].contains(&t.as_str()) && sys.process(sysinfo::Pid::from_u32(*pid)).and_then(|p| p.parent()).map(|pp| pp.as_u32()) != Some(me))
+        .map(|(h, t, pid, min)| {
+            let exe = sys.process(sysinfo::Pid::from_u32(pid)).map(|p| p.name().to_string_lossy().to_string()).unwrap_or_default();
+            json!({ "id": h.to_string(), "title": t, "exe": exe, "min": min })
+        }).collect()
+}
+/// the inside of a window (no title bar or borders) on the screen, after bringing it to the front
+async fn window_rect(id: &str) -> Option<(i32, i32, i32, i32)> {
+    use windows::Win32::Foundation::{HWND, POINT, RECT};
+    use windows::Win32::Graphics::Gdi::ClientToScreen;
+    use windows::Win32::UI::WindowsAndMessaging::{GetClientRect, IsIconic, IsWindow, SetForegroundWindow, ShowWindow, SW_RESTORE};
+    let raw: isize = id.parse().ok()?;
+    let h = HWND(raw as *mut core::ffi::c_void);
+    unsafe {
+        if !IsWindow(Some(h)).as_bool() { return None; }
+        if IsIconic(h).as_bool() { let _ = ShowWindow(h, SW_RESTORE); }
+        let _ = SetForegroundWindow(h);
+    }
+    tokio::time::sleep(Duration::from_millis(350)).await;           // the window is drawn in front
+    let h = HWND(raw as *mut core::ffi::c_void);
+    unsafe {
+        let mut r = RECT::default();
+        GetClientRect(h, &mut r).ok()?;
+        let mut p = POINT { x: 0, y: 0 };
+        if !ClientToScreen(h, &mut p).as_bool() { return None; }
+        Some((p.x, p.y, r.right - r.left, r.bottom - r.top))
+    }
+}
+/// mode: area · screen · all · window (with the window's id). hide: the book steps aside first (when you press the button in the book)
 pub async fn take(app: &AppHandle, mode: &str, delay: u32, hide: bool) -> Result<Value, String> {
+    take_win(app, mode, delay, hide, "").await
+}
+pub async fn take_win(app: &AppHandle, mode: &str, delay: u32, hide: bool, win_id: &str) -> Result<Value, String> {
     let _g = BUSY.try_lock().map_err(|_| "Already taking a screenshot".to_string())?;
     let win = if hide { shell::main_window(app).filter(|w| w.is_visible().unwrap_or(false)) } else { None };
     if let Some(w) = &win { let _ = w.hide(); }
@@ -152,6 +208,7 @@ pub async fn take(app: &AppHandle, mode: &str, delay: u32, hide: bool) -> Result
     let rect = match mode {
         "all" => Some(virtual_screen()),
         "screen" => screen_at_cursor(app),
+        "window" => { let r = window_rect(win_id).await; if r.is_none() { if let Some(w) = &win { let _ = w.show(); } return Err("That window is gone — pick it again".into()); } r }
         _ => tools::pick(app, "area").await.and_then(|r| {
             let n = |k: &str| r[k].as_f64().map(|v| v as i32);
             Some((n("x")?, n("y")?, n("width")?, n("height")?))
@@ -249,16 +306,22 @@ pub fn snip_state() -> Value {
     json!({ "folder": folder().display().to_string(), "items": list(), "copy": c["copy"].as_bool() != Some(false), "delay": c["delay"].as_u64().unwrap_or(0), "mode": c["mode"].as_str().unwrap_or("area") })
 }
 #[tauri::command]
-pub async fn snip_take(app: AppHandle, mode: String, delay: u32) -> Result<Value, String> {
-    let mode = if ["area", "screen", "all"].contains(&mode.as_str()) { mode } else { "area".into() };
-    take(&app, &mode, delay, true).await
+pub async fn snip_take(app: AppHandle, mode: String, delay: u32, win: Option<String>) -> Result<Value, String> {
+    let mode = if ["area", "screen", "all", "window"].contains(&mode.as_str()) { mode } else { "area".into() };
+    let id = win.unwrap_or_default();
+    if mode == "window" && id.parse::<isize>().is_err() { return Err("Pick a window first".into()); }
+    take_win(&app, &mode, delay, true, &id).await
+}
+#[tauri::command]
+pub async fn snip_windows() -> Value {
+    json!(tauri::async_runtime::spawn_blocking(windows_now).await.unwrap_or_default())
 }
 #[tauri::command]
 pub fn snip_set(key: String, value: Value) -> Value {
     match key.as_str() {
         "copy" => set_cfg("copy", json!(value.as_bool() != Some(false))),
         "delay" => set_cfg("delay", json!(value.as_u64().unwrap_or(0).min(10))),
-        "mode" => if let Some(m) = value.as_str().filter(|m| ["area", "screen", "all"].contains(m)) { set_cfg("mode", json!(m)) },
+        "mode" => if let Some(m) = value.as_str().filter(|m| ["area", "screen", "all", "window"].contains(m)) { set_cfg("mode", json!(m)) },
         _ => {}
     }
     snip_state()

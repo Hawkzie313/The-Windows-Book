@@ -131,7 +131,7 @@
 
   /* ---------- documents ---------- */
   const save = (k, v) => T().save(k, v), load = (k, d) => T().load(k, d);
-  const S = { opt: load('twb-code-opt', { fs: 14, tab: 4, spaces: true, wrap: false, hl: true }), docs: [], cur: '', find: { open: false, rep: false, q: '', r: '', case: false, word: false, re: false } };
+  const S = { opt: Object.assign({ fs: 14, tab: 4, spaces: true, wrap: false, hl: true, font: 'Consolas', nums: true, curl: true, pairs: true, trim: false, finalnl: false, autosave: false, look: 'book' }, load('twb-code-opt', {})), docs: [], cur: '', find: { open: false, rep: false, q: '', r: '', case: false, word: false, re: false } };
   let uidN = 0; const uid = () => 'd' + Date.now().toString(36) + (uidN++);
   function newDoc(o) {
     const n = S.docs.filter((d) => /^Untitled/.test(d.name)).length + 1;
@@ -177,9 +177,25 @@
       <div class="frm cd-opts">
         <label>Text size <input type="range" class="cd-fs" min="10" max="24" step="1"></label>
       </div>
-      <label class="sw-check"><input type="checkbox" class="cd-wrap"> Word wrap</label>
-      <label class="sw-check"><input type="checkbox" class="cd-spaces"> Indent with spaces</label>
-      <label class="sw-check"><input type="checkbox" class="cd-hlon"> Colours</label>
+      <div class="frm two cd-this">
+        <label>Font<select class="cd-font">${['Consolas', 'Cascadia Mono', 'Cascadia Code', 'Courier New', 'Lucida Console', 'JetBrains Mono', 'Fira Code'].map((f) => `<option>${f}</option>`).join('')}</select></label>
+        <label>Look<select class="cd-look"><option value="book">The book</option><option value="dark">Dark</option><option value="light">Light</option><option value="contrast">High contrast</option></select></label>
+      </div>
+      <div class="cd-checks">
+        <label class="sw-check"><input type="checkbox" class="cd-opt" data-o="wrap"> Word wrap</label>
+        <label class="sw-check"><input type="checkbox" class="cd-opt" data-o="spaces"> Indent with spaces</label>
+        <label class="sw-check"><input type="checkbox" class="cd-opt" data-o="hl"> Colours</label>
+        <label class="sw-check"><input type="checkbox" class="cd-opt" data-o="nums"> Line numbers</label>
+        <label class="sw-check"><input type="checkbox" class="cd-opt" data-o="curl"> Mark the line you are on</label>
+        <label class="sw-check"><input type="checkbox" class="cd-opt" data-o="pairs"> Close brackets and quotes</label>
+        <label class="sw-check"><input type="checkbox" class="cd-opt" data-o="trim"> Remove spaces at line ends on save</label>
+        <label class="sw-check"><input type="checkbox" class="cd-opt" data-o="finalnl"> End the file with a new line</label>
+        <label class="sw-check"><input type="checkbox" class="cd-opt" data-o="autosave"> Save by itself (files with a place on disk)</label>
+      </div>
+      <h4 class="sw-h">Tools</h4>
+      <div class="cd-tools">${[['sort', 'Sort lines'], ['dedupe', 'Remove duplicate lines'], ['upper', 'UPPERCASE'], ['lower', 'lowercase'], ['title', 'Title Case'], ['json', 'Tidy JSON'], ['minjson', 'Squash JSON'], ['tabs2sp', 'Tabs → spaces'], ['sp2tabs', 'Spaces → tabs'], ['trimall', 'Trim line ends'], ['join', 'Join lines'], ['count', 'Count words']].map(([k, n]) => `<button class="chip cd-tool" data-t="${k}">${n}</button>`).join('')}</div>
+      <h4 class="sw-h">History <button class="ico sm cd-snap" title="Keep a copy of this file now">📸</button></h4>
+      <div class="cd-hist sw-list"></div>
       <h4 class="sw-h">Recent</h4><div class="cd-recent sw-list"></div>
       <p class="sw-tip">Ctrl+F find · Ctrl+H replace · Ctrl+G go to line · Ctrl+/ comment · Ctrl+D copy line · Tab / Shift+Tab indent</p>
     </section>`;
@@ -206,6 +222,8 @@
     if (!box) return;
     box.style.setProperty('--cd-fs', S.opt.fs + 'px'); box.style.setProperty('--cd-lh', lineH() + 'px'); box.style.setProperty('--cd-tab', S.opt.tab);
     box.classList.toggle('cd-wrapon', !!S.opt.wrap); ta.wrap = S.opt.wrap ? 'soft' : 'off';
+    box.style.setProperty('--cd-font', `"${S.opt.font}", Consolas, "Cascadia Mono", "Courier New", monospace`);
+    box.dataset.look = S.opt.look; box.classList.toggle('cd-nonums', !S.opt.nums); box.classList.toggle('cd-nocur', !S.opt.curl);
     save('twb-code-opt', S.opt); paint();
   }
   let rq = 0;
@@ -267,7 +285,7 @@
   function onInput() {
     const d = cur(); if (!d) return;
     const was = dirty(d); d.text = ta.value; if (was !== dirty(d)) tabs();
-    paint(); persist(); if (S.find.open) count();
+    paint(); persist(); autoSave(); if (S.find.open) count();
   }
   // edits through the browser's own typing, so Ctrl+Z / Ctrl+Y undo them
   function put(text, s, e) {
@@ -317,6 +335,13 @@
       if (more && /[}\])]/.test(next || '')) { put('\n' + ind + indentStr() + '\n' + ind); const p = s + 1 + ind.length + indentStr().length; ta.setSelectionRange(p, p); }
       else put('\n' + ind + (more ? indentStr() : ''));
       return;
+    }
+    if (S.opt.pairs && !ctrl && !e.altKey && k.length === 1) {
+      const s0 = ta.selectionStart, e0 = ta.selectionEnd, nx = ta.value[e0];
+      if (PAIRS[k] && (s0 !== e0 || !nx || /[\s)\]};,]/.test(nx)) && !(k === nx && /["'`]/.test(k))) {
+        e.preventDefault(); const sel = ta.value.slice(s0, e0); put(k + sel + PAIRS[k], s0, e0); ta.setSelectionRange(s0 + 1, s0 + 1 + sel.length); return;
+      }
+      if (/[)\]}"'`]/.test(k) && nx === k && s0 === e0) { e.preventDefault(); ta.setSelectionRange(s0 + 1, s0 + 1); status(); curLine(); return; }
     }
     if (k === 'Escape' && S.find.open) { e.preventDefault(); findOpen(false); return; }
     if (k === 'F3') { e.preventDefault(); findNext(e.shiftKey ? -1 : 1); return; }
@@ -401,13 +426,17 @@
   }
   async function saveDoc(as) {
     const d = cur(); if (!d) return;
+    if (S.opt.trim || S.opt.finalnl) {
+      let t = d.text; if (S.opt.trim) t = t.replace(/[ \t]+$/gm, ''); if (S.opt.finalnl && t && !t.endsWith('\n')) t += '\n';
+      if (t !== d.text) { const p = ta.selectionStart; d.text = t; ta.value = t; ta.setSelectionRange(Math.min(p, t.length), Math.min(p, t.length)); paint(); }
+    }
     const ext = d.name.includes('.') ? [d.name.split('.').pop()] : (LANGS[d.lang] || LANGS.txt).ext.slice(0, 1);
     let r;
     try { r = await T().saveFile({ kind: 'code', path: as ? null : d.path, name: d.name.includes('.') ? d.name : d.name + '.' + ext[0], text: d.eol === 'CRLF' ? d.text.replace(/\n/g, '\r\n') : d.text, enc: d.enc, ext }); }
     catch (e) { return T().toast('Could not save: ' + (e.message || e), '!'); }
     if (!r) return;
     d.saved = d.text; if (r.path) d.path = r.path; if (r.name) { const was = d.lang; d.name = r.name; if (was === 'txt') d.lang = langOf(r.name); }
-    tabs(); paint(); persist(); recent(); T().toast(`Saved ${d.name}`, '✓');
+    tabs(); paint(); persist(); recent(); snap(d, 'saved'); T().toast(`Saved ${d.name}`, '✓');
   }
   async function closeDoc(id) {
     const d = S.docs.find((x) => x.id === id); if (!d) return;
@@ -428,6 +457,46 @@
     const list = await a.recent('code').catch(() => []);
     el.innerHTML = list.length ? list.slice(0, 10).map((f) => `<div class="sw-li ${f.exists ? '' : 'gone'}" data-path="${esc(f.path)}" title="${esc(f.path)}"><span class="sw-lin">${esc(f.name)}</span><button class="ico sm" data-forget="${esc(f.path)}" title="Remove from the list">×</button></div>`).join('') : '<p class="sw-empty">Files you open show here.</p>';
   }
+
+  /* ---------- history: copies of your files as they were (on every save, every few minutes of work and with 📸) ---------- */
+  let hist = load('twb-code-hist', []);
+  function snap(d, why) {
+    if (!d || !d.text.trim() || d.text.length > 400000) return;
+    if (hist[0] && hist[0].name === d.name && hist[0].text === d.text) return;
+    hist = [{ name: d.name, lang: d.lang, t: Date.now(), why, text: d.text }, ...hist].slice(0, 40);
+    while (JSON.stringify(hist).length > 2.5e6 && hist.length > 1) hist.pop();
+    save('twb-code-hist', hist); paintHist();
+  }
+  function paintHist() {
+    const el = side && side.querySelector('.cd-hist'); if (!el) return;
+    const when = (t) => { const d = new Date(t); return (d.toDateString() === new Date().toDateString() ? '' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + ' ') + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }); };
+    el.innerHTML = hist.length ? hist.slice(0, 25).map((h, i) => `<div class="sw-li cd-hli" data-h="${i}" title="Open this copy in a new tab"><span class="sw-lin">${esc(h.name)}</span><small>${when(h.t)} · ${esc(h.why)} · ${h.text.split('\n').length} lines</small><button class="ico sm" data-hx="${i}" title="Remove">×</button></div>`).join('')
+      + '<button class="chip sm cd-hclear">Clear history</button>' : '<p class="sw-empty">Copies of your files show here when you save, every few minutes while you work, or when you press 📸.</p>';
+  }
+  setInterval(() => { const d = cur(); if (d && dirty(d)) snap(d, 'while working'); }, 180000);
+  let asT = 0;
+  function autoSave() { clearTimeout(asT); if (!S.opt.autosave) return; asT = setTimeout(() => { const d = cur(); if (d && d.path && dirty(d)) saveDoc(false); }, 2500); }
+  function tool(k) {
+    const d = cur(); if (!d) return;
+    const has = ta.selectionStart !== ta.selectionEnd;
+    const whole = () => { if (!has) ta.setSelectionRange(0, ta.value.length); };
+    const swap = (fn) => { whole(); const a = ta.selectionStart, b = ta.selectionEnd, out = fn(ta.value.slice(a, b)); put(out, a, b); ta.setSelectionRange(a, a + out.length); };
+    const lines = (fn) => swap((t) => fn(t.split('\n')).join('\n'));
+    switch (k) {
+      case 'sort': return lines((l) => l.slice().sort((x, y) => x.localeCompare(y, undefined, { numeric: true, sensitivity: 'base' })));
+      case 'dedupe': return lines((l) => l.filter((x, i) => l.indexOf(x) === i));
+      case 'upper': return swap((t) => t.toUpperCase());
+      case 'lower': return swap((t) => t.toLowerCase());
+      case 'title': return swap((t) => t.toLowerCase().replace(/(^|[\s_-])(\p{L})/gu, (m, a, c) => a + c.toUpperCase()));
+      case 'json': case 'minjson': try { return swap((t) => JSON.stringify(JSON.parse(t), null, k === 'json' ? (S.opt.spaces ? S.opt.tab : '\t') : 0)); } catch (e) { return T().toast('Not valid JSON: ' + e.message, '!'); }
+      case 'tabs2sp': return lines((l) => l.map((x) => x.replace(/\t/g, ' '.repeat(S.opt.tab))));
+      case 'sp2tabs': return lines((l) => l.map((x) => x.replace(new RegExp('^(?: {' + S.opt.tab + '})+'), (m) => '\t'.repeat(m.length / S.opt.tab))));
+      case 'trimall': return lines((l) => l.map((x) => x.replace(/[ \t]+$/, '')));
+      case 'join': return swap((t) => t.split('\n').map((x) => x.trim()).filter(Boolean).join(' '));
+      case 'count': { const t = has ? ta.value.slice(ta.selectionStart, ta.selectionEnd) : ta.value; const w = (t.match(/\S+/g) || []).length; return T().toast(`${w.toLocaleString()} words · ${t.length.toLocaleString()} characters · ${t.split('\n').length.toLocaleString()} lines${has ? ' (selection)' : ''}`, '#'); }
+    }
+  }
+  const PAIRS = { '(': ')', '[': ']', '{': '}', '"': '"', "'": "'", '`': '`' };
 
   function mount(L, R) {
     box = R.querySelector('.cd-box'); side = L.querySelector('.cd-side'); if (!box) return;
@@ -462,10 +531,17 @@
     });
     if (side) {
       side.querySelector('.cd-fs').value = S.opt.fs; side.querySelector('.cd-tab').value = S.opt.tab;
-      side.querySelector('.cd-wrap').checked = S.opt.wrap; side.querySelector('.cd-spaces').checked = S.opt.spaces; side.querySelector('.cd-hlon').checked = S.opt.hl;
+      side.querySelectorAll('.cd-opt').forEach((c) => { c.checked = !!S.opt[c.dataset.o]; });
+      side.querySelector('.cd-font').value = S.opt.font; side.querySelector('.cd-look').value = S.opt.look;
+      paintHist();
       side.addEventListener('click', (e) => {
         const t = e.target;
         if (t.closest('.cd-new')) return show(newDoc().id);
+        const tl = t.closest('.cd-tool'); if (tl) return tool(tl.dataset.t);
+        if (t.closest('.cd-snap')) { snap(cur(), 'kept by you'); return T().toast('A copy is kept in History', '📸'); }
+        if (t.closest('.cd-hclear')) { hist = []; save('twb-code-hist', hist); return paintHist(); }
+        const hx = t.closest('[data-hx]'); if (hx) { e.stopPropagation(); hist.splice(+hx.dataset.hx, 1); save('twb-code-hist', hist); return paintHist(); }
+        const hl = t.closest('.cd-hli'); if (hl) { const h = hist[+hl.dataset.h]; const tm = new Date(h.t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }); return show(newDoc({ name: `${h.name.replace(/(\.[^.]+)?$/, ` (${tm})$1`)}`, text: h.text, saved: '', lang: h.lang }).id); }
         if (t.closest('.cd-open')) return openFile();
         if (t.closest('.cd-saveas')) return saveDoc(true);
         if (t.closest('.cd-save')) return saveDoc(false);
@@ -481,9 +557,9 @@
         if (t.classList.contains('cd-enc')) { d.enc = t.value; d.saved = d.saved + '\u0000'; tabs(); }
         if (t.classList.contains('cd-eol')) { d.eol = t.value; d.saved = d.saved + '\u0000'; tabs(); }
         if (t.classList.contains('cd-tab')) { S.opt.tab = +t.value; applyOpt(); }
-        if (t.classList.contains('cd-wrap')) { S.opt.wrap = t.checked; applyOpt(); }
-        if (t.classList.contains('cd-spaces')) { S.opt.spaces = t.checked; applyOpt(); }
-        if (t.classList.contains('cd-hlon')) { S.opt.hl = t.checked; applyOpt(); }
+        if (t.classList.contains('cd-opt')) { S.opt[t.dataset.o] = t.checked; applyOpt(); }
+        if (t.classList.contains('cd-font')) { S.opt.font = t.value; applyOpt(); }
+        if (t.classList.contains('cd-look')) { S.opt.look = t.value; applyOpt(); }
         persist(); status();
       });
       recent();

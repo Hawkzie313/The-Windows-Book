@@ -69,9 +69,9 @@
 
   const TABS = [['pc', 'My PC'], ['rig', 'My rig'], ['drv', 'Drivers'], ['up', 'Recommended upgrade'], ['dream', 'Dream build']];
   const S = {
-    tab: load('twb-hw-tab', 'pc'), mine: null, parts: {}, loading: {}, err: {}, meta: null,
+    lim: 80, tab: load('twb-hw-tab', 'pc'), mine: null, parts: {}, loading: {}, err: {}, meta: null,
     myCase: load('twb-hw-case', null), caseQ: '', use: load('twb-hw-use', 'gaming'), budget: load('twb-hw-budget', 300),
-    dream: load('twb-hw-dream', {}), slot: '', slotQ: '', recentOnly: load('twb-hw-recent', true), fitOnly: load('twb-hw-fit', true),
+    dream: load('twb-hw-dream', {}), slot: '', slotQ: '', recentOnly: load('twb-hw-recent2', false), proOnly: false, fitOnly: load('twb-hw-fit', true),
     msg: '', updating: false, sub: '',
     screens: null, fixMsg: '', fixKeep: false,                                                                     // your screens as Windows' display settings see them
     pick: load('twb-hw-mypick', {}), my: '', myQ: ''     // parts Windows can't see (cooler, power supply), chosen by you
@@ -125,6 +125,8 @@
     for (let i = 0; i < all.length; i++) { const x = all[i]; if ((!type || x.t === type) && ok(x) && (!extra || extra(x))) out.push([String(i), x]); }
     return out;
   }
+  // the bottom of a long search list: show the next ones
+  const moreLi = (n) => (n > S.lim ? `<li class="hw-more" data-more="1">▾ Show ${Math.min(80, n - S.lim)} more <small>(${S.lim.toLocaleString('en-US')} of ${n.toLocaleString('en-US')} shown)</small></li>` : '');
   const itemOf = (kind, ref) => { const r = String(ref); const x = r.startsWith('g:') ? GENERIC[kind.split(':')[1]][+r.slice(2)] : S.parts[kind.split(':')[0]][+r]; const { _l, ...o } = x; return o; };
   const subChips = (type) => SUBS[type] ? `<div class="seg hw-subs"><button class="chip ${!S.sub ? 'on' : ''}" data-sub="">All</button>${SUBS[type].list.map(([n]) => n).sort().map((n) => `<button class="chip ${S.sub === n ? 'on' : ''}" data-sub="${n}">${n}</button>`).join('')}</div>` : '';
   const locked = () => !!(S.tab === 'rig' ? S.pick.rigLocked : S.pick.locked);
@@ -476,9 +478,10 @@
     const kinds = which === 'gear' ? GEAR_KINDS : PC_KINDS, types = which === 'gear' ? GEAR_TYPES : PC_TYPES;
     const got = ['other', ...kinds].filter((k) => S.parts[k]);
     const l = [];
-    if (words.length) for (const k of ['other', ...kinds]) { for (const x of S.parts[k] || []) { if ((k !== 'other' || types.includes(x.t)) && words.every((w) => x._l.includes(w))) { l.push([k, x]); if (l.length >= 80) break; } } if (l.length >= 80) break; }
+    if (words.length) for (const k of ['other', ...kinds]) { for (const x of S.parts[k] || []) { if ((k !== 'other' || types.includes(x.t)) && words.every((w) => x._l.includes(w))) l.push([k, x]); } }
+    const total = l.length; l.length = Math.min(l.length, S.lim);
     return `<ul class="list hw-opts">${words.length ? `<li ${attrFree}="1"><b>Add “${esc(q.trim())}”</b><small>as you typed it</small></li>` : ''}${l.map(([k, x]) => `<li ${attrPick}="${k}:${S.parts[k].indexOf(x)}"><b>${esc(x.n)}</b><small>${esc((k === 'other' ? x.t : KIND_NAME[k]) + (attrPick === 'data-dother' ? ' · ≈ ' + money(D().price(k, x)) : ''))}</small></li>`).join('')
-      || `<li class="empty">${got.length < kinds.length + 1 ? 'Getting the lists…' : words.length ? 'Nothing in the lists — add it as you typed it' : 'Type to search'}</li>`}</ul>`;
+      || `<li class="empty">${got.length < kinds.length + 1 ? 'Getting the lists…' : words.length ? 'Nothing in the lists — add it as you typed it' : 'Type to search'}</li>`}${moreLi(total)}</ul>`;
   }
   function dreamExtras(which) {
     const list = dr[which], slot = 'd' + which, open = S.slot === slot;
@@ -567,7 +570,7 @@
       const exact = w.every((t) => new RegExp('(^|[^a-z0-9])' + t.replace(/[^0-9a-z-]/g, '') + '($|[^a-z0-9])').test(l));
       out.push({ k, x, score: (exact ? 0 : 1) + l.length / 400 + (x.y ? (2026 - x.y) / 50 : 0.2) });
     }
-    return out.sort((a, b) => a.score - b.score).slice(0, 8);
+    return out.sort((a, b) => a.score - b.score);
   }
   function shopResults() {
     const box = L && L.querySelector('.hw-shopres'), inp = L && L.querySelector('.hw-shopurl'); if (!box || !inp) return;
@@ -575,8 +578,8 @@
     if (q.length < 2 || /^https?:|\.[a-z]{2,}(\/|$)/i.test(q)) { box.hidden = true; box.innerHTML = ''; return; }
     const missing = SHOP_KINDS.filter((k) => !S.parts[k]);
     missing.forEach((k) => loadParts(k));
-    const list = shopFind(q), shops = shopList(), mine = myShop();
-    const btns = (name) => shops.map(([n, t]) => `<a class="hw-sbtn ${t === mine.tpl ? 'on' : ''}" data-go="${esc(t.replace('{q}', encodeURIComponent(name)))}" title="Search ${esc(n)} for ${esc(name)}">${esc(n)}</a>`).join('');
+    const all = shopFind(q), list = all.slice(0, S.shopLim || 8), shops = shopList(), mine = myShop();
+    const btns = (name) => shops.map(([n, t]) => `<a class="hw-sbtn ${t === mine.tpl ? 'on' : ''} ${S.look && S.look.shop === n && S.look.q === name ? 'cur' : ''}" data-look="${esc(n)}" data-q="${esc(name)}" data-go="${esc(t.replace('{q}', encodeURIComponent(name)))}" title="See what ${esc(n)} sells for ${esc(name)}, with prices">${esc(n)}</a>`).join('');
     box.hidden = false;
     // right under the box, across the whole “Your shop” pane
     let y = inp.offsetHeight, n = inp; const body = box.offsetParent;
@@ -585,10 +588,37 @@
     box.innerHTML = (list.length ? list.map(({ k, x }) => { const pr = D().price(k, x), spec = specLine(k, x);
       return `<div class="hw-sr" data-go="${esc(mine.tpl.replace('{q}', encodeURIComponent(x.n)))}" title="Open ${esc(x.n)} in ${esc(mine.name)}">
         <span class="hw-srk">${SHOP_KN[k] || k}</span><span class="hw-srn"><b>${esc(x.n)}</b>${spec ? `<small>${esc(spec)}</small>` : ''}</span>${pr ? `<span class="hw-srp">≈ ${money(pr)}</span>` : ''}
-        <span class="hw-srb">${btns(x.n)}</span></div>`; }).join('')
+        <span class="hw-srb">${btns(x.n)}</span></div>`; }).join('') + (all.length > list.length ? `<div class="hw-sr0 hw-more" data-shopmore="1">▾ Show ${Math.min(8, all.length - list.length)} more <small>(${list.length} of ${all.length})</small></div>` : '')
       : `<div class="hw-sr0">${missing.length ? 'Looking through the parts list…' : `No part called “${esc(q)}” in the book’s list — search your shops for it:`}</div>`)
+      + lookHtml()
       + `<div class="hw-srall"><span>Search every shop for “${esc(q)}”:</span>${btns(q)}</div>
       <small class="hw-srnote">≈ prices are typical prices in ${esc(LOC.cur || 'USD')} from the book’s parts list; the shop shows today’s price.</small>`;
+  }
+
+  // what one shop sells for a part, read by the book: price-comparison sites show the 5 cheapest, shops their 5 best matches
+  const PRO = /xeon|epyc|threadripper|opteron|\b(w[3579]-\d|w790|wrx\d+|trx\d+|c[67]\d\d|sp[356]|str5|lga ?(2066|3647|4189|4677)|s?trx4|tr[45])\b|radeon pro|quadro|\brtx (pro )?[a-z]?\d{4} (ada|blackwell)|\brtx a\d{3,4}|\brtx pro|arc pro|tesla|\b(h|l|a)\d{2,3}\b.*(gb|pcie)|\becc\b|registered|rdimm|lrdimm|\bu\.[23]\b|enterprise|data ?center|\bdc p|\bpm\d{4}|micron 7[45]\d0|kioxia cm|server|workstation|\bws\b|rack|\b[1-4]u\b|supermicro|tyan|sage|redundant/i;
+  const PRICE_SITES = /prisjakt|pricerunner|hintaopas|geizhals|tweakers|pcpartpicker|staticice/i;
+  function lookHtml() {
+    const L0 = S.look; if (!L0) return '';
+    if (L0.busy) return `<div class="hw-look"><div class="hw-lookh"><b>${esc(L0.shop)}</b><span>Reading ${esc(L0.shop)} for “${esc(L0.q)}”…</span></div><div class="hw-lookbar"><i></i></div></div>`;
+    const cheap = PRICE_SITES.test(L0.shop);
+    const words = shopWords(L0.q);
+    let items = (L0.items || []).filter((x) => words.filter((w) => w.length > 1).every((w) => x.n.toLowerCase().includes(w.replace(/-/g, ' ')) || x.n.toLowerCase().includes(w)));
+    if (items.length < 3) items = L0.items || [];
+    items = cheap ? [...items].sort((a, b) => a.p - b.p).slice(0, 5) : items.slice(0, 5);
+    const pr = (x) => `${x.p.toLocaleString(undefined, { maximumFractionDigits: 2 })}${x.c ? ' ' + x.c : ''}`;
+    return `<div class="hw-look"><div class="hw-lookh"><b>${esc(L0.shop)}</b><span>${cheap ? 'The 5 cheapest' : `${items.length} it sells`} for “${esc(L0.q)}”</span><a class="hw-lookx" title="Close">×</a></div>
+      ${L0.err ? `<p class="hw-lookerr">${esc(L0.err)}</p>` : items.length ? items.map((x, i) => `<div class="hw-li" ${x.u ? `data-go="${esc(x.u)}"` : ''} title="${x.u ? 'Open it in ' + esc(L0.shop) : ''}"><span class="hw-lin">${i + 1}</span><span class="hw-lit">${esc(x.n)}</span><b class="hw-lip">${esc(pr(x))}</b></div>`).join('') : '<p class="hw-lookerr">No prices could be read from the page — open the shop instead.</p>'}
+      <a class="hw-lookopen" data-go="${esc(L0.url)}">Open the search in ${esc(L0.shop)} ↗</a></div>`;
+  }
+  async function look(shop, q, url, slot) {
+    const a = api();
+    if (!a || !a.shopLook) { window.open(url, '_blank'); return; }
+    const redo = () => (slot ? paintLeft() : shopResults());
+    S.look = { shop, q, url, slot, busy: true }; redo();
+    try { const r = await a.shopLook(url); if (S.look && S.look.url === url) S.look = { shop, q, url, slot, items: r.items || [] }; }
+    catch (e) { if (S.look && S.look.url === url) S.look = { shop, q, url, slot, items: [], err: String(e.message || e) }; }
+    redo();
   }
 
   /* ---------- page HTML ---------- */
@@ -985,7 +1015,7 @@
         else {
           const l = typedItems(kind, words, S.sub, (x) => kind !== 'cooler' || !sock || !x.socks || !x.socks.length || x.socks.map(sockKey).includes(sockKey(sock)));
           list = `<div class="hw-combo my">${subChips(kind.split(':')[1])}<input class="hw-myq" type="search" placeholder="Search ${HINT[kind] || kind} (${l.length.toLocaleString('en-US')})" value="${esc(S.myQ)}" spellcheck="false">
-            <ul class="list hw-opts">${l.slice(0, 80).map(([ref, x]) => `<li data-mypick="${ref}"><b>${esc(x.n)}</b><small>${esc(specShort(kind, x))}</small></li>`).join('') || '<li class="empty">Nothing matches</li>'}</ul></div>`;
+            <ul class="list hw-opts">${l.slice(0, S.lim).map(([ref, x]) => `<li data-mypick="${ref}"><b>${esc(x.n)}</b><small>${esc(specShort(kind, x))}</small></li>`).join('') || '<li class="empty">Nothing matches</li>'}${moreLi(l.length)}</ul></div>`;
         }
       }
     }
@@ -1060,7 +1090,8 @@
   function dreamLeft() {
     return shopPane() + `<section class="pane grow"><div class="pane-head"><h3>Pick your parts</h3><button class="chip hw-dclear">Clear all</button></div>
       <div class="hw-filt"><label class="tg-row"><input type="checkbox" class="hw-recent" ${S.recentOnly ? 'checked' : ''}> Last 5 years only</label>
-        <label class="tg-row"><input type="checkbox" class="hw-fit" ${S.fitOnly ? 'checked' : ''}> Only parts that fit</label></div>
+        <label class="tg-row"><input type="checkbox" class="hw-fit" ${S.fitOnly ? 'checked' : ''}> Only parts that fit</label>
+        <label class="tg-row" title="Xeon, EPYC, Threadripper, workstation graphics, ECC / registered memory, U.2 and enterprise drives, server boards and cases"><input type="checkbox" class="hw-pro" ${S.proOnly ? 'checked' : ''}> Server &amp; workstation only</label></div>
       <div class="pane-body hw-slots">${SLOTS.map(([slot, kind, label]) => (slot === DESK ? dreamExtras('parts') + '<h4 class="ws-sub hw-deskh">At the desk</h4>' : '') + slotHtml(slot, kind, label)).join('')}${dreamExtras('gear')}</div></section>`;
   }
   function slotHtml(slot, kind, label) {
@@ -1072,11 +1103,13 @@
       if (!all) list = `<div class="hw-combo"><small>${S.err[bk] ? esc(S.err[bk]) : 'Getting the list…'}</small></div>`;
       else {
         const words = S.slotQ.trim().toLowerCase().split(/\s+/).filter(Boolean);
-        const l = typedItems(kind, words, S.sub, (x) => (!S.recentOnly || D().recent(bk, x)) && (!S.fitOnly || fits(bk, x)));
+        const l = typedItems(kind, words, S.sub, (x) => (!S.recentOnly || D().recent(bk, x)) && (!S.fitOnly || fits(bk, x)) && (!S.proOnly || PRO.test(x.n + ' ' + (x.chip || '') + ' ' + (x.sock || '') + ' ' + (x.ddr || ''))));
         const free = bk === 'other' && words.length ? `<li data-free="1"><b>Add “${esc(S.slotQ.trim())}”</b><small>as you typed it</small></li>` : '';
         list = `<div class="hw-combo">${subChips(type)}<input class="hw-q" type="search" placeholder="Search ${esc(label.toLowerCase())} — ${l.length.toLocaleString('en-US')} to choose from" value="${esc(S.slotQ)}" spellcheck="false">
-          <ul class="list hw-opts">${free}${l.slice(0, 80).map(([ref, x]) => `<li data-pick="${ref}"><b>${esc(x.n)}</b><small>${esc([specLine(kind, x), '≈ ' + money(D().price(kind, x))].filter(Boolean).join(' · '))}</small></li>`).join('') || (free ? '' : '<li class="empty">Nothing matches</li>')}
-          ${l.length > 80 ? `<li class="empty">${(l.length - 80).toLocaleString('en-US')} more — type to narrow it down</li>` : ''}</ul></div>`;
+          <ul class="list hw-opts">${free}${l.slice(0, S.lim).map(([ref, x]) => `<li data-pick="${ref}"><b>${esc(x.n)}</b><small>${esc([specLine(kind, x), '≈ ' + money(D().price(kind, x))].filter(Boolean).join(' · '))}</small></li>`).join('') || (free ? '' : '<li class="empty">Nothing matches</li>')}${moreLi(l.length)}
+</ul>
+          <div class="hw-slotshop"><button class="chip hw-slook" data-q="${esc(S.slotQ.trim() || (p && !p.free ? p.n : label))}">🛒 What ${esc(myShop().name)} sells${S.slotQ.trim() ? ` for “${esc(S.slotQ.trim())}”` : p && !p.free ? ' for this part' : ''}</button></div>
+          ${S.look && S.look.slot === slot ? lookHtml() : ''}</div>`;
       }
     }
     return `<div class="hw-slot ${open ? 'open' : ''}" data-slot="${slot}">
@@ -1152,6 +1185,8 @@
     }
     L.addEventListener('click', (e) => {
       const t = e.target;
+      if (t.closest('[data-shopmore]')) { e.stopPropagation(); S.shopLim = (S.shopLim || 8) + 8; return shopResults(); }
+      if (t.closest('[data-more]')) { const ul = t.closest('ul'), sc = ul ? ul.scrollTop : 0; S.lim += 80; paintLeft(); paintRight(); const u2 = L.querySelector('.hw-opts'); if (u2) u2.scrollTop = sc; return; }
       const tab = t.closest('[data-tab]'); if (tab) return setTab(tab.dataset.tab);
       if (S.tab === 'drv' && window.TwbDrivers && t.closest('.hw-left') && t.closest('[data-drv], [data-open], [data-dl], [data-up], [data-locate], [data-run], [data-forget]')) return window.TwbDrivers.click(e);
       if (t.closest('.hw-upd')) {
@@ -1185,6 +1220,14 @@
       if (myo && (S.my === 'other' || S.my === 'gear')) { const [k, i] = myo.dataset.myother.split(':'); const { _l, ...x } = S.parts[k][+i]; setPick(S.my, { ...x, k }); S.my = ''; S.myQ = ''; paintLeft(); return paintRight(); }
       if (t.closest('[data-myfree]') && (S.my === 'other' || S.my === 'gear') && S.myQ.trim()) { setPick(S.my, { n: S.myQ.trim().slice(0, 120), k: 'free', free: true }); S.my = ''; S.myQ = ''; paintLeft(); return paintRight(); }
       if (!t.closest('.hw-shop')) { const b = L.querySelector('.hw-shopres'); if (b && !b.hidden) { b.hidden = true; S.shopFocus = false; } }
+      const sl = t.closest('.hw-slook');
+      if (sl && S.slot) { const sh = myShop(); return look(sh.name, sl.dataset.q, sh.tpl.replace('{q}', encodeURIComponent(sl.dataset.q)), S.slot); }
+      if (t.closest('.hw-slots .hw-lookx')) { S.look = null; return paintLeft(); }
+      const sgo = t.closest('.hw-slots .hw-look [data-go]');
+      if (sgo) { window.open(sgo.dataset.go, '_blank'); return; }
+      const lk = t.closest('.hw-shopres [data-look]');
+      if (lk) { e.stopPropagation(); e.preventDefault(); return look(lk.dataset.look, lk.dataset.q, lk.dataset.go); }
+      if (t.closest('.hw-lookx')) { e.stopPropagation(); S.look = null; return shopResults(); }
       const go = t.closest('.hw-shopres [data-go]');
       if (go) { e.stopPropagation(); window.open(go.dataset.go, '_blank'); return; }
       if (t.closest('.hw-shopset')) {
@@ -1220,17 +1263,18 @@
       if (t.closest('.hw-dclear')) { SLOTS.forEach(([s]) => delete dr[s]); dr.parts = []; dr.gear = []; save('twb-hw-dream', dr); paintLeft(); return paintRight(); }
     });
     L.addEventListener('input', (e) => {
-      if (e.target.classList.contains('hw-shopurl')) { S.shopQ = e.target.value; S.shopFocus = true; clearTimeout(S.shopT); S.shopT = setTimeout(shopResults, 160); return; }
-      if (e.target.classList.contains('hw-q')) { S.slotQ = e.target.value; return paintLeft(); }
+      if (e.target.classList.contains('hw-shopurl')) { S.shopQ = e.target.value; S.shopLim = 8; S.shopFocus = true; clearTimeout(S.shopT); S.shopT = setTimeout(shopResults, 160); return; }
+      if (e.target.classList.contains('hw-q')) { S.slotQ = e.target.value; S.lim = 80; return paintLeft(); }
       // the results open under the box: keep them in sight (the add row is often the last in the list)
-      if (e.target.classList.contains('hw-myq')) { S.myQ = e.target.value; paintLeft(); return showCombo(); }
+      if (e.target.classList.contains('hw-myq')) { S.myQ = e.target.value; S.lim = 80; paintLeft(); return showCombo(); }
     });
     L.addEventListener('change', (e) => {
       const t = e.target;
       if (t.classList.contains('hw-shopsel')) { const o = t.selectedOptions[0]; save('twb-hw-shop', { name: o.textContent, tpl: t.value }); return paint(); }
       if (t.classList.contains('hw-use')) { S.use = t.value; save('twb-hw-use', S.use); return paint(); }
       if (t.classList.contains('hw-budget')) { S.budget = +t.value; save('twb-hw-budget', S.budget); return paint(); }
-      if (t.classList.contains('hw-recent')) { S.recentOnly = t.checked; save('twb-hw-recent', S.recentOnly); return paintLeft(); }
+      if (t.classList.contains('hw-pro')) { S.proOnly = t.checked; S.lim = 80; return paintLeft(); }
+      if (t.classList.contains('hw-recent')) { S.recentOnly = t.checked; save('twb-hw-recent2', S.recentOnly); return paintLeft(); }
       if (t.classList.contains('hw-fit')) { S.fitOnly = t.checked; save('twb-hw-fit', S.fitOnly); return paintLeft(); }
       if (t.classList.contains('hw-exq')) { const [w, i] = t.dataset.ex.split(':'); if (dr[w][+i]) dr[w][+i].q2 = +t.value; save('twb-hw-dream', dr); paintLeft(); return paintRight(); }
       if (t.classList.contains('hw-ramq')) { const x = S.pick.ramSets[+t.dataset.i]; if (x) x.kits = +t.value; save('twb-hw-mypick', S.pick); paintLeft(); return paintRight(); }
@@ -1253,6 +1297,7 @@
     R.addEventListener('click', (e) => {
       const t = e.target;
       if (S.tab === 'drv' && window.TwbDrivers) { window.TwbDrivers.click(e); return; }
+      if (t.closest('[data-more]')) { const ul = t.closest('ul'), sc = ul ? ul.scrollTop : 0; S.lim += 80; paintLeft(); paintRight(); const u2 = R.querySelector('.hw-opts'); if (u2) u2.scrollTop = sc; return; }
       if (t.closest('.hw-reset') && viewer) return viewer.reset();
       if (t.closest('.hw-spin') && viewer) { const b = t.closest('.hw-spin'); b.classList.toggle('on'); return viewer.spin(b.classList.contains('on')); }
       if (t.closest('.hw-side') && viewer) { const b = t.closest('.hw-side'); const open = b.textContent.startsWith('Open'); viewer.side(open); b.textContent = open ? 'Close side panel' : 'Open side panel'; return; }

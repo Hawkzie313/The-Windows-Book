@@ -557,6 +557,20 @@ pub async fn rt_view_hide(app: AppHandle) {
     if let Some(v) = view(&app) { let _ = v.hide(); }
 }
 
+/// the Wi-Fi band this PC is connected on ("2.4", "5", "6"), "wired", or "" when unknown
+async fn this_band(alias: &str, desc: &str) -> String {
+    let wifi = Regex::new(r"(?i)wi-?fi|wireless|wlan|802\.11").unwrap();
+    if !wifi.is_match(alias) && !wifi.is_match(desc) { return if alias.is_empty() { String::new() } else { "wired".into() }; }
+    let Ok(o) = util::hidden_cmd("netsh").args(["wlan", "show", "interfaces"]).output().await else { return String::new() };
+    let t = String::from_utf8_lossy(&o.stdout).to_string();
+    if let Some(c) = Regex::new(r"(?im)^\s*Band\s*:\s*([0-9.]+)\s*GHz").unwrap().captures(&t) { return c[1].trim_end_matches(".0").to_string(); }
+    if let Some(c) = Regex::new(r"(?im)^\s*Channel\s*:\s*(\d+)").unwrap().captures(&t) {
+        let ch: u32 = c[1].parse().unwrap_or(0);
+        return if (1..=14).contains(&ch) { "2.4".into() } else if ch >= 32 { "5".into() } else { String::new() };
+    }
+    String::new()
+}
+
 /* =================== commands =================== */
 #[tauri::command]
 pub async fn rt_info() -> Result<Value, String> {
@@ -569,7 +583,9 @@ pub async fn rt_info() -> Result<Value, String> {
     oui_load().await;
     let maker = if igd.as_ref().is_some_and(|g| !g.maker.is_empty()) { igd.as_ref().unwrap().maker.clone() } else { vendor(&gwmac) };
     let login = login_get();
+    let band = this_band(&n.alias, &n.desc).await;
     Ok(json!({
+        "band": band,
         "gw": gw.to_string(), "ip": n.ip.map(|i| i.to_string()), "prefix": n.prefix, "adapter": n.alias, "adapterDesc": n.desc, "net": n.name, "mac": n.mac, "gwmac": gwmac,
         "upnp": igd.is_some(), "name": igd.as_ref().map(|g| g.name.clone()).unwrap_or_default(), "maker": maker, "model": igd.as_ref().map(|g| g.model.clone()).unwrap_or_default(),
         "ext": ext, "cgnat": ext.parse::<Ipv4Addr>().is_ok_and(|e| is_private(e) || (e.octets()[0] == 100 && (64..128).contains(&e.octets()[1]))),

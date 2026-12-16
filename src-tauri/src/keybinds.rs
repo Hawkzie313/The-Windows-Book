@@ -286,13 +286,14 @@ struct Bind { id: String, keys: String, action: String, on: bool }
 struct KB { binds: Vec<Bind>, errs: HashMap<String, String> }
 static KB_STATE: Lazy<Mutex<KB>> = Lazy::new(|| Mutex::new(KB { binds: load(), errs: HashMap::new() }));
 
-const TOOLS: &[&str] = &["calc", "units", "cur", "data", "dl", "ocr", "clk", "cut", "rec", "code", "photo", "snip", "pdf", "word", "excel"];
+const TOOLS: &[&str] = &["calc", "units", "cur", "data", "dl", "ocr", "clk", "cut", "rec", "code", "photo", "snip", "pdf", "word", "excel", "ddu"];
 fn action_ok(a: &str) -> bool {
     matches!(a, "book:toggle" | "book:show" | "app:profiles" | "ocr:start" | "ocr:stop" | "ocr:area" | "rec:toggle" | "clk:toggle" | "snip:area")
         || a.strip_prefix("tool:").is_some_and(|t| TOOLS.contains(&t))
         || a.strip_prefix("page:").is_some_and(|p| !p.is_empty() && p.len() <= 30 && p.chars().all(|c| c.is_ascii_alphabetic() || c == ' '))
         || a.strip_prefix("game:").is_some_and(|g| !g.is_empty() && g.len() <= 40 && g.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))
         || a.strip_prefix("open:").is_some_and(open_ok)
+        || a.strip_prefix("macro:").is_some_and(|id| MACROS.lock().map(|m| m.iter().any(|x| x.id == id)).unwrap_or(false))
 }
 /// what an "open:" keybind may start: a file or folder by its full path, or a Store app (shell:AppsFolder\…)
 fn open_ok(p: &str) -> bool {
@@ -359,6 +360,7 @@ fn run(app: &AppHandle, action: &str) {
         "clk:toggle" => tools::hk_clk(),
         "rec:toggle" => crate::recorder::hk_toggle(app),
         "snip:area" => crate::snip::hk_take(app),
+        a if a.starts_with("macro:") => play_macro(app, &a[6..]),
         a if a.starts_with("game:") => { crate::games::games_launch(app.clone(), a[5..].to_string()); }
         a if a.starts_with("open:") => {
             let p = &a[5..];
@@ -713,4 +715,139 @@ mod tests {
         println!("FREE {} UNKNOWN {}", b["free"].as_array().unwrap().len(), b["unknown"]);
         for i in b["items"].as_array().unwrap() { if i["kind"] != "windows" && i["kind"] != "apps" { println!("{} | {} | {} | {} | {}", i["keys"], i["who"], i["what"], i["scope"], i["live"]); } }
     }
+}
+
+
+/* =======================================================
+   MACROS — a keybind that types text, presses keys and waits, in the program in front
+   ======================================================= */
+#[derive(Clone)]
+struct Macro { id: String, name: String, steps: Vec<Step> }
+#[derive(Clone)]
+enum Step { Text(String), Keys(String), Wait(u64) }
+static MACROS: Lazy<Mutex<Vec<Macro>>> = Lazy::new(|| Mutex::new(load_macros()));
+static PLAYING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn step_of(v: &Value) -> Option<Step> {
+    match v["t"].as_str()? {
+        "text" => { let t: String = v["v"].as_str()?.chars().filter(|c| !c.is_control() || *c == '\n' || *c == '\t').take(500).collect(); (!t.is_empty()).then_some(Step::Text(t)) }
+        "keys" => { let (m, k) = parse(v["v"].as_str()?)?; Some(Step::Keys(fmt(m, &k))) }
+        "wait" => Some(Step::Wait(v["v"].as_u64().or_else(|| v["v"].as_str().and_then(|x| x.trim().parse().ok()))?.min(10_000))),
+        _ => None,
+    }
+}
+fn step_json(s: &Step) -> Value {
+    match s { Step::Text(t) => json!({ "t": "text", "v": t }), Step::Keys(k) => json!({ "t": "keys", "v": k }), Step::Wait(ms) => json!({ "t": "wait", "v": ms }) }
+}
+fn macro_of(v: &Value, i: usize) -> Option<Macro> {
+    let id: String = v["id"].as_str().unwrap_or("").chars().filter(|c| c.is_ascii_alphanumeric()).take(20).collect();
+    let id = if id.is_empty() { format!("m{}{i}", util::now_ms() % 1_000_000) } else { id };
+    let name: String = v["name"].as_str().unwrap_or("").trim().chars().filter(|c| !c.is_control()).take(40).collect();
+    let steps: Vec<Step> = v["steps"].as_array()?.iter().filter_map(step_of).take(60).collect();
+    (!steps.is_empty()).then(|| Macro { id, name: if name.is_empty() { "Macro".into() } else { name }, steps })
+}
+fn load_macros() -> Vec<Macro> {
+    let v: Value = std::fs::read_to_string(util::data_file("macros.json")).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or(Value::Null);
+    v["macros"].as_array().map(|a| a.iter().enumerate().filter_map(|(i, m)| macro_of(m, i)).take(30).collect()).unwrap_or_default()
+}
+fn macros_json(m: &[Macro]) -> Value {
+    json!(m.iter().map(|x| json!({ "id": x.id, "name": x.name, "steps": x.steps.iter().map(step_json).collect::<Vec<_>>() })).collect::<Vec<_>>())
+}
+#[tauri::command]
+pub fn kb_macros() -> Value { macros_json(&MACROS.lock().map(|m| m.clone()).unwrap_or_default()) }
+/// save the whole list of macros (a keybind runs one with the action "macro:<id>")
+#[tauri::command]
+pub fn kb_macros_set(app: AppHandle, macros: Vec<Value>) -> Result<Value, String> {
+    if macros.len() > 30 { return Err("At most 30 macros".into()); }
+    let mut out: Vec<Macro> = vec![];
+    for (i, m) in macros.iter().enumerate() {
+        let x = macro_of(m, i).ok_or("A macro needs at least one step (text, keys or a wait)")?;
+        if out.iter().any(|y| y.id == x.id) { return Err("Two macros have the same id".into()); }
+        out.push(x);
+    }
+    let v = json!({ "macros": macros_json(&out) });
+    util::write_atomic(&util::data_file("macros.json"), v.to_string().as_bytes()).map_err(|e| e.to_string())?;
+    if let Ok(mut g) = MACROS.lock() { *g = out; }
+    // keybinds whose macro is gone stop working; the rest are registered again
+    if let Ok(mut st) = KB_STATE.lock() { st.binds.retain(|b| !b.action.starts_with("macro:") || action_ok(&b.action)); save(&st.binds); }
+    tools::register_hotkeys(&app);
+    Ok(kb_macros())
+}
+/// try a macro from the page: after 3 s, so there is time to click into the program it should type in
+#[tauri::command]
+pub fn kb_macro_test(app: AppHandle, id: String) -> Result<(), String> {
+    if !MACROS.lock().map(|m| m.iter().any(|x| x.id == id)).unwrap_or(false) { return Err("Save the macro first".into()); }
+    std::thread::spawn(move || { std::thread::sleep(std::time::Duration::from_secs(3)); play_macro(&app, &id); });
+    Ok(())
+}
+fn play_macro(app: &AppHandle, id: &str) {
+    let Some(m) = MACROS.lock().ok().and_then(|l| l.iter().find(|x| x.id == id).cloned()) else { shell::notify(app, "Macro", "This macro is gone — change the keybind in the book"); return };
+    if PLAYING.swap(true, std::sync::atomic::Ordering::SeqCst) { return; }   // one at a time
+    std::thread::spawn(move || {
+        use windows::Win32::UI::Input::KeyboardAndMouse::*;
+        // wait until the keys of the keybind itself are let go, or they would change what is typed
+        let held = || [0x10, 0x11, 0x12, 0x5B, 0x5C].iter().any(|vk| unsafe { GetAsyncKeyState(*vk) } as u16 & 0x8000 != 0);
+        let t0 = std::time::Instant::now();
+        while held() && t0.elapsed().as_millis() < 2000 { std::thread::sleep(std::time::Duration::from_millis(15)); }
+        std::thread::sleep(std::time::Duration::from_millis(40));
+        let send = |v: &[INPUT]| { if !v.is_empty() { unsafe { SendInput(v, std::mem::size_of::<INPUT>() as i32); } } };
+        let ki = |vk: u16, scan: u16, fl: KEYBD_EVENT_FLAGS| INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VIRTUAL_KEY(vk), wScan: scan, dwFlags: fl, time: 0, dwExtraInfo: 0 } } };
+        let ext = |vk: u32| (0x21..=0x2E).contains(&vk) || [0x5B, 0x5C, 0x6F, 0x90, 0xA3, 0xA5].contains(&vk);
+        for st in &m.steps {
+            match st {
+                Step::Wait(ms) => std::thread::sleep(std::time::Duration::from_millis(*ms)),
+                Step::Text(t) => {
+                    for ch in t.chars() {
+                        let mut v = vec![];
+                        if ch == '\n' { v.push(ki(0x0D, 0, KEYBD_EVENT_FLAGS(0))); v.push(ki(0x0D, 0, KEYEVENTF_KEYUP)); }
+                        else if ch == '\t' { v.push(ki(0x09, 0, KEYBD_EVENT_FLAGS(0))); v.push(ki(0x09, 0, KEYEVENTF_KEYUP)); }
+                        else {
+                            let mut b = [0u16; 2];
+                            for u in ch.encode_utf16(&mut b).iter() { v.push(ki(0, *u, KEYEVENTF_UNICODE)); v.push(ki(0, *u, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP)); }
+                        }
+                        send(&v);
+                        std::thread::sleep(std::time::Duration::from_millis(4));
+                    }
+                }
+                Step::Keys(k) => {
+                    let (mods, key) = match k.rfind('+') { Some(i) if i + 1 < k.len() => (&k[..i], &k[i + 1..]), _ => ("", k.as_str()) };
+                    let Some(vk) = vk_of(key) else { continue };
+                    let mvk: Vec<u32> = mods.split('+').filter_map(|m| match m { "Ctrl" => Some(0xA2), "Alt" => Some(0xA4), "Shift" => Some(0xA0), "Win" => Some(0x5B), _ => None }).collect();
+                    let mut v = vec![];
+                    let k1 = |vk: u32, up: bool| { let scan = unsafe { MapVirtualKeyW(vk, MAPVK_VK_TO_VSC) } as u16; let mut f = if up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) }; if ext(vk) { f |= KEYEVENTF_EXTENDEDKEY; } ki(vk as u16, scan, f) };
+                    for m in &mvk { v.push(k1(*m, false)); }
+                    v.push(k1(vk, false)); v.push(k1(vk, true));
+                    for m in mvk.iter().rev() { v.push(k1(*m, true)); }
+                    send(&v);
+                    std::thread::sleep(std::time::Duration::from_millis(30));
+                }
+            }
+        }
+        PLAYING.store(false, std::sync::atomic::Ordering::SeqCst);
+    });
+}
+
+/// the game being played now, for the Keybind helper: games in the book's library that run,
+/// and games added here in Keybinds whose program runs from their folder
+#[tauri::command]
+pub async fn kb_playing() -> Value {
+    tauri::async_runtime::spawn_blocking(|| {
+        let mut out: Vec<Value> = vec![];
+        let gk = crate::gamekeys::gk_list();
+        let gk = gk.as_array().cloned().unwrap_or_default();
+        let norm = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase();
+        for r in crate::games::running_now() {
+            let id = gk.iter().find(|g| { let a = norm(g["name"].as_str().unwrap_or("")); let b = norm(&r.name); !a.is_empty() && (a.contains(&b) || b.contains(&a)) }).and_then(|g| g["id"].as_str().map(String::from));
+            out.push(json!({ "name": r.name, "gk": id }));
+        }
+        let Ok(mut sys) = sysinfo::System::new() else { return json!(out) };
+        sys.refresh_processes_specifics(sysinfo::ProcessesToUpdate::All, true, sysinfo::ProcessRefreshKind::nothing().with_exe(sysinfo::UpdateKind::OnlyIfNotSet));
+        let exes: Vec<String> = sys.processes().values().filter_map(|p| p.exe().map(|e| e.display().to_string().to_lowercase())).collect();
+        for g in &gk {
+            let folder = g["folder"].as_str().unwrap_or("").to_lowercase();
+            if folder.len() < 4 || out.iter().any(|o| o["gk"] == g["id"]) { continue; }
+            if exes.iter().any(|e| e.starts_with(&format!("{}\\", folder.trim_end_matches('\\')))) { out.push(json!({ "name": g["name"], "gk": g["id"] })); }
+        }
+        json!(out)
+    }).await.unwrap_or(json!([]))
 }

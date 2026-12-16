@@ -33,7 +33,7 @@
   const psuW = () => { try { const p = JSON.parse(localStorage.getItem('twb-hw-mypick') || '{}').psu; return p && +p.w || 0; } catch { return 0; } };
   let mode = load('twb-mon-mode', 'mon'); if (!MODES.some((m) => m[0] === mode)) mode = 'mon';
   const M = () => window.MonMore;
-  let tabL = load('twb-mon-tabL', 'cpu'), tabR = load('twb-mon-tabR', 'health'), lhmHelp = false, smartBusy = false, smartMsg = '';
+  let tabL = load('twb-mon-tabL', 'cpu'), tabR = load('twb-mon-tabR2', 'all'), lhmHelp = false, smartBusy = false, smartMsg = '';
 
   const GB = (b) => b / 1073741824;
   const size = (b) => { if (!b) return '—'; const g = GB(b); return g >= 1000 ? (g / 1024).toFixed(g >= 10240 ? 0 : 1) + ' TB' : (g >= 100 ? g.toFixed(0) : g.toFixed(1)) + ' GB'; };
@@ -91,25 +91,42 @@
   async function getData() { return window.hawkzy && window.hawkzy.sys ? window.hawkzy.sys() : demo(); }
 
   /* ---------- pieces ---------- */
-  function gauge(cls, label, ic) {
+  // normal ranges for a desktop PC under load (°C): [cool below, warm from, hot from]
+  const RANGE = { cpu: [50, 80, 90], gpu: [50, 80, 87], mem: [45, 70, 85], disk: [35, 50, 65] };
+  const heat = (t, k) => { if (t == null) return ''; const r = RANGE[k] || RANGE.cpu; return t < r[0] ? 'cool' : t < r[1] ? 'ok' : t < r[2] ? 'warm' : 'hot'; };
+  const HEAT_TXT = { cool: 'cool', ok: 'normal', warm: 'warm', hot: 'too hot' };
+  const ARC = 197.9, HARC = 160.2;   // 270° of r=42 and r=34
+  function gauge(cls, label, ic, temp) {
     return `
-      <div class="gauge ${cls}">
+      <div class="gauge ${cls}${temp ? ' has-heat' : ''}">
         <svg viewBox="0 0 100 100">
           <circle cx="50" cy="50" r="48" class="g-ring"/>
           <circle cx="50" cy="50" r="42" class="g-track" transform="rotate(135 50 50)"/>
           <circle cx="50" cy="50" r="42" class="g-val" transform="rotate(135 50 50)"/>
-          <g class="g-ticks">${Array.from({ length: 11 }, (_, i) => `<line x1="50" y1="12" x2="50" y2="${i % 5 ? 15 : 17}" transform="rotate(${-135 + i * 27} 50 50)"/>`).join('')}</g>
+          ${temp ? `<circle cx="50" cy="50" r="34" class="g-htrack" transform="rotate(135 50 50)"/><circle cx="50" cy="50" r="34" class="g-heat" transform="rotate(135 50 50)"/>` : ''}
+          <g class="g-ticks">${Array.from({ length: 11 }, (_, i) => `<line x1="50" y1="5" x2="50" y2="${i % 5 ? 8 : 10}" transform="rotate(${-135 + i * 27} 50 50)"/>`).join('')}</g>
         </svg>
         <div class="g-mid">${ic ? ico(ic, 'g-ico') : ''}<b class="g-num">—</b><span>${label}</span></div>
         <div class="g-temp">—</div>
       </div>`;
   }
-  function setGauge(el, pct, sub, subCls) {
+  // usage arc + (for CPU/GPU) a temperature arc from 20 to 105 °C; the colours follow the normal ranges
+  function setGauge(el, pct, sub, subCls, temp, kind) {
     const p = pct == null ? 0 : Math.max(0, Math.min(100, pct));
-    el.querySelector('.g-val').style.strokeDasharray = `${(p / 100) * 197.9} 400`;
+    el.querySelector('.g-val').style.strokeDasharray = `${(p / 100) * ARC} 400`;
     el.querySelector('.g-num').textContent = pct == null ? '—' : Math.round(p) + '%';
-    el.classList.toggle('warm', p >= 70 && p < 90); el.classList.toggle('hot', p >= 90);
-    const t = el.querySelector('.g-temp'); t.textContent = sub; t.className = 'g-temp ' + (subCls || '');
+    const h = kind ? heat(temp, kind) : '';
+    el.classList.toggle('warm', h ? h === 'warm' : p >= 70 && p < 90); el.classList.toggle('hot', h ? h === 'hot' : p >= 90);
+    el.classList.toggle('cool', h === 'cool'); el.classList.toggle('ok', h === 'ok');
+    const ha = el.querySelector('.g-heat');
+    if (ha) ha.style.strokeDasharray = `${temp == null ? 0 : Math.max(0, Math.min(1, (temp - 20) / 85)) * HARC} 400`;
+    const t = el.querySelector('.g-temp'); t.textContent = sub; t.className = 'g-temp ' + (h || subCls || '');
+    if (kind) { const r = RANGE[kind]; el.title = `${temp == null ? 'No temperature reading' : Math.round(temp) + ' °C — ' + HEAT_TXT[h]}. Normal under load: ${r[0]}–${r[1]} °C, warm ${r[1]}–${r[2]} °C, too hot above ${r[2]} °C.`; }
+  }
+  // the small gauges under them: watts and energy
+  function mini(k, val, pct, sub, cls = '') {
+    const p = Math.max(0, Math.min(100, pct || 0));
+    return `<div class="mg ${cls}" title="${k}: ${val} — ${sub}"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" class="mg-track" transform="rotate(135 30 30)"/><circle cx="30" cy="30" r="24" class="mg-val" transform="rotate(135 30 30)" style="stroke-dasharray:${(p / 100) * 113.1} 400"/></svg><div class="mg-mid"><b>${val}</b><label>${k}</label></div></div>`;
   }
   const spark = (arr, max) => { if (!arr.length) return ''; const step = 300 / (HIST - 1), off = (HIST - arr.length) * step; return arr.map((v, i) => `${(off + i * step).toFixed(1)},${(60 - (Math.min(v, max) / max) * 56 - 2).toFixed(1)}`).join(' '); };
   const stat = (label, val, sub, cls = '') => `<div class="stat ${cls}"><label>${label}</label><b>${val}</b>${sub != null ? `<small>${sub}</small>` : ''}</div>`;
@@ -131,7 +148,7 @@
         <section class="pane">
           <div class="pane-head"><h3>Usage &amp; temperature</h3><span class="mon-host"></span></div>
           <div class="pane-body mon-top">
-            <div class="gauges five">${gauge('g-cpu', 'CPU', 'cpu')}${gauge('g-gpu', 'GPU', 'gpu')}${gauge('g-ram', 'RAM', 'ram')}${gauge('g-vram', 'VRAM', 'vram')}${gauge('g-pow', 'POWER', 'pow')}</div>
+            <div class="gauges five">${gauge('g-cpu', 'CPU', 'cpu', true)}${gauge('g-gpu', 'GPU', 'gpu', true)}${gauge('g-ram', 'RAM', 'ram')}${gauge('g-vram', 'VRAM', 'vram')}${gauge('g-pow', 'POWER', 'pow')}</div>
             <div class="mon-pow"></div>
             <div class="hist">
               <svg viewBox="0 0 300 60" preserveAspectRatio="none">
@@ -161,7 +178,7 @@
       <div class="mon-pane" data-m="mon" ${mode === 'mon' ? '' : 'hidden'}>
       <div class="panes" data-split="mon-right">
         <section class="pane">
-          <div class="pane-head">${tabs('R', [['health', 'Health'], ['mem', 'Memory'], ['board', 'Board & power'], ['all', 'All sensors']], tabR)}<span class="mon-meta-r"></span></div>
+          <div class="pane-head">${tabs('R', [['all', 'All sensors'], ['health', 'Health'], ['mem', 'Memory'], ['board', 'Board & power']], tabR)}<span class="mon-meta-r"></span></div>
           <div class="pane-body mon-tabbody mon-r"></div>
         </section>
         <div class="splitter"><svg><use href="#divider"/></svg></div>
@@ -608,8 +625,8 @@
     if (s) L.querySelector('.mon-host').textContent = s.host || '';
     const memPct = d.mem ? (d.mem.used / d.mem.total) * 100 : null;
     const g = d.gpu, vp = g && g.vramUsed != null && g.vramTotal ? (g.vramUsed / g.vramTotal) * 100 : null;
-    setGauge(L.querySelector('.g-cpu'), d.cpu, d.cpuTemp == null ? '— °C' : t0(d.cpuTemp), tempCls(d.cpuTemp, 80, 95));
-    setGauge(L.querySelector('.g-gpu'), g ? g.load : null, g && g.temp != null ? t0(g.temp) : '— °C', tempCls(g && g.temp, 75, 85));
+    setGauge(L.querySelector('.g-cpu'), d.cpu, d.cpuTemp == null ? '— °C' : t0(d.cpuTemp), '', d.cpuTemp, 'cpu');
+    setGauge(L.querySelector('.g-gpu'), g ? g.load : null, g && g.temp != null ? t0(g.temp) : '— °C', '', g && g.temp, 'gpu');
     setGauge(L.querySelector('.g-ram'), memPct, d.mem ? `${GB(d.mem.used).toFixed(1)} / ${GB(d.mem.total).toFixed(0)} GB` : '');
     setGauge(L.querySelector('.g-vram'), vp, g && g.vramTotal ? `${mbGB(g.vramUsed)} / ${mbGB(g.vramTotal)}` : '—');
     if (g && g.name) L.querySelector('.g-gpu').title = g.name;
@@ -634,14 +651,14 @@
     setGauge(L.querySelector('.g-pow'), total / max * 100, `${est ? '≈ ' : ''}${Math.round(total)} W`, total / max > .8 ? 'hot' : total / max > .6 ? 'warm' : '');
     L.querySelector('.g-pow').title = `${Math.round(total)} W of ${max} W ${psuW() ? '(your power supply, from Hardware › My PC)' : '(a typical power supply for these parts — set yours in Hardware › My PC)'}`;
     const kwh = (wh) => wh >= 1000 ? (wh / 1000).toFixed(2) + ' kWh' : Math.round(wh) + ' Wh';
-    const cell = (k, v, sub, cls = '') => `<div class="mp-c ${cls}" title="${k}: ${v} — ${sub}"><label>${k}</label><b>${v}</b></div>`;
+    const cpuMax = /i[79]-1[234]|ryzen 9/i.test(((s || {}).cpu || {}).name || '') ? 253 : 180, gpuMax = (g && g.powerLimit) || 320;
     L.querySelector('.mon-pow').innerHTML =
-      cell('CPU', `${cpuEst ? '≈ ' : ''}${Math.round(cpuW)} W`, cpuEst ? 'from load' : 'package') +
-      cell('GPU', `${gpuEst ? '≈ ' : ''}${Math.round(gpuW)} W`, gpuEst ? 'from load' : g && g.powerLimit ? `limit ${Math.round(g.powerLimit)} W` : 'board') +
-      cell('Rest', `≈ ${Math.round(restW)} W`, 'board, RAM, drives, fans') +
-      cell('Total', `${est ? '≈ ' : ''}${Math.round(total)} W`, `peak ${Math.round(pw.peak)} W`, 'tot') +
-      cell('Today', kwh((pw.e && pw.e.day === today() && pw.e.today) || 0), 'while open') +
-      cell('All time', kwh((pw.e && pw.e.all) || 0), 'while open');
+      mini('CPU', `${cpuEst ? '≈' : ''}${Math.round(cpuW)} W`, cpuW / cpuMax * 100, cpuEst ? 'worked out from load' : 'package power', cpuW / cpuMax > .85 ? 'hot' : cpuW / cpuMax > .65 ? 'warm' : '') +
+      mini('GPU', `${gpuEst ? '≈' : ''}${Math.round(gpuW)} W`, gpuW / gpuMax * 100, gpuEst ? 'worked out from load' : `limit ${Math.round(gpuMax)} W`, gpuW / gpuMax > .9 ? 'hot' : gpuW / gpuMax > .7 ? 'warm' : '') +
+      mini('Rest', `≈${Math.round(restW)} W`, restW / 120 * 100, 'board, RAM, drives, fans') +
+      mini('Total', `${est ? '≈' : ''}${Math.round(total)} W`, total / max * 100, `peak ${Math.round(pw.peak)} W of ${max} W`, 'tot' + (total / max > .8 ? ' hot' : total / max > .6 ? ' warm' : '')) +
+      mini('Today', kwh((pw.e && pw.e.day === today() && pw.e.today) || 0), (((pw.e && pw.e.day === today() && pw.e.today) || 0) / 3000) * 100, 'while the book is open (arc: 3 kWh)', 'en') +
+      mini('All time', kwh((pw.e && pw.e.all) || 0), 100, 'while the book is open', 'en');
 
     const push = (a, v) => { if (v != null) { a.push(v); if (a.length > HIST) a.shift(); } };
     push(hist.cpu, d.cpu); push(hist.gpu, g ? g.load : null); push(hist.ram, memPct); push(pw.hist, total / max * 100);
@@ -695,7 +712,7 @@
       const b = e.target.closest('.mon-tabs .chip');
       if (b) {
         const side = b.closest('.mon-tabs').dataset.side;
-        if (side === 'L') { tabL = b.dataset.t; save('twb-mon-tabL', tabL); } else { tabR = b.dataset.t; save('twb-mon-tabR', tabR); }
+        if (side === 'L') { tabL = b.dataset.t; save('twb-mon-tabL', tabL); } else { tabR = b.dataset.t; save('twb-mon-tabR2', tabR); }
         b.parentElement.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === b));
         if (last) render(last);
         return;

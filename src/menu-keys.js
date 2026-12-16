@@ -13,7 +13,7 @@
   /* ---------- what a keybind can do ---------- */
   const TOOLS = [['calc', 'Calculator'], ['units', 'Unit converter'], ['cur', 'Currency'], ['data', 'Data sizes'], ['dl', 'Download time'],
     ['ocr', 'OCR translator'], ['clk', 'Autoclicker']];
-  const SOFT = [['rec', 'Recorder'], ['cut', 'Video editing'], ['code', 'Coding'], ['photo', 'Photo edit'], ['snip', 'Screenshots'], ['pdf', 'PDF reader'], ['word', 'Writy'], ['excel', 'Mathy']];
+  const SOFT = [['rec', 'Recorder'], ['cut', 'Video editing'], ['code', 'Coding'], ['photo', 'Photo edit'], ['snip', 'Screenshots'], ['pdf', 'PDF reader'], ['word', 'Writy'], ['excel', 'Mathy'], ['ddu', 'Uninstaller']];
   const DO = [['book:toggle', 'Show / hide the book'], ['book:show', 'Show the book'], ['app:profiles', 'Open Profiles'],
     ['ocr:start', 'OCR translator: start'], ['ocr:stop', 'OCR translator: stop'], ['ocr:area', 'OCR translator: pick an area'],
     ['rec:toggle', 'Recorder: start / stop'], ['clk:toggle', 'Autoclicker: start / stop'], ['snip:area', 'Screenshots: take a screenshot']];
@@ -24,6 +24,7 @@
     if (a.startsWith('open:')) { const p = a.slice(5); const x = (S.apps || []).find((y) => y.path === p); return 'Open ' + (x ? x.name : fileName(p)); }
     if (a.startsWith('game:')) { const g = (S.bookGames || []).find((y) => y.id === a.slice(5)); return 'Start ' + (g ? g.name : 'a game'); }
     if (a.startsWith('page:')) return 'Open chapter ' + a.slice(5);
+    if (a.startsWith('macro:')) { const m = (S.macros || []).find((x) => x.id === a.slice(6)); return 'Macro: ' + (m ? m.name : '(gone)'); }
     const t = TOOLS.concat(SOFT).find(([k]) => 'tool:' + k === a); if (t) return 'Open ' + t[1];
     return a;
   }
@@ -35,6 +36,7 @@
       + `<optgroup label="Open a chapter">${chapters().map((c) => o('page:' + c, c)).join('')}</optgroup>`
       + `<optgroup label="Open a Handy Tool">${TOOLS.map(([k, n]) => o('tool:' + k, n)).join('')}</optgroup>`
       + `<optgroup label="Open a Software tool">${SOFT.map(([k, n]) => o('tool:' + k, n)).join('')}</optgroup>`
+      + ((S.macros || []).length ? `<optgroup label="Play a macro">${S.macros.map((m) => o('macro:' + m.id, 'Macro: ' + m.name)).join('')}</optgroup>` : '')
       + appOptions(sel, o);
   }
   // open an app, a game in the book, or any file you choose
@@ -338,6 +340,7 @@
 
   /* ---------- state ---------- */
   const S = { st: null, scan: null, scanning: false, err: '', view: localStorage.getItem('twb-kb-view') || 'board', mod: localStorage.getItem('twb-kb-mod') ?? 'Ctrl+Alt+',
+    macros: [], mdraft: null,
     pick: '', find: '', who: 'all', draft: null, capture: false, msg: '', bad: false, delArm: '', saving: false,
     // games and apps
     src: localStorage.getItem('twb-kb-src') || 'pc', games: [], gres: {}, gload: {}, gerr: {}, gview: 'board', gset: {}, gmod: '', gpick: '', gfind: '', gdev: 'all', gdelArm: '', adding: false };
@@ -403,7 +406,7 @@
       <p class="rm-lead">Your own keys for the book. They work <b>anywhere</b> — in a game, or while the book sits in the tray.</p>
       <div class="kb-sum"></div>
       <section class="pane grow">
-        <div class="pane-head"><h3>My keybinds</h3><button class="gold-btn sm kb-add">+ Add keybind</button></div>
+        <div class="pane-head"><h3>My keybinds</h3><span class="kb-headbtns"><button class="chip sm kb-addmacro" title="A key that types text, presses keys and waits — in any program">⌨ Add macro</button><button class="gold-btn sm kb-add">+ Add keybind</button></span></div>
         <div class="pane-body kb-mine"></div>
       </section>
       <section class="pane kb-own-pane">
@@ -448,7 +451,7 @@
           <button class="chip kb-edit" title="Change the keys or what it does">Change</button>
           <button class="chip kb-del ${S.delArm === b.id ? 'armed' : ''}">${S.delArm === b.id ? 'Sure?' : 'Remove'}</button>
         </div>`).join('');
-      mine.innerHTML = (S.draft ? draftHtml() : '') + (rows || (S.draft ? '' : `<div class="kb-empty">No keybinds yet.<small>Press <b>+ Add keybind</b>, or click a free key on the right page.</small></div>`));
+      mine.innerHTML = (S.mdraft ? macroHtml() : '') + (S.draft ? draftHtml() : '') + (rows || (S.draft || S.mdraft ? '' : `<div class="kb-empty">No keybinds yet.<small>Press <b>+ Add keybind</b>, or click a free key on the right page.</small></div>`)) + macrosList();
       if (S.draft && S.capture) { const c = mine.querySelector('.kb-cap'); if (c) c.focus(); }
     }
     const own = L.querySelector('.kb-own');
@@ -466,6 +469,33 @@
   function keysHtml(combo) {
     return [...modOf(combo).split('+').filter(Boolean), keyOf(combo)].map((k) => `<kbd>${esc(disp(k))}</kbd>`).join('<span class="kb-plus">+</span>');
   }
+  /* ---------- macros: text, keys and waits played into the program in front ---------- */
+  const STEP_T = [['text', 'Type text'], ['keys', 'Press keys'], ['wait', 'Wait (ms)']];
+  function macroHtml() {
+    const d = S.mdraft;
+    return `<div class="kb-draft kb-mdraft">
+      <div class="kb-draft-row"><input class="wd-in kb-mname" value="${esc(d.name)}" placeholder="Name of the macro (e.g. GG message)" maxlength="40"></div>
+      <ol class="kb-steps">${d.steps.map((st, i) => `<li data-i="${i}"><select class="kb-st">${STEP_T.map(([k, n]) => `<option value="${k}" ${st.t === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
+        <input class="wd-in kb-sv" value="${esc(st.v)}" placeholder="${st.t === 'text' ? 'Text to type' : st.t === 'keys' ? 'e.g. Ctrl+V or Enter' : '500'}" ${st.t === 'wait' ? 'type="number" min="0" max="10000"' : ''}>
+        <button class="kb-sb" data-mv="-1" title="Up">↑</button><button class="kb-sb" data-mv="1" title="Down">↓</button><button class="kb-sb kb-sx" title="Remove">×</button></li>`).join('')}</ol>
+      <div class="kb-draft-row"><span class="kb-addsteps"><button class="chip sm" data-add="text">+ Text</button><button class="chip sm" data-add="keys">+ Keys</button><button class="chip sm" data-add="wait">+ Wait</button></span>
+        <span class="kb-draft-btns"><button class="chip kb-mtest" ${d.id ? '' : 'disabled'} title="Plays it 3 seconds after you click — click into the program first">▶ Try it</button><button class="chip kb-mcancel">Cancel</button><button class="gold-btn sm kb-msave">Save &amp; pick keys</button></span></div>
+      <small class="kb-mhelp">Played in the program in front — a chat box, a game, Word… Text is typed letter by letter; keys are pressed together (Ctrl+V, Alt+Tab, Enter).</small>
+    </div>`;
+  }
+  function macrosList() {
+    if (!(S.macros || []).length) return '';
+    const used = (id) => (S.st ? S.st.binds : []).filter((b) => b.action === 'macro:' + id).map((b) => b.keys);
+    return `<div class="kb-mlist"><h4 class="sw-h">My macros</h4>${S.macros.map((m) => `<div class="kb-mrow" data-mid="${esc(m.id)}"><b>⌨ ${esc(m.name)}</b>
+      <small>${esc(m.steps.map((x) => x.t === 'text' ? '“' + String(x.v).slice(0, 18) + (String(x.v).length > 18 ? '…' : '') + '”' : x.t === 'keys' ? x.v : x.v + ' ms').join(' → '))}</small>
+      <span class="kb-mkeys">${used(m.id).map(keysHtml).join(' ') || '<i>no keys yet</i>'}</span>
+      <button class="chip sm kb-mkey">Set keys</button><button class="chip sm kb-medit">Edit</button><button class="chip sm kb-mdel">Remove</button></div>`).join('')}</div>`;
+  }
+  async function loadMacros() { try { S.macros = api().macros ? await api().macros() : S.macros; } catch {} paintLeft(); }
+  async function saveMacros(list) {
+    try { S.macros = await api().setMacros(list); S.st = await api().state(); return true; } catch (e) { say(String(e.message || e), true); return false; }
+  }
+
   function draftHtml() {
     const d = S.draft;
     const info = d.keys ? about(d.keys) : null;
@@ -492,10 +522,11 @@
       + S.games.map((g) => `<button class="kb-src ${S.src === g.id ? 'on' : ''}" data-src="${esc(g.id)}" title="${esc(g.folder)}">${esc(g.name)}</button>`).join('')
       + `<button class="kb-src kb-src-add" ${S.adding ? 'disabled' : ''} title="Choose a game's or app's folder — the book finds its keybinds">${S.adding ? 'Reading…' : '+ Add game or app'}</button>`;
     if (S.src !== 'pc') return paintGame();
-    R.querySelector('.kb-views').innerHTML = [['board', 'Keyboard'], ['list', 'Full list'], ['free', 'Free keys']].map(([v, n]) => `<button class="chip ${S.view === v ? 'on' : ''}" data-v="${v}">${n}</button>`).join('');
+    R.querySelector('.kb-views').innerHTML = [['board', 'Keyboard'], ['list', 'Full list'], ['free', 'Free keys'], ['helper', '✦ Keybind helper']].map(([v, n]) => `<button class="chip ${S.view === v ? 'on' : ''}" data-v="${v}">${n}</button>`).join('');
     R.querySelector('.kb-head-btns').innerHTML = `<button class="chip kb-rescan" title="Check every key again" ${S.scanning ? 'disabled' : ''}>${S.scanning ? 'Checking…' : 'Check again'}</button>`;
     const body = R.querySelector('.kb-body');
     if (!S.scan) { body.innerHTML = `<div class="kb-wait">${S.err ? `<span class="bad">${esc(S.err)}</span>` : 'Checking every key on this PC…<small>Windows’ own keys, your apps’ keys, shortcut keys on icons — and a live check of every combination.</small>'}</div>`; return; }
+    if (S.view === 'helper') { body.innerHTML = helperHtml(); if (!S.hp.checked) checkPlaying(); return; }
     body.innerHTML = (S.view === 'list' ? listHtml() : S.view === 'free' ? freeHtml() : boardHtml()) + footHtml();
     if (S.view === 'list') { const f = body.querySelector('.kb-find'); if (f && document.activeElement !== f && S.focusFind) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); } }
   }
@@ -658,6 +689,83 @@
       <br>The book only reads these files — it never changes the game.</div>`;
   }
 
+  /* ---------- Keybind helper: the book's own picks, and the AI for the rest ---------- */
+  S.hp = { checked: false, playing: [], game: localStorage.getItem('twb-kb-hgame') || '', goal: '', where: 'anywhere', hand: 'wasd', ai: localStorage.getItem('twb-ai-pick') || 'chatgpt' };
+  const GOALS = ['Push to talk', 'Mute my microphone', 'Take a screenshot', 'Start / stop recording', 'Show / hide the book', 'Open Discord', 'Skip song', 'Type a message (macro)', 'Toggle the overlay'];
+  const AIS = [['chatgpt', 'ChatGPT'], ['copilot', 'Copilot'], ['claude', 'Claude'], ['gemini', 'Gemini'], ['grok', 'Grok'], ['perplexity', 'Perplexity'], ['local', 'Local AI'], ['local2', 'Local AI 2']];
+  async function checkPlaying() {
+    S.hp.checked = true;
+    try { S.hp.playing = api().playing ? await api().playing() : []; } catch { S.hp.playing = []; }
+    const p = S.hp.playing[0];
+    if (p && !S.hp.game) { S.hp.game = p.gk || p.name; }
+    if (S.hp.game && S.games.some((g) => g.id === S.hp.game)) readGame(S.hp.game);
+    if (S.view === 'helper') paintRight();
+  }
+  // every key the chosen game already uses (from its own settings files, read by the book)
+  function gameKeys() {
+    const g = S.games.find((x) => x.id === S.hp.game), r = g && S.gres[g.id];
+    if (!r) return null;
+    const set = new Set();
+    (r.sets || []).forEach((st) => (st.binds || []).forEach((b) => (b.keys || []).forEach((k) => set.add(String(k)))));
+    return set;
+  }
+  // the book's own picks: free everywhere in Windows and your apps, not used by the game, easy to reach
+  function suggest() {
+    if (!S.scan) return [];
+    const used = gameKeys() || new Set();
+    const key = (c) => keyOf(c), mod = (c) => modOf(c);
+    const reach = S.hp.hand === 'wasd' ? 'QERTFGZXCVB12345' : S.hp.hand === 'num' ? '' : 'QWERTYUIOPASDFGHJKLZXCVBNM1234567890';
+    const score = (c) => {
+      const k = key(c), m = mod(c); let p = 0;
+      if (reach.includes(k)) p += 6; if (/^Num/.test(k) && S.hp.hand === 'num') p += 7; if (/^F([1-9]|1[0-2])$/.test(k)) p += 3;
+      if (m === 'Ctrl+Shift+' || m === 'Alt+Shift+' || m === 'Ctrl+Alt+') p += 2; if (m.includes('Win+')) p -= 4; if (!m) p += S.hp.where === 'game' ? 4 : -2;
+      if (used.has(c) || used.has(k) && !m) p -= 50;
+      if (S.hp.where === 'game' && m.includes('Alt+') && /Tab|F4/.test(k)) p -= 50;
+      return p;
+    };
+    return S.scan.free.filter((c) => !used.has(c)).map((c) => [c, score(c)]).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([c]) => c);
+  }
+  function helperHtml() {
+    const H = S.hp, gname = (S.games.find((g) => g.id === H.game) || {}).name || H.game;
+    const used = gameKeys(), sug = suggest();
+    const playing = H.playing.length ? `🎮 Playing now: <b>${esc(H.playing.map((p) => p.name).join(', '))}</b>` : 'No game running right now — pick the game below';
+    return `<div class="kh">
+      <div class="kh-now">${playing} <button class="chip sm kh-check" title="Look again">⟳</button></div>
+      <div class="kh-grid">
+        <label>Game<select class="kh-game"><option value="">— none / just Windows —</option>${S.games.map((g) => `<option value="${esc(g.id)}" ${H.game === g.id ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}${H.game && !S.games.some((g) => g.id === H.game) ? `<option value="${esc(H.game)}" selected>${esc(H.game)} (not added here)</option>` : ''}</select></label>
+        <label>Where it should work<select class="kh-where"><option value="anywhere" ${H.where === 'anywhere' ? 'selected' : ''}>Anywhere (also while gaming)</option><option value="game" ${H.where === 'game' ? 'selected' : ''}>Inside the game</option></select></label>
+        <label>Your hands<select class="kh-hand"><option value="wasd" ${H.hand === 'wasd' ? 'selected' : ''}>Left hand on WASD</option><option value="num" ${H.hand === 'num' ? 'selected' : ''}>Right hand on the numpad</option><option value="any" ${H.hand === 'any' ? 'selected' : ''}>Doesn't matter</option></select></label>
+      </div>
+      <label class="kh-goal">What do you want a key for?<input class="wd-in kh-goalin" list="kh-goals" value="${esc(H.goal)}" placeholder="e.g. push to talk, mute mic, open the map…"><datalist id="kh-goals">${GOALS.map((g) => `<option value="${esc(g)}">`).join('')}</datalist></label>
+      <h4 class="sw-h">The book's picks${gname ? ` — free in Windows, your apps and ${esc(gname)}` : ' — free in Windows and your apps'}</h4>
+      ${H.game && S.games.some((g) => g.id === H.game) && !used ? '<p class="kh-note">Reading the game’s keys…</p>' : !H.game ? '<p class="kh-note">Pick your game too, so the picks don’t clash with its keys. Add a game with “+ Add game or app” above.</p>' : ''}
+      <div class="kh-sug">${sug.length ? sug.map((c) => `<button class="kh-k" data-use="${esc(c)}" title="Use ${esc(keysTxt(c))}">${keysHtml(c)}</button>`).join('') : '<p class="kh-note">Checking which keys are free…</p>'}</div>
+      <small class="kh-note">Click one to make it a keybind. ${used ? `${esc(gname)} uses ${used.size} keys — none of these.` : ''}</small>
+      <div class="kh-ai"><h4 class="sw-h">Ask the AI</h4>
+        <p class="kh-note">The book writes the question for you — your game, its keys, the keys Windows and your apps use, and what you want — and opens it in the AI chapter.</p>
+        <div class="kh-airow"><select class="kh-aisel">${AIS.map(([k, n]) => `<option value="${k}" ${H.ai === k ? 'selected' : ''}>${n}</option>`).join('')}</select><button class="gold-btn sm kh-ask">✦ Ask for suggestions</button></div></div>
+    </div>`;
+  }
+  function helperPrompt() {
+    const H = S.hp, g = S.games.find((x) => x.id === H.game), gname = g ? g.name : H.game;
+    const used = gameKeys(), taken = S.scan ? [...new Set(S.scan.items.filter((i) => i.scope === 'g').map((i) => i.keys))] : [];
+    const mine = (S.st ? S.st.binds : []).map((b) => `${b.keys} = ${actionName(b.action)}`);
+    return [`Help me pick a keyboard shortcut on my Windows PC${H.goal ? ' for: ' + H.goal : ''}.`,
+      gname ? `I am playing ${gname}. It must not clash with the game's own keys${used ? ': ' + [...used].slice(0, 120).join(', ') : ''}.` : '',
+      `It should work ${H.where === 'game' ? 'inside the game' : 'anywhere, also while a game is in front'}. ${H.hand === 'wasd' ? 'My left hand stays on WASD and my right hand on the mouse.' : H.hand === 'num' ? 'My right hand can use the numpad.' : ''}`,
+      taken.length ? `Already taken system-wide (Windows and my apps): ${taken.slice(0, 120).join(', ')}.` : '',
+      mine.length ? `My own keybinds: ${mine.join('; ')}.` : '',
+      S.scan && S.scan.free.length ? `Free combinations the PC reported include: ${suggest().join(', ')}.` : '',
+      'Suggest 5 good options, easy to reach in the middle of a fight, explain why for each, and warn me about any that games often use. Keep it short.'].filter(Boolean).join(' ');
+  }
+  function askHelper() {
+    const q = helperPrompt(), i = (window.HawkzyMenus || []).findIndex((m) => m.name === 'AI');
+    localStorage.setItem('twb-ai-pick', S.hp.ai);
+    if (i < 0 || !window.HawkzyGo) { const a = window.hawkzy && window.hawkzy.ai; if (a) a.open(S.hp.ai, q).catch(() => {}); return; }
+    window.__twbAiAsk = { id: S.hp.ai, q, at: Date.now() };
+    window.HawkzyGo(i);
+  }
+
   /* ---------- actions ---------- */
   function startDraft(keys, id) {
     const b = id && S.st.binds.find((x) => x.id === id);
@@ -705,6 +813,33 @@
     L.addEventListener('click', async (e) => {
       const t = e.target;
       if (t.closest('.kb-add')) return startDraft();
+      if (t.closest('.kb-addmacro')) { S.mdraft = { id: '', name: '', steps: [{ t: 'text', v: '' }] }; S.draft = null; paintLeft(); const n = L.querySelector('.kb-mname'); if (n) n.focus(); return; }
+      if (S.mdraft) {
+        const ad = t.closest('[data-add]'); if (ad) { S.mdraft.steps.push({ t: ad.dataset.add, v: ad.dataset.add === 'wait' ? '500' : '' }); return paintLeft(); }
+        const li = t.closest('.kb-steps li');
+        if (li && t.closest('.kb-sx')) { S.mdraft.steps.splice(+li.dataset.i, 1); return paintLeft(); }
+        const mv = li && t.closest('[data-mv]'); if (mv) { const i = +li.dataset.i, j = i + +mv.dataset.mv, a = S.mdraft.steps; if (j >= 0 && j < a.length) { [a[i], a[j]] = [a[j], a[i]]; } return paintLeft(); }
+        if (t.closest('.kb-mcancel')) { S.mdraft = null; return paintLeft(); }
+        if (t.closest('.kb-mtest')) { try { await api().testMacro(S.mdraft.id); say('Click into the program now — the macro plays in 3 seconds'); } catch (er) { say(String(er.message || er), true); } return; }
+        if (t.closest('.kb-msave')) {
+          const d = S.mdraft, steps = d.steps.filter((x) => String(x.v).trim() !== '').map((x) => ({ t: x.t, v: x.t === 'wait' ? Math.max(0, Math.min(10000, +x.v || 0)) : x.v }));
+          if (!steps.length) return say('Add at least one step with something in it', true);
+          const id = d.id || 'm' + Date.now().toString(36);
+          const list = (S.macros || []).filter((m) => m.id !== id).concat([{ id, name: d.name.trim() || 'Macro', steps }]);
+          if (!(await saveMacros(list))) return;
+          S.mdraft = null;
+          const has = S.st.binds.find((b) => b.action === 'macro:' + id);
+          if (has) { say(`Saved “${d.name || 'Macro'}” — ${has.keys} plays it`); return paintLeft(); }
+          startDraft(); if (S.draft) S.draft.action = 'macro:' + id; say('Saved — now press the keys that should play it'); return;
+        }
+      }
+      const mr = t.closest('.kb-mrow');
+      if (mr) {
+        const m = S.macros.find((x) => x.id === mr.dataset.mid); if (!m) return;
+        if (t.closest('.kb-medit')) { S.mdraft = { id: m.id, name: m.name, steps: m.steps.map((x) => ({ ...x, v: String(x.v) })) }; S.draft = null; return paintLeft(); }
+        if (t.closest('.kb-mkey')) { startDraft(); if (S.draft) S.draft.action = 'macro:' + m.id; return paintLeft(); }
+        if (t.closest('.kb-mdel')) { if (await saveMacros(S.macros.filter((x) => x.id !== m.id))) say(`Removed the macro “${m.name}”`); return; }
+      }
       if (t.closest('.kb-cap')) return setCapture(!S.capture);
       if (t.closest('.kb-cancel')) { S.draft = null; return setCapture(false); }
       if (t.closest('.kb-save')) return saveDraft();
@@ -718,7 +853,14 @@
         return saveBinds(S.st.binds.filter((x) => x.id !== id), `Removed ${b ? b.keys : 'the keybind'}`);
       }
     });
+    L.addEventListener('input', (e) => {
+      if (!S.mdraft) return;
+      if (e.target.classList.contains('kb-mname')) S.mdraft.name = e.target.value;
+      const li = e.target.closest('.kb-steps li'); if (li && e.target.classList.contains('kb-sv')) S.mdraft.steps[+li.dataset.i].v = e.target.value;
+    });
+    L.addEventListener('keydown', (e) => { if (e.target.closest && e.target.closest('.kb-mdraft')) e.stopPropagation(); });   // typing ← → must not turn the page
     L.addEventListener('change', (e) => {
+      if (e.target.classList.contains('kb-st') && S.mdraft) { const i = +e.target.closest('li').dataset.i; S.mdraft.steps[i] = { t: e.target.value, v: e.target.value === 'wait' ? '500' : '' }; return paintLeft(); }
       if (e.target.classList.contains('kb-act')) {
         if (e.target.value !== '__custom') { S.draft.action = e.target.value; return paintLeft(); }
         const before = S.draft.action;
@@ -754,25 +896,37 @@
         }
         return;
       }
+      if (S.view === 'helper') {
+        if (t.closest('.kh-check')) { S.hp.checked = false; return paintRight(); }
+        if (t.closest('.kh-ask')) return askHelper();
+      }
       const v = t.closest('.kb-views .chip'); if (v) { S.view = v.dataset.v; localStorage.setItem('twb-kb-view', S.view); return paintRight(); }
       if (t.closest('.kb-rescan')) return scan();
       const m = t.closest('.kb-mods .chip'); if (m) { S.mod = m.dataset.m; S.pick = ''; localStorage.setItem('twb-kb-mod', S.mod); return paintRight(); }
       const k = t.closest('.kb-k'); if (k && k.dataset.k) { S.pick = S.pick === k.dataset.k ? '' : k.dataset.k; return paintRight(); }
       const w = t.closest('.kb-who .chip'); if (w) { S.who = w.dataset.w; S.focusFind = false; return paintRight(); }
-      const u = t.closest('.kb-use, .kb-fk'); if (u) { startDraft(u.dataset.k || u.dataset.use); say(`Now pick what ${u.dataset.k || u.dataset.use} should do`); }
+      const u = t.closest('.kb-use, .kb-fk, .kh-k'); if (u) { startDraft(u.dataset.k || u.dataset.use); say(`Now pick what ${u.dataset.k || u.dataset.use} should do`); }
     });
     R.addEventListener('change', (e) => {
+      const c = e.target.classList;
+      if (c.contains('kh-game')) { S.hp.game = e.target.value; localStorage.setItem('twb-kb-hgame', S.hp.game); if (S.games.some((g) => g.id === S.hp.game)) readGame(S.hp.game); return paintRight(); }
+      if (c.contains('kh-where')) { S.hp.where = e.target.value; return paintRight(); }
+      if (c.contains('kh-hand')) { S.hp.hand = e.target.value; return paintRight(); }
+      if (c.contains('kh-aisel')) { S.hp.ai = e.target.value; return; }
+      if (c.contains('kh-goalin')) { S.hp.goal = e.target.value; return; }
       if (e.target.classList.contains('kb-size')) { KB.size = e.target.value; localStorage.setItem('twb-kb-size', KB.size); return paintRight(); }
       if (e.target.classList.contains('kb-region')) { KB.region = e.target.value; localStorage.setItem('twb-kb-region', KB.region); return paintRight(); }
     });
     R.addEventListener('input', (e) => {
+      if (e.target.classList.contains('kh-goalin')) { S.hp.goal = e.target.value; return; }
       if (e.target.classList.contains('kb-gfind')) { S.gfind = e.target.value; S.focusFind = true; return paintRight(); }
       if (e.target.classList.contains('kb-find')) { S.find = e.target.value; S.focusFind = true; paintRight(); }
     });
-    R.addEventListener('keydown', (e) => { if (e.target.classList.contains('kb-find')) e.stopPropagation(); });   // typing ← → must not turn the page
+    R.addEventListener('keydown', (e) => { if (e.target.classList.contains('kb-find') || e.target.classList.contains('kh-goalin')) e.stopPropagation(); });   // typing ← → must not turn the page
 
     paintLeft(); paintRight();
     loadState();
+    loadMacros();
     loadGames();
     loadApps();
     if (!S.scan || Date.now() - S.scan.at > 60000) scan();

@@ -17,7 +17,7 @@
 
   const TOOLS = [
     ['profit', '⚖︎', 'Profit'], ['dice', '◆', 'Dice'], ['armoury', '⛨︎', 'Armoury'],
-    ['names', '✎︎', 'Names'], ['dps', '⚔︎', 'DPS'], ['map', '⌖', 'Map'], ['wiki', '❡', 'Wiki']
+    ['names', '✎︎', 'Names'], ['dps', '⚔︎', 'DPS'], ['map', '⌖', 'Map'], ['wiki', '❡', 'Wiki'], ['inv', '🎒', 'My Inventory']
   ];
   let tool = load('hawkzy-gt-tool', 'profit');
   let L = null, R = null;
@@ -336,41 +336,65 @@
   }
 
   /* =======================================================
-     DICE (d20 by default)
+     DICE — every die its own shape and material, and loot rolls: Need · Greed · Pass
      ======================================================= */
   let dc = load('hawkzy-dice', { names: [], sides: 20, history: [] });
-  let lastRoll = null, rolling = false;
+  dc.loot = dc.loot || []; dc.me = dc.me || ''; dc.cur = dc.cur || null;
+  let rolling = false;
   const SIDES = [4, 6, 8, 10, 12, 20, 100];
-
-  const dieSVG = (n, cls = '') => `
-    <svg class="die ${cls}" viewBox="0 0 100 100">
-      <polygon class="d-out" points="50,3 91,26.5 91,73.5 50,97 9,73.5 9,26.5"/>
-      <polygon class="d-in" points="50,22 74,64 26,64"/>
-      <g class="d-lines"><line x1="50" y1="3" x2="50" y2="22"/><line x1="91" y1="26.5" x2="74" y2="64"/><line x1="9" y1="26.5" x2="26" y2="64"/>
-        <line x1="50" y1="22" x2="91" y2="26.5"/><line x1="50" y1="22" x2="9" y2="26.5"/><line x1="74" y1="64" x2="91" y2="73.5"/>
-        <line x1="26" y1="64" x2="9" y2="73.5"/><line x1="74" y1="64" x2="50" y2="97"/><line x1="26" y1="64" x2="50" y2="97"/></g>
-      <text x="50" y="50" class="d-num">${n}</text>
-    </svg>`;
+  const dcSave = () => save('hawkzy-dice', dc);
+  // shape and material of each die
+  const DIE = {
+    4: { mat: 'Ruby', shape: '<polygon class="d-out" points="50,5 95,88 5,88"/><g class="d-lines"><line x1="50" y1="5" x2="50" y2="62"/><line x1="5" y1="88" x2="50" y2="62"/><line x1="95" y1="88" x2="50" y2="62"/></g>', ny: 70 },
+    6: { mat: 'Bone', shape: '<rect class="d-out" x="9" y="9" width="82" height="82" rx="14"/><rect class="d-face" x="19" y="19" width="62" height="62" rx="9"/>', ny: 50 },
+    8: { mat: 'Sapphire', shape: '<polygon class="d-out" points="50,3 95,50 50,97 5,50"/><g class="d-lines"><line x1="5" y1="50" x2="95" y2="50"/><polygon class="d-face" points="50,18 80,62 20,62"/></g>', ny: 46 },
+    10: { mat: 'Emerald', shape: '<polygon class="d-out" points="50,3 94,40 50,97 6,40"/><g class="d-lines"><polyline points="6,40 28,56 50,48 72,56 94,40"/><line x1="50" y1="48" x2="50" y2="97"/><line x1="28" y1="56" x2="50" y2="97"/><line x1="72" y1="56" x2="50" y2="97"/></g>', ny: 33 },
+    12: { mat: 'Obsidian', shape: '<polygon class="d-out" points="50,3 95,36 78,93 22,93 5,36"/><polygon class="d-face" points="50,22 74,40 65,70 35,70 26,40"/><g class="d-lines"><line x1="50" y1="3" x2="50" y2="22"/><line x1="95" y1="36" x2="74" y2="40"/><line x1="78" y1="93" x2="65" y2="70"/><line x1="22" y1="93" x2="35" y2="70"/><line x1="5" y1="36" x2="26" y2="40"/></g>', ny: 48 },
+    20: { mat: 'Royal gold', shape: '<polygon class="d-out" points="50,3 91,26.5 91,73.5 50,97 9,73.5 9,26.5"/><polygon class="d-face" points="50,22 74,64 26,64"/><g class="d-lines"><line x1="50" y1="3" x2="50" y2="22"/><line x1="91" y1="26.5" x2="74" y2="64"/><line x1="9" y1="26.5" x2="26" y2="64"/><line x1="50" y1="22" x2="91" y2="26.5"/><line x1="50" y1="22" x2="9" y2="26.5"/><line x1="74" y1="64" x2="91" y2="73.5"/><line x1="26" y1="64" x2="9" y2="73.5"/><line x1="74" y1="64" x2="50" y2="97"/><line x1="26" y1="64" x2="50" y2="97"/></g>', ny: 50 },
+    100: { mat: 'Marble', shape: '<circle class="d-out" cx="50" cy="50" r="46"/><circle class="d-face" cx="50" cy="50" r="33"/><g class="d-lines"><line x1="50" y1="4" x2="50" y2="17"/><line x1="50" y1="83" x2="50" y2="96"/><line x1="4" y1="50" x2="17" y2="50"/><line x1="83" y1="50" x2="96" y2="50"/></g>', ny: 50 },
+  };
+  const dieDefs = `<svg class="dc-defs" width="0" height="0" aria-hidden="true"><defs>
+    <radialGradient id="dm4" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#ff8fa3"/><stop offset=".45" stop-color="#c0183c"/><stop offset="1" stop-color="#4a0414"/></radialGradient>
+    <radialGradient id="dm6" cx="35%" cy="30%" r="85%"><stop offset="0" stop-color="#fffaf0"/><stop offset=".6" stop-color="#eadfc6"/><stop offset="1" stop-color="#b9a983"/></radialGradient>
+    <radialGradient id="dm8" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#9fd0ff"/><stop offset=".5" stop-color="#1f5fd1"/><stop offset="1" stop-color="#0a1f5c"/></radialGradient>
+    <radialGradient id="dm10" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#a6f5c8"/><stop offset=".5" stop-color="#159a5b"/><stop offset="1" stop-color="#053d23"/></radialGradient>
+    <radialGradient id="dm12" cx="35%" cy="25%" r="85%"><stop offset="0" stop-color="#6b5b86"/><stop offset=".45" stop-color="#231a33"/><stop offset="1" stop-color="#07040c"/></radialGradient>
+    <radialGradient id="dm20" cx="35%" cy="28%" r="80%"><stop offset="0" stop-color="#fff1b8"/><stop offset=".5" stop-color="#d6a93a"/><stop offset="1" stop-color="#6e4a0c"/></radialGradient>
+    <radialGradient id="dm100" cx="35%" cy="30%" r="85%"><stop offset="0" stop-color="#ffffff"/><stop offset=".7" stop-color="#dcdbe6"/><stop offset="1" stop-color="#9c9aae"/></radialGradient>
+    <filter id="dmVein" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".035 .09" numOctaves="3" seed="7"/><feColorMatrix values="0 0 0 0 .35  0 0 0 0 .33  0 0 0 0 .45  0 0 0 -2.2 1.25"/><feComposite in2="SourceGraphic" operator="in"/></filter>
+    <filter id="dmGrain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 -1.6 .9"/><feComposite in2="SourceGraphic" operator="in"/></filter>
+  </defs></svg>`;
+  const dieSVG = (n, cls = '', sides = dc.sides) => {
+    const d = DIE[sides] || DIE[20];
+    const tex = /big/.test(cls) && (sides === 100 || sides === 12 || sides === 6) ? `<g style="mix-blend-mode:${sides === 12 ? 'screen' : 'multiply'}" opacity="${sides === 12 ? .5 : .55}" filter="url(#${sides === 6 ? 'dmGrain' : 'dmVein'})">${d.shape.replace(/class="[^"]*"/g, 'fill="#fff"')}</g>` : '';
+    return `<svg class="die d${sides} ${cls}" viewBox="0 0 100 100">${d.shape}${tex}<path class="d-shine" d="M22 20 Q40 8 60 12" /><text x="50" y="${d.ny}" class="d-num">${n}</text></svg>`;
+  };
+  const curLoot = () => dc.loot.find((x) => x.id === dc.cur) || null;
+  const PICK = [['need', 'Need', '⚔'], ['greed', 'Greed', '💰'], ['pass', 'Pass', '✋']];
 
   const dcLeft = () => `
-    <section class="pane grow">
-      <div class="pane-head"><h3>Players</h3><span class="muted-s dc-count"></span><button class="chip dc-clear">Clear</button></div>
-      <form class="add-row dc-form"><input class="dc-name" placeholder="Add a name…"><button class="add">+</button></form>
-      <div class="pane-body"><div class="dc-names"></div></div>
+    ${dieDefs}
+    <section class="pane dc-loot-pane">
+      <div class="pane-head"><h3>Loot available</h3><span class="muted-s dc-count"></span><button class="chip dc-lclear" title="Remove all loot">Clear</button></div>
+      <form class="add-row dc-lform"><input class="dc-litem" placeholder="Add loot (e.g. Sword of Dawn)…" maxlength="60"><button class="add" title="Add">+</button></form>
+      <div class="pane-body"><div class="dc-loot"></div></div>
     </section>
-    <section class="pane dc-roll-pane">
+    <section class="pane grow dc-roll-pane">
       <div class="pane-body dc-roll">
-        <div class="dc-sides">${SIDES.map((s) => `<button class="chip dc-s" data-s="${s}">d${s}</button>`).join('')}</div>
-        <button class="dc-big" title="Roll one die">${dieSVG('?', 'big')}</button>
-        <button class="gold-btn dc-all">Roll for everyone</button>
+        <div class="dc-sides">${SIDES.map((s) => `<button class="dc-s" data-s="${s}" title="${DIE[s].mat} d${s}">${dieSVG(s, 'tiny', s)}<small>d${s}</small></button>`).join('')}</div>
+        <button class="dc-big" title="Roll one die"></button>
+        <div class="dc-mat"></div>
       </div>
     </section>`;
 
   const dcRight = () => `
     <div class="panes" data-split="dice">
       <section class="pane">
-        <div class="pane-head"><h3>Results</h3><button class="chip dc-ties">Reroll ties</button></div>
-        <div class="pane-body"><div class="dc-results"></div></div>
+        <div class="pane-head"><h3 class="dc-rtitle">Who rolls</h3><button class="gold-btn sm dc-here" title="Add your own name to this loot">✋ I'm here</button></div>
+        <form class="add-row dc-form"><input class="dc-name" placeholder="Add someone else…" maxlength="30"><button class="add" title="Add">+</button></form>
+        <div class="pane-body"><div class="dc-who"></div>
+          <div class="sw-btnrow dc-acts"><button class="gold-btn dc-all">🎲 Roll for the loot</button><button class="chip dc-ties">Reroll ties</button></div>
+          <div class="dc-results"></div></div>
       </section>
       <div class="splitter"><svg><use href="#divider"/></svg></div>
       <section class="pane">
@@ -379,94 +403,143 @@
       </section>
     </div>`;
 
-  function dcRenderNames() {
-    L.querySelector('.dc-names').innerHTML = dc.names.length ? dc.names.map((n, i) =>
-      `<span class="name-chip" data-i="${i}">${esc(n)}<button class="x" title="Remove">×</button></span>`).join('')
-      : '<div class="note">Add the names of everyone rolling.</div>';
-    L.querySelector('.dc-count').textContent = dc.names.length ? dc.names.length + ' names' : '';
-    L.querySelectorAll('.dc-s').forEach((b) => b.classList.toggle('on', +b.dataset.s === dc.sides));
-  }
-
-  function dcRenderResults(spin) {
-    const box = R.querySelector('.dc-results');
-    if (!lastRoll) { box.innerHTML = '<div class="note">Press “Roll for everyone”.</div>'; return; }
-    const sorted = [...lastRoll.rolls].sort((a, b) => b.v - a.v);
-    const counts = {}; sorted.forEach((r) => counts[r.v] = (counts[r.v] || 0) + 1);
-    box.innerHTML = sorted.map((r, i) => {
-      const crit = r.v === lastRoll.sides && lastRoll.sides >= 20, fumble = r.v === 1 && lastRoll.sides >= 20;
-      const tie = counts[r.v] > 1;
-      return `<div class="roll-row ${i === 0 && !tie ? 'win' : ''} ${crit ? 'crit' : ''} ${fumble ? 'fumble' : ''}">
-        <span class="rr-pos">${i + 1}</span>
-        <span class="rr-name">${esc(r.name)}${i === 0 && !tie ? ' <span class="crown">♛</span>' : ''}</span>
-        <span class="rr-tag">${crit ? 'CRIT' : fumble ? 'FUMBLE' : tie ? 'TIE' : ''}</span>
-        ${dieSVG(spin ? '' : r.v, 'small ' + (spin ? 'spin' : ''))}
+  function dcRenderLoot() {
+    const box = L.querySelector('.dc-loot');
+    box.innerHTML = dc.loot.length ? dc.loot.map((x) => {
+      const p = x.picks || {}, by = (k) => Object.keys(p).filter((n) => p[n] === k);
+      return `<div class="dc-item ${x.id === dc.cur ? 'on' : ''} ${x.winner ? 'won' : ''}" data-id="${x.id}">
+        <div class="dc-ih"><b>${esc(x.name)}</b>${x.winner ? `<span class="dc-wn">♛ ${esc(x.winner)}</span>` : ''}<button class="x" title="Remove">×</button></div>
+        <div class="dc-ip">${PICK.map(([k, n, i]) => by(k).length ? `<span class="dc-pk ${k}">${i} ${by(k).map(esc).join(', ')}</span>` : '').join('') || '<small class="muted-s">Nobody has picked yet</small>'}</div>
       </div>`;
-    }).join('');
+    }).join('') : '<div class="note">Add what dropped. Then everyone picks Need, Greed or Pass, and the dice decide.</div>';
+    L.querySelector('.dc-count').textContent = dc.loot.length ? dc.loot.length + (dc.loot.length === 1 ? ' item' : ' items') : '';
+  }
+  function dcRenderWho() {
+    const x = curLoot();
+    R.querySelector('.dc-rtitle').textContent = x ? `Who rolls for ${x.name}` : 'Who rolls';
+    const names = dc.names;
+    R.querySelector('.dc-who').innerHTML = names.length ? names.map((n, i) => {
+      const pk = x && x.picks ? x.picks[n] : '';
+      return `<div class="dc-person ${n === dc.me ? 'me' : ''}" data-i="${i}"><span class="dc-pn">${esc(n)}${n === dc.me ? ' <small>(you)</small>' : ''}</span>
+        <span class="dc-pbtns">${PICK.map(([k, nm, ic]) => `<button class="dc-pb ${k} ${pk === k ? 'on' : ''}" data-pick="${k}" ${x ? '' : 'disabled'} title="${nm}">${ic} ${nm}</button>`).join('')}</span><button class="x" title="Remove">×</button></div>`;
+    }).join('') : '<div class="note">Press “I\'m here” to join, or add the others by name.</div>';
+    L.querySelectorAll('.dc-s').forEach((b) => b.classList.toggle('on', +b.dataset.s === dc.sides));
+    L.querySelector('.dc-mat').textContent = `${DIE[dc.sides].mat} d${dc.sides} — click it to roll`;
+  }
+  function dcRenderResults(spin) {
+    const box = R.querySelector('.dc-results'), x = curLoot();
+    if (!x || !x.rolls) { box.innerHTML = ''; return; }
+    const sec = (k, n, ic) => {
+      const people = Object.keys(x.picks || {}).filter((p) => x.picks[p] === k);
+      if (!people.length) return '';
+      const sorted = people.map((p) => ({ name: p, v: x.rolls[p] })).sort((a, b) => (b.v || 0) - (a.v || 0));
+      const counts = {}; sorted.forEach((r) => r.v && (counts[r.v] = (counts[r.v] || 0) + 1));
+      return `<div class="dc-sec ${k}"><h4>${ic} ${n} <small>${people.length}</small></h4>${sorted.map((r) => {
+        const win = r.name === x.winner, tie = r.v && counts[r.v] > 1;
+        return `<div class="roll-row ${win ? 'win' : ''}"><span class="rr-name">${esc(r.name)}${win ? ' <span class="crown">♛</span>' : ''}</span><span class="rr-tag">${k === 'pass' ? 'passed' : tie && !win ? 'TIE' : ''}</span>${k === 'pass' ? '' : dieSVG(spin ? '' : r.v, 'small ' + (spin ? 'spin' : ''), x.sides)}</div>`;
+      }).join('')}</div>`;
+    };
+    box.innerHTML = `<div class="dc-secs">${sec('need', 'Need', '⚔')}${sec('greed', 'Greed', '💰')}${sec('pass', 'Pass', '✋')}</div>${x.winner && !spin ? `<div class="dc-winner">♛ <b>${esc(x.winner)}</b> wins <b>${esc(x.name)}</b> <small>(${x.wonBy})</small></div>` : !spin && x.rolls && !x.winner ? '<div class="dc-winner none">Everyone passed — nobody gets it.</div>' : ''}`;
     if (spin) {
-      const nums = box.querySelectorAll('.d-num');
-      let t = 0;
-      const iv = setInterval(() => {
-        nums.forEach((n) => (n.textContent = 1 + rnd(lastRoll.sides)));
-        if (++t > 9) { clearInterval(iv); dcRenderResults(false); rolling = false; }
-      }, 60);
+      const nums = box.querySelectorAll('.d-num'); let t = 0;
+      const iv = setInterval(() => { nums.forEach((n) => (n.textContent = 1 + rnd(x.sides))); if (++t > 11) { clearInterval(iv); rolling = false; dcRenderResults(false); dcRenderLoot(); } }, 60);
     }
   }
-
   function dcRenderHistory() {
     R.querySelector('.dc-history').innerHTML = dc.history.length ? dc.history.map((h) => `
       <li><span class="badge">d${h.sides}</span><span class="txt">${esc(h.text)}<small>${new Date(h.t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</small></span></li>`).join('')
       : '<li class="empty">No rolls yet</li>';
   }
-
-  function dcRollAll(onlyNames) {
+  // Need beats Greed; ties in the winning group roll again by themselves ("Reroll ties")
+  function decide(x) {
+    const by = (k) => Object.keys(x.picks || {}).filter((p) => x.picks[p] === k && x.rolls[p]);
+    for (const [k, n] of [['need', 'Need'], ['greed', 'Greed']]) {
+      const g = by(k); if (!g.length) continue;
+      const top = Math.max(...g.map((p) => x.rolls[p])), best = g.filter((p) => x.rolls[p] === top);
+      if (best.length > 1) { x.winner = ''; x.tied = best; x.wonBy = ''; return; }
+      x.winner = best[0]; x.tied = null; x.wonBy = `${n}, rolled ${top}`; return;
+    }
+    x.winner = ''; x.tied = null;
+  }
+  function dcRollAll(only) {
     if (rolling) return;
-    const names = onlyNames || (dc.names.length ? dc.names : ['You']);
-    const keep = onlyNames ? lastRoll.rolls.filter((r) => !onlyNames.includes(r.name)) : [];
-    lastRoll = { sides: dc.sides, rolls: [...keep, ...names.map((n) => ({ name: n, v: 1 + rnd(dc.sides) }))] };
-    const top = [...lastRoll.rolls].sort((a, b) => b.v - a.v);
-    dc.history.unshift({ t: Date.now(), sides: dc.sides, text: top.map((r) => `${r.name} ${r.v}`).join(' · ') });
-    dc.history = dc.history.slice(0, 40); save('hawkzy-dice', dc);
+    const x = curLoot();
+    if (!x) return window.TwbSoft && TwbSoft.toast('Add or pick a piece of loot first', '!');
+    x.picks = x.picks || {};
+    const rollers = only || Object.keys(x.picks).filter((p) => x.picks[p] !== 'pass');
+    if (!Object.keys(x.picks).length) return window.TwbSoft && TwbSoft.toast('Nobody has picked Need, Greed or Pass yet', '!');
+    x.sides = dc.sides; x.rolls = only ? { ...(x.rolls || {}) } : {};
+    rollers.forEach((p) => { x.rolls[p] = 1 + rnd(dc.sides); });
+    decide(x);
+    dc.history.unshift({ t: Date.now(), sides: dc.sides, text: `${x.name}: ${x.winner ? x.winner + ' wins (' + x.wonBy + ')' : x.tied ? 'tie between ' + x.tied.join(' & ') : 'everyone passed'}` });
+    dc.history = dc.history.slice(0, 40); dcSave();
     rolling = true; dcRenderResults(true); dcRenderHistory();
   }
+  function bigDie(v, cls) { L.querySelector('.dc-big').innerHTML = dieSVG(v, 'big ' + (cls || '')); }
 
   function dcInit() {
     window.HawkzySplit && window.HawkzySplit(R.querySelector('.gt-sec[data-t="dice"] .panes'));
-    L.querySelector('.dc-form').onsubmit = (e) => {
+    // the names list moved: old saves keep their names
+    L.querySelector('.dc-lform').onsubmit = (e) => {
       e.preventDefault();
-      const inp = L.querySelector('.dc-name'); const v = inp.value.trim(); if (!v) return;
-      v.split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean).forEach((x) => dc.names.push(x));
-      inp.value = ''; save('hawkzy-dice', dc); dcRenderNames();
+      const inp = L.querySelector('.dc-litem'), v = inp.value.trim(); if (!v) return;
+      v.split(/[,;\n]+/).map((s) => s.trim()).filter(Boolean).forEach((n) => { const it = { id: uid(), name: n, picks: {} }; dc.loot.push(it); dc.cur = it.id; });
+      inp.value = ''; dcSave(); dcRenderLoot(); dcRenderWho(); dcRenderResults(false);
     };
-    L.querySelector('.dc-names').addEventListener('click', (e) => {
-      if (!e.target.classList.contains('x')) return;
-      dc.names.splice(+e.target.closest('.name-chip').dataset.i, 1); save('hawkzy-dice', dc); dcRenderNames();
+    L.querySelector('.dc-loot').addEventListener('click', (e) => {
+      const it = e.target.closest('.dc-item'); if (!it) return;
+      if (e.target.classList.contains('x')) { dc.loot = dc.loot.filter((x) => x.id !== it.dataset.id); if (dc.cur === it.dataset.id) dc.cur = dc.loot[0] ? dc.loot[0].id : null; }
+      else dc.cur = it.dataset.id;
+      dcSave(); dcRenderLoot(); dcRenderWho(); dcRenderResults(false);
     });
-    L.querySelector('.dc-clear').onclick = () => { dc.names = []; save('hawkzy-dice', dc); dcRenderNames(); };
-    L.querySelectorAll('.dc-s').forEach((b) => b.onclick = () => { dc.sides = +b.dataset.s; save('hawkzy-dice', dc); dcRenderNames(); });
-    L.querySelector('.dc-all').onclick = () => dcRollAll();
+    L.querySelector('.dc-lclear').onclick = () => { dc.loot = []; dc.cur = null; dcSave(); dcRenderLoot(); dcRenderWho(); dcRenderResults(false); };
+    R.querySelector('.dc-form').onsubmit = (e) => {
+      e.preventDefault();
+      const inp = R.querySelector('.dc-name'), v = inp.value.trim(); if (!v) return;
+      v.split(/[,;\n]+/).map((s) => s.trim()).filter(Boolean).forEach((n) => { if (!dc.names.includes(n)) dc.names.push(n); });
+      inp.value = ''; dcSave(); dcRenderWho();
+    };
+    R.querySelector('.dc-here').onclick = async () => {
+      if (!dc.me) {
+        const r = window.TwbSoft ? await TwbSoft.ask('Your name', [{ key: 'n', label: 'The name the others see', value: '' }], 'Join') : { n: prompt('Your name') };
+        if (!r || !String(r.n || '').trim()) return;
+        dc.me = String(r.n).trim().slice(0, 30);
+      }
+      if (!dc.names.includes(dc.me)) dc.names.unshift(dc.me);
+      const x = curLoot(); if (x) { x.picks = x.picks || {}; if (!x.picks[dc.me]) x.picks[dc.me] = 'need'; }
+      dcSave(); dcRenderWho(); dcRenderLoot();
+    };
+    R.querySelector('.dc-who').addEventListener('click', (e) => {
+      const row = e.target.closest('.dc-person'); if (!row) return;
+      const n = dc.names[+row.dataset.i];
+      if (e.target.classList.contains('x')) { dc.names.splice(+row.dataset.i, 1); dc.loot.forEach((x) => x.picks && delete x.picks[n]); if (n === dc.me) dc.me = ''; }
+      const b = e.target.closest('[data-pick]'), x = curLoot();
+      if (b && x) { x.picks = x.picks || {}; x.picks[n] = x.picks[n] === b.dataset.pick ? undefined : b.dataset.pick; if (!x.picks[n]) delete x.picks[n]; }
+      dcSave(); dcRenderWho(); dcRenderLoot();
+    });
+    L.querySelectorAll('.dc-s').forEach((b) => b.onclick = () => { dc.sides = +b.dataset.s; dcSave(); dcRenderWho(); bigDie('?'); });
+    R.querySelector('.dc-all').onclick = () => dcRollAll();
     L.querySelector('.dc-big').onclick = () => {
-      const btn = L.querySelector('.dc-big'); const v = 1 + rnd(dc.sides);
-      btn.innerHTML = dieSVG('', 'big spin');
+      if (rolling) return;
+      const v = 1 + rnd(dc.sides); rolling = true;
+      bigDie('', 'spin');
       let t = 0; const iv = setInterval(() => {
-        btn.querySelector('.d-num').textContent = 1 + rnd(dc.sides);
-        if (++t > 9) {
-          clearInterval(iv);
+        L.querySelector('.dc-big .d-num').textContent = 1 + rnd(dc.sides);
+        if (++t > 11) {
+          clearInterval(iv); rolling = false;
           const crit = dc.sides >= 20 && v === dc.sides, fum = dc.sides >= 20 && v === 1;
-          btn.innerHTML = dieSVG(v, 'big ' + (crit ? 'crit' : fum ? 'fumble' : ''));
-          dc.history.unshift({ t: Date.now(), sides: dc.sides, text: `Single roll: ${v}` }); dc.history = dc.history.slice(0, 40);
-          save('hawkzy-dice', dc); dcRenderHistory();
+          bigDie(v, 'land ' + (crit ? 'crit' : fum ? 'fumble' : ''));
+          dc.history.unshift({ t: Date.now(), sides: dc.sides, text: `Single roll: ${v}${crit ? ' — critical!' : fum ? ' — fumble' : ''}` }); dc.history = dc.history.slice(0, 40);
+          dcSave(); dcRenderHistory();
         }
       }, 60);
     };
-    R.querySelector('.dc-ties').onclick = () => {
-      if (!lastRoll) return;
-      const c = {}; lastRoll.rolls.forEach((r) => (c[r.v] = (c[r.v] || 0) + 1));
-      const tied = lastRoll.rolls.filter((r) => c[r.v] > 1).map((r) => r.name);
-      if (tied.length) dcRollAll(tied);
-    };
-    R.querySelector('.dc-hclear').onclick = () => { dc.history = []; save('hawkzy-dice', dc); dcRenderHistory(); };
-    dcRenderNames(); dcRenderResults(false); dcRenderHistory();
+    R.querySelector('.dc-ties').onclick = () => { const x = curLoot(); if (x && x.tied && x.tied.length) dcRollAll(x.tied); };
+    R.querySelector('.dc-hclear').onclick = () => { dc.history = []; dcSave(); dcRenderHistory(); };
+    bigDie('?'); dcRenderLoot(); dcRenderWho(); dcRenderResults(false); dcRenderHistory();
   }
+
+
 
   /* =======================================================
      ARMOURY — characters, gear, export as picture
@@ -1286,7 +1359,37 @@
     ['Light-hearted', [['cozy', 'Cute & cozy'], ['silly', 'Funny']]]
   ];
   const NSTYLES = NSTYLE_GROUPS.flatMap(([, s]) => s);
-  const NGENDERS = [['any', 'Any'], ['m', 'Masculine'], ['f', 'Feminine']];
+  const NGENDERS = [['any', 'Any'], ['m', 'Masculine'], ['f', 'Feminine'], ['n', 'Neutral'], ['they', 'They/them'], ['cool', 'Cool'], ['cute', 'Cute'], ['romantic', 'Romantic']];
+  // the moods: hand-made first names and family names, plus syllables for names nobody has heard before
+  const MOOD = {
+    n: { first: ['Ash', 'Rowan', 'Sage', 'Wren', 'Ember', 'Quill', 'Lark', 'Onyx', 'Vesper', 'Indigo', 'Sorrel', 'Juniper', 'Briar', 'Haven', 'Lumen', 'Ellis', 'Arden', 'Kestrel', 'Marlowe', 'Solace', 'Tamsin', 'Corin', 'Emrys', 'Rune', 'Sparrow', 'Yarrow', 'Halcyon', 'Linden', 'Merrin', 'Reverie', 'Taliesin', 'Umber', 'Wynn', 'Cael', 'Darrow', 'Fable', 'Gray', 'Hollis', 'Isley', 'Jory', 'Kit', 'Lake', 'Morrow', 'Noor', 'Oriel', 'Peregrine', 'Quinlan', 'Rain', 'Shale', 'Tarn'],
+      last: ['Ashdown', 'Brightwater', 'Coldbrook', 'Dunmere', 'Elderwood', 'Fallowmere', 'Greythorn', 'Hollowell', 'Ivyreach', 'Larkspire', 'Mistvale', 'Northwind', 'Oakhaven', 'Pennywhistle', 'Quillfeather', 'Rainmoor', 'Saltmarsh', 'Thistledown', 'Underhill', 'Wildermere'],
+      pre: ['Ael', 'Bry', 'Cae', 'Dar', 'El', 'Fen', 'Ira', 'Jun', 'Kae', 'Lio', 'Mer', 'Nyl', 'Or', 'Per', 'Quin', 'Ry', 'Sol', 'Tae', 'Ul', 'Vey', 'Wyl', 'Yor', 'Zeph', 'Ash', 'Ev'], mid: ['', '', 'a', 'e', 'i', 'o', 'ri', 'la', 'ne', 've'], end: ['n', 'l', 'th', 'ren', 'wyn', 'el', 'is', 'ory', 'ane', 'ith', 'en', 'as', 'ey', 'io'] },
+    cool: { first: ['Kaelix', 'Vexen', 'Zarek', 'Nyxen', 'Dravik', 'Kyren', 'Solvaine', 'Thane', 'Cassius', 'Raze', 'Valek', 'Orin', 'Jett', 'Axton', 'Sable', 'Riven', 'Corvin', 'Lysander', 'Severin', 'Kira', 'Seren', 'Vesna', 'Ziva', 'Nova', 'Ryka', 'Esker', 'Talon', 'Wraith', 'Cinder', 'Obsidia', 'Vael', 'Kestrix', 'Mordane', 'Xyra', 'Ronan', 'Silas', 'Isolde', 'Zephra', 'Dax', 'Lyra'],
+      last: ['Voss', 'Thorne', 'Blackwell', 'Kade', 'Ravenshaw', 'Steele', 'Nightshade', 'Cross', 'Grimwald', 'Ashcroft', 'Draven', 'Locke', 'Stormrider', 'Vexley', 'Hollowmere', 'Sable', 'Wraithe', 'Kincaid', 'Ironveil', 'Blackthorn', 'Shadowend', 'Frostbane', 'Vantor', 'Coldwater', 'Duskmoor'],
+      pre: ['Kae', 'Vex', 'Zar', 'Nyx', 'Drav', 'Kyr', 'Rav', 'Sev', 'Thra', 'Vor', 'Xan', 'Zek', 'Ryk', 'Mor', 'Kas'], mid: ['', '', 'e', 'i', 'a', 'o'], end: ['ix', 'en', 'ek', 'ik', 'on', 'yx', 'is', 'ar', 'ex', 'yn', 'os', 'ae'] },
+    cute: { first: ['Pip', 'Bimble', 'Clementine', 'Puddle', 'Mochi', 'Bramble', 'Tilly', 'Dumpling', 'Biscuit', 'Poppet', 'Fennel', 'Tuppence', 'Marzipan', 'Button', 'Pebble', 'Bobbin', 'Nutmeg', 'Sprout', 'Tansy', 'Wimble', 'Honeybee', 'Peaches', 'Muffin', 'Lolli', 'Tofu', 'Chirp', 'Dandelion', 'Sunny', 'Twinkle', 'Jellybean', 'Mittens', 'Pudding', 'Bunbun', 'Cocoa', 'Plum', 'Tippy', 'Snowdrop', 'Fizzle', 'Bubbles', 'Waffles'],
+      last: ['Honeyfoot', 'Marrowby', 'Thimblewick', 'Bumbleberry', 'Dewdrop', 'Cloverleaf', 'Teacup', 'Snugglesworth', 'Butterbun', 'Applebottom', 'Moonbeam', 'Featherfluff', 'Sugarplum', 'Pocketwhistle', 'Cuddlesby', 'Puffington', 'Buttonwhisk', 'Tumbleweed', 'Fizzlewick', 'Sprinklesby'],
+      pre: ['Pip', 'Bim', 'Mo', 'Pud', 'Tib', 'Lul', 'Pom', 'Nib', 'Bub', 'Tum', 'Dib', 'Fi'], mid: ['', 'i', 'a', 'ble', 'py', 'li'], end: ['ble', 'bit', 'kin', 'wick', 'ly', 'boo', 'sy', 'pop', 'chi', 'mo'] },
+    romantic: { first: ['Liora', 'Seraphine', 'Aurelien', 'Isolde', 'Lysandre', 'Celestine', 'Evander', 'Amaranthe', 'Lucien', 'Rosalind', 'Valentin', 'Elodie', 'Florian', 'Ophelie', 'Dorian', 'Esmé', 'Thessaly', 'Cassiel', 'Aveline', 'Bastien', 'Marguerite', 'Leander', 'Calliope', 'Raphaël', 'Sorelle', 'Galen', 'Annabelle', 'Orsino', 'Mirabel', 'Emeric', 'Belphine', 'Adrien', 'Clarimonde', 'Lorenzo', 'Vivienne', 'Ambrose', 'Céleste', 'Rafferty', 'Juliette', 'Silvain'],
+      last: ['Valemont', 'Duvall', 'Moreau', 'Belrose', 'Delacour', 'Starling', 'Montclair', 'Rosethorn', 'Amorelle', 'Beaumont', 'Fairweather', 'Lovelace', 'Ashgrove', 'Silverlake', 'Evermore', 'Ravenswood', 'Larkspur', 'Sinclair', 'Moonfield', 'Dusklight'],
+      pre: ['Ama', 'Bel', 'Cel', 'Eli', 'Fleur', 'Lio', 'Lys', 'Mira', 'Ros', 'Sera', 'Val', 'Viv', 'Aur', 'Isa'], mid: ['', 'e', 'i', 'a', 'el', 'an'], end: ['ine', 'elle', 'ette', 'ien', 'ande', 'anthe', 'ia', 'iel', 'ora', 'ais', 'ine'] }
+  };
+  MOOD.they = MOOD.n;
+  const MOOD_TAG = { n: 'neutral', they: 'they/them', cool: 'cool', cute: 'cute', romantic: 'romantic' };
+  const moodFirst = (m) => {
+    const p = MOOD[m]; if (rnd(3)) return pick(p.first);
+    // joined so it reads well: no vowel pile-ups, never two x's, short enough to say
+    for (let i = 0; i < 20; i++) {
+      const a = pick(p.pre); let mid = pick(p.mid); const e = pick(p.end);
+      if (/[aeiouy]$/i.test(a + mid) && /^[aeiouy]/i.test(e)) mid = '';
+      if (/[aeiouy]$/i.test(a) && /^[aeiouy]/i.test(mid + e)) continue;
+      const x = (a + mid + e).toLowerCase();
+      if ((x.match(/x/g) || []).length > 1 || /([a-z])\1\1|[aeiouy]{3}/.test(x) || x.length > 9) continue;
+      return x.charAt(0).toUpperCase() + x.slice(1);
+    }
+    return pick(p.first);
+  };
   let nm = load('hawkzy-names', { type: 'character', style: 'fantasy', favs: [] });
   nm = { gender: 'any', letter: '', ...nm };
   if (!NTYPES.some((t) => t[0] === nm.type)) nm.type = 'character';
@@ -1296,11 +1399,20 @@
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   function genName(type, styleKey, gender) {
     const style = styleKey === 'mix' ? pick(NSTYLES)[0] : styleKey;
+    genName.last = style;
     const w = { ...W.fantasy, ...W[style] }, own = W[style];
     const first = (g = gender) => pick(g === 'm' ? w.m : g === 'f' ? w.f : rnd(2) ? w.m : w.f);
     const place = () => (pick(w.pp) + pick(w.ps)).replace(/\s+/g, ' ').trim();
     switch (type) {
       case 'character': {
+        if (MOOD[gender]) {
+          const f = moodFirst(gender), r = rnd(4);
+          const last = rnd(2) ? pick(MOOD[gender].last) : pick(w.last);
+          if (gender === 'cute' && r === 0) return `${f} ${pick(MOOD.cute.last)}`;
+          if (gender === 'cool' && r === 0) return `${f} "${pick(w.nick || ['Ghost', 'Viper', 'Echo', 'Vandal', 'Rook', 'Specter'])}" ${last}`;
+          if (gender === 'romantic' && r === 0) return `${f} ${pick(['de', 'du', 'of', 'van', 'del'])} ${pick(MOOD.romantic.last)}`;
+          return r === 1 ? f : `${f} ${last}`;
+        }
         const g = gender === 'any' ? (rnd(2) ? 'm' : 'f') : gender;
         const f = first(g);
         if (style === 'norse') return rnd(3) === 0 ? `${f} ${pick(w.last)}` : `${f} ${pick(w.father)}${g === 'f' ? 'sdottir' : 'sson'}`;
@@ -1428,7 +1540,8 @@
     R.querySelectorAll('.nm-gender .chip').forEach((b) => b.classList.toggle('on', b.dataset.g === nm.gender));
     R.querySelector('.nm-gender').classList.toggle('off', nm.type !== 'character');
     const li = R.querySelector('.nm-letter'); if (document.activeElement !== li) li.value = nm.letter;
-    R.querySelector('.nm-list').innerHTML = nmList.map((n) => `<div class="nm-item" data-n="${esc(n)}"><span>${esc(n)}</span>
+    const stName = (k) => (NSTYLES.find((x) => x[0] === k) || [, k])[1];
+    R.querySelector('.nm-list').innerHTML = nmList.map(({ n, st }) => `<div class="nm-item" data-n="${esc(n)}"><span>${esc(n)}</span><small class="nm-tag">${esc([nm.type === 'character' && MOOD_TAG[nm.gender], stName(st)].filter(Boolean).join(' · '))}</small>
       <button class="pin ${nm.favs.some((f) => f.n === n) ? 'on' : ''}" title="Keep">★</button></div>`).join('');
     R.querySelector('.nm-favs').innerHTML = nm.favs.length ? nm.favs.map((f, i) => `
       <li data-i="${i}"><span class="badge">${esc(((NTYPES.find((t) => t[0] === f.type) || [, ''])[1]).split(' / ')[0])}</span><span class="txt nm-copy">${esc(f.n)}</span><button class="del" title="Remove">×</button></li>`).join('')
@@ -1436,13 +1549,16 @@
     save('hawkzy-names', nm);
   }
   function nmGen() {
-    const set = new Set(); let guard = 0;
+    const set = new Map(); let guard = 0;
+    // a third come from the other styles in the same group, so the list shows a few themes of the kind you picked
+    const grp = (NSTYLE_GROUPS.find(([, l]) => l.some((x) => x[0] === nm.style)) || [, []])[1].map((x) => x[0]).filter((k) => k !== nm.style);
     // with "Starts with", keep trying until enough names begin with that letter (some letters are rare in a style)
-    while (set.size < 12 && guard++ < 1500) {
-      const n = genName(nm.type, nm.style, nm.gender);
-      if (!nm.letter || nmLetter(n) === nm.letter || guard > 1200) set.add(n);
+    while (set.size < 30 && guard++ < 3000) {
+      const st = nm.style !== 'mix' && grp.length && set.size % 3 === 2 ? pick(grp) : nm.style;
+      const n = genName(nm.type, st, nm.gender);
+      if (!set.has(n) && (!nm.letter || nmLetter(n) === nm.letter || guard > 2500)) set.set(n, genName.last);
     }
-    nmList = [...set]; nmRender();
+    nmList = [...set].map(([n, st]) => ({ n, st })); nmRender();
   }
   function nmInit() {
     L.querySelectorAll('.nm-types .chip').forEach((b) => b.onclick = () => { nm.type = b.dataset.k; nmGen(); });
@@ -1558,7 +1674,8 @@
      PAGES
      ======================================================= */
   const SECTIONS = { profit: [pfLeft, pfRight], dice: [dcLeft, dcRight], armoury: [arLeft, arRight], names: [nmLeft, nmRight], dps: [dpLeft, dpRight],
-    map: [() => window.GtMore.map[0](), () => window.GtMore.map[1]()], wiki: [() => window.GtMore.wiki[0](), () => window.GtMore.wiki[1]()] };
+    map: [() => window.GtMore.map[0](), () => window.GtMore.map[1]()], wiki: [() => window.GtMore.wiki[0](), () => window.GtMore.wiki[1]()],
+    inv: [() => window.GtInv[0](), () => window.GtInv[1]()] };
 
   function left() {
     return `
@@ -1578,7 +1695,7 @@
   }
   function mount(l, r) {
     L = l; R = r;
-    pfInit(); dcInit(); arInit(); nmInit(); dpsInit(); window.GtMore.map[2](L, R); window.GtMore.wiki[2](L, R);
+    pfInit(); dcInit(); arInit(); nmInit(); dpsInit(); window.GtMore.map[2](L, R); window.GtMore.wiki[2](L, R); window.GtInv[2](L, R);
     L.querySelectorAll('.gt-tabs .tool-tab').forEach((b) => (b.onclick = () => setTool(b.dataset.t)));
     setTool(SECTIONS[tool] ? tool : 'profit');
   }

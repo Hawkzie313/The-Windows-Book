@@ -13,12 +13,22 @@
     'discord.exe': 'Discord', 'steam.exe': 'Steam', 'steamwebhelper.exe': 'Steam', 'battle.net.exe': 'Battle.net', 'epicgameslauncher.exe': 'Epic', 'spotify.exe': 'Spotify', 'code.exe': 'VS Code' }[p] || p);
   const api = () => (window.hawkzy && window.hawkzy.cleaner) || null;
 
-  const SECTIONS = [['files', 'File cleaner', 'Temp files, caches, browsers and apps — like CCleaner, without ads.'],
+  const SECTIONS = [['files', 'Windows cleaner', 'Windows’ own leftovers, and the caches of the apps installed on this PC.'],
     ['registry', 'Registry cleaner', 'Leftovers pointing to files that are gone. Always backed up first.']];
   let rerender = () => {};
 
   /* ================= FILE CLEANER ================= */
-  const F = { rules: [], groups: [], sel: null, res: {}, mode: '', busy: '', prog: null, open: {}, summary: '', err: '' };
+  const F = { rules: [], groups: [], sel: null, res: {}, mode: '', busy: '', prog: null, open: {}, summary: '', err: '', tab: load('twb-clean-tab', 'windows'), sized: {} };
+  const inTab = (r) => (r.tab || (r.group === 'Windows' || r.group === 'System' ? 'windows' : 'apps')) === F.tab && r.present !== false;
+  const tabRules = () => F.rules.filter(inTab);
+  const tabSel = () => [...F.sel].filter((id) => { const r = F.rules.find((x) => x.id === id); return r && inTab(r); });
+  // sizes of every item in the tab, without deleting anything, as soon as the tab opens
+  async function sizeTab() {
+    const a = api(); if (!a || F.busy || F.sized[F.tab]) return;
+    F.sized[F.tab] = true; F.busy = 'size'; F.prog = { pct: 0 }; rerender();
+    try { const r = await a.analyze(tabRules().map((x) => x.id)); Object.assign(F.res, r.results || {}); F.mode = F.mode || 'analyze'; } catch {}
+    F.busy = ''; F.prog = null; rerender();
+  }
   async function loadRules() {
     const a = api(); if (!a) { F.err = 'The cleaner only works in the Windows app.'; return rerender(); }
     try {
@@ -30,28 +40,34 @@
     rerender();
   }
   const keepSel = () => save('twb-clean-sel', [...F.sel]);
-  const groupsShown = () => [...new Set(F.rules.map((r) => r.group))];
+  const groupsShown = () => [...new Set(tabRules().map((r) => r.group))];
 
   function filesRight() {
     if (!F.rules.length) return `<div class="adv-note">${esc(F.err || 'Loading…')}</div>`;
-    const total = F.mode ? Object.entries(F.res).reduce((s, [id, x]) => s + (F.sel.has(id) ? +x.bytes || 0 : 0), 0) : 0;
+    if (!F.sized[F.tab]) setTimeout(sizeTab, 0);
+    const all = tabRules();
+    const tot = all.reduce((a, r) => { const x = F.res[r.id]; if (x) { a.b += +x.bytes || 0; a.f += +x.files || 0; } return a; }, { b: 0, f: 0 });
     const head = F.summary ? `<div class="cl-sum ${F.mode}">${F.summary}</div>`
-      : `<div class="cl-sum">Tick what to clean, press <b>Analyze</b> to see how much space you get back, then <b>Run Cleaner</b>.</div>`;
-    return `${head}
+      : `<div class="cl-sum">${F.tab === 'apps' ? 'Only apps that are installed on this PC are shown. ' : ''}Tick what to clean and press <b>Run Cleaner</b>. Sizes show what each item takes now.</div>`;
+    const tabs = `<div class="cl-tabs"><button class="cl-tab ${F.tab === 'windows' ? 'on' : ''}" data-t="windows"><b>⊞ Windows</b><small>Windows itself</small></button><button class="cl-tab ${F.tab === 'apps' ? 'on' : ''}" data-t="apps"><b>▣ Apps</b><small>${new Set(F.rules.filter((r) => r.tab === 'apps' && r.present !== false).map((r) => r.group)).size} installed apps</small></button>
+      <span class="cl-tot">${F.busy === 'size' ? 'Measuring…' : tot.b ? `<b>${fmtB(tot.b)}</b><small>${tot.f.toLocaleString()} files in this tab</small>` : ''}</span></div>`;
+    if (!all.length) return tabs + `<div class="cl-empty">${F.tab === 'apps' ? 'No apps with something to clean were found.' : 'Nothing to show.'}</div>`;
+    return `${tabs}${head}
       <section class="pane grow"><div class="pane-body cl-list">${groupsShown().map((g) => {
-        const rs = F.rules.filter((r) => r.group === g);
+        const rs = tabRules().filter((r) => r.group === g);
         const on = rs.filter((r) => F.sel.has(r.id)).length;
-        const gb = rs.reduce((s, r) => s + (F.sel.has(r.id) && F.res[r.id] ? +F.res[r.id].bytes || 0 : 0), 0);
+        const gb = rs.reduce((s, r) => s + (F.res[r.id] ? +F.res[r.id].bytes || 0 : 0), 0);
+        const gf = rs.reduce((s, r) => s + (F.res[r.id] ? +F.res[r.id].files || 0 : 0), 0);
         return `<div class="cl-group">
           <label class="cl-gh"><input type="checkbox" class="cl-gcb" data-g="${esc(g)}" ${on === rs.length ? 'checked' : ''}><span class="cl-box ${on && on < rs.length ? 'part' : ''}"></span>
-            <b>${esc(g)}</b>${g === 'System' ? '<span class="tw-b">Admin</span>' : ''}<span class="cl-size">${F.mode && gb ? fmtB(gb) : ''}</span></label>
+            <b>${esc(g)}</b>${g === 'System' ? '<span class="tw-b">Admin</span>' : ''}<span class="cl-size">${gb ? fmtB(gb) + `<small>${gf.toLocaleString()} files</small>` : ''}</span></label>
           ${rs.map((r) => {
             const x = F.res[r.id];
             const blocked = x && x.blocked && x.blocked.length ? `Close ${[...new Set(x.blocked.map(procName))].join(', ')} first` : '';
-            const size = !x || !F.sel.has(r.id) ? '' : blocked ? `<span class="cl-blk">${esc(blocked)}</span>`
+            const size = !x ? '' : blocked ? `<span class="cl-blk">${esc(blocked)}</span>`
               : x.error ? '<span class="cl-blk">Failed</span>' : x.unknown ? '<span class="cl-q">—</span>' : x.done && !x.bytes ? '<span class="cl-ok">✓</span>'
                 : `${fmtB(x.bytes)}${x.files ? `<small>${x.files.toLocaleString()} files${x.skipped ? ` · ${x.skipped} in use` : ''}</small>` : ''}`;
-            return `<div class="cl-row ${F.open[r.id] ? 'open' : ''}" data-id="${esc(r.id)}">
+            return `<div class="cl-row ${F.open[r.id] ? 'open' : ''} ${F.sel.has(r.id) ? '' : 'off'}" data-id="${esc(r.id)}">
               <label class="cl-rl"><input type="checkbox" class="cl-cb" ${F.sel.has(r.id) ? 'checked' : ''}><span class="cl-box"></span>
                 <span class="cl-name">${esc(r.name)}${r.warn ? ' <i class="cl-warn" title="' + esc(r.warn) + '">!</i>' : ''}</span></label>
               <span class="cl-size">${size}</span>
@@ -64,9 +80,9 @@
       ${F.mode && total ? '' : ''}`;
   }
   function filesBar() {
-    const n = F.sel ? F.sel.size : 0;
-    const admin = F.rules.some((r) => r.admin && F.sel && F.sel.has(r.id));
-    const msg = F.busy ? `<b>${F.busy === 'run' ? 'Cleaning…' : 'Analyzing…'}</b><small>${esc((F.prog && F.prog.name) || '')}</small>`
+    const n = F.sel ? tabSel().length : 0;
+    const admin = F.rules.some((r) => r.admin && F.sel && F.sel.has(r.id) && inTab(r));
+    const msg = F.busy ? `<b>${F.busy === 'run' ? 'Cleaning…' : F.busy === 'size' ? 'Measuring…' : 'Analyzing…'}</b><small>${esc((F.prog && F.prog.name) || '')}</small>`
       : `<b>${n} item${n === 1 ? '' : 's'} ticked</b><small>${admin ? 'System items ask for admin once' : 'Nothing is deleted until you press Run Cleaner'}</small>`;
     return { msg, buttons: `<button class="chip cl-an" ${F.busy || !n ? 'disabled' : ''}>Analyze</button><button class="gold-btn cl-go" ${F.busy || !n ? 'disabled' : ''}>${F.armed ? 'Click again to clean' : 'Run Cleaner'}</button>`,
       quick: `<button class="chip cl-def">Default items</button><button class="chip cl-none">Tick none</button>`, prog: F.busy && F.prog ? F.prog.pct : null };
@@ -75,17 +91,18 @@
     const a = api(); if (!a || F.busy) return;
     if (kind === 'run' && !F.armed) { F.armed = true; rerender(); clearTimeout(F.armT); F.armT = setTimeout(() => { F.armed = false; rerender(); }, 4000); return; }
     F.armed = false; F.busy = kind; F.prog = { pct: 0 }; rerender();
-    let r; try { r = await (kind === 'run' ? a.run([...F.sel]) : a.analyze([...F.sel])); } catch (e) { r = { error: String(e.message || e) }; }
+    let r; try { r = await (kind === 'run' ? a.run(tabSel()) : a.analyze(tabSel())); } catch (e) { r = { error: String(e.message || e) }; }
     F.busy = ''; F.prog = null;
     if (r.error) { F.summary = `<span class="neg">${esc(r.error)}</span>`; return rerender(); }
-    F.res = r.results || {}; F.mode = kind;
-    const vals = Object.values(F.res);
+    Object.assign(F.res, r.results || {}); F.mode = kind;
+    const vals = Object.values(r.results || {});
     const bytes = vals.reduce((s, x) => s + (+x.bytes || 0), 0);
     const blocked = [...new Set(vals.flatMap((x) => x.blocked || []).map(procName))];
     const failed = vals.filter((x) => x.error).length;
     F.summary = kind === 'run'
       ? `<b>Cleaned ${fmtB(bytes)}</b>${blocked.length ? ` · skipped while open: ${esc(blocked.join(', '))}` : ''}${failed ? ` · <span class="neg">${failed} failed</span>` : ''}`
       : `<b>${fmtB(bytes)} can be freed</b>${blocked.length ? ` · close ${esc(blocked.join(', '))} to clean those too` : ''}`;
+    if (kind === 'run') { F.sized[F.tab] = false; return sizeTab(); }
     rerender();
   }
 
@@ -158,7 +175,7 @@
     if (sec === 'registry' && !G.cats.length && !G.err && !G.loading) { G.loading = true; loadReg(); }
     const s = SECTIONS.find((x) => x[0] === sec);
     const scroll = box.querySelector('.cl-list') ? box.querySelector('.cl-list').scrollTop : 0;
-    box.innerHTML = `<div class="lib-head"><span class="chap-num">Cleaner</span><h2 class="chap-title small">${esc(s[1])}</h2><div class="adv-sub">${esc(s[2])}</div><div class="adv-ed"><span class="tw-b ed">Home + Pro</span> Works on Windows Home and Pro${sec === 'registry' ? '' : ' · admin only for Windows’ own folders'}</div></div>
+    box.innerHTML = `<div class="lib-head"><span class="chap-num">Cleaner</span><h2 class="chap-title small">${esc(s[1])}</h2><div class="adv-sub">${esc(s[2])}</div>${sec === 'registry' ? '' : '<div class="adv-ed">Admin only for Windows’ own folders</div>'}</div>
       ${sec === 'files' ? filesRight() : regRight()}`;
     if (box.querySelector('.cl-list')) box.querySelector('.cl-list').scrollTop = scroll;
   }
@@ -173,8 +190,9 @@
     if (sec === 'files') {
       if (t.closest('.cl-an')) return filesDo('analyze');
       if (t.closest('.cl-go')) return filesDo('run');
-      if (t.closest('.cl-def')) { F.sel = new Set(F.rules.filter((r) => r.def).map((r) => r.id)); keepSel(); return rerender(); }
-      if (t.closest('.cl-none')) { F.sel = new Set(); keepSel(); return rerender(); }
+      const tb = t.closest('.cl-tab'); if (tb && !F.busy) { F.tab = tb.dataset.t; save('twb-clean-tab', F.tab); F.summary = ''; return rerender(); }
+      if (t.closest('.cl-def')) { tabRules().forEach((r) => (r.def ? F.sel.add(r.id) : F.sel.delete(r.id))); keepSel(); return rerender(); }
+      if (t.closest('.cl-none')) { tabRules().forEach((r) => F.sel.delete(r.id)); keepSel(); return rerender(); }
       const more = t.closest('.cl-more'); if (more) { const id = more.closest('.cl-row').dataset.id; F.open[id] = !F.open[id]; return rerender(); }
     } else {
       if (t.closest('.rg-scan')) return regDo('scan');
@@ -198,7 +216,7 @@
     const t = e.target;
     if (sec === 'files') {
       if (t.classList.contains('cl-cb')) { const id = t.closest('.cl-row').dataset.id; t.checked ? F.sel.add(id) : F.sel.delete(id); keepSel(); return rerender(); }
-      if (t.classList.contains('cl-gcb')) { F.rules.filter((r) => r.group === t.dataset.g).forEach((r) => (t.checked ? F.sel.add(r.id) : F.sel.delete(r.id))); keepSel(); return rerender(); }
+      if (t.classList.contains('cl-gcb')) { tabRules().filter((r) => r.group === t.dataset.g).forEach((r) => (t.checked ? F.sel.add(r.id) : F.sel.delete(r.id))); keepSel(); return rerender(); }
     } else {
       if (t.classList.contains('rg-cb')) { const id = t.closest('.rg-row').dataset.id; t.checked ? G.sel.add(id) : G.sel.delete(id); return rerender(); }
       if (t.classList.contains('rg-gcb')) { (G.issues || []).filter((i) => i.cat === t.dataset.k).forEach((i) => (t.checked ? G.sel.add(i.id) : G.sel.delete(i.id))); return rerender(); }

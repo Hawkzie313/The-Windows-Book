@@ -233,6 +233,13 @@ pub async fn rec_list() -> Value {
 pub fn rec_show(app: AppHandle, name: String) -> bool {
     match in_folder(&name) { Some(p) => app.opener().reveal_item_in_dir(p).is_ok(), None => { let d = REC.lock().map(|r| folder(&r.cfg)).unwrap_or_default(); app.opener().open_path(d.display().to_string(), None::<&str>).is_ok() } }
 }
+/// take recordings off the list: to the Recycle Bin (so it can be undone), or only hide them in the book (the files stay)
+#[tauri::command]
+pub async fn rec_remove(names: Vec<String>) -> Result<Value, String> {
+    let paths: Vec<PathBuf> = names.iter().filter_map(|n| in_folder(n)).collect();
+    if !paths.is_empty() { crate::files::recycle(&paths).map_err(|e| format!("Could not delete it: {e}"))?; }
+    Ok(json!(paths.len()))
+}
 /// open a recording in the video editor
 #[tauri::command]
 pub fn rec_cut(app: AppHandle, name: String) -> Value {

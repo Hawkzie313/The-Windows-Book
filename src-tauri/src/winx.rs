@@ -592,6 +592,7 @@ pub(crate) fn win32_apps() -> Vec<Value> {
     out
 }
 
+pub(crate) fn launch_uninstall_pub(cmd: &str) -> Result<(), String> { launch_uninstall(cmd) }
 /// start the app's own uninstaller (it asks for admin itself when it needs to)
 fn launch_uninstall(cmd: &str) -> Result<(), String> {
     use windows::Win32::UI::Shell::*;

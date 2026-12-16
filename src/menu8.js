@@ -118,7 +118,7 @@
 
   function badge(t) {
     const risk = { safe: 'Safe', moderate: 'Moderate', advanced: 'Advanced' }[t.risk];
-    return `<span class="tw-b risk-${t.risk}">${risk}</span>${t.rec ? '<span class="tw-b rec">★ Recommended</span>' : ''}${t.ed === 'pro' ? '<span class="tw-b ed pro" title="Needs Windows Pro, Enterprise or Education">Pro</span>' : '<span class="tw-b ed" title="Works on Windows Home and Pro">Home + Pro</span>'}${t.admin ? '<span class="tw-b">Admin</span>' : ''}${RESTART[t.restart] ? `<span class="tw-b">${RESTART[t.restart]}</span>` : ''}`;
+    return `<span class="tw-b risk-${t.risk}">${risk}</span>${t.rec ? '<span class="tw-b rec">★ Recommended</span>' : ''}${t.ed === 'pro' ? '<span class="tw-b ed pro" title="Needs Windows Pro, Enterprise or Education">Pro</span>' : ''}${t.admin ? '<span class="tw-b">Admin</span>' : ''}${RESTART[t.restart] ? `<span class="tw-b">${RESTART[t.restart]}</span>` : ''}`;
   }
 
   function row(t) {

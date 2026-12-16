@@ -20,7 +20,7 @@
     const maps = [{ ext: 25565, proto: 'TCP', int: 25565, to: '192.168.1.20', on: true, desc: 'Minecraft (The Windows Book)', lease: 0 }];
     return {
       demo: true,
-      info: async () => { await wait(300); return { gw: '192.168.1.1', ip: '192.168.1.20', prefix: 24, adapter: 'Ethernet', net: 'Home', upnp: true, name: 'Home Router', maker: 'Zyxel', model: 'VMG8825', ext: '84.212.10.5', cgnat: false, page: 'http://192.168.1.1/', hasLogin: false }; },
+      info: async () => { await wait(300); return { band: 'wired', gw: '192.168.1.1', ip: '192.168.1.20', prefix: 24, adapter: 'Ethernet', net: 'Home', upnp: true, name: 'Home Router', maker: 'Zyxel', model: 'VMG8825', ext: '84.212.10.5', cgnat: false, page: 'http://192.168.1.1/', hasLogin: false }; },
       devices: async () => { await wait(900); return { devices, net: 'Home', subnet: '192.168.1.20/24' }; },
       maps: async () => ({ maps }),
       add: async (p) => { await wait(400); maps.push({ ext: parseInt(p.ports, 10), proto: p.proto === 'Both' ? 'TCP' : p.proto, int: parseInt(p.ports, 10), to: p.to, on: true, desc: (p.name || 'The Windows Book') + ' (The Windows Book)', lease: 0 }); return { ok: true }; },
@@ -32,7 +32,11 @@
   const api = () => (window.hawkzy && window.hawkzy.router) || demo;
 
   const S = { info: null, infoErr: '', loading: false, devices: null, scanned: 0, scanning: false, scanErr: '', maps: null, mapsErr: '', tab: load('twb-rt-tab', 'devices'),
-    msg: '', bad: false, renaming: '', armed: '', busy: '', login: false, form: { name: '', ports: '', proto: 'TCP', to: '', inner: '' } };
+    msg: '', bad: false, renaming: '', armed: '', busy: '', login: false, form: { name: '', ports: '', proto: 'TCP', to: '', inner: '', range: false, from: '', till: '', manual: '' },
+    bands: load('twb-rt-bands', {}), bandF: load('twb-rt-bandf', 'all'), upnpAsk: false, fwAsk: null };
+  // Wi-Fi band of a device: this PC is read from Windows, the router is "router", others are what you set (routers don't tell other programs)
+  const BANDS = [['2.4', '2.4 GHz'], ['5', '5 GHz'], ['6', '6 GHz'], ['wired', 'Wired'], ['', 'Not set']];
+  const bandOf = (d) => d.router ? 'router' : d.me && S.info && S.info.band ? S.info.band : (S.bands[d.key] || '');
   let rerender = () => {};
   const say = (m, isBad) => { S.msg = m || ''; S.bad = !!isBad; rerender(); };
 
@@ -59,14 +63,19 @@
   const ICON = { router: '⌂', this: '◆', computer: '▣', phone: '▯', tablet: '▭', tv: '▢', console: '◎', printer: '⎙', speaker: '♫', nas: '▤', camera: '◉', smart: '✦', network: '⌁', device: '•' };
   const KIND = { router: 'Router', this: 'This PC', computer: 'Computer', phone: 'Phone', tablet: 'Tablet', tv: 'TV / streaming', console: 'Game console', printer: 'Printer', speaker: 'Speaker', nas: 'Network storage', camera: 'Camera', smart: 'Smart home', network: 'Network gear', device: 'Device' };
   const nameOf = (d) => d.name || d.auto || (d.router ? 'Router' : d.me ? 'This PC' : d.maker ? `${d.maker} device` : 'Unknown device');
-  const edLine = '<div class="adv-ed"><span class="tw-b ed">Home + Pro</span> Works on Windows Home and Pro · no admin needed</div>';
+  const edLine = '<div class="adv-ed">No admin needed</div>';
 
   function devicesHtml() {
     if (S.scanErr) return `<div class="adv-note bad">${esc(S.scanErr)}</div>`;
     if (!S.devices) return `<div class="adv-note">${S.scanning ? 'Looking for devices on your network… (about 10 seconds)' : 'Press <b>Scan network</b>.'}</div>`;
     const t = new Date(S.scanned);
-    return `<div class="rt-sum">${esc(S.net.net || 'Network')} · ${esc(S.net.subnet || '')} · <b>${S.devices.length}</b> devices · scanned ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}${S.scanning ? ' · scanning…' : ''}</div>
-      <div class="rt-list">${S.devices.map((d) => `
+    const cnt = (b) => S.devices.filter((d) => !d.router && bandOf(d) === b).length;
+    const order = { '6': 0, '5': 1, '2.4': 2, wired: 3, '': 4 };
+    const list = S.devices.filter((d) => S.bandF === 'all' || d.router || bandOf(d) === S.bandF)
+      .slice().sort((a, b) => (a.router ? -1 : b.router ? 1 : (order[bandOf(a)] ?? 5) - (order[bandOf(b)] ?? 5)));
+    const chips = `<div class="rt-bands"><button class="rt-bf ${S.bandF === 'all' ? 'on' : ''}" data-b="all">All <b>${S.devices.length}</b></button>${BANDS.map(([k, n]) => `<button class="rt-bf b-${k ? k.replace('.', '') : 'none'} ${S.bandF === k ? 'on' : ''}" data-b="${k}">${n} <b>${cnt(k)}</b></button>`).join('')}</div>`;
+    return `${chips}<div class="rt-sum">${esc(S.net.net || 'Network')} · ${esc(S.net.subnet || '')} · <b>${S.devices.length}</b> devices · scanned ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}${S.scanning ? ' · scanning…' : ''}</div>
+      <div class="rt-list">${list.map((d) => `
         <div class="rt-dev k-${esc(d.kind)}" data-key="${esc(d.key)}">
           <span class="rt-ico" title="${esc(KIND[d.kind] || 'Device')}">${ICON[d.kind] || '•'}</span>
           <div class="rt-main">
@@ -75,9 +84,11 @@
               : `<b>${esc(nameOf(d))}</b>${d.router ? '<span class="tw-b rec">Router</span>' : ''}${d.me ? '<span class="tw-b rec">This PC</span>' : ''}${d.new ? '<span class="tw-b risk-moderate" title="First seen in this scan">New</span>' : ''}${d.private ? '<span class="tw-b" title="This device uses a made-up (private) Wi-Fi address — usual for phones, tablets and new laptops">Private address</span>' : ''}<button class="rt-pen" title="Give it a name">✎</button>`}
             <small>${esc([KIND[d.kind], d.maker, d.model && d.model !== d.maker ? d.model : '', d.name && d.auto && d.name !== d.auto ? `called “${d.auto}” on the network` : ''].filter(Boolean).join(' · '))}</small>
           </div>
+          ${d.router ? '' : d.me && S.info && S.info.band ? `<span class="rt-band b-${esc(S.info.band.replace('.', ''))}" title="Read from Windows">${esc((BANDS.find((x) => x[0] === S.info.band) || [, S.info.band])[1])}</span>`
+            : `<select class="rt-band rt-bsel b-${(S.bands[d.key] || 'none').replace('.', '')}" title="Which band is it on? Your router’s page or the device’s Wi-Fi settings show it">${BANDS.map(([k, n]) => `<option value="${k}" ${(S.bands[d.key] || '') === k ? 'selected' : ''}>${n}</option>`).join('')}</select>`}
           <div class="rt-addr"><b>${esc(d.ip)}</b><small>${esc(d.mac || '')}</small>${d.ms != null ? `<small>${d.ms} ms</small>` : ''}</div>
         </div>`).join('')}</div>
-      <p class="ws-note">Devices that are asleep or block network checks may be missing — scan again later. Names come from your router, the devices themselves and their makers; ✎ gives one your own name.</p>`;
+      <p class="ws-note">Bands: this PC’s band is read from Windows; routers don’t tell other programs which band a device uses, so pick it once per device (your router page lists it) and the list sorts by 6 → 5 → 2.4 GHz → wired. Devices that are asleep or block network checks may be missing — scan again later. Names come from your router, the devices themselves and their makers; ✎ gives one your own name.</p>`;
   }
 
   function portsHtml() {
@@ -107,16 +118,45 @@
               <div class="rt-main"><b>${esc(m.desc || 'Port forward')}</b><small>${m.proto} ${m.ext}${m.int !== m.ext ? ` → ${m.int}` : ''} · to ${esc(nameFor(m.to))} (${esc(m.to)})${m.lease ? ' · temporary' : ''}${m.on ? '' : ' · off'}</small></div>
               <button class="${S.armed === id ? 'gold-btn ws-danger' : 'chip'} rt-del">${S.busy === id ? '…' : S.armed === id ? 'Click again to remove' : 'Remove'}</button></div>`;
           }).join('')}</div>`}
-      <h4 class="ws-sub">Forward a port</h4>
-      <div class="ws-fields rt-form">
-        <label><small>Name</small><input class="rt-f" data-f="name" maxlength="40" placeholder="Minecraft server" value="${esc(S.form.name)}" spellcheck="false"></label>
-        <label><small>Ports</small><input class="rt-f" data-f="ports" maxlength="80" placeholder="25565 or 27015-27030" value="${esc(S.form.ports)}" spellcheck="false"></label>
-        <label><small>Type</small><select class="rt-f" data-f="proto">${[['TCP', 'TCP'], ['UDP', 'UDP'], ['Both', 'TCP + UDP']].map(([v, n]) => `<option value="${v}" ${S.form.proto === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-        <label><small>To device</small><select class="rt-f" data-f="to">${[{ ip: me, me: true }, ...devs.filter((d) => d.ip !== me)].map((d) => `<option value="${esc(d.ip)}" ${(S.form.to || me) === d.ip ? 'selected' : ''}>${esc(d.me ? 'This PC' : nameOf(d))} · ${esc(d.ip)}</option>`).join('')}</select></label>
-        <label><small>Inside port (optional)</small><input class="rt-f" data-f="inner" maxlength="5" placeholder="same" value="${esc(S.form.inner)}" spellcheck="false"></label>
-        <button class="gold-btn rt-add" ${S.busy === 'add' ? 'disabled' : ''}>${S.busy === 'add' ? 'Adding…' : 'Forward'}</button>
-      </div>
+      <div class="rt-btns"><button class="gold-btn rt-tab" data-t="new">＋ New port forwarding</button></div>
       <p class="ws-note">Forwarded ports let people on the internet reach that device — only open what a game or server tells you to. On this PC, Windows Firewall needs the same port open (Settings → Firewall).</p>`;
+  }
+
+  function newHtml() {
+    const i = S.info;
+    if (!i) return '';
+    const me = i.ip, f = S.form;
+    const devs = (S.devices || []).filter((d) => !d.router && d.ip !== me);
+    const upnpOff = !i.upnp;
+    const toIp = f.to === 'manual' ? f.manual.trim() : (f.to || me);
+    const isMe = toIp === me;
+    return `${upnpOff ? `<div class="rt-prompt">
+        <b>⚠ UPnP is off on ${esc(i.name || i.maker || 'your router')}</b>
+        <p>Programs can only add port forwards when UPnP is on. Turn on <b>UPnP</b> on the router page (often under Advanced, NAT or Network), then press <b>Check again</b>. Or add the forward on the router page yourself with the values below.</p>
+        <div class="rt-btns"><button class="gold-btn rt-tab" data-t="page">Open router page</button><button class="chip rt-retry">Check again</button></div>
+      </div>` : ''}
+      <div class="rt-new">
+        <label class="rt-nf"><small>Name</small><input class="rt-f" data-f="name" maxlength="40" placeholder="Minecraft server" value="${esc(f.name)}" spellcheck="false"></label>
+        <label class="rt-nf"><small>Device</small><select class="rt-f" data-f="to">
+          <option value="${esc(me)}" ${!f.to || f.to === me ? 'selected' : ''}>This PC · ${esc(me)}</option>
+          ${devs.map((d) => `<option value="${esc(d.ip)}" ${f.to === d.ip ? 'selected' : ''}>${esc(nameOf(d))} · ${esc(d.ip)}</option>`).join('')}
+          <option value="manual" ${f.to === 'manual' ? 'selected' : ''}>Type an IP address…</option></select></label>
+        ${f.to === 'manual' ? `<label class="rt-nf"><small>IP address</small><input class="rt-f" data-f="manual" maxlength="15" placeholder="192.168.1.50" value="${esc(f.manual)}" spellcheck="false"></label>` : ''}
+        <div class="rt-nf"><small>Ports</small>
+          <div class="rt-pmode"><label class="rt-tick"><input type="checkbox" class="rt-f rt-range" data-f="range" ${f.range ? 'checked' : ''}><span></span>Range</label>
+          ${f.range ? `<input class="rt-f rt-pn" data-f="from" maxlength="5" placeholder="from" value="${esc(f.from)}"><span class="rt-dash">–</span><input class="rt-f rt-pn" data-f="till" maxlength="5" placeholder="to" value="${esc(f.till)}">`
+            : `<input class="rt-f" data-f="ports" maxlength="80" placeholder="25565 or 80, 443, 3074" value="${esc(f.ports)}" spellcheck="false">`}</div></div>
+        <label class="rt-nf"><small>Protocol</small><select class="rt-f" data-f="proto">${[['TCP', 'TCP'], ['UDP', 'UDP'], ['Both', 'TCP / UDP']].map(([v, n]) => `<option value="${v}" ${f.proto === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        ${!f.range ? `<label class="rt-nf"><small>Inside port (optional)</small><input class="rt-f" data-f="inner" maxlength="5" placeholder="same" value="${esc(f.inner)}" spellcheck="false"></label>` : ''}
+        <div class="rt-nsum">${esc(f.proto === 'Both' ? 'TCP + UDP' : f.proto)} ${esc(f.range ? `${f.from || '?'}–${f.till || '?'}` : f.ports || '…')} → ${esc(isMe ? 'this PC' : toIp || '?')}</div>
+        <button class="gold-btn rt-add" ${S.busy === 'add' ? 'disabled' : ''}>${S.busy === 'add' ? 'Adding…' : upnpOff ? 'Check UPnP and forward' : 'Forward'}</button>
+      </div>
+      ${S.fwAsk ? `<div class="rt-prompt ok">
+        <b>Open the same ports in Windows Firewall?</b>
+        <p>${esc(S.fwAsk.label)} is forwarded to this PC. Windows Firewall blocks it until a rule lets it in. This adds an inbound rule (private and public networks) named “${esc(S.fwAsk.name)}”.</p>
+        <div class="rt-btns"><button class="gold-btn rt-fwyes">Yes, add the firewall rule</button><button class="chip rt-fwno">No thanks</button></div>
+      </div>` : ''}
+      <p class="ws-note">Only open what a game or server tells you to: anyone on the internet can reach a forwarded port.</p>`;
   }
 
   function pageHtml() {
@@ -142,13 +182,13 @@
   function renderRight(box) {
     if (!S.info && !S.loading && !S.infoErr) loadInfo();
     const scroll = box.querySelector('.rt-body') ? box.querySelector('.rt-body').scrollTop : 0;
-    const tabs = [['devices', `Devices${S.devices ? ` (${S.devices.length})` : ''}`], ['ports', 'Port forwarding'], ['page', 'Router page']];
+    const tabs = [['devices', `Devices${S.devices ? ` (${S.devices.length})` : ''}`], ['ports', 'Port forwarding'], ['new', '＋ New port forwarding'], ['page', 'Router page']];
     box.innerHTML = `<div class="lib-head"><span class="chap-num">Network</span><h2 class="chap-title small">Router &amp; devices</h2><div class="adv-sub">${esc(SECTIONS[0][2])}</div>${edLine}</div>
       ${api().demo ? '<div class="adv-note">Preview — made-up devices.</div>' : ''}
       ${S.infoErr ? `<div class="adv-note bad">${esc(S.infoErr)} <button class="chip rt-retry">Try again</button></div>` : ''}
       <div class="rt-tabs">${tabs.map(([k, n]) => `<button class="rt-tab ${S.tab === k ? 'on' : ''}" data-t="${k}">${esc(n)}</button>`).join('')}</div>
       ${S.msg ? `<div class="ws-msg ${S.bad ? 'bad' : 'ok'}">${S.bad ? '✕' : '✓'} ${esc(S.msg)}</div>` : ''}
-      ${S.tab === 'page' ? pageHtml() : `<section class="pane grow"><div class="pane-body rt-body">${!S.info && !S.infoErr ? '<div class="adv-note">Finding your router…</div>' : S.tab === 'ports' ? portsHtml() : devicesHtml()}</div></section>`}`;
+      ${S.tab === 'page' ? pageHtml() : `<section class="pane grow"><div class="pane-body rt-body">${!S.info && !S.infoErr ? '<div class="adv-note">Finding your router…</div>' : S.tab === 'ports' ? portsHtml() : S.tab === 'new' ? newHtml() : devicesHtml()}</div></section>`}`;
     const b = box.querySelector('.rt-body'); if (b) b.scrollTop = scroll;
     const ri = box.querySelector('.rt-ren-in'); if (ri) { ri.focus(); ri.select(); }
     ensureSync();
@@ -226,11 +266,40 @@
       try { await api().del(+m.dataset.ext, m.dataset.proto); say('Port forward removed'); } catch (err) { say(err.message || String(err), true); }
       S.busy = ''; return loadMaps();
     }
+    const bf = t.closest('.rt-bf'); if (bf) { S.bandF = bf.dataset.b; save('twb-rt-bandf', S.bandF); return rerender(); }
+    if (t.closest('.rt-fwno')) { S.fwAsk = null; return rerender(); }
+    if (t.closest('.rt-fwyes')) {
+      const a = S.fwAsk; S.fwAsk = null; S.busy = 'fw'; rerender();
+      const ws = window.hawkzy && window.hawkzy.winset;
+      try {
+        if (!ws) throw new Error('Firewall rules are made in the Windows app');
+        const r = await ws.set('firewall', 'fwport', JSON.stringify({ name: a.name, ports: a.ports, proto: a.proto, dir: 'Inbound', prof: 'Any' }));
+        if (r && r.ok === false) throw new Error(r.msg || 'Not added');
+        say(`Windows Firewall: ${(r && r.msg) || 'rule added'}`);
+      } catch (err) { say(err.message || String(err), true); }
+      S.busy = ''; return rerender();
+    }
     if (t.closest('.rt-add')) {
-      if (!S.form.ports.trim()) return say('Type the port number(s) first', true);
+      const f = S.form;
+      const ports = f.range ? `${String(f.from).trim()}-${String(f.till).trim()}` : f.ports.trim();
+      if (f.range ? !(+f.from && +f.till) : !ports) return say('Type the port number(s) first', true);
+      if (f.range && +f.till < +f.from) return say('The range ends before it starts', true);
+      const to = f.to === 'manual' ? f.manual.trim() : (f.to || (S.info && S.info.ip));
+      if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(to || '')) return say('Type a valid IP address, like 192.168.1.50', true);
+      if (S.info && !S.info.upnp) {                 // look again: maybe UPnP was just turned on
+        S.busy = 'add'; rerender();
+        try { S.info = await api().info(); } catch {}
+        S.busy = '';
+        if (!S.info || !S.info.upnp) { S.upnpAsk = true; say('UPnP is still off on the router — turn it on there first, or add the forward on the router page', true); return; }
+      }
       S.busy = 'add'; rerender();
-      try { await api().add({ ...S.form, to: S.form.to || (S.info && S.info.ip) }); say(`Forwarded ${S.form.proto === 'Both' ? 'TCP + UDP' : S.form.proto} ${S.form.ports}`); S.form = { ...S.form, name: '', ports: '', inner: '' }; }
-      catch (err) { say(err.message || String(err), true); }
+      const label = `${f.proto === 'Both' ? 'TCP + UDP' : f.proto} ${ports}`;
+      try {
+        await api().add({ name: f.name, ports, proto: f.proto, to, inner: f.range ? '' : f.inner });
+        say(`Forwarded ${label}`);
+        if (S.info && to === S.info.ip) S.fwAsk = { label, ports, proto: f.proto, name: f.name.trim() || `Port forward ${ports}` };
+        S.form = { ...S.form, name: '', ports: '', inner: '', from: '', till: '' };
+      } catch (err) { say(err.message || String(err), true); }
       S.busy = ''; return loadMaps();
     }
   }
@@ -239,8 +308,14 @@
     try { await api().rename(key, v); const d = S.devices.find((x) => x.key === key); if (d) d.name = v; } catch (err) { say(err.message || String(err), true); }
     S.renaming = ''; rerender();
   }
-  function onChange(e) { const f = e.target.closest('.rt-f'); if (f) S.form[f.dataset.f] = f.value; }
-  document.addEventListener('input', (e) => { const f = e.target.closest && e.target.closest('.rt-f'); if (f) S.form[f.dataset.f] = f.value; });
+  function onChange(e) {
+    const bs = e.target.closest('.rt-bsel');
+    if (bs) { const k = bs.closest('.rt-dev').dataset.key; if (bs.value) S.bands[k] = bs.value; else delete S.bands[k]; save('twb-rt-bands', S.bands); return rerender(); }
+    const f = e.target.closest('.rt-f'); if (!f) return;
+    S.form[f.dataset.f] = f.type === 'checkbox' ? f.checked : f.value;
+    if (f.tagName === 'SELECT' || f.type === 'checkbox') rerender();
+  }
+  document.addEventListener('input', (e) => { const f = e.target.closest && e.target.closest('.rt-f'); if (f && f.type !== 'checkbox') { S.form[f.dataset.f] = f.value; const n = document.querySelector('.rt-nsum'); if (n) { const g = S.form; n.textContent = `${g.proto === 'Both' ? 'TCP + UDP' : g.proto} ${g.range ? `${g.from || '?'}–${g.till || '?'}` : g.ports || '…'} → ${(g.to === 'manual' ? g.manual : g.to) || 'this PC'}`; } } });
   document.addEventListener('keydown', (e) => {
     if (e.target.classList && e.target.classList.contains('rt-ren-in')) {
       if (e.key === 'Enter') { e.preventDefault(); rename(e.target.closest('.rt-dev')); }
