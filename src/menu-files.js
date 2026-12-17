@@ -30,7 +30,7 @@
     const w = (ms) => new Promise((r) => setTimeout(r, ms));
     return {
       places: async () => ({ folders: [['Desktop', 'desktop'], ['Downloads', 'downloads'], ['Documents', 'documents'], ['Pictures', 'pictures'], ['Music', 'music'], ['Videos', 'videos']].map(([n, k]) => ({ name: n, path: 'C:\\Users\\you\\' + n, kind: k })).concat([{ name: 'Home', path: 'C:\\Users\\you', kind: 'home' }]),
-        drives: [{ letter: 'C', path: 'C:\\', label: 'OS', kind: 'fixed', free: 210e9, total: 1e12, ready: true }, { letter: 'D', path: 'D:\\', label: 'Seriez', kind: 'fixed', free: 3e12, total: 8e12, ready: true }, { letter: 'J', path: 'J:\\', label: 'Gamez hdd', kind: 'fixed', free: 1e12, total: 4e12, ready: true }] }),
+        drives: [{ letter: 'C', path: 'C:\\', label: 'OS', kind: 'fixed', sys: true, free: 210e9, total: 1e12, ready: true }, { letter: 'D', path: 'D:\\', label: 'Seriez', kind: 'fixed', disk: 'nvme', free: 3e12, total: 8e12, ready: true }, { letter: 'J', path: 'J:\\', label: 'Gamez hdd', kind: 'fixed', disk: 'hdd', free: 1e12, total: 4e12, ready: true }, { letter: 'S', path: 'S:\\', label: 'Work', kind: 'fixed', disk: 'ssd', free: 3e11, total: 1e12, ready: true }, { letter: 'U', path: 'U:\\', label: 'Stick', kind: 'usb', free: 1e10, total: 6e10, ready: true }, { letter: 'Z', path: 'Z:\\', label: 'NAS', kind: 'network', free: 1e12, total: 4e12, ready: true }] }),
       quick: async () => { await w(300); return [{ name: 'models', path: 'D:\\models', pinned: true }, { name: 'Streaming', path: 'D:\\Streaming', pinned: true }, { name: 'Youtube', path: 'D:\\Youtube', pinned: true }]; },
       list: async (p) => { await w(60); if (!fs[p] && !/^[A-Z]:\\$/.test(p)) throw new Error('This folder doesn’t exist (any more)'); return { path: p, items: list(p) }; },
       dirs: async (p, hid) => list(p).filter((x) => x.d && (hid || !x.h)).map((x) => x.n),
@@ -63,7 +63,7 @@
 
   /* ---------- what is on screen ---------- */
   let L = null, R = null;
-  let places = null, quick = null;
+  let places = null, quick = null, odAsked = false;
   const dirs = new Map();                 // tree: folder → its folders (null while reading)
   let view = { path: '', rows: [], err: '', busy: false, kind: 'folder', stamp: null };
   let sel = new Set(), anchor = -1, focusI = -1, renaming = null, cutSet = new Set(), clip = null;
@@ -131,29 +131,10 @@
   const when = (t) => t ? new Date(t).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
 
   /* ---------- icons, drawn in the book's colours ---------- */
-  const KC = { dir: 'var(--gold)', img: '#c58cff', vid: '#ff8fa3', aud: '#7fd1ff', doc: '#e9e2d0', sheet: '#7ed59b', slide: '#ffb26b', code: '#9fb6ff', zip: '#d9b36c', app: '#b7a6ff', font: '#f0d58a', '3d': '#8fe3d2', file: '#cbbfdc' };
-  function ico(kind, label) {
-    if (kind === 'dir') return `<svg class="fx-i" viewBox="0 0 32 32"><path d="M3 8.5a2 2 0 0 1 2-2h7l3 3h12a2 2 0 0 1 2 2V24a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="var(--gold)" opacity=".9"/><path d="M3 12h26v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="var(--gold-hi)" opacity=".55"/></svg>`;
-    const SP = {
-      pc: '<rect x="4" y="6" width="24" height="15" rx="2" fill="none" stroke="var(--gold)" stroke-width="2"/><path d="M12 26h8M16 21v5" stroke="var(--gold)" stroke-width="2"/>',
-      drive: '<rect x="4" y="11" width="24" height="11" rx="2.5" fill="none" stroke="var(--gold)" stroke-width="2"/><circle cx="23" cy="16.5" r="1.6" fill="var(--gold-hi)"/><path d="M8 16.5h8" stroke="var(--gold)" stroke-width="2"/>',
-      usb: '<rect x="9" y="12" width="14" height="14" rx="2" fill="none" stroke="var(--gold)" stroke-width="2"/><rect x="11" y="5" width="10" height="7" fill="none" stroke="var(--gold)" stroke-width="2"/>',
-      network: '<circle cx="16" cy="16" r="11" fill="none" stroke="var(--gold)" stroke-width="2"/><path d="M5 16h22M16 5c4 4 4 18 0 22M16 5c-4 4-4 18 0 22" fill="none" stroke="var(--gold)" stroke-width="1.6"/>',
-      bin: '<path d="M8 10h16l-1.5 16h-13z" fill="none" stroke="var(--gold)" stroke-width="2"/><path d="M6 9h20M13 6h6" stroke="var(--gold)" stroke-width="2"/><path d="M13 14v8M19 14v8" stroke="var(--gold-hi)" stroke-width="1.5"/>',
-      desktop: '<rect x="4" y="6" width="24" height="16" rx="2" fill="rgba(107,52,163,.5)" stroke="var(--gold)" stroke-width="2"/><path d="M11 26h10" stroke="var(--gold)" stroke-width="2"/>',
-      downloads: '<path d="M16 5v14M10 13l6 6 6-6" fill="none" stroke="var(--gold)" stroke-width="2.4"/><path d="M6 25h20" stroke="var(--gold-hi)" stroke-width="2.4"/>',
-      documents: '<path d="M8 4h11l6 6v18H8z" fill="none" stroke="var(--gold)" stroke-width="2"/><path d="M11 15h10M11 19h10M11 23h7" stroke="var(--gold-hi)" stroke-width="1.6"/>',
-      pictures: '<rect x="4" y="7" width="24" height="18" rx="2" fill="none" stroke="var(--gold)" stroke-width="2"/><path d="M6 23l7-7 5 5 3-3 5 5" fill="none" stroke="var(--gold-hi)" stroke-width="1.8"/><circle cx="21" cy="12" r="2" fill="var(--gold-hi)"/>',
-      music: '<path d="M12 22V8l12-3v14" fill="none" stroke="var(--gold)" stroke-width="2"/><circle cx="9.5" cy="22.5" r="3" fill="var(--gold-hi)"/><circle cx="21.5" cy="19.5" r="3" fill="var(--gold-hi)"/>',
-      videos: '<rect x="4" y="8" width="18" height="16" rx="2" fill="none" stroke="var(--gold)" stroke-width="2"/><path d="M22 13l6-3v12l-6-3" fill="none" stroke="var(--gold-hi)" stroke-width="2"/>',
-      home: '<path d="M5 15L16 6l11 9M8 13v13h16V13" fill="none" stroke="var(--gold)" stroke-width="2"/>',
-      start: '<path d="M16 4l3.5 8.5L28 16l-8.5 3.5L16 28l-3.5-8.5L4 16l8.5-3.5z" fill="var(--gold)" opacity=".85"/>',
-      search: '<circle cx="14" cy="14" r="8" fill="none" stroke="var(--gold)" stroke-width="2.4"/><path d="M20 20l7 7" stroke="var(--gold)" stroke-width="2.6"/>'
-    };
-    if (SP[kind]) return `<svg class="fx-i" viewBox="0 0 32 32">${SP[kind]}</svg>`;
-    const c = KC[kind] || KC.file, t = esc(String(label || '').slice(0, 4).toUpperCase());
-    return `<svg class="fx-i" viewBox="0 0 32 32"><path d="M7 3h12l7 7v19H7z" fill="rgba(20,9,32,.55)" stroke="${c}" stroke-width="1.6"/><path d="M19 3v7h7" fill="none" stroke="${c}" stroke-width="1.6"/>${t ? `<rect x="4" y="17" width="${Math.max(12, t.length * 5 + 5)}" height="9" rx="2" fill="${c}"/><text x="${4 + Math.max(12, t.length * 5 + 5) / 2}" y="24" text-anchor="middle" font-size="7" font-weight="700" fill="#140920" font-family="Segoe UI, sans-serif">${t}</text>` : ''}</svg>`;
-  }
+  // painted icons (art.js): folders with a well-known name and every kind of file have a picture of their own
+  // a drive's own icon: what it is (Windows' drive, NVMe, SSD, hard disk, USB, network) in its own colour
+  const drvIco = (d) => d && window.TwbArt.drive ? window.TwbArt.drive(d.kind === 'usb' ? 'usb' : d.kind === 'network' ? 'net' : d.kind === 'cd' ? 'cd' : d.sys ? 'sys' : d.disk || 'ssd', d.letter, 'fx-i') : ico('drive');
+  const ico = (kind, label) => window.TwbArt.file(kind, label, 'fx-i');
   // real program icons (exe) and thumbnails (pictures, videos) from Windows, cached while the book runs
   const exeIcons = new Map(), thumbs = new Map();
   let thumbQ = [], thumbBusy = 0;
@@ -192,7 +173,7 @@
       wantThumb(r.p, 160);
       return `<span class="fx-th" data-thumb="${esc(r.p)}">${ico(k, extOf(r.n))}</span>`;
     }
-    return ico(k, extOf(r.n));
+    return ico(k, k === 'dir' ? r.n : extOf(r.n));
   }
 
   /* ---------- pages ---------- */
@@ -227,7 +208,7 @@
     let html = `<div class="fx-node ${cur ? 'on' : ''}" data-go="${esc(path)}" style="--d:${depth}" title="${esc(isReal(path) ? path : label)}">${arrow}${icon}<span>${esc(label)}</span>${extra || ''}</div>`;
     if (canOpen && open) {
       if (!dirs.has(path)) { loadDirs(path); html += `<div class="fx-node fx-wait" style="--d:${depth + 1}"><i class="fx-tw"></i><span>…</span></div>`; }
-      else if (kids) html += kids.map((n) => treeRow(join(path, n), n, ico('dir'), depth + 1, true)).join('');
+      else if (kids) html += kids.map((n) => treeRow(join(path, n), n, ico('dir', n), depth + 1, true)).join('');
     }
     return html;
   }
@@ -243,11 +224,19 @@
     const f = (k) => places && places.folders.find((x) => x.kind === k);
     const homeRows = QUICK_KINDS.map((k) => k === 'bin' ? treeRow('fx:bin', 'Recycle Bin', ico('bin'), 0, false) : f(k) ? treeRow(f(k).path, f(k).name, ico(k), 0, true) : '').join('');
     const known = new Set((places ? places.folders : []).map((x) => x.path.toLowerCase()));
-    const pins = (quick || []).filter((q) => !known.has(q.path.toLowerCase())).map((q) => treeRow(q.path, q.name, ico('dir'), 0, true, '<b class="fx-pinned" title="Pinned to Quick access">⚲</b>')).join('');
-    const drv = places ? places.drives.map((d) => treeRow(d.path, `${d.label || (d.kind === 'usb' ? 'USB drive' : d.kind === 'network' ? 'Network drive' : 'Local Disk')} (${d.letter}:)`, ico(d.kind === 'usb' ? 'usb' : d.kind === 'network' ? 'network' : 'drive'), 1, d.ready)).join('') : '';
+    // OneDrive: only the folders you chose as favourites (the window behind the gear sets them)
+    const OD = window.TwbOneDrive, od = OD && OD.get(), favs = od && od.root ? od.favs || [] : [];
+    if (OD && !od && !odAsked) { odAsked = true; OD.sub(() => { if (L) { quick = null; loadPlaces(); } }); OD.state(); }
+    favs.forEach((x) => known.add(x.toLowerCase()));
+    const cloud = od && od.root ? `<div class="fx-sep"></div><div class="fx-node fx-od" data-odopenwin="fav" style="--d:0" title="Choose favourites, sort your photos, set up the phone’s folder"><i class="fx-tw"></i>${ico('cloud')}<span>OneDrive</span><b class="fx-odg">⚙</b></div>`
+      + (favs.length ? favs.map((x) => treeRow(x, x.split('\\').pop(), ico('dir', x.split('\\').pop()), 0, true, '<b class="fx-pinned" title="OneDrive favourite">★</b>')).join('') : `<div class="fx-node fx-odhint" data-odopenwin="fav" style="--d:0"><i class="fx-tw"></i><span>Choose your favourites…</span></div>`)
+      + `<div class="fx-node fx-odhint" data-odopenwin="sort" style="--d:0"><i class="fx-tw"></i><span>Sort my photos…</span></div>` : '';
+    const pins = (quick || []).filter((q) => !known.has(q.path.toLowerCase())).map((q) => treeRow(q.path, q.name, ico('dir', q.name), 0, true, '<b class="fx-pinned" title="Pinned to Quick access">⚲</b>')).join('');
+    const drv = places ? places.drives.map((d) => treeRow(d.path, `${d.label || (d.kind === 'usb' ? 'USB drive' : d.kind === 'network' ? 'Network drive' : 'Local Disk')} (${d.letter}:)`, drvIco(d), 1, d.ready)).join('') : '';
     const pcOpen = expanded.has('fx:pc');
     el.innerHTML = treeRow('fx:home', 'Start', ico('start'), 0, false)
       + `<div class="fx-sep"></div>` + homeRows + pins + (quick ? '' : '<div class="fx-node fx-wait" style="--d:0"><i class="fx-tw"></i><span class="muted-s">Reading Quick access…</span></div>')
+      + cloud
       + `<div class="fx-sep"></div><div class="fx-node ${tab().path === 'fx:pc' ? 'on' : ''}" data-go="fx:pc" style="--d:0"><i class="fx-tw ${pcOpen ? 'open' : ''}" data-tw="fx:pc">›</i>${ico('pc')}<span>This PC</span></div>`
       + (pcOpen ? drv : '')
       + `<div class="fx-node ${tab().path.startsWith('fx:net') ? 'on' : ''}" data-go="fx:net" style="--d:0"><i class="fx-tw"></i>${ico('network')}<span>Network</span></div>`;
@@ -266,12 +255,33 @@
     if (el) el.scrollIntoView({ block: 'nearest' });
   }
 
+  /* ---------- the size of the folder you chose, counted by itself ---------- */
+  // one at a time, and only for a folder you stay on; choosing another one stops it
+  const sizes = new Map(); let cntT = 0, cntFor = '';
+  const sizeOf = (p) => { const s = sizes.get(p); return s ? s.s : null; };
+  function countFolder(p) {
+    const s = sizes.get(p);
+    if (cntFor === p || s && Date.now() - s.at < 60000) return;
+    if (real() && !isReal(p)) return;
+    cntFor = p; clearTimeout(cntT);
+    cntT = setTimeout(async () => {
+      let r;
+      try { r = await (A().sizeSel || A().size)(p); } catch { r = { err: 'Windows doesn’t let the book count it' }; }
+      if (r.stopped) { if (cntFor === p) cntFor = ''; return; }
+      if (sizes.size > 300) sizes.delete(sizes.keys().next().value);
+      sizes.set(p, { s: r, at: Date.now() });
+      if (cntFor === p) { cntFor = ''; paintInfo(); paintStatus(); }
+    }, 180);
+  }
+  const sizeText = (s) => !s ? '<span class="fx-count">Counting…</span>' : s.err ? esc(s.err) : `<b>${size(s.bytes)}</b> · ${s.files.toLocaleString()} file${s.files === 1 ? '' : 's'}, ${s.folders.toLocaleString()} folder${s.folders === 1 ? '' : 's'}${s.partial ? ' (and more)' : ''}`;
   /* ---------- left: details of what you chose ---------- */
   function paintInfo() {
     const el = L && L.querySelector('.fx-info'); if (!el) return;
     el.hidden = !FX.pane;
-    if (!FX.pane) return;
     const picked = shown.filter((r) => sel.has(r.p));
+    // the folder you chose, or with nothing chosen the one you are in
+    if (view.kind !== 'bin') { if (picked.length === 1 && picked[0].d) countFolder(picked[0].p); else if (!picked.length && view.kind === 'folder' && !/^[a-z]:\\?$/i.test(tab().path)) countFolder(tab().path); }
+    if (!FX.pane) return;
     let body = '';
     if (picked.length === 1) {
       const r = picked[0], k = kindOf(r);
@@ -279,7 +289,7 @@
       const big = (k === 'img' || k === 'vid' || k === 'doc' || k === '3d') && isReal(r.p) ? `<span class="fx-th big ${thumbs.get(r.p + '|big') ? 'has' : ''}" data-thumb="${esc(r.p + '|big')}">${thumbs.get(r.p + '|big') ? `<img src="${thumbs.get(r.p + '|big')}" alt="">` : rowIcon(r, false)}</span>` : `<span class="fx-th big">${rowIcon(r, false)}</span>`;
       if ((k === 'img' || k === 'vid' || k === 'doc' || k === '3d') && isReal(r.p) && real() && !thumbs.has(r.p + '|big')) bigThumb(r.p);
       body = `<div class="fx-card">${big}<div class="fx-meta"><b title="${esc(r.n)}">${esc(r.n)}</b><small>${esc(view.kind === 'bin' ? 'Deleted from ' + (r.from || '') : typeName(r))}</small></div></div>
-        <dl class="fx-dl">${r.d ? `<dt>Size</dt><dd>${info.size ? `${size(info.size.bytes)} · ${info.size.files.toLocaleString()} files, ${info.size.folders.toLocaleString()} folders${info.size.partial ? ' (so far)' : ''}` : `<button class="chip sm fx-calc">Work it out</button>`}</dd>` : `<dt>Size</dt><dd>${size(r.s)}</dd>`}
+        <dl class="fx-dl">${r.d ? (view.kind === 'bin' ? '' : `<dt>Size</dt><dd class="fx-fsize">${sizeText(sizeOf(r.p))}</dd>`) : `<dt>Size</dt><dd>${size(r.s)}</dd>`}
           <dt>${view.kind === 'bin' ? 'Deleted' : 'Changed'}</dt><dd>${when(r.m)}</dd>${r.c ? `<dt>Made</dt><dd>${when(r.c)}</dd>` : ''}
           ${isReal(r.p) && view.kind !== 'bin' ? `<dt>Where</dt><dd class="fx-path" title="${esc(r.p)}">${esc(parentOf(r.p))}</dd>` : ''}
           ${r.h || r.r ? `<dt>Marked</dt><dd>${[r.h ? 'hidden' : '', r.r ? 'read-only' : ''].filter(Boolean).join(', ')}</dd>` : ''}</dl>
@@ -292,7 +302,8 @@
         <div class="fx-acts"><button class="chip sm" data-act="copypath">Copy paths</button><button class="chip sm" data-act="zip">Make a ZIP</button></div>`;
     } else {
       const p = tab().path, d = driveOf(p);
-      body = `<div class="fx-card"><span class="fx-th big">${ico(p === 'fx:bin' ? 'bin' : p === 'fx:pc' || p === 'fx:home' ? 'pc' : p.startsWith('fx:net') ? 'network' : 'dir')}</span><div class="fx-meta"><b>${esc(title(p))}</b><small>${shown.length.toLocaleString()} item${shown.length === 1 ? '' : 's'}</small></div></div>
+      body = `<div class="fx-card"><span class="fx-th big">${/^[a-z]:\\?$/i.test(p) && driveOf(p) ? drvIco(driveOf(p)) : ico(p === 'fx:bin' ? 'bin' : p === 'fx:pc' || p === 'fx:home' ? 'pc' : p.startsWith('fx:net') ? 'network' : 'dir')}</span><div class="fx-meta"><b>${esc(title(p))}</b><small>${shown.length.toLocaleString()} item${shown.length === 1 ? '' : 's'}</small></div></div>
+        ${view.kind === 'folder' && !/^[a-z]:\\?$/i.test(p) && (isReal(p) || !real()) ? `<dl class="fx-dl"><dt>Size</dt><dd class="fx-fsize">${sizeText(sizeOf(p))}</dd></dl>` : ''}
         ${d && d.total ? `<div class="fx-use"><i style="width:${Math.round((1 - d.free / d.total) * 100)}%"></i></div><small class="muted-s">${size(d.free)} free of ${size(d.total)} on ${esc(d.label || 'Local Disk')} (${d.letter}:)</small>` : ''}
         <small class="muted-s fx-tip">Click a file to see it here · double-click to open · right-click for more</small>`;
     }
@@ -314,7 +325,7 @@
   function paintTabs() {
     const el = R && R.querySelector('.fx-tabs'); if (!el) return;
     el.innerHTML = FX.tabs.map((t, i) => `<div class="fx-tab ${i === FX.act ? 'on' : ''}" data-tab="${i}" title="${esc(isReal(t.path) ? t.path : title(t.path))}">
-        ${t.path.startsWith('fx:search') ? ico('search') : t.path === 'fx:bin' ? ico('bin') : t.path === 'fx:pc' || t.path === 'fx:home' ? ico(t.path === 'fx:home' ? 'start' : 'pc') : t.path.startsWith('fx:net') ? ico('network') : /^[A-Za-z]:\\$/.test(t.path) ? ico('drive') : ico('dir')}
+        ${t.path.startsWith('fx:search') ? ico('search') : t.path === 'fx:bin' ? ico('bin') : t.path === 'fx:pc' || t.path === 'fx:home' ? ico(t.path === 'fx:home' ? 'start' : 'pc') : t.path.startsWith('fx:net') ? ico('network') : /^[A-Za-z]:\\$/.test(t.path) ? drvIco(driveOf(t.path)) : ico('dir')}
         <span>${esc(i === FX.act ? title(t.path) : title(t.path))}</span>${FX.tabs.length > 1 ? `<button class="fx-tabx" data-close="${i}" title="Close tab (Ctrl+W)">×</button>` : ''}</div>`).join('')
       + `<button class="fx-tabnew" title="New tab (Ctrl+T)">+</button>`;
   }
@@ -459,7 +470,7 @@
     el.classList.remove('grid', 'big');
     const pl = places || { folders: [], drives: [] };
     const tile = (p, name, ic, sub) => `<button class="fx-place" data-go="${esc(p)}" title="${esc(p)}">${ic}<span><b>${esc(name)}</b>${sub ? `<small>${sub}</small>` : ''}</span></button>`;
-    const drv = pl.drives.map((d) => `<button class="fx-place fx-drv" data-go="${esc(d.path)}">${ico(d.kind === 'usb' ? 'usb' : d.kind === 'network' ? 'network' : 'drive')}<span><b>${esc(d.label || 'Local Disk')} (${d.letter}:)</b>
+    const drv = pl.drives.map((d) => `<button class="fx-place fx-drv" data-go="${esc(d.path)}">${drvIco(d)}<span><b>${esc(d.label || 'Local Disk')} (${d.letter}:)</b>
         ${d.total ? `<i class="fx-use ${d.free / d.total < 0.1 ? 'low' : ''}"><i style="width:${Math.round((1 - d.free / d.total) * 100)}%"></i></i><small>${size(d.free)} free of ${size(d.total)}</small>` : `<small>${d.ready ? '' : 'Not ready'}</small>`}</span></button>`).join('');
     const folders = pl.folders.filter((f) => f.kind !== 'home').map((f) => tile(f.path, f.name, ico(f.kind))).join('');
     const pins = (quick || []).filter((q) => !pl.folders.some((f) => f.path.toLowerCase() === q.path.toLowerCase())).map((q) => tile(q.path, q.name, ico('dir'), esc(q.path))).join('');
@@ -540,7 +551,7 @@
     const picked = shown.filter((r) => sel.has(r.p)), bytes = picked.filter((r) => !r.d).reduce((a, r) => a + (r.s || 0), 0);
     const d = driveOf(tab().path);
     const n = view.kind === 'home' || view.kind === 'pc' ? '' : `${shown.length.toLocaleString()} item${shown.length === 1 ? '' : 's'}${view.partial ? ' (search stopped at 3,000 — narrow it down)' : ''}`;
-    el.innerHTML = `<span>${n}${picked.length ? ` · <b>${picked.length} chosen</b>${bytes ? ' · ' + size(bytes) : ''}` : ''}</span>
+    el.innerHTML = `<span>${n}${picked.length ? ` · <b>${picked.length} chosen</b>${bytes ? ' · ' + size(bytes) : picked.length === 1 && picked[0].d && view.kind !== 'bin' ? (() => { const s = sizeOf(picked[0].p); return s ? s.err ? '' : ' · ' + size(s.bytes) : ' · counting…'; })() : ''}` : ''}</span>
       ${statusMsg ? `<span class="fx-smsg">${esc(statusMsg)}</span>` : ''}<span class="fx-grow"></span>${d && d.total ? `<span>${size(d.free)} free on ${d.letter}:</span>` : ''}${clip ? `<span class="fx-clip" title="${esc(clip.paths.join('\n'))}">${clip.cut ? '✂' : '⧉'} ${clip.paths.length} on the clipboard</span>` : ''}`;
   }
 
@@ -698,7 +709,7 @@
     if (paths.length > 1) return multiProps(paths);
     const p = paths[0];
     const row = shown.find((r) => r.p === p);
-    const w = propsWin(baseName(p) || p, row ? rowIcon(row, false) : ico(/^[A-Za-z]:\\$/.test(p) ? 'drive' : 'dir'));
+    const w = propsWin(baseName(p) || p, row ? rowIcon(row, false) : (/^[A-Za-z]:\\$/.test(p) ? drvIco(driveOf(p)) : ico('dir')));
     let x;
     try { x = await A().props(p); } catch (e) { w.body.innerHTML = `<p class="bad">${esc(String(e.message || e))}</p>`; return; }
     if (x.drive) return driveProps(w, x);
@@ -1042,9 +1053,9 @@
       const t = e.target;
       const tw = t.closest('[data-tw]');
       if (tw) { e.stopPropagation(); const p = tw.dataset.tw; if (expanded.has(p)) expanded.delete(p); else { expanded.add(p); if (isReal(p)) loadDirs(p); } keep(); return paintTree(); }
+      const ow = t.closest('[data-odopenwin]'); if (ow) return window.TwbOneDrive.open(ow.dataset.odopenwin);
       const n = t.closest('.fx-node[data-go]'); if (n) return go(n.dataset.go);
       const a = t.closest('.fx-info [data-act]'); if (a) return act(a.dataset.act);
-      if (t.closest('.fx-calc')) { const one = picked()[0]; if (!one) return; t.closest('.fx-calc').textContent = 'Counting…'; return A().size(one.p).then((s) => { if (info.path === one.p) { info.size = s; paintInfo(); } }).catch(() => {}); }
     });
     L.addEventListener('auxclick', (e) => { const n = e.target.closest('.fx-node[data-go]'); if (n && e.button === 1) { e.preventDefault(); openTab(n.dataset.go); } });
     L.addEventListener('contextmenu', (e) => { const n = e.target.closest('.fx-node[data-go]'); if (n) { e.preventDefault(); treeMenu(e, n.dataset.go); } });

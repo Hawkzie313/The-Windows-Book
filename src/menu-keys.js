@@ -13,7 +13,7 @@
   /* ---------- what a keybind can do ---------- */
   const TOOLS = [['calc', 'Calculator'], ['units', 'Unit converter'], ['cur', 'Currency'], ['data', 'Data sizes'], ['dl', 'Download time'],
     ['ocr', 'OCR translator'], ['clk', 'Autoclicker']];
-  const SOFT = [['rec', 'Recorder'], ['cut', 'Video editing'], ['code', 'Coding'], ['photo', 'Photo edit'], ['snip', 'Screenshots'], ['pdf', 'PDF reader'], ['word', 'Writy'], ['excel', 'Mathy'], ['ddu', 'Uninstaller']];
+  const SOFT = [['rec', 'Recorder'], ['cut', 'Video editing'], ['code', 'Coding'], ['photo', 'Photo edit'], ['snip', 'Screenshots'], ['pdf', 'PDF reader'], ['word', 'Writy'], ['excel', 'Mathy'], ['ddu', 'DDU']];
   const DO = [['book:toggle', 'Show / hide the book'], ['book:show', 'Show the book'], ['app:profiles', 'Open Profiles'],
     ['ocr:start', 'OCR translator: start'], ['ocr:stop', 'OCR translator: stop'], ['ocr:area', 'OCR translator: pick an area'],
     ['rec:toggle', 'Recorder: start / stop'], ['clk:toggle', 'Autoclicker: start / stop'], ['snip:area', 'Screenshots: take a screenshot']];
@@ -406,7 +406,7 @@
       <p class="rm-lead">Your own keys for the book. They work <b>anywhere</b> — in a game, or while the book sits in the tray.</p>
       <div class="kb-sum"></div>
       <section class="pane grow">
-        <div class="pane-head"><h3>My keybinds</h3><span class="kb-headbtns"><button class="chip sm kb-addmacro" title="A key that types text, presses keys and waits — in any program">⌨ Add macro</button><button class="gold-btn sm kb-add">+ Add keybind</button></span></div>
+        <div class="pane-head"><h3 class="h-full">My keybinds</h3><span class="kb-headbtns"><button class="chip sm kb-addmacro" title="A key that types text, presses keys and waits — in any program">⌨ Add macro</button><button class="gold-btn sm kb-add">+ Add keybind</button></span></div>
         <div class="pane-body kb-mine"></div>
       </section>
       <section class="pane kb-own-pane">
@@ -692,7 +692,7 @@
   /* ---------- Keybind helper: the book's own picks, and the AI for the rest ---------- */
   S.hp = { checked: false, playing: [], game: localStorage.getItem('twb-kb-hgame') || '', goal: '', where: 'anywhere', hand: 'wasd', ai: localStorage.getItem('twb-ai-pick') || 'chatgpt' };
   const GOALS = ['Push to talk', 'Mute my microphone', 'Take a screenshot', 'Start / stop recording', 'Show / hide the book', 'Open Discord', 'Skip song', 'Type a message (macro)', 'Toggle the overlay'];
-  const AIS = [['chatgpt', 'ChatGPT'], ['copilot', 'Copilot'], ['claude', 'Claude'], ['gemini', 'Gemini'], ['grok', 'Grok'], ['perplexity', 'Perplexity'], ['local', 'Local AI'], ['local2', 'Local AI 2']];
+  const AIS = [['chatgpt', 'ChatGPT'], ['copilot', 'Copilot'], ['claude', 'Claude'], ['gemini', 'Gemini'], ['grok', 'Grok'], ['perplexity', 'Perplexity'], ['deepseek', 'DeepSeek'], ['qwen', 'Qwen'], ['local', 'Local AI'], ['local2', 'Local AI 2']];
   async function checkPlaying() {
     S.hp.checked = true;
     try { S.hp.playing = api().playing ? await api().playing() : []; } catch { S.hp.playing = []; }

@@ -174,7 +174,7 @@
   const readLS = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const writeLS = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch {} };
   const newId = () => 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
-  const blankProfile = (name, look) => ({ id: newId(), name, pic: '', look: { ...DEF_LOOK, ...(look || {}) }, keep: { ntf: true, set: true, adv: true, ...ownsAll() }, opts: { applyOnSwitch: false, tray: '', open: '', startSound: false }, data: {}, snap: {} });
+  const blankProfile = (name, look) => ({ id: newId(), name, pic: '', look: { ...DEF_LOOK, ...(look || {}) }, keep: { ntf: true, set: true, adv: true, ...ownsAll() }, opts: { applyOnSwitch: false, tray: '', open: 'last', startSound: false }, data: {}, snap: {} });
   let S = (() => {
     let s = null; try { s = JSON.parse(readLS(KEY)); } catch {}
     if (!s || !Array.isArray(s.profiles) || !s.profiles.length) {
@@ -186,6 +186,8 @@
     s.profiles.forEach((p) => { if (p.look) { p.look.theme = OLD_THEME[p.look.theme] || p.look.theme; p.look.font = OLD_FONT[p.look.font] || p.look.font; } });
     // 0.7.0: every theme brings its own fonts — profiles start on the theme's own (another font can still be picked)
     if (!s.v070) { s.profiles.forEach((p) => { if (p.look) p.look.font = 'theme'; }); s.v070 = true; }
+    // 0.7.15: the book opens where you left off (the closed cover can still be picked)
+    if (!s.v0715) { s.profiles.forEach((p) => { if (p.opts && !p.opts.open) p.opts.open = 'last'; }); s.v0715 = true; }
     s.profiles = s.profiles.slice(0, MAX_PROFILES).map((p) => ({ ...blankProfile(p.name || 'Profile'), ...p, look: { ...DEF_LOOK, ...(p.look || {}) }, keep: { ntf: true, set: true, adv: true, ...ownsAll(), ...(p.keep || {}) }, opts: { applyOnSwitch: false, tray: '', ...(p.opts || {}) }, data: p.data || {}, snap: p.snap || {} }));
     if (!s.profiles.some((p) => p.id === s.active)) s.active = s.profiles[0].id;
     return s;
@@ -204,7 +206,7 @@
   function captureKeys(p) { keysOf(p).forEach((k) => { p.data[k] = readLS(k); }); }
 
   // keys that belong to the app, not to one profile's book
-  const GLOBAL = /^(twb-app|twb-keep-seq|twb-win-snap(-ask|-run)?|twb-app-open|twb-app-ask|__.*)$/;
+  const GLOBAL = /^(twb-app|twb-book|twb-keep-seq|twb-win-snap(-ask|-run)?|twb-app-open|twb-app-ask|__.*)$/;
   const bookStorage = () => { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && !GLOBAL.test(k)) o[k] = localStorage.getItem(k); } return o; };
   let switching = false;
   async function switchTo(id, fromTray) {
@@ -392,7 +394,7 @@
 
   function startHtml() {
     const st = app || { keepInTray: true, startWithWindows: false, startHidden: true, canAutostart: false }, p = active(), L = p.look, work = bgWork();
-    const menus = window.HawkzyMenus || [], o = p.opts.open || '';
+    const menus = window.HawkzyMenus || [], o = p.opts.open ?? 'last';
     const pic = readLS('twb-bgpic');
     const opt = (v, n, cur) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${esc(n)}</option>`;
     return `
@@ -405,6 +407,8 @@
       <div class="aps-sec"><h4>When the book opens <small class="muted-s">· “${esc(p.name)}”</small></h4>
         <div class="tg-row"><span><b>Open at</b><small>Start on the closed cover, carry on where you left off, or always open one chapter.</small></span>
           <select class="st-open">${opt('', 'The closed cover', o)}${opt('last', 'Where I left off', o)}<optgroup label="Always this chapter">${menus.map((m) => opt('page:' + m.name, m.name, o)).join('')}</optgroup></select></div>
+        <div class="tg-row"><span><b>Pages in a tall or small window</b><small>One page on top and one at the bottom, like a book turned on its side — or always side by side.</small></span>
+          <select class="st-pages">${opt('auto', 'By itself', localStorage.getItem('twb-pages') || 'auto')}${opt('side', 'Always side by side', localStorage.getItem('twb-pages') || 'auto')}${opt('stack', 'Always on top of each other', localStorage.getItem('twb-pages') || 'auto')}</select></div>
         <label class="tg-row"><span><b>Play the theme’s chime when the book starts</b><small>A short welcome sound in the sound of your theme (uses the sound volume from Look).</small></span>${sw('st-ssound', !!p.opts.startSound)}</label>
       </div>
       <div class="aps-sec"><h4>Behind the book <small class="muted-s">· “${esc(p.name)}”</small></h4>
@@ -421,12 +425,14 @@
           <select class="st-wfree">${[[10, 'Every 10 minutes'], [30, 'Every 30 minutes'], [60, 'Every hour'], [360, 'Every 6 hours'], [0, 'Only when I open Free games']].map(([v, n]) => opt(String(v), n, String(work.free))).join('')}</select></div>
         <div class="tg-row"><span><b>Look for game sales</b><small>Big store sales (Steam, Epic and more) and the reminders you set for them.</small></span>
           <select class="st-wsales">${[[60, 'Every hour'], [360, 'Every 6 hours'], [1440, 'Once a day'], [0, 'Only when I open Major sales']].map(([v, n]) => opt(String(v), n, String(work.sales))).join('')}</select></div>
+        <div class="tg-row"><span><b>Look after your wishlist</b><small>Releases, prices and news of the games on your wishlist.</small></span>
+          <select class="st-wwish">${[[60, 'Every hour'], [120, 'Every 2 hours'], [360, 'Every 6 hours'], [1440, 'Once a day'], [0, 'Only when I open Wishlist']].map(([v, n]) => opt(String(v), n, String(work.wish))).join('')}</select></div>
         <label class="tg-row"><span><b>Quiet while a game runs</b><small>No page, click or notification sounds from the book while you play (alarms for your reminders still ring).</small></span>${sw('st-gquiet', !!work.gameQuiet)}</label>
       </div>
       <p class="tool-note">The first part is for the whole PC; the rest belongs to the profile you are using, “${esc(p.name)}”.</p>`;
   }
   /* ---------- background work and the picture behind the book ---------- */
-  const bgWork = () => { let w = {}; try { w = JSON.parse(readLS('twb-bgwork') || '{}') || {}; } catch {} return { free: 60, sales: 360, gameQuiet: false, ...w }; };
+  const bgWork = () => { let w = {}; try { w = JSON.parse(readLS('twb-bgwork') || '{}') || {}; } catch {} return { free: 60, sales: 360, wish: 120, gameQuiet: false, ...w }; };
   const setWork = (k, v) => { const w = bgWork(); w[k] = v; writeLS('twb-bgwork', JSON.stringify(w)); window.dispatchEvent(new CustomEvent('twb-bgwork', { detail: w })); };
   function applyBg(look) {
     const app = document.querySelector('.app'); if (!app) return;
@@ -688,6 +694,7 @@
     if (t.classList.contains('pf-o-apply')) { p.opts.applyOnSwitch = t.checked; save(); return paint(); }
     if (t.classList.contains('pf-o-win')) { p.opts.windows = t.checked; save(); return paint(); }
     if (t.classList.contains('pf-tray')) { p.opts.tray = t.value; save(); return msg(t.value ? `Double-clicking the tray icon now opens ${t.selectedOptions[0].textContent}` : 'Double-clicking the tray icon just opens the book'); }
+    if (t.classList.contains('st-pages')) { if (window.__twbPages) window.__twbPages(t.value); return msg('Saved'); }
     if (t.classList.contains('st-open')) { p.opts.open = t.value; save(); return msg(t.value === '' ? 'The book starts on its closed cover' : t.value === 'last' ? 'The book opens where you left off' : `The book opens at ${t.value.slice(5)}`); }
     if (t.classList.contains('st-ssound')) { p.opts.startSound = t.checked; save(); if (t.checked && window.HawkzyFx) window.HawkzyFx.chime(); return paint(); }
     if (t.classList.contains('st-scene')) return setLook('scene', t.checked);
@@ -695,6 +702,7 @@
     if (t.classList.contains('st-blur')) return setLook('bgBlur', +t.value);
     if (t.classList.contains('st-wfree')) { setWork('free', +t.value); return msg(+t.value ? 'Free games: checked ' + t.selectedOptions[0].textContent.toLowerCase() : 'Free games are looked up when you open their tab'); }
     if (t.classList.contains('st-wsales')) { setWork('sales', +t.value); return msg(+t.value ? 'Sales: checked ' + t.selectedOptions[0].textContent.toLowerCase() : 'Sales are looked up when you open Major sales'); }
+    if (t.classList.contains('st-wwish')) { setWork('wish', +t.value); return msg(+t.value ? 'Wishlist: checked ' + t.selectedOptions[0].textContent.toLowerCase() : 'The wishlist is looked up when you open it'); }
     if (t.classList.contains('st-gquiet')) { setWork('gameQuiet', t.checked); return paint(); }
     const map = { 'st-tray': 'keepInTray', 'st-auto': 'startWithWindows', 'st-hidden': 'startHidden', 'st-updtoast': 'updateToast' };
     const k = Object.keys(map).find((c) => t.classList.contains(c));
@@ -825,7 +833,8 @@
     // remember the chapter in use (for "Open at: Where I left off")
     const menuEl = document.querySelector('.menu');
     if (menuEl) new MutationObserver(() => { const li = menuEl.querySelector('li.active'); const i = [...menuEl.querySelectorAll('li')].indexOf(li); const m = (window.HawkzyMenus || [])[i]; if (m) writeLS('twb-last-chapter', m.name); }).observe(menuEl, { subtree: true, attributes: true, attributeFilter: ['class'] });
-    const startAt = active().opts.open || '';
+    const again = readLS('twb-reopen'); if (again) writeLS('twb-reopen', null);   // after an update: always back to the page you left
+    const startAt = again ? 'last' : active().opts.open ?? 'last';   // unless you chose otherwise the book opens where you were
     if (!readLS('twb-app-open') && startAt) setTimeout(() => { if (document.querySelector('.menu li.active')) return; const t = startAt === 'last' ? (readLS('twb-last-chapter') ? 'page:' + readLS('twb-last-chapter') : '') : startAt; goTarget(t); }, 700);
     if (active().opts.startSound && window.HawkzyFx) setTimeout(() => { try { window.HawkzyFx.chime(); } catch {} }, 900);
     const go = readLS('twb-app-open'); writeLS('twb-app-open', null);

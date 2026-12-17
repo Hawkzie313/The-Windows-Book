@@ -1,0 +1,406 @@
+Oslo|Norway|59.91|10.75
+Bergen|Norway|60.39|5.32
+Trondheim|Norway|63.43|10.40
+Stavanger|Norway|58.97|5.73
+Kristiansand|Norway|58.15|8.00
+Tromsø|Norway|69.65|18.96
+Bodø|Norway|67.28|14.40
+Ålesund|Norway|62.47|6.15
+Lillehammer|Norway|61.12|10.47
+Geilo|Norway|60.53|8.21
+Haugesund|Norway|59.41|5.27
+Molde|Norway|62.74|7.16
+Røros|Norway|62.57|11.38
+Mo i Rana|Norway|66.31|14.14
+Narvik|Norway|68.44|17.43
+Lofoten|Norway|68.15|13.80
+Alta|Norway|69.97|23.27
+Kirkenes|Norway|69.73|30.05
+Svalbard|Norway|78.22|15.65
+Førde|Norway|61.45|5.86
+Trysil|Norway|61.31|12.26
+Skien|Norway|59.21|9.61
+Stockholm|Sweden|59.33|18.07
+Gothenburg|Sweden|57.71|11.97
+Malmö|Sweden|55.60|13.00
+Strömstad|Sweden|58.94|11.17
+Östersund|Sweden|63.18|14.64
+Umeå|Sweden|63.83|20.26
+Kiruna|Sweden|67.86|20.23
+Karlstad|Sweden|59.38|13.50
+Sälen|Sweden|61.16|13.26
+Visby|Sweden|57.64|18.30
+Copenhagen|Denmark|55.68|12.57
+Aarhus|Denmark|56.16|10.20
+Aalborg|Denmark|57.05|9.92
+Billund|Denmark|55.73|9.11
+Tórshavn|Faroe Islands|62.01|-6.77
+Helsinki|Finland|60.17|24.94
+Tampere|Finland|61.50|23.76
+Rovaniemi|Finland|66.50|25.73
+Reykjavik|Iceland|64.15|-21.94
+Akureyri|Iceland|65.68|-18.10
+Tallinn|Estonia|59.44|24.75
+Riga|Latvia|56.95|24.11
+Vilnius|Lithuania|54.69|25.28
+London|United Kingdom|51.51|-0.13
+Manchester|United Kingdom|53.48|-2.24
+Liverpool|United Kingdom|53.41|-2.99
+Birmingham|United Kingdom|52.49|-1.89
+Newcastle|United Kingdom|54.98|-1.61
+Edinburgh|United Kingdom|55.95|-3.19
+Glasgow|United Kingdom|55.86|-4.25
+Inverness|United Kingdom|57.48|-4.22
+Cardiff|United Kingdom|51.48|-3.18
+Belfast|United Kingdom|54.60|-5.93
+Plymouth|United Kingdom|50.38|-4.14
+Dublin|Ireland|53.35|-6.26
+Cork|Ireland|51.90|-8.47
+Galway|Ireland|53.27|-9.05
+Paris|France|48.86|2.35
+Lyon|France|45.76|4.84
+Nice|France|43.70|7.27
+Marseille|France|43.30|5.37
+Bordeaux|France|44.84|-0.58
+Toulouse|France|43.60|1.44
+Nantes|France|47.22|-1.55
+Strasbourg|France|48.57|7.75
+Chamonix|France|45.92|6.87
+Ajaccio|France|41.92|8.74
+Brussels|Belgium|50.85|4.35
+Amsterdam|Netherlands|52.37|4.90
+Rotterdam|Netherlands|51.92|4.48
+Groningen|Netherlands|53.22|6.57
+Luxembourg|Luxembourg|49.61|6.13
+Berlin|Germany|52.52|13.40
+Hamburg|Germany|53.55|9.99
+Munich|Germany|48.14|11.58
+Cologne|Germany|50.94|6.96
+Frankfurt|Germany|50.11|8.68
+Stuttgart|Germany|48.78|9.18
+Dresden|Germany|51.05|13.74
+Leipzig|Germany|51.34|12.37
+Kiel|Germany|54.32|10.12
+Hanover|Germany|52.37|9.73
+Nuremberg|Germany|49.45|11.08
+Zurich|Switzerland|47.38|8.54
+Geneva|Switzerland|46.20|6.14
+Bern|Switzerland|46.95|7.45
+Vienna|Austria|48.21|16.37
+Salzburg|Austria|47.81|13.04
+Innsbruck|Austria|47.27|11.39
+Prague|Czechia|50.08|14.44
+Brno|Czechia|49.20|16.61
+Bratislava|Slovakia|48.15|17.11
+Košice|Slovakia|48.72|21.26
+Budapest|Hungary|47.50|19.04
+Warsaw|Poland|52.23|21.01
+Kraków|Poland|50.06|19.94
+Gdańsk|Poland|54.35|18.65
+Wrocław|Poland|51.11|17.04
+Poznań|Poland|52.41|16.93
+Szczecin|Poland|53.43|14.55
+Madrid|Spain|40.42|-3.70
+Barcelona|Spain|41.39|2.17
+Valencia|Spain|39.47|-0.38
+Alicante|Spain|38.35|-0.48
+Málaga|Spain|36.72|-4.42
+Seville|Spain|37.39|-5.98
+Bilbao|Spain|43.26|-2.93
+Mallorca|Spain|39.57|2.65
+Ibiza|Spain|38.91|1.43
+Menorca|Spain|39.89|4.26
+Gran Canaria|Spain|27.92|-15.55
+Tenerife|Spain|28.29|-16.62
+Lanzarote|Spain|29.04|-13.62
+Fuerteventura|Spain|28.36|-14.05
+Santiago de Compostela|Spain|42.88|-8.54
+Lisbon|Portugal|38.72|-9.14
+Porto|Portugal|41.15|-8.61
+Faro|Portugal|37.02|-7.93
+Madeira|Portugal|32.65|-16.91
+Azores|Portugal|37.74|-25.67
+Gibraltar|Gibraltar|36.14|-5.35
+Rome|Italy|41.90|12.50
+Milan|Italy|45.46|9.19
+Venice|Italy|45.44|12.32
+Florence|Italy|43.77|11.26
+Naples|Italy|40.85|14.27
+Bologna|Italy|44.49|11.34
+Turin|Italy|45.07|7.69
+Bari|Italy|41.12|16.87
+Palermo|Italy|38.12|13.36
+Catania|Italy|37.50|15.09
+Cagliari|Italy|39.22|9.12
+Olbia|Italy|40.92|9.50
+Valletta|Malta|35.90|14.51
+Ljubljana|Slovenia|46.06|14.51
+Zagreb|Croatia|45.81|15.98
+Split|Croatia|43.51|16.44
+Dubrovnik|Croatia|42.65|18.09
+Pula|Croatia|44.87|13.85
+Sarajevo|Bosnia and Herzegovina|43.86|18.41
+Belgrade|Serbia|44.79|20.45
+Podgorica|Montenegro|42.44|19.26
+Pristina|Kosovo|42.66|21.17
+Skopje|North Macedonia|41.99|21.43
+Tirana|Albania|41.33|19.82
+Sofia|Bulgaria|42.70|23.32
+Varna|Bulgaria|43.21|27.91
+Burgas|Bulgaria|42.50|27.47
+Bucharest|Romania|44.43|26.10
+Cluj-Napoca|Romania|46.77|23.62
+Chișinău|Moldova|47.01|28.86
+Athens|Greece|37.98|23.73
+Thessaloniki|Greece|40.64|22.94
+Crete|Greece|35.34|25.13
+Chania|Greece|35.51|24.02
+Rhodes|Greece|36.43|28.22
+Kos|Greece|36.89|27.29
+Corfu|Greece|39.62|19.92
+Santorini|Greece|36.39|25.46
+Zakynthos|Greece|37.79|20.90
+Nicosia|Cyprus|35.19|33.38
+Ayia Napa|Cyprus|34.99|33.99
+Paphos|Cyprus|34.78|32.42
+Istanbul|Türkiye|41.01|28.98
+Ankara|Türkiye|39.93|32.86
+Antalya|Türkiye|36.90|30.70
+Alanya|Türkiye|36.54|32.00
+Bodrum|Türkiye|37.03|27.43
+Izmir|Türkiye|38.42|27.14
+Kyiv|Ukraine|50.45|30.52
+Lviv|Ukraine|49.84|24.03
+Odesa|Ukraine|46.48|30.73
+Minsk|Belarus|53.90|27.57
+Moscow|Russia|55.76|37.62
+Saint Petersburg|Russia|59.93|30.34
+Murmansk|Russia|68.97|33.07
+Kazan|Russia|55.80|49.11
+Novosibirsk|Russia|55.01|82.93
+Vladivostok|Russia|43.12|131.89
+Tbilisi|Georgia|41.72|44.83
+Yerevan|Armenia|40.18|44.51
+Baku|Azerbaijan|40.41|49.87
+Tel Aviv|Israel|32.09|34.78
+Jerusalem|Israel|31.77|35.21
+Amman|Jordan|31.96|35.95
+Beirut|Lebanon|33.89|35.50
+Damascus|Syria|33.51|36.28
+Baghdad|Iraq|33.31|44.36
+Erbil|Iraq|36.19|44.01
+Tehran|Iran|35.69|51.39
+Riyadh|Saudi Arabia|24.71|46.68
+Jeddah|Saudi Arabia|21.49|39.19
+Kuwait City|Kuwait|29.38|47.99
+Manama|Bahrain|26.23|50.59
+Doha|Qatar|25.29|51.53
+Dubai|United Arab Emirates|25.20|55.27
+Abu Dhabi|United Arab Emirates|24.45|54.38
+Muscat|Oman|23.59|58.41
+Cairo|Egypt|30.04|31.24
+Hurghada|Egypt|27.26|33.81
+Sharm El Sheikh|Egypt|27.92|34.33
+Luxor|Egypt|25.69|32.64
+Tunis|Tunisia|36.81|10.18
+Algiers|Algeria|36.75|3.06
+Casablanca|Morocco|33.57|-7.59
+Marrakesh|Morocco|31.63|-8.01
+Agadir|Morocco|30.43|-9.60
+Cape Verde|Cape Verde|16.60|-22.90
+Dakar|Senegal|14.72|-17.47
+Banjul|Gambia|13.45|-16.58
+Accra|Ghana|5.60|-0.19
+Lagos|Nigeria|6.52|3.38
+Abuja|Nigeria|9.06|7.49
+Addis Ababa|Ethiopia|9.03|38.74
+Nairobi|Kenya|-1.29|36.82
+Mombasa|Kenya|-4.04|39.67
+Kampala|Uganda|0.35|32.58
+Kigali|Rwanda|-1.94|30.06
+Zanzibar|Tanzania|-6.17|39.20
+Arusha|Tanzania|-3.39|36.68
+Lusaka|Zambia|-15.39|28.32
+Victoria Falls|Zimbabwe|-17.93|25.83
+Windhoek|Namibia|-22.56|17.07
+Cape Town|South Africa|-33.92|18.42
+Johannesburg|South Africa|-26.20|28.05
+Durban|South Africa|-29.86|31.02
+Antananarivo|Madagascar|-18.88|47.51
+Mauritius|Mauritius|-20.35|57.55
+Seychelles|Seychelles|-4.62|55.45
+Malé|Maldives|4.18|73.51
+Colombo|Sri Lanka|6.93|79.86
+Delhi|India|28.61|77.21
+Mumbai|India|19.08|72.88
+Goa|India|15.50|73.83
+Bengaluru|India|12.97|77.59
+Chennai|India|13.08|80.27
+Kolkata|India|22.57|88.36
+Kathmandu|Nepal|27.72|85.32
+Dhaka|Bangladesh|23.81|90.41
+Karachi|Pakistan|24.86|67.00
+Lahore|Pakistan|31.55|74.34
+Islamabad|Pakistan|33.68|73.05
+Kabul|Afghanistan|34.56|69.21
+Tashkent|Uzbekistan|41.30|69.24
+Almaty|Kazakhstan|43.24|76.89
+Ulaanbaatar|Mongolia|47.89|106.91
+Bangkok|Thailand|13.76|100.50
+Pattaya|Thailand|12.93|100.88
+Hua Hin|Thailand|12.57|99.96
+Phuket|Thailand|7.88|98.39
+Krabi|Thailand|8.09|98.91
+Koh Samui|Thailand|9.51|100.01
+Chiang Mai|Thailand|18.79|98.98
+Udon Thani|Thailand|17.41|102.79
+Vientiane|Laos|17.98|102.63
+Phnom Penh|Cambodia|11.56|104.92
+Siem Reap|Cambodia|13.36|103.86
+Hanoi|Vietnam|21.03|105.85
+Da Nang|Vietnam|16.05|108.20
+Ho Chi Minh City|Vietnam|10.82|106.63
+Yangon|Myanmar|16.87|96.20
+Kuala Lumpur|Malaysia|3.14|101.69
+Penang|Malaysia|5.41|100.33
+Langkawi|Malaysia|6.35|99.80
+Kota Kinabalu|Malaysia|5.98|116.07
+Singapore|Singapore|1.35|103.82
+Jakarta|Indonesia|-6.21|106.85
+Bali|Indonesia|-8.65|115.22
+Lombok|Indonesia|-8.58|116.12
+Medan|Indonesia|3.60|98.67
+Makassar|Indonesia|-5.15|119.43
+Manila|Philippines|14.60|120.98
+Angeles|Philippines|15.15|120.59
+Baguio|Philippines|16.40|120.60
+Subic|Philippines|14.82|120.28
+Batangas|Philippines|13.76|121.06
+Legazpi|Philippines|13.14|123.74
+Cebu|Philippines|10.32|123.89
+Bohol|Philippines|9.65|123.85
+Dumaguete|Philippines|9.31|123.31
+Iloilo|Philippines|10.72|122.56
+Boracay|Philippines|11.97|121.92
+Bacolod|Philippines|10.68|122.96
+Tacloban|Philippines|11.24|125.00
+Puerto Princesa|Philippines|9.74|118.74
+El Nido|Philippines|11.18|119.39
+Siargao|Philippines|9.86|126.05
+Davao|Philippines|7.19|125.46
+Cagayan de Oro|Philippines|8.48|124.65
+General Santos|Philippines|6.11|125.17
+Zamboanga|Philippines|6.92|122.08
+Laoag|Philippines|18.20|120.59
+Tuguegarao|Philippines|17.61|121.73
+Hong Kong|Hong Kong|22.32|114.17
+Macau|Macau|22.20|113.54
+Taipei|Taiwan|25.03|121.57
+Kaohsiung|Taiwan|22.63|120.30
+Beijing|China|39.90|116.41
+Shanghai|China|31.23|121.47
+Guangzhou|China|23.13|113.26
+Chengdu|China|30.57|104.07
+Xi'an|China|34.34|108.94
+Harbin|China|45.80|126.53
+Ürümqi|China|43.83|87.62
+Lhasa|China|29.65|91.14
+Seoul|South Korea|37.57|126.98
+Busan|South Korea|35.18|129.08
+Jeju|South Korea|33.50|126.53
+Pyongyang|North Korea|39.04|125.76
+Tokyo|Japan|35.68|139.65
+Osaka|Japan|34.69|135.50
+Kyoto|Japan|35.01|135.77
+Hiroshima|Japan|34.39|132.46
+Fukuoka|Japan|33.59|130.40
+Sapporo|Japan|43.06|141.35
+Okinawa|Japan|26.21|127.68
+Guam|Guam|13.44|144.79
+Palau|Palau|7.50|134.62
+Port Moresby|Papua New Guinea|-9.44|147.18
+Sydney|Australia|-33.87|151.21
+Melbourne|Australia|-37.81|144.96
+Brisbane|Australia|-27.47|153.03
+Cairns|Australia|-16.92|145.77
+Perth|Australia|-31.95|115.86
+Adelaide|Australia|-34.93|138.60
+Darwin|Australia|-12.46|130.84
+Alice Springs|Australia|-23.70|133.88
+Hobart|Australia|-42.88|147.33
+Auckland|New Zealand|-36.85|174.76
+Wellington|New Zealand|-41.29|174.78
+Queenstown|New Zealand|-45.03|168.66
+Christchurch|New Zealand|-43.53|172.64
+Fiji|Fiji|-17.80|177.42
+Tahiti|French Polynesia|-17.54|-149.57
+Honolulu|United States|21.31|-157.86
+Anchorage|United States|61.22|-149.90
+Seattle|United States|47.61|-122.33
+Portland|United States|45.52|-122.68
+San Francisco|United States|37.77|-122.42
+Los Angeles|United States|34.05|-118.24
+San Diego|United States|32.72|-117.16
+Las Vegas|United States|36.17|-115.14
+Phoenix|United States|33.45|-112.07
+Salt Lake City|United States|40.76|-111.89
+Denver|United States|39.74|-104.99
+Dallas|United States|32.78|-96.80
+Houston|United States|29.76|-95.37
+New Orleans|United States|29.95|-90.07
+Minneapolis|United States|44.98|-93.27
+Chicago|United States|41.88|-87.63
+Detroit|United States|42.33|-83.05
+Nashville|United States|36.16|-86.78
+Atlanta|United States|33.75|-84.39
+Orlando|United States|28.54|-81.38
+Miami|United States|25.76|-80.19
+Key West|United States|24.56|-81.78
+Washington|United States|38.91|-77.04
+New York|United States|40.71|-74.01
+Boston|United States|42.36|-71.06
+Billings|United States|45.78|-108.50
+Toronto|Canada|43.65|-79.38
+Montreal|Canada|45.50|-73.57
+Vancouver|Canada|49.28|-123.12
+Calgary|Canada|51.05|-114.07
+Winnipeg|Canada|49.90|-97.14
+Halifax|Canada|44.65|-63.58
+Nuuk|Greenland|64.18|-51.69
+Mexico City|Mexico|19.43|-99.13
+Cancún|Mexico|21.16|-86.85
+Tijuana|Mexico|32.51|-117.04
+Puerto Vallarta|Mexico|20.65|-105.23
+Havana|Cuba|23.11|-82.37
+Nassau|Bahamas|25.04|-77.35
+Montego Bay|Jamaica|18.47|-77.92
+Punta Cana|Dominican Republic|18.58|-68.40
+San Juan|Puerto Rico|18.47|-66.11
+Barbados|Barbados|13.10|-59.61
+Aruba|Aruba|12.52|-70.03
+Curaçao|Curaçao|12.11|-68.93
+Guatemala City|Guatemala|14.63|-90.51
+Belize City|Belize|17.50|-88.20
+San José|Costa Rica|9.93|-84.08
+Panama City|Panama|8.98|-79.52
+Bogotá|Colombia|4.71|-74.07
+Cartagena|Colombia|10.39|-75.51
+Medellín|Colombia|6.24|-75.58
+Caracas|Venezuela|10.48|-66.90
+Quito|Ecuador|-0.18|-78.47
+Galápagos|Ecuador|-0.74|-90.31
+Lima|Peru|-12.05|-77.04
+Cusco|Peru|-13.53|-71.97
+La Paz|Bolivia|-16.49|-68.12
+Rio de Janeiro|Brazil|-22.91|-43.17
+São Paulo|Brazil|-23.55|-46.63
+Salvador|Brazil|-12.97|-38.50
+Manaus|Brazil|-3.12|-60.02
+Fortaleza|Brazil|-3.73|-38.53
+Asunción|Paraguay|-25.26|-57.58
+Montevideo|Uruguay|-34.90|-56.16
+Buenos Aires|Argentina|-34.60|-58.38
+Bariloche|Argentina|-41.13|-71.31
+Ushuaia|Argentina|-54.80|-68.30
+Santiago|Chile|-33.45|-70.67
+Punta Arenas|Chile|-53.16|-70.91

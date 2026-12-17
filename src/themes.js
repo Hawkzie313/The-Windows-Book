@@ -46,6 +46,7 @@
     'AI': 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z M18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z',
     'Keybinds': 'M3 6h18v12H3z M6 9.5h2 M10 9.5h2 M14 9.5h2 M18 9.5h.01 M6 12.5h2 M10 12.5h2 M14 12.5h2 M8 15.5h8',
     'Notifications': 'M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z M10 20.5a2 2 0 0 0 4 0',
+    'Trophies': 'M7 4h10v5a5 5 0 0 1-10 0z M7 6H4c0 3 1 4.5 3.5 5 M17 6h3c0 3-1 4.5-3.5 5 M12 14v4 M8 20h8',
     'About': 'M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z M4 20a2 2 0 0 1 2-2h13v3H6a2 2 0 0 1-2-1 M9 7h6 M9 10h4'
   };
   const iconId = (name) => 'ci-' + String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -548,11 +549,23 @@
     sakura: '#ffd0e0', mermaid: '#ffc2d2', tactical: '#ff9a5a', nordic: '#b8d8be', pirate: '#ff8a7a', terminal: '#7ff0ff' };
 
   let frameKey = '';
+  /* a frame is drawn once into a small picture, as sharp as this screen shows it. As a drawing it was made anew,
+     blur and all, for every repeat along every edge of every box: that is what made the pages stutter. */
+  function bake(name, u, key) {
+    const r = document.documentElement.style; r.setProperty(name, u);
+    const im = new Image(); im.src = u.slice(5, -2);
+    im.decode().then(() => {
+      if (key !== frameKey) return;                        // another theme was chosen meanwhile
+      const c = document.createElement('canvas'); c.width = c.height = Math.round(132 * Math.max(1, devicePixelRatio));
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      r.setProperty(name, `url("${c.toDataURL('image/png')}")`);
+    }).catch(() => {});                                    // the drawing stays
+  }
   function frames(t) {
     const cs = getComputedStyle(document.documentElement), v = (n, d) => cs.getPropertyValue(n).trim() || d;
     const c = [1, 2, 3, 4].map((i) => v('--orn' + i, '#d4a640')), k = v('--night', '#100818');
     const C = { gold: v('--gold', '#d4a640'), goldHi: v('--gold-hi', '#f3d98b'), accent: v('--accent', '#b77be8'), violet: v('--violet', '#6a2fb5'), purple: v('--purple', '#3a1466'), night: k, black: v('--black', '#000'), accent2: c[2] };
-    const key = t + c.join() + JSON.stringify(C); if (key === frameKey) return; frameKey = key;
+    const key = t + c.join() + JSON.stringify(C) + devicePixelRatio; if (key === frameKey) return; frameKey = key;
     const fix = (x) => x.replace(/var\(--k\)/g, k).replace(/var\(--a\)/g, C.accent), corner = fix(MINI[t] || MINI.royal), edge = fix(EDGE[t] || EDGE.royal);
     const head = `<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="40" y2="40"><stop offset="0" stop-color="${c[0]}"/><stop offset=".45" stop-color="${c[1]}"/><stop offset=".7" stop-color="${c[2]}"/><stop offset="1" stop-color="${c[3]}"/></linearGradient>`
       // soft frames: the ornaments get a gentle glow and slightly softened edges, so nothing looks sharp or spiky
@@ -564,8 +577,8 @@
     const edges = E('translate(40 0)') + E('translate(40 120) scale(1 -1)') + E('translate(0 40) matrix(0 1 1 0 0 0)') + E('translate(120 40) matrix(0 1 -1 0 0 0)');
     const corners = [['', 0, 0], ['translate(120 0) scale(-1 1)'], ['translate(0 120) scale(1 -1)'], ['translate(120 120) scale(-1 -1)']].map(([tf]) => `<g transform="${tf}">${corner}</g>`).join('');
     const r = document.documentElement.style;
-    r.setProperty('--frb', url(head + soft(edges + corners), '0 0 120 120'));
-    r.setProperty('--frb-e', url(head + soft(edges), '0 0 120 120'));
+    bake('--frb', url(head + soft(edges + corners), '0 0 120 120'), key);
+    bake('--frb-e', url(head + soft(edges), '0 0 120 120'), key);
     r.setProperty('--scene', (window.TwbScenes && TwbScenes[t] || SCENE[t]) ? url((window.TwbScenes && TwbScenes[t] || SCENE[t])(C), '0 0 1600 600') : 'none');
     r.setProperty('--ci-col', ICON[t] || C.goldHi);
   }
@@ -630,6 +643,7 @@
   // the theme is set on <html data-twb-theme> by ⚙ Look (appsettings.js): follow it
   new MutationObserver(() => apply(document.documentElement.dataset.twbTheme)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-twb-theme'] });
   let frT = 0;
+  addEventListener('resize', () => { clearTimeout(frT); frT = setTimeout(() => frames(current || DEFAULT), 200); });   // another screen or zoom
   new MutationObserver(() => { clearTimeout(frT); frT = setTimeout(() => frames(current || DEFAULT), 120); }).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-twb-mode'] });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => apply(document.documentElement.dataset.twbTheme));
   else apply(document.documentElement.dataset.twbTheme);

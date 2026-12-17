@@ -245,8 +245,8 @@ fn steam_running_app() -> u64 {
 }
 
 /* ---------- which programs belong to a game ---------- */
-static NOT_GAME_EXE: Lazy<regex::Regex> = Lazy::new(|| regex::Regex::new(r"(?i)(crash|report|error|setup|install|redist|uninst|unins\d|update|prereq|launcher|helper|anticheat|easyanticheat|battleye|beservice|cefprocess|webengine|webhelper|browser|bugsplat|sentry|dxsetup|dotnet|service|agent|vcredist|ue4prereq|dumper|benchmark|config|settings|editor|server)").unwrap());
-static SKIP_DIR: Lazy<regex::Regex> = Lazy::new(|| regex::Regex::new(r"(?i)^(redist|_commonredist|directx|vcredist|dotnet|support|tools|easyanticheat|battleye|__installer|installer|prereq)").unwrap());
+pub(crate) static NOT_GAME_EXE: Lazy<regex::Regex> = Lazy::new(|| regex::Regex::new(r"(?i)(crash|report|error|setup|install|redist|uninst|unins\d|update|prereq|launcher|helper|anticheat|easyanticheat|battleye|beservice|cefprocess|webengine|webhelper|browser|bugsplat|sentry|dxsetup|dotnet|service|agent|vcredist|ue4prereq|dumper|benchmark|config|settings|editor|server|pbsvc|gamesessionmonitor)").unwrap());
+pub(crate) static SKIP_DIR: Lazy<regex::Regex> = Lazy::new(|| regex::Regex::new(r"(?i)^(redist|_commonredist|directx|vcredist|dotnet|support|tools|easyanticheat|battleye|__installer|installer|prereq)").unwrap());
 pub fn is_broad_dir(dir: &Path) -> bool {
     let d = dir.display().to_string().to_lowercase().replace('/', "\\").trim_end_matches('\\').to_string();
     if d.len() <= 2 || d.split('\\').filter(|x| !x.is_empty()).count() < 3 { return true; }
@@ -314,7 +314,7 @@ fn game_root(g: &Value) -> Option<PathBuf> {
     root_from_exe(Path::new(s(g, "exe")))
 }
 /// the game program inside a folder you picked: the biggest .exe, preferring one named like the folder (…-Shipping, Win64)
-fn best_exe(dir: &Path) -> Option<PathBuf> {
+pub(crate) fn best_exe(dir: &Path) -> Option<PathBuf> {
     let mut found: Vec<(PathBuf, u64, u32)> = vec![];
     let mut seen = 0usize;
     fn walk(d: &Path, lvl: u32, out: &mut Vec<(PathBuf, u64, u32)>, seen: &mut usize) {
@@ -1053,7 +1053,7 @@ pub fn games_launch(app: AppHandle, id: String) -> bool {
     }
     let appid = s(&g, "appid");
     if s(&g, "kind") == "steam" && !appid.is_empty() && appid.len() <= 10 && appid.chars().all(|c| c.is_ascii_digit()) {
-        let _ = app.opener().open_url(format!("steam://rungameid/{appid}"), None::<&str>);
+        start_steam(&app, appid);
     } else {
         // only a real .exe you picked yourself
         let exe = PathBuf::from(s(&g, "exe"));
@@ -1141,9 +1141,9 @@ mod tests {
    What each launcher has installed, read from its own files on this PC (nothing goes online).
    Play starts the game through its own launcher; ☆ adds it to Favorites (the book then counts its hours). */
 #[derive(Clone)]
-enum Start { Url(String), Exe(PathBuf, Vec<String>) }
+pub(crate) enum Start { Url(String), Exe(PathBuf, Vec<String>) }
 #[derive(Clone)]
-struct PlatGame { plat: &'static str, id: String, name: String, exe: Option<PathBuf>, dir: Option<PathBuf>, start: Start }
+pub(crate) struct PlatGame { pub plat: &'static str, pub id: String, pub name: String, pub exe: Option<PathBuf>, pub dir: Option<PathBuf>, pub start: Start }
 
 fn epic_games() -> Vec<PlatGame> {
     let pd = std::env::var("ProgramData").unwrap_or(r"C:\ProgramData".into());
@@ -1233,6 +1233,11 @@ fn plat_games() -> Vec<PlatGame> {
         if plat == "steam" { continue; }
         for d in list.as_array().into_iter().flatten().filter_map(|d| d.as_str()) { v.extend(scan_plat_dir(plat, Path::new(d))); }
     }
+    // the other stores, and the games found on the drives
+    let mut have: Vec<PathBuf> = v.iter().filter_map(|g| g.dir.clone()).collect();
+    have.extend(steam_dirs());
+    let have: Vec<String> = have.iter().map(|d| d.display().to_string().replace('/', "\\").trim_end_matches('\\').to_lowercase()).collect();
+    v.extend(crate::pcgames::all(&apps, &have));
     // one game once: the same launcher id, the same program or the same name on a launcher
     let mut seen = HashSet::new();
     v.retain(|g| {
@@ -1245,8 +1250,23 @@ fn plat_games() -> Vec<PlatGame> {
     v
 }
 
+/// where Steam has its installed games
+fn steam_dirs() -> Vec<PathBuf> {
+    manifests().iter().filter(|st| st["installdir"].is_string()).map(|st| PathBuf::from(s(st, "_dir")).join("common").join(s(st, "installdir"))).filter(|d| d.is_dir()).collect()
+}
+/// every folder a launcher already told about (the search through the drives leaves these out)
+pub(crate) fn known_dirs(apps: &[Value]) -> Vec<PathBuf> {
+    let mut v: Vec<PathBuf> = steam_dirs();
+    for l in [epic_games(), bnet_games(apps), gog_games(), legacy_games(apps)] { v.extend(l.into_iter().filter_map(|g| g.dir)); }
+    for (plat, list) in plat_dirs().iter() {
+        if plat == "steam" { continue; }
+        for d in list.as_array().into_iter().flatten().filter_map(|d| d.as_str()) { v.extend(scan_plat_dir(plat, Path::new(d)).into_iter().filter_map(|g| g.dir)); }
+    }
+    v
+}
+
 /* the folders you chose for each launcher (game-folders.json) */
-const PLATS: [&str; 5] = ["steam", "epic", "bnet", "gog", "legacy"];
+const PLATS: [&str; 14] = ["steam", "epic", "bnet", "gog", "legacy", "xbox", "ubi", "ea", "rockstar", "riot", "amazon", "itch", "other", "pirated"];
 fn plat_dirs() -> serde_json::Map<String, Value> {
     std::fs::read_to_string(util::data_file("game-folders.json")).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok())
         .and_then(|v| v.as_object().cloned()).unwrap_or_default()
@@ -1258,13 +1278,13 @@ fn plat_dirs() -> serde_json::Map<String, Value> {
 fn plat_dirs_list(plat: &str) -> Vec<String> {
     plat_dirs().get(plat).and_then(|v| v.as_array().cloned()).unwrap_or_default().into_iter().filter_map(|d| d.as_str().map(String::from)).collect()
 }
-fn short_hash(x: &str) -> String {
+pub(crate) fn short_hash(x: &str) -> String {
     let mut h: u64 = 0xcbf29ce484222325;
     for b in x.to_lowercase().bytes() { h ^= b as u64; h = h.wrapping_mul(0x100000001b3); }
     format!("{:x}", h)
 }
 /// a game's folder: its name for showing (the folder name, made readable)
-fn dir_name(d: &Path) -> String {
+pub(crate) fn dir_name(d: &Path) -> String {
     d.file_name().map(|x| x.to_string_lossy().replace(['_', '.'], " ")).unwrap_or_default().trim().chars().take(120).collect()
 }
 /// games inside a folder you chose, the way that launcher lays them out
@@ -1293,18 +1313,23 @@ fn scan_plat_dir(plat: &str, root: &Path) -> Vec<PlatGame> {
 }
 fn plat_static(p: &str) -> &'static str { PLATS.iter().find(|x| **x == p).copied().unwrap_or("legacy") }
 /// Epic: <game>\.egstore\*.mancpn says which game it is
-fn epic_dir(d: &Path) -> Option<PlatGame> {
+pub(crate) fn epic_dir(d: &Path) -> Option<PlatGame> {
     let eg = d.join(".egstore");
     let m = std::fs::read_dir(&eg).ok()?.flatten().find(|e| e.file_name().to_string_lossy().to_lowercase().ends_with(".mancpn"))?;
     let v: Value = serde_json::from_str(&std::fs::read_to_string(m.path()).ok()?).ok()?;
     let ok = |x: &str| !x.is_empty() && x.len() <= 100 && x.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.');
     let (app, ns, cid) = (s(&v, "AppName"), s(&v, "CatalogNamespace"), s(&v, "CatalogItemId"));
     if !ok(app) || !ok(ns) || !ok(cid) { return None; }
-    Some(PlatGame { plat: "epic", id: app.to_string(), name: dir_name(d), exe: best_exe(d), dir: Some(d.to_path_buf()),
-        start: Start::Url(format!("com.epicgames.launcher://apps/{ns}%3A{cid}%3A{app}?action=launch&silent=true")) })
+    let t = crate::covers::epic_titles();
+    let name = t.get(cid).or_else(|| t.get(&format!("dir:{}", d.file_name().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default()))).cloned().unwrap_or_else(|| dir_name(d));
+    let exe = best_exe(d);
+    // Epic's own list doesn't have this copy any more (it was set up again, or the drive was moved): its link would only
+    // offer to install the game, so the game's own program is started
+    let start = match &exe { Some(e) => Start::Exe(e.clone(), vec![]), None => Start::Url(format!("com.epicgames.launcher://apps/{ns}%3A{cid}%3A{app}?action=launch&silent=true")) };
+    Some(PlatGame { plat: "epic", id: app.to_string(), name, exe, dir: Some(d.to_path_buf()), start })
 }
 /// GOG: <game>\goggame-<id>.info has its id, name and the program to start
-fn gog_dir(d: &Path) -> Option<PlatGame> {
+pub(crate) fn gog_dir(d: &Path) -> Option<PlatGame> {
     let f = std::fs::read_dir(d).ok()?.flatten().find(|e| { let n = e.file_name().to_string_lossy().to_lowercase(); n.starts_with("goggame-") && n.ends_with(".info") })?;
     let v: Value = serde_json::from_str(&std::fs::read_to_string(f.path()).ok()?).ok()?;
     let id = match &v["gameId"] { Value::String(x) => x.clone(), Value::Number(n) => n.to_string(), _ => return None };
@@ -1316,7 +1341,7 @@ fn gog_dir(d: &Path) -> Option<PlatGame> {
     Some(PlatGame { plat: "gog", id, name, exe: Some(exe.clone()), dir: Some(d.to_path_buf()), start: Start::Exe(exe, vec![]) })
 }
 /// Battle.net: a game folder has .build.info; started through Battle.net when the book knows its code
-fn bnet_dir(d: &Path) -> Option<PlatGame> {
+pub(crate) fn bnet_dir(d: &Path) -> Option<PlatGame> {
     if !d.join(".build.info").is_file() { return None; }
     let name = dir_name(d);
     const BY_NAME: [(&str, &str, &str); 10] = [("world of warcraft", "wow", "WoW"), ("diablo iv", "fenris", "Fen"), ("diablo iii", "diablo3", "D3"), ("hearthstone", "hs_beta", "WTCG"),
@@ -1423,21 +1448,47 @@ pub async fn games_platforms() -> Value {
     }).collect();
     // covers for the games that are not on Steam: looked up once in the background (covers.rs)
     crate::covers::fill(other.iter().map(|g| (g.plat.to_string(), g.name.clone())).collect());
-    let mut rest: Vec<Value> = other.iter().map(|g| json!({ "plat": g.plat, "id": g.id, "name": g.name, "hours": 0, "cover": crate::covers::cached(&g.name), "coverWeb": "",
+    let why = crate::pcgames::reasons();
+    let mut rest: Vec<Value> = other.iter().map(|g| json!({ "why": why.get(&g.id), "dir": g.dir.as_ref().map(|d| d.display().to_string()), "plat": g.plat, "id": g.id, "name": g.name, "hours": 0, "cover": crate::covers::cached(&g.name), "coverWeb": "",
+        "lost": g.plat == "epic" && matches!(g.start, Start::Exe(..)),
         "icon": g.exe.as_ref().and_then(|e| icons.get(&e.display().to_string()).cloned()).unwrap_or_default(),
-        "fav": fav_ids.contains(&format!("{}:{}", g.plat, g.id)) })).collect();
+        "fav": fav_ids.contains(&format!("{}:{}", g.plat, g.id)) || (g.id.starts_with("pc:") && fav_ids.iter().any(|f| f.ends_with(&g.id))) })).collect();
     rest.sort_by_key(|g| s(g, "name").to_lowercase());
     list.extend(rest);
     let have = |p: &str| list.iter().any(|g| s(g, "plat") == p);
     let apps_have = |re: &str| { let r = regex::Regex::new(re).unwrap(); crate::winx::win32_apps().iter().any(|a| r.is_match(a["name"].as_str().unwrap_or(""))) };
     let launchers = json!({ "steam": STEAM_ROOT.is_some(), "epic": have("epic") || apps_have(r"(?i)^Epic Games Launcher"), "bnet": have("bnet") || apps_have(r"(?i)^Battle\.net$"),
-        "gog": have("gog") || apps_have(r"(?i)^GOG GALAXY"), "legacy": have("legacy") || apps_have(r"(?i)^Legacy Games Launcher") });
-    json!({ "games": list, "launchers": launchers, "folders": plat_dirs() })
+        "gog": have("gog") || apps_have(r"(?i)^GOG GALAXY"), "legacy": have("legacy") || apps_have(r"(?i)^Legacy Games Launcher"),
+        "ubi": have("ubi") || apps_have(r"(?i)^Ubisoft Connect"), "ea": have("ea") || apps_have(r"(?i)^EA app"), "amazon": have("amazon") || apps_have(r"(?i)^Amazon Games") });
+    json!({ "games": list, "launchers": launchers, "folders": plat_dirs(), "scan": crate::pcgames::state() })
 }
 fn find_plat(plat: &str, id: &str) -> Option<PlatGame> {
     plat_games().into_iter().find(|g| g.plat == plat && g.id == id)
 }
+/// where a game lies on this PC, and its size when Steam keeps it
+pub(crate) fn place_of(plat: &str, id: &str) -> (Option<PathBuf>, u64) {
+    if plat == "steam" {
+        let size = manifests().iter().find(|m| cut(&m["appid"], 12) == id).map(|m| num(&m["SizeOnDisk"])).unwrap_or(0);
+        return (steam_install_dir(id), size);
+    }
+    if plat == "fav" {
+        let Some(g) = DB.lock().ok().and_then(|db| db.games.iter().find(|g| s(g, "id") == id).cloned()) else { return (None, 0) };
+        if s(&g, "kind") == "steam" { return place_of("steam", s(&g, "appid")); }
+        if !s(&g, "plat").is_empty() { let r = place_of(s(&g, "plat"), s(&g, "platId")); if r.0.is_some() { return r; } }
+        return (game_root(&g), 0);
+    }
+    (find_plat(plat, id).and_then(|g| g.dir), 0)
+}
+/// through Steam, with Steam's own window kept out of the way
+fn start_steam(app: &AppHandle, id: &str) -> bool {
+    if crate::quiet::steam_cold(id) { crate::quiet::keep_down("steam"); return true; }
+    crate::quiet::keep_down("steam");
+    app.opener().open_url(format!("steam://rungameid/{id}"), None::<&str>).is_ok()
+}
 fn start_plat(app: &AppHandle, g: &PlatGame) -> bool {
+    crate::quiet::keep_down(g.plat);
+    // a game Epic has forgotten still signs in through the launcher: have it ready in the background
+    if g.plat == "epic" && matches!(g.start, Start::Exe(..)) { let _ = crate::quiet::start("epic"); }
     match &g.start {
         Start::Url(u) => app.opener().open_url(u.clone(), None::<&str>).is_ok(),
         Start::Exe(exe, args) => {
@@ -1455,7 +1506,7 @@ fn start_plat(app: &AppHandle, g: &PlatGame) -> bool {
 pub async fn games_plat_play(app: AppHandle, plat: String, id: String) -> bool {
     if plat == "steam" {
         if id.is_empty() || id.len() > 10 || !id.chars().all(|c| c.is_ascii_digit()) { return false; }
-        return app.opener().open_url(format!("steam://rungameid/{id}"), None::<&str>).is_ok();
+        return start_steam(&app, &id);
     }
     let Some(g) = tauri::async_runtime::spawn_blocking(move || find_plat(&plat, &id)).await.ok().flatten() else { return false };
     start_plat(&app, &g)
@@ -1510,6 +1561,29 @@ mod plat_tests {
    Gaming › Updates and Patch notes
    ======================================================= */
 fn num(v: &Value) -> u64 { v.as_str().and_then(|x| x.trim().parse::<u64>().ok()).or_else(|| v.as_u64()).unwrap_or(0) }
+/// what Steam is downloading right now (read from its own files, for the progress in the book)
+#[tauri::command]
+pub async fn games_progress() -> Value {
+    tauri::async_runtime::spawn_blocking(|| json!(steam_update_rows().into_iter().filter(|r| r["status"] != json!("ok")).collect::<Vec<_>>())).await.unwrap_or(json!([]))
+}
+/// take a game off the PC with its own uninstaller (Steam, or the one the game registered in Windows); it asks before it starts
+#[tauri::command]
+pub async fn games_uninstall(app: AppHandle, plat: String, id: String) -> Result<String, String> {
+    if plat == "steam" {
+        if id.is_empty() || id.len() > 10 || !id.chars().all(|c| c.is_ascii_digit()) { return Err("Not a Steam game".into()); }
+        app.opener().open_url(format!("steam://uninstall/{id}"), None::<&str>).map_err(|_| "Steam isn’t on this PC".to_string())?;
+        return Ok("Steam asks if you are sure — press Uninstall there".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let g = find_plat(&plat, &id).ok_or("The game wasn’t found")?;
+        let dir = g.dir.clone().ok_or("Its folder wasn’t found")?;
+        let apps = crate::winx::win32_apps();
+        let hit = apps.iter().find(|a| !s(a, "loc").is_empty() && same_dir(Path::new(s(a, "loc")), &dir)).or_else(|| apps.iter().find(|a| s(a, "name").eq_ignore_ascii_case(&g.name)));
+        let un = hit.map(|a| s(a, "un").to_string()).filter(|u| !u.is_empty()).ok_or(if plat == "epic" { "Epic has no uninstaller of its own: remove it in the Epic Games Launcher › Library, or delete its folder in My files" } else { "This game has no uninstaller. Its folder can be deleted in My files" })?;
+        crate::winx::launch_uninstall_pub(&un)?;
+        Ok("The game’s own uninstaller has opened".into())
+    }).await.map_err(|e| e.to_string())?
+}
 /// every installed game with whether it needs an update.
 /// Steam: its own files say so (an update Steam knows about but hasn't installed). GOG: the newest build on GOG
 /// compared with the installed version. Epic and Battle.net keep their games up to date themselves.
@@ -1527,7 +1601,7 @@ fn steam_update_rows() -> Vec<Value> {
             else if flags & 2 != 0 || (target > 0 && target != build) || todl > dl { "update" }
             else { "ok" };
         out.push(json!({ "plat": "steam", "id": id, "name": name, "status": status, "ver": if build > 0 { format!("Build {build}") } else { String::new() },
-            "size": num(&m["SizeOnDisk"]), "left": todl.saturating_sub(dl), "updated": num(&m["LastUpdated"]) * 1000 }));
+            "size": num(&m["SizeOnDisk"]), "left": todl.saturating_sub(dl), "todo": todl, "done": dl, "updated": num(&m["LastUpdated"]) * 1000 }));
     }
     out
 }
@@ -1595,12 +1669,16 @@ pub async fn games_update_game(app: AppHandle, plat: String, id: String) -> Resu
     let url = match plat.as_str() {
         "steam" if id.chars().all(|c| c.is_ascii_digit()) && ok_id(&id, 10) => format!("steam://validate/{id}"),
         "gog" if id.chars().all(|c| c.is_ascii_digit()) && ok_id(&id, 14) => format!("goggalaxy://openGameView/{id}"),
-        "bnet" if ok_id(&id, 30) => match BNET_CODES.iter().find(|(u, _)| *u == id) { Some((_, code)) => format!("battlenet://{code}"), None => "battlenet://".into() },
-        "epic" => "com.epicgames.launcher://store".into(),
+        // Battle.net too: it updates its games by itself while it runs
+        "bnet" if ok_id(&id, 30) => { crate::quiet::start("bnet")?; return Ok(json!({ "how": "Battle.net is running in the background and updates its games by itself. A game that still needs an update gets it when you press Play." })); }
+        // Epic updates its games by itself while it runs: start it in the background, no window needed
+        "epic" => { crate::quiet::start("epic")?; return Ok(json!({ "how": "Epic is running in the background and updates its games by itself. A game that still needs an update gets it when you press Play." })); }
         _ => return Err("This launcher has no updates the book can start".into()),
     };
+    // Steam needs no one to press anything; GOG GALAXY has its own Update button, so its window may show
+    if plat == "steam" { crate::quiet::keep_down("steam"); }
     app.opener().open_url(url, None::<&str>).map_err(|_| "The launcher isn't on this PC".to_string())?;
-    Ok(json!({ "how": match plat.as_str() { "steam" => "Steam is checking the game and downloading its update", "gog" => "GOG GALAXY opened on the game — it updates it there", "bnet" => "Battle.net opened on the game — press Update there", _ => "Epic Games Launcher opened — it updates its games by itself" } }))
+    Ok(json!({ "how": match plat.as_str() { "steam" => "Steam is checking the game and downloading its update in the background", "gog" => "GOG GALAXY opened on the game — it updates it there", _ => "Epic Games Launcher opened — it updates its games by itself" } }))
 }
 
 /* ---- patch notes ---- */

@@ -12,7 +12,7 @@
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
   const api = () => (window.hawkzy && window.hawkzy.games && window.hawkzy.games.updates ? window.hawkzy.games : DEMO);
-  const PLAT = { steam: 'Steam', epic: 'Epic', bnet: 'Battle.net', gog: 'GOG', legacy: 'Legacy', local: 'Game' };
+  const PLAT = { steam: 'Steam', epic: 'Epic', bnet: 'Battle.net', gog: 'GOG', legacy: 'Legacy', local: 'Game', xbox: 'Xbox', ubi: 'Ubisoft', ea: 'EA', rockstar: 'Rockstar', riot: 'Riot', amazon: 'Amazon', itch: 'itch.io', other: 'Other', pirated: 'Pirated' };
   const ago = (t) => {
     if (!t) return '';
     const m = Math.round((Date.now() - t) / 60000);
@@ -65,7 +65,12 @@
   async function loadNotesList(force) {
     if (nlBusy || (!force && nl)) return;
     nlBusy = true; rerender();
-    try { nl = await api().notesList(); } catch { nl = { games: [] }; }
+    try {
+      nl = await api().notesList();
+      // a game with a newer patch than the one that is kept here: its notes are read again
+      nl.games.forEach((g) => { const k = g.plat + ':' + g.id, old = notes[k]; if (g.title && old && !old.loading && !(old.notes || []).some((n) => n.title === g.title)) delete notes[k]; });
+      nl.at = Date.now();
+    } catch { nl = nl || { games: [] }; }
     nlBusy = false; rerender();
   }
   function loadNotes(g) {
@@ -93,12 +98,13 @@
     return l.filter((g) => updShow === 'all' || needs(g) || g.status === 'updating' || updMsg[g.plat + ':' + g.id])
       .sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9) || a.name.localeCompare(b.name));
   }
+  const bar = (g) => g.status === 'updating' && g.todo ? `<i class="gu-bar"><i style="width:${Math.min(100, Math.round((g.done || 0) / g.todo * 100))}%"></i></i>` : '';
   const STATUS = { update: ['need', 'Update ready'], paused: ['need', 'Update paused'], updating: ['busy', 'Updating…'], ok: ['ok', 'Up to date'], launcher: ['soft', 'Kept up to date by its launcher'], none: ['soft', 'No updates'] };
   function updBtn(g) {
     if (!['steam', 'gog', 'bnet', 'epic'].includes(g.plat)) return '';
     const k = g.plat + ':' + g.id;
     if (needs(g)) return `<button class="gold-btn sm gu-go" data-gu="${esc(k)}">Update</button>`;
-    if (g.status === 'launcher') return `<button class="chip gu-go" data-gu="${esc(k)}" title="Open ${esc(PLAT[g.plat])}">Open ${esc(PLAT[g.plat])}</button>`;
+    if (g.status === 'launcher') return `<button class="chip gu-go" data-gu="${esc(k)}" title="${esc(PLAT[g.plat])} updates its games by itself while it runs. This starts it in the background.">Update in the background</button>`;
     return '';
   }
   function leftUpd(L, morph) {
@@ -117,14 +123,14 @@
       const k = g.plat + ':' + g.id, s = STATUS[g.status] || STATUS.none;
       return `<div class="gm-slrow gu-row ${k === updSel ? 'on' : ''}" data-gusel="${esc(k)}">
         <span class="gu-plat p-${esc(g.plat)}">${esc(PLAT[g.plat] || g.plat)}</span>
-        <span class="gu-main"><b>${esc(g.name)}</b><small>${updMsg[k] ? esc(updMsg[k]) : esc([g.ver, g.latest ? '→ ' + g.latest : '', g.left ? gb(g.left) + ' to download' : ''].filter(Boolean).join(' · '))}</small></span>
+        <span class="gu-main"><b>${esc(g.name)}</b><small>${updMsg[k] ? esc(updMsg[k]) : esc([g.ver, g.latest ? '→ ' + g.latest : '', g.status === 'updating' && g.todo ? `${gb(g.done || 0)} of ${gb(g.todo)}` : g.left ? gb(g.left) + ' to download' : ''].filter(Boolean).join(' · '))}</small>${bar(g)}</span>
         <span class="gu-st ${s[0]}">${s[1]}</span>${updBtn(g)}</div>`;
     }).join('') || `<p class="muted-s gm-fgempty">${updShow === 'need' ? 'Every game is up to date ✓' : 'No games found.'}</p>`}</div>
     <div class="gu-foot"><span class="muted-s">${upd.at ? 'Checked ' + ago(upd.at) : ''}</span><button class="gold-btn gu-all" ${n ? '' : 'disabled'}>Update all${n ? ` (${n})` : ''}</button></div>`);
   }
   function rightUpd(box) {
     const g = upd && upd.games.find((x) => x.plat + ':' + x.id === updSel);
-    const foot = '<div class="ar-foot"><span class="muted-s">Steam: the book asks Steam to check the game and download its update · GOG and Battle.net: their app opens on the game</span></div>';
+    const foot = '<div class="ar-foot"><span class="muted-s">Steam, Epic and Battle.net do the work in the background · GOG GALAXY opens on the game, its Update button is there</span></div>';
     if (!g) {
       box.innerHTML = `<div class="lib-head"><span class="chap-num">Gaming</span><h2 class="chap-title small">Updates</h2></div>
         <section class="pane grow"><div class="pane-body"><div class="note">${upd ? 'Pick a game on the left.' : 'Looking at your games…'} Every game installed with Steam, Epic, GOG GALAXY, Battle.net or Legacy Games is here; Update all updates every game that needs it.</div></div>${foot}</section>`;
@@ -137,8 +143,8 @@
           ${g.ver ? `<dt>Installed</dt><dd>${esc(g.ver)}</dd>` : ''}${g.latest ? `<dt>Newest</dt><dd>${esc(g.latest)}</dd>` : ''}
           ${g.left ? `<dt>To download</dt><dd>${gb(g.left)}</dd>` : ''}${g.size ? `<dt>Size</dt><dd>${gb(g.size)}</dd>` : ''}
           ${g.updated ? `<dt>Last updated</dt><dd>${ago(g.updated)}</dd>` : ''}</dl>
-        ${updMsg[k] ? `<p class="muted-s">${esc(updMsg[k])}</p>` : ''}
-        <p class="muted-s">${g.plat === 'steam' ? 'Update asks Steam to check the game’s files and download what is new — Steam shows the progress under Downloads.' : g.plat === 'gog' ? 'Update opens GOG GALAXY on the game; it installs the newest version there.' : g.plat === 'bnet' ? 'Battle.net installs updates by itself; the button opens it on the game.' : g.plat === 'epic' ? 'Epic Games Launcher installs updates by itself when it is open.' : 'This launcher has no updates the book can start.'}</p>
+        ${bar(g)}${updMsg[k] ? `<p class="muted-s">${esc(updMsg[k])}</p>` : ''}
+        <p class="muted-s">${g.plat === 'steam' ? 'Update asks Steam to check the game’s files and download what is new. Steam stays in the background and the progress shows here.' : g.plat === 'gog' ? 'Update opens GOG GALAXY on the game; it installs the newest version there.' : g.plat === 'bnet' ? 'Battle.net updates its games by itself while it runs. The button starts it in the background; its window stays on the taskbar.' : g.plat === 'epic' ? 'Epic updates its games by itself while it runs. The button starts it in the background.' : 'This launcher has no updates the book can start.'}</p>
         <div class="gm-fgbtns">${updBtn(g)}<button class="chip gu-play" data-guplay="${esc(k)}">▶ Play</button><button class="chip gu-notes" data-gunotes="${esc(k)}">Patch notes →</button></div>
       </div>${foot}</section>`;
   }
@@ -149,7 +155,21 @@
     catch (e) { updMsg[k] = String((e && e.message) || e); }
     rerender();
     setTimeout(() => { delete updMsg[k]; }, 120000);
-    if (g.plat === 'steam') { clearTimeout(poll); poll = setTimeout(() => { if (rerender.alive()) loadUpd(true); }, 15000); }
+    if (g.plat === 'steam') watch(4000);
+  }
+  // while Steam downloads: how far it is, read from Steam's own files every few seconds (only while this page is open)
+  let quiet = 0;
+  function watch(ms) {
+    clearTimeout(poll); poll = setTimeout(async () => {
+      if (!rerender.alive() || !upd) return;
+      let l = null; try { l = api().progress ? await api().progress() : null; } catch {}
+      if (!l) return loadUpd(true);
+      const now = upd.games.filter((g) => g.plat === 'steam' && g.status === 'updating');
+      for (const g of now) { const p = l.find((x) => x.id === g.id); if (p) Object.assign(g, { done: p.done, todo: p.todo, left: p.left }); }
+      quiet = now.some((g) => { const p = l.find((x) => x.id === g.id); return p && (p.status === 'updating' || p.done < p.todo); }) ? 0 : quiet + 1;
+      rerender();
+      if (quiet > 4) { quiet = 0; loadUpd(true); } else watch(4000);
+    }, ms);
   }
   async function updateAll() {
     const l = (upd ? upd.games : []).filter(needs);
@@ -170,6 +190,7 @@
       <div class="stat"><label>Newest</label><b class="gold">${newest ? esc(newest.name) : '—'}</b></div>`);
     const note = L.querySelector('.gm-note');
     if (!note.querySelector('.gn-q')) note.innerHTML = '<input class="lib-search gn-q" placeholder="Search games or patches…"><button class="chip gn-check" title="Look again">⟳</button>';
+    note.querySelector('.gn-check').textContent = nlBusy ? 'Checking…' : '⟳';
     note.querySelector('.gn-q').value = nlQ;
     const grid = L.querySelector('.gm-grid'), l = nlList();
     if (!nl) { grid.innerHTML = '<p class="muted-s gm-fgempty">Reading the newest patch notes of your games…</p>'; return; }
@@ -216,7 +237,7 @@
       const nt = t.closest('[data-gunotes]'); if (nt) { nlSel = nt.dataset.gunotes; save('twb-gn-sel', nlSel); return 'gnotes'; }
       const row = t.closest('[data-gusel]'); if (row) { updSel = row.dataset.gusel; save('twb-gu-sel', updSel); return rerender(); }
     } else {
-      if (t.closest('.gn-check')) { nl = null; notes = {}; return loadNotesList(true); }
+      if (t.closest('.gn-check')) { notes = {}; return loadNotesList(true); }
       const op = t.closest('[data-gnopen]'); if (op) { const k = op.dataset.gnopen; open[k] = !(open[k] ?? op.dataset.gni === '0'); return rerender(); }
       const row = t.closest('[data-gnsel]'); if (row) { nlSel = row.dataset.gnsel; save('twb-gn-sel', nlSel); return rerender(); }
     }
@@ -226,7 +247,9 @@
   window.TwbGameTabs = {
     // menu6 hands over how to redraw, and whether its page is still open
     bind: (fn, alive) => { rerender = (leftOnly) => fn(leftOnly); rerender.alive = alive; },
-    open: (which) => (which === 'gupd' ? loadUpd(false) : loadNotesList(false)),
+    // opening the page looks again every time (what was found last stays on the page meanwhile)
+    open: (which) => { const last = which === 'gupd' ? upd : nl, fresh = last && Date.now() - last.at < 15000; return which === 'gupd' ? loadUpd(!fresh) : loadNotesList(!fresh); },
+    peek: () => loadUpd(false),
     left: (which, L, morph) => (which === 'gupd' ? leftUpd(L, morph) : leftNotes(L, morph)),
     right: (which, box) => (which === 'gupd' ? rightUpd(box) : rightNotes(box)),
     click, input,

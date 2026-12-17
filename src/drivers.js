@@ -58,6 +58,12 @@
     focusrite: ['Focusrite Control 2', /focusrite control/i, 'https://downloads.focusrite.com/'],
     rode: ['RØDE Central', /r(ø|o)de central/i, 'https://rode.com/en/apps/rode-central'],
     shure: ['Shure MOTIV Mix', /motiv/i, 'https://www.shure.com/en-US/products/software/motiv_desktop'],
+    streamdeck: ['Elgato Stream Deck', /stream deck/i, 'https://www.elgato.com/us/en/s/downloads'],
+    adata: ['ADATA SSD ToolBox', /adata ssd toolbox/i, 'https://www.adata.com/en/support/downloads/'],
+    hpsa: ['HP Support Assistant', /hp support assistant/i, 'https://support.hp.com/us-en/help/hp-support-assistant'],
+    lenovo: ['Lenovo Vantage', /lenovo (commercial )?vantage/i, 'https://www.lenovo.com/us/en/software/vantage/'],
+    predator: ['Acer Predator / Nitro Sense', /predatorsense|nitrosense/i, 'https://www.acer.com/us-en/support'],
+    wacom: ['Wacom Center', /wacom (tablet|center)/i, 'https://www.wacom.com/en-us/support/product-support/drivers'],
     intelda: ['Intel Driver & Support Assistant', /driver & support assistant|driver and support assistant/i, 'https://www.intel.com/content/www/us/en/support/detect.html']
   };
   // brand in the part's name → its software (per kind of part)
@@ -76,6 +82,54 @@
     [/crucial|micron/i, (k) => (k === 'disk' ? 'crucial' : null)], [/seagate|^st\d/i, (k) => (k === 'disk' ? 'seatools' : null)],
     [/kingston/i, (k) => (k === 'disk' ? 'kssd' : k === 'ram' ? 'fury' : null)], [/\blg\b/i, (k) => (k === 'monitor' ? 'lgosc' : null)], [/\bdell\b|alienware/i, (k) => (k === 'monitor' ? 'ddm' : null)]
   ];
+  // programs Windows' own installer (winget) has from the maker: one click installs them (the list is checked in drivers.rs too)
+  const INSTALL = { ghub: 'Logitech.GHUB', options: 'Logitech.OptionsPlus', synapse: 'RazerInc.RazerInstaller.Synapse4', icue: 'Corsair.iCUE.5', gg: 'SteelSeries.GG', armoury: 'Asus.ArmouryCrate',
+    intelda: 'Intel.IntelDriverAndSupportAssistant', cam: 'NZXT.CAM', elgato: 'Elgato.CameraHub', streamdeck: 'Elgato.StreamDeck', jabra: 'Jabra.Direct', lconnect: 'LianLi.LConnect3' };
+  // every known maker: [id, name, site for its logo, group, its programs, driver pages, how Windows names it, what it makes]
+  const MAKERS = [
+    ['nvidia', 'NVIDIA', 'nvidia.com', 'gpu', ['nvapp'], [['GeForce drivers', 'https://www.nvidia.com/en-us/drivers/']], /nvidia|geforce/i, 'Graphics cards'],
+    ['amd', 'AMD', 'amd.com', 'gpu', ['amdsw'], [['Radeon & chipset drivers', 'https://www.amd.com/en/support/download/drivers.html']], /\bamd\b|advanced micro|radeon|ryzen/i, 'Processors, chipsets and Radeon graphics'],
+    ['intel', 'Intel', 'intel.com', 'gpu', ['intelda'], [['Intel driver downloads', 'https://www.intel.com/content/www/us/en/download-center/home.html']], /intel/i, 'Processors, Arc graphics, Wi-Fi and Bluetooth'],
+    ['logitech', 'Logitech', 'logitech.com', 'gear', ['ghub', 'options'], [['Logitech support', 'https://support.logi.com/hc/en-us']], /logitech|logi\b/i, 'Mice, keyboards, headsets, wheels, webcams'],
+    ['razer', 'Razer', 'razer.com', 'gear', ['synapse'], [['Razer support', 'https://mysupport.razer.com/']], /razer/i, 'Mice, keyboards, headsets, laptops'],
+    ['hyperx', 'HyperX', 'hyperx.com', 'gear', ['ngenuity'], [['HyperX support', 'https://hyperx.com/pages/support']], /hyperx|quadcast/i, 'Headsets, microphones, keyboards'],
+    ['corsair', 'Corsair', 'corsair.com', 'gear', ['icue'], [['Corsair downloads', 'https://www.corsair.com/us/en/s/downloads']], /corsair/i, 'Keyboards, memory, cooling, power supplies'],
+    ['steelseries', 'SteelSeries', 'steelseries.com', 'gear', ['gg'], [], /steelseries|arctis/i, 'Headsets, mice, keyboards'],
+    ['asus', 'ASUS ROG', 'asus.com', 'gear', ['armoury'], [['ASUS download center', 'https://www.asus.com/support/download-center/']], /\basus\b|\brog\b/i, 'Motherboards, graphics cards, monitors, gear'],
+    ['msi', 'MSI', 'msi.com', 'gear', ['msicenter'], [['MSI downloads', 'https://www.msi.com/support/download']], /\bmsi\b|micro-star/i, 'Motherboards, graphics cards, laptops'],
+    ['gigabyte', 'GIGABYTE / AORUS', 'gigabyte.com', 'gear', ['gcc'], [], /gigabyte|aorus/i, 'Motherboards, graphics cards, monitors'],
+    ['glorious', 'Glorious', 'gloriousgaming.com', 'gear', ['glorious'], [], /glorious/i, 'Mice and keyboards'],
+    ['turtle', 'Turtle Beach / ROCCAT', 'turtlebeach.com', 'gear', ['swarm'], [], /turtle beach|roccat/i, 'Headsets, controllers, mice'],
+    ['wooting', 'Wooting', 'wooting.io', 'gear', ['wootility'], [], /wooting/i, 'Hall-effect keyboards'],
+    ['keychron', 'Keychron', 'keychron.com', 'gear', ['keychron'], [], /keychron/i, 'Keyboards'],
+    ['akko', 'Akko', 'akkogear.com', 'gear', [], [['Akko drivers', 'https://en.akkogear.com/download/']], /\bakko\b/i, 'Keyboards'],
+    ['xtrfy', 'CHERRY XTRFY', 'cherryxtrfy.com', 'gear', [], [['CHERRY XTRFY downloads', 'https://cherryxtrfy.com/pages/downloads']], /xtrfy|\bcherry\b/i, 'Mice and keyboards'],
+    ['zowie', 'ZOWIE', 'zowie.benq.com', 'gear', [], [['ZOWIE support', 'https://zowie.benq.com/en-us/support.html']], /zowie/i, 'Esports mice and monitors'],
+    ['xbox', 'Xbox', 'xbox.com', 'gear', ['xboxacc'], [], /xbox/i, 'Controllers'],
+    ['sony', 'PlayStation', 'playstation.com', 'gear', ['psfw'], [], /dualsense|playstation|\bsony\b/i, 'DualSense controllers'],
+    ['8bitdo', '8BitDo', '8bitdo.com', 'gear', ['bitdo'], [], /8bitdo/i, 'Controllers'],
+    ['thrust', 'Thrustmaster', 'thrustmaster.com', 'gear', ['thrust'], [], /thrustmaster/i, 'Wheels and joysticks'],
+    ['fanatec', 'Fanatec', 'fanatec.com', 'gear', ['fanatec'], [], /fanatec/i, 'Wheels and pedals'],
+    ['wacom', 'Wacom', 'wacom.com', 'gear', ['wacom'], [], /wacom/i, 'Drawing tablets'],
+    ['realtek', 'Realtek', 'realtek.com', 'sound', ['realtek'], [['Realtek downloads', 'https://www.realtek.com/Download/Index']], /realtek/i, 'Sound and network chips'],
+    ['creative', 'Creative', 'creative.com', 'sound', ['creative'], [], /creative|sound ?blaster/i, 'Sound Blaster cards and speakers'],
+    ['elgato', 'Elgato', 'elgato.com', 'sound', ['elgato', 'streamdeck'], [], /elgato/i, 'Stream Deck, cameras, microphones'],
+    ['focusrite', 'Focusrite', 'focusrite.com', 'sound', ['focusrite'], [], /focusrite|scarlett/i, 'Audio interfaces'],
+    ['rode', 'RØDE', 'rode.com', 'sound', ['rode'], [], /r(ø|o)de\b/i, 'Microphones'], ['shure', 'Shure', 'shure.com', 'sound', ['shure'], [], /shure/i, 'Microphones'],
+    ['epos', 'EPOS', 'epos.com', 'sound', ['epos'], [], /\bepos\b|sennheiser/i, 'Headsets'], ['jabra', 'Jabra', 'jabra.com', 'sound', ['jabra'], [], /jabra/i, 'Headsets'],
+    ['samsung', 'Samsung', 'samsung.com', 'disk', ['magician'], [], /samsung/i, 'SSDs and monitors'], ['wd', 'Western Digital', 'westerndigital.com', 'disk', ['wddash'], [], /\bwd|western digital/i, 'SSDs and hard drives'],
+    ['crucial', 'Crucial', 'crucial.com', 'disk', ['crucial'], [], /crucial|micron|^ct\d/i, 'SSDs and memory'], ['seagate', 'Seagate', 'seagate.com', 'disk', ['seatools'], [], /seagate|^st\d/i, 'Hard drives and SSDs'],
+    ['kingston', 'Kingston', 'kingston.com', 'disk', ['kssd', 'fury'], [], /kingston/i, 'SSDs and FURY memory'], ['adata', 'ADATA / XPG', 'adata.com', 'disk', ['adata'], [], /adata|\bxpg\b/i, 'SSDs and memory'],
+    ['nzxt', 'NZXT', 'nzxt.com', 'cool', ['cam'], [], /nzxt|kraken/i, 'Cases and coolers'], ['lianli', 'Lian Li', 'lian-li.com', 'cool', ['lconnect'], [], /lian ?li/i, 'Cases and fans'],
+    ['cooler', 'Cooler Master', 'coolermaster.com', 'cool', ['masterplus'], [], /cooler ?master/i, 'Coolers, cases, gear'], ['deepcool', 'DeepCool', 'deepcool.com', 'cool', ['deepcool'], [], /deepcool/i, 'Coolers with a screen'],
+    ['thermaltake', 'Thermaltake', 'thermaltake.com', 'cool', ['ttrgb'], [], /thermaltake/i, 'Cases, coolers, power supplies'],
+    ['lg', 'LG', 'lg.com', 'screen', ['lgosc'], [], /\blg\b/i, 'Monitors'], ['dell', 'Dell / Alienware', 'dell.com', 'screen', ['ddm'], [['Dell drivers', 'https://www.dell.com/support/home']], /\bdell\b|alienware/i, 'PCs and monitors'],
+    ['hp', 'HP', 'hp.com', 'screen', ['hpsa'], [['HP drivers', 'https://support.hp.com/us-en/drivers']], /\bhp\b|hewlett/i, 'PCs, printers, OMEN'], ['lenovo', 'Lenovo', 'lenovo.com', 'screen', ['lenovo'], [['Lenovo drivers', 'https://pcsupport.lenovo.com/']], /lenovo/i, 'PCs and Legion laptops'],
+    ['acer', 'Acer', 'acer.com', 'screen', ['predator'], [['Acer drivers', 'https://www.acer.com/us-en/support/drivers-and-manuals']], /\bacer\b/i, 'PCs and Predator monitors'],
+    ['tplink', 'TP-Link', 'tp-link.com', 'net', [], [['TP-Link drivers', 'https://www.tp-link.com/en/support/download/']], /tp-?link/i, 'Wi-Fi and network'], ['netgear', 'NETGEAR', 'netgear.com', 'net', [], [['NETGEAR drivers', 'https://www.netgear.com/support/download/']], /netgear/i, 'Wi-Fi and network'],
+    ['canon', 'Canon', 'canon.com', 'net', [], [['Canon drivers', 'https://www.canon-europe.com/support/']], /canon/i, 'Printers, scanners, cameras'], ['epson', 'Epson', 'epson.com', 'net', [], [['Epson drivers', 'https://epson.com/Support/sl/s']], /epson/i, 'Printers and scanners'], ['brother', 'Brother', 'brother.com', 'net', [], [['Brother drivers', 'https://support.brother.com/']], /brother/i, 'Printers']
+  ];
+  const MGROUPS = [['gpu', 'Graphics & processors'], ['gear', 'Gaming gear'], ['sound', 'Sound'], ['disk', 'Drives & memory'], ['cool', 'Cooling & cases'], ['screen', 'PCs & monitors'], ['net', 'Network & printers']];
   function boardPage(maker, model) {
     const m = `${maker} ${model}`;
     if (/asus/i.test(m)) return `https://www.asus.com/support/searchresult/?searchType=support&searchKey=${q(model)}`;
@@ -93,7 +147,9 @@
   const D = Object.assign({ devices: null, wu: null, nv: null, apps: null, at: 0, wuAt: 0, err: {} }, load('twb-drv', {}));
   // programs you pointed the book to yourself (Locate software): { softwareKey: { path, ver, ok } }
   let located = load('twb-drv-located', {});
-  let busy = {}, seen = new Set(load('twb-drv-seen', [])), sel = load('twb-drv-sel', ''), picked = new Set(), msg = '';
+  let busy = {}, seen = new Set(load('twb-drv-seen', [])), sel = load('twb-drv-sel', ''), picked = new Set(), msg = '', msgBad = false;
+  let doing = {};                     // updates running now: { 'nv' | 'wu:<id>' | 'sw:<winget id>': { step, pct } }
+  let openAfter = load('twb-drv-open', true);   // open the maker's app when its update is done
   const subs = new Set();
   const changed = () => { save('twb-drv', { devices: D.devices, wu: D.wu, nv: D.nv, apps: D.apps, at: D.at, wuAt: D.wuAt, err: D.err }); badge(); subs.forEach((f) => f()); };
   let periphAsked = false, openedAt = 0;
@@ -118,6 +174,37 @@
     apps: { apps: [{ name: 'Logitech G HUB', ver: '2025.3.680000', pub: 'Logitech' }, { name: 'Corsair iCUE5 Software', ver: '5.20.89', pub: 'Corsair' }],
       winget: { list: [{ name: 'Logitech G HUB', id: 'Logitech.GHUB', have: '2025.3.680000', avail: '2026.11.7' }], at: Date.now() } }
   };
+
+  // the button of one update: Update → how far it is → gone from the list when it is done
+  function upBtn(key, attr, label) {
+    const d = doing[key];
+    if (!d) return `<button class="gold-btn sm" ${attr} ${Object.keys(doing).length ? 'disabled title="Another update is running"' : ''}>${esc(label || 'Update')}</button>`;
+    const t = d.step === 'download' ? `Downloading ${d.pct || 0} %` : 'Installing…';
+    return `<span class="drv-prog" data-prog="${esc(key)}"><i style="width:${d.step === 'download' ? d.pct || 0 : 100}%" class="${d.step === 'download' ? '' : 'go'}"></i><b>${t}</b></span>`;
+  }
+  async function update(key, work, after) {
+    if (Object.keys(doing).length) return;
+    doing[key] = { step: 'install', pct: 0 }; msg = ''; msgBad = false; subs.forEach((f) => f());
+    try { msg = await work(); } catch (e) { msg = String((e && e.message) || e); msgBad = true; }
+    delete doing[key];
+    subs.forEach((f) => f());
+    if (!msgBad && after) await after().catch(() => {});
+  }
+  // the maker's app, opened after the update (when it is on this PC and you want that)
+  async function openMaker(sw) {
+    if (!openAfter || !api().openApp) return;
+    const a = appOf(sw); if (!a) return;
+    if (a.located) return api().run(a.path);
+    await api().openApp(SW[sw][0]);
+  }
+  const reread = () => Promise.all([run('devices', async () => { D.devices = (await api().devices()).list; }), run('apps', async () => { D.apps = await api().apps(locPaths()); fromLocated(); })]);
+  if (api() && api().onProgress) api().onProgress((p) => {
+    if (!p || !doing[p.key]) return;
+    const was = doing[p.key].step; doing[p.key] = { step: p.step, pct: p.pct };
+    const el = [...document.querySelectorAll(`[data-prog="${p.key}"]`)];
+    if (was !== p.step || !el.length) return subs.forEach((f) => f());
+    el.forEach((x) => { x.querySelector('i').style.width = (p.pct || 0) + '%'; x.querySelector('b').textContent = `Downloading ${p.pct || 0} %`; });
+  });
 
   async function run(key, fn) {
     if (busy[key]) return; busy[key] = true; delete D.err[key]; subs.forEach((f) => f());
@@ -195,6 +282,10 @@
     windows: ['Windows driver', 'Works with the driver built into Windows'], check: ['Check site', 'See the maker’s page for the newest driver'], none: ['No driver', 'This part needs no driver'] };
 
   /* ---------- all updates in one list (for the button count) ---------- */
+  // NVIDIA's desktop package fits RTX and GTX 16 cards; laptop chips have their own, so those get NVIDIA's page instead
+  const NV_PAGE = 'https://www.nvidia.com/en-us/drivers/';
+  const nvFits = () => { const n = devs().filter((d) => d.c === 'DISPLAY' && /nvidia/i.test(d.n)).map((d) => d.n); return n.length > 0 && n.every((x) => /\b(RTX|GTX 16\d\d)\b/i.test(x) && !/laptop|notebook|mobile|max-q|quadro|rtx a?\d{4} ada|rtx pro/i.test(x)); };
+  const nvBtn = (label) => (nvFits() ? upBtn('nv', 'data-nv="1" title="Downloads it from NVIDIA, checks NVIDIA’s signature and installs it. The screen can go black for a few seconds."', label) : `<button class="chip" data-open="${NV_PAGE}" title="Laptop and older graphics chips need their own driver">NVIDIA’s driver page</button>`);
   function updates(parts) {
     const out = [];
     ((D.wu && D.wu.list) || []).forEach((u) => out.push({ key: 'wu:' + u.id, kind: 'wu', title: u.model || u.t, sub: `${u.m} · driver from ${u.d || '?'}`, u }));
@@ -230,6 +321,38 @@
     })).map((d) => ({ key: `found:${d.vid || 'pci'}:${d.pid || ''}:${d.name}`.slice(0, 120), group: 'found', kind: d.kind, label: d.label, name: d.name, maker: d.maker || '', vid: d.vid, pid: d.pid }));
     return parts.concat(found);
   }
+  /* ---------- All makers: what you have from each, its program and its driver pages ---------- */
+  let view = load('twb-drv-view', 'parts'), maker = load('twb-drv-maker', 'nvidia');
+  const viewTabs = () => `<div class="seg drv-views"><button class="chip ${view === 'parts' ? 'on' : ''}" data-drvview="parts">My parts</button><button class="chip ${view === 'makers' ? 'on' : ''}" data-drvview="makers">All makers</button></div>`;
+  // a logo that can't be fetched: the maker's first letter shows instead
+  document.addEventListener('error', (e) => { if (e.target.matches && e.target.matches('.drv-mlogo img')) e.target.remove(); }, true);
+  const logoOf = (m) => `<span class="drv-mlogo"><b>${esc(m[1][0])}</b><img src="https://www.google.com/s2/favicons?domain=${m[2]}&sz=64" alt=""></span>`;
+  const mine = (m, parts) => parts.filter((p) => m[6].test(`${p.maker || ''} ${p.name || ''}`));
+  const mDevs = (m) => devs().filter((x) => m[6].test(`${x.n} ${x.m} ${x.p}`));
+  function makersLeft(parts) {
+    return `<section class="pane grow"><div class="pane-head"><h3>Drivers</h3>${viewTabs()}</div><div class="pane-body">${MGROUPS.map(([g, t]) => `<div class="sub-h">${t}</div><div class="drv-makers">${MAKERS.filter((m) => m[3] === g).map((m) => {
+      const own = mine(m, parts).length || mDevs(m).length, inst = m[4].filter((k) => appOf(k)).length, up = m[4].some((k) => wingetOf(k));
+      return `<button class="drv-mk ${m[0] === maker ? 'on' : ''}" data-drvmaker="${m[0]}" title="${esc(m[7])}">${logoOf(m)}<span><b>${esc(m[1])}</b><small>${up ? 'Update ready' : inst ? 'Installed' : own ? 'In your PC' : esc(m[7])}</small></span>${up ? '<i class="drv-mdot up"></i>' : own || inst ? '<i class="drv-mdot"></i>' : ''}</button>`;
+    }).join('')}</div>`).join('')}</div></section>`;
+  }
+  function makerRight(parts) {
+    const m = MAKERS.find((x) => x[0] === maker) || MAKERS[0], own = mine(m, parts), ds = mDevs(m), nvp = m[0] === 'nvidia' ? own.find((p) => p.kind === 'gpu') : null, nv = nvp && nvFor(nvp);
+    return `<section class="pane grow"><div class="pane-head"><h3>${esc(m[1])}</h3><span class="muted-s">${esc(m[7])}</span></div><div class="pane-body drv-maker">
+      ${own.length ? `<div class="sub-h">You have</div><ul class="list">${own.map((p) => `<li class="hw-myrow"><span class="hw-k">${esc(p.label)}</span><span class="hw-n"><b>${esc(p.name)}</b><small>${esc(subline(p))}</small></span><span class="drv-st s-${status(p)}" title="${esc(ST[status(p)][1])}">${ST[status(p)][0]}</span></li>`).join('')}</ul>` : '<p class="muted-s">The book found nothing from this maker in this PC.</p>'}
+      ${nv && nv.newer ? `<div class="drv-nv new"><b>NVIDIA driver ${esc(nv.latest)}</b><span>You have <b>${esc(nv.have)}</b></span>${nvBtn(`Update to ${nv.latest}`)}</div>` : ''}
+      ${m[4].length ? `<div class="sub-h">Its programs</div>${m[4].map(swCard).join('')}` : ''}
+      ${m[5].length ? `<div class="sub-h">Drivers</div><div class="drv-btns">${m[5].map(([t, u]) => `<button class="chip" data-open="${esc(u)}">${esc(t)} ↗</button>`).join('')}</div>` : ''}
+      ${ds.length ? `<div class="sub-h">Its drivers in Windows</div><table class="drv-tbl"><tr><th>Driver</th><th>Version</th><th>Date</th></tr>${ds.slice(0, 14).map((x) => `<tr><td title="${esc(x.n)}">${esc(x.n)}</td><td>${esc(x.v)}</td><td>${esc(fmtDate(x.d))}</td></tr>`).join('')}</table>${ds.length > 14 ? `<small class="muted-s">+ ${ds.length - 14} more</small>` : ''}` : ''}
+      ${msg ? `<p class="${msgBad ? 'bad' : 'ok'} drv-msg">${esc(msg)}</p>` : ''}</div></section>`;
+  }
+  // a maker's program: installed or not, its version, and one button that does the next useful thing
+  function swCard(k) {
+    const s = SW[k], app = appOf(k), wg = wingetOf(k);
+    return `<div class="drv-sw"><b>${esc(s[0])}</b><span>${app ? `Installed${app.ver ? ' · ' + esc(app.ver) : ''}` : s[1] ? 'Not found on this PC' : 'Works in the browser'}${wg ? ` · <b class="gold">${esc(wg.avail)} is out</b>` : ''}</span><span class="drv-swb">
+      ${wg ? upBtn('sw:' + wg.id, `data-up="${esc(wg.id)}" data-sw="${esc(k)}"`) : !app && INSTALL[k] ? upBtn('in:' + k, `data-drvinstall="${k}" title="Windows’ own installer downloads it from the maker and installs it"`, 'Install') : ''}
+      <button class="chip" data-open="${esc(s[2])}">${app ? 'Website' : 'Get it from the maker'} ↗</button>
+      ${!app && s[1] ? `<button class="chip" data-locate="${esc(k)}" title="It is on this PC but the book doesn't see it? Choose its program (.exe)">Locate</button>` : ''}</span></div>`;
+  }
   function left(parts) {
     parts = withFound(parts);
     lastParts = parts.map((p) => ({ key: p.key, kind: p.kind, label: p.label, name: p.name, maker: p.maker }));
@@ -239,9 +362,10 @@
     // what is plugged in is read on every visit (it changes more often than drivers do)
     if (!periphAsked && !busy.periph) { periphAsked = true; setTimeout(() => { const a = api(); if (!a) { D.periph = DEMO.periph; changed(); } else run('periph', async () => { D.periph = (await a.peripherals()).list; }); }, 0); }
     if (!sel || !parts.some((p) => p.key === sel)) sel = parts[0] ? parts[0].key : '';
+    if (view === 'makers') return makersLeft(parts);
     const groups = [['pc', 'In the PC'], ['rig', 'At the desk'], ['found', 'Plugged in — found by Windows']];
     const n = (s) => parts.filter((p) => status(p) === s).length;
-    return `<section class="pane grow"><div class="pane-head"><h3>Drivers</h3><span class="muted-s">${D.at ? `checked ${ago(D.at)}` : busy.devices ? 'reading…' : ''}</span></div>
+    return `<section class="pane grow"><div class="pane-head"><h3>Drivers</h3>${viewTabs()}<span class="muted-s">${D.at ? `checked ${ago(D.at)}` : busy.devices ? 'reading…' : ''}</span></div>
       <div class="drv-sum"><span class="drv-pill s-update">${n('update')} to update</span><span class="drv-pill s-get">${n('get')} without its software</span><span class="drv-pill s-ok">${n('ok') + n('windows') + n('none')} fine</span></div>
       <div class="pane-body"><ul class="list hw-plist drv-list">${groups.map(([g, t]) => {
         const ps = parts.filter((p) => p.group === g); if (!ps.length) return '';
@@ -258,20 +382,22 @@
   }
   function right(parts) {
     parts = withFound(parts);
+    if (view === 'makers') return makerRight(parts);
     const p = parts.find((x) => x.key === sel), ups = updates(parts);
     const wuBusy = busy.wu, anyBusy = Object.values(busy).some(Boolean);
     const upRows = ups.map((x) => `<li class="drv-up">
         ${x.kind === 'wu' ? `<input type="checkbox" class="drv-pick" data-id="${esc(x.u.id)}" ${picked.has(x.u.id) ? 'checked' : ''}>` : '<i class="drv-dot"></i>'}
         <span class="drv-upn"><b>${esc(x.title)}</b><small>${esc(x.sub)}</small></span>
-        ${x.kind === 'wu' ? '<span class="drv-src">Windows Update</span>' : x.kind === 'nv' ? `<button class="gold-btn sm" data-dl="${esc(x.nv.info.url)}">Download</button>` : `<button class="gold-btn sm" data-up="${esc(x.w.id)}">Update</button>`}</li>`).join('');
+        ${x.kind === 'wu' ? '<span class="drv-src">Windows Update</span>' + upBtn('wu:' + x.u.id, `data-wu="${esc(x.u.id)}"`) : x.kind === 'nv' ? nvBtn() : upBtn('sw:' + x.w.id, `data-up="${esc(x.w.id)}" data-sw="${esc(x.sw)}"`)}</li>`).join('');
     const detail = p ? partDetail(p) : '<p class="muted-s">Pick a part on the left page.</p>';
     return `<section class="pane drv-detail"><div class="pane-head"><h3>${esc(p ? p.name : 'Drivers')}</h3>${p ? `<span class="drv-st s-${status(p)}">${ST[status(p)][0]}</span>` : ''}</div><div class="pane-body">${detail}</div></section>
-      <section class="pane grow drv-ups"><div class="pane-head"><h3>Updates</h3><span class="muted-s">${wuBusy ? 'Windows Update is looking…' : `Windows Update checked ${ago(D.wuAt)}`}</span>
+      <section class="pane grow drv-ups"><div class="pane-head"><h3 class="h-full">Updates</h3><span class="muted-s">${wuBusy ? 'Windows Update is looking…' : `Checked ${ago(D.wuAt)}`}</span>
         <button class="chip drv-check" ${anyBusy ? 'disabled' : ''}>${anyBusy ? 'Checking…' : 'Check now'}</button></div>
         <div class="pane-body">${ups.length ? `<ul class="drv-uplist">${upRows}</ul>
-          ${ups.some((x) => x.kind === 'wu') ? `<div class="drv-btns"><button class="gold-btn sm drv-install" ${busy.install ? 'disabled' : ''}>${busy.install ? 'Installing…' : picked.size ? `Install ${picked.size} chosen` : 'Install all from Windows Update'}</button><span class="muted-s">Windows asks for permission; a restart may be needed.</span></div>` : ''}`
+          <label class="drv-openaf"><input type="checkbox" class="drv-open" ${openAfter ? 'checked' : ''}> Open the maker’s app when its update is done</label>
+          ${ups.filter((x) => x.kind === 'wu').length > 1 ? `<div class="drv-btns"><button class="gold-btn sm drv-install" ${busy.install ? 'disabled' : ''}>${busy.install ? 'Installing…' : picked.size ? `Install ${picked.size} chosen` : 'Install all from Windows Update'}</button><span class="muted-s">Windows asks for permission; a restart may be needed.</span></div>` : ''}`
           : `<p class="muted-s">${wuBusy ? 'Looking for newer drivers… (about a minute)' : D.wuAt ? 'Everything is up to date.' : 'Press Check now to look for newer drivers.'}</p>`}
-        ${D.err.wu ? `<p class="bad">Windows Update: ${esc(D.err.wu)}</p>` : ''}${D.err.install ? `<p class="bad">${esc(D.err.install)}</p>` : ''}${msg ? `<p class="ok drv-msg">${esc(msg)}</p>` : ''}
+        ${D.err.wu ? `<p class="bad">Windows Update: ${esc(D.err.wu)}</p>` : ''}${D.err.install ? `<p class="bad">${esc(D.err.install)}</p>` : ''}${msg ? `<p class="${msgBad ? 'bad' : 'ok'} drv-msg">${esc(msg)}</p>` : ''}
         <p class="muted-s drv-note">The book looks twice a day and shows new ones as a number on the Hardware button.</p></div></section>`;
   }
   function partDetail(p) {
@@ -289,20 +415,29 @@
     if (!sw && (p.group !== 'pc' || p.kind === 'part') && !/desk|chair|pad|stand|mount|case|fan|cooler/i.test(p.kind)) links.push([`Find the driver or app for ${p.name.length > 34 ? p.name.slice(0, 32) + '…' : p.name}`, `https://duckduckgo.com/?q=${q(p.name + ' driver software download')}`]);
     return `${nv ? `<div class="drv-nv ${nv.newer ? 'new' : ''}"><b>NVIDIA ${esc(nv.info.name || 'driver')}</b>
         <span>${nv.have ? `You have <b>${esc(nv.have)}</b> · ` : ''}newest <b>${esc(nv.latest)}</b>${nv.info.date ? ` (${esc(nv.info.date)})` : ''}</span>
-        ${nv.newer && nv.info.url ? `<button class="gold-btn sm" data-dl="${esc(nv.info.url)}">Download ${esc(nv.latest)} · ${esc(nv.info.size || '')}</button>` : nv.have ? '<span class="ok">Up to date</span>' : ''}</div>` : ''}
+        ${nv.newer && nv.info.url ? nvBtn(`Update to ${nv.latest} · ${nv.info.size || ''}`) : nv.have ? '<span class="ok">Up to date</span>' : ''}</div>` : ''}
       ${sw ? `<div class="drv-sw"><b>${esc(SW[sw][0])}</b><span>${app ? `${app.located ? 'Located by you' : 'Installed'}${app.ver ? ' · ' + esc(app.ver) : ''}` : SW[sw][1] ? (located[sw] && located[sw].ok === false ? 'The program you located is gone' : 'Not found on this PC') : 'Works in the browser'}${wg ? ` · <b class="gold">${esc(wg.avail)} is out</b>` : ''}</span>
-        <span class="drv-swb">${wg ? `<button class="gold-btn sm" data-up="${esc(wg.id)}">Update</button>` : ''}
+        <span class="drv-swb">${wg ? upBtn('sw:' + wg.id, `data-up="${esc(wg.id)}" data-sw="${esc(sw)}"`) : ''}
         ${!app && SW[sw][1] ? `<button class="gold-btn sm" data-open="${esc(SW[sw][2])}">Get ${esc(SW[sw][0])} ↗</button><button class="chip" data-locate="${esc(sw)}" title="It is on this PC but the book doesn't see it? Choose its program (.exe)">Locate software</button>` : ''}
         ${app && app.located ? `<button class="chip" data-run="${esc(sw)}">Open</button><button class="chip" data-locate="${esc(sw)}" title="Choose another program">Change</button><button class="chip" data-forget="${esc(sw)}" title="Forget the program you located">Forget</button>` : ''}</span>
         ${app && app.located ? `<small class="drv-loc" title="${esc(app.path)}">${esc(app.path)}</small>` : ''}</div>` : ''}
       ${ds.length ? `<table class="drv-tbl"><tr><th>Driver in Windows</th><th>Version</th><th>Date</th></tr>${ds.slice(0, 12).map((d) => `<tr><td title="${esc(d.n)}">${esc(d.n)}<small>${esc(d.p || d.m)}</small></td><td>${esc(d.v)}</td><td>${esc(fmtDate(d.d))}</td></tr>`).join('')}</table>${ds.length > 12 ? `<small class="muted-s">+ ${ds.length - 12} more</small>` : ''}`
         : `<p class="muted-s">${status(p) === 'none' ? 'This part needs no driver.' : 'Windows uses its own built-in driver for this — nothing to install.'}</p>`}
-      ${wu.length ? `<p class="gold">Windows Update has ${wu.length} newer driver${wu.length === 1 ? '' : 's'} for this — see Updates below.</p>` : ''}
+      ${wu.map((u) => `<div class="drv-nv new"><b>${esc(u.model || u.t)}</b><span>Newer driver from Windows Update${u.d ? ` (${esc(fmtDate(u.d))})` : ''}</span>${upBtn('wu:' + u.id, `data-wu="${esc(u.id)}"`)}</div>`).join('')}
       ${links.length ? `<div class="drv-btns">${links.map(([t, u]) => `<button class="chip" data-open="${esc(u)}">${esc(t)} ↗</button>`).join('')}</div>` : ''}`;
   }
   // clicks on either page; true when handled
   async function click(e) {
     const t = e.target;
+    const vw = t.closest('[data-drvview]'); if (vw) { view = vw.dataset.drvview; save('twb-drv-view', view); msg = ''; subs.forEach((f) => f()); return true; }
+    const mk = t.closest('[data-drvmaker]'); if (mk) { maker = mk.dataset.drvmaker; save('twb-drv-maker', maker); msg = ''; subs.forEach((f) => f()); return true; }
+    const ins = t.closest('[data-drvinstall]');
+    if (ins) {
+      const k = ins.dataset.drvinstall, a = api();
+      if (!a) { msg = 'Installing works in the app — this is the preview.'; msgBad = false; subs.forEach((f) => f()); return true; }
+      await update('in:' + k, async () => { await a.install(INSTALL[k]); return `${SW[k][0]} is installed.`; }, reread);
+      return true;
+    }
     const row = t.closest('[data-drv]'); if (row) { sel = row.dataset.drv; save('twb-drv-sel', sel); subs.forEach((f) => f()); return true; }
     const lc = t.closest('[data-locate]');
     if (lc) {
@@ -317,14 +452,34 @@
     const rn = t.closest('[data-run]'); if (rn) { const l = located[rn.dataset.run]; if (l && api()) api().run(l.path); return true; }
     const fg = t.closest('[data-forget]'); if (fg) { delete located[fg.dataset.forget]; save('twb-drv-located', located); changed(); return true; }
     const o = t.closest('[data-open]'); if (o) { api() && api().open(o.dataset.open); return true; }
-    const dl = t.closest('[data-dl]'); if (dl) { if (api() && dl.dataset.dl) { api().open(dl.dataset.dl); msg = 'The download started in your browser — run it when it is done.'; subs.forEach((f) => f()); } return true; }
-    const up = t.closest('[data-up]');
-    if (up) {
-      if (!api()) return true;
-      up.disabled = true; up.textContent = 'Updating…';
-      const r = await api().upgrade(up.dataset.up);
-      msg = r && r.ok ? 'Updated' : (r && r.error) || 'The update did not finish';
-      await run('apps', async () => { D.apps = await api().apps(locPaths()); fromLocated(); });
+    if (t.closest('.drv-open')) { openAfter = t.closest('.drv-open').checked; save('twb-drv-open', openAfter); return true; }
+    const ub = t.closest('[data-nv], [data-wu], [data-up]');
+    if (ub) {
+      const a = api();
+      if (!a) { msg = 'Updating works in the app — this is the preview.'; msgBad = false; subs.forEach((f) => f()); return true; }
+      if (ub.dataset.nv) {
+        await update('nv', async () => {
+          const r = await a.nvInstall();
+          const now = nvVer(r.now);
+          return now === r.version ? `NVIDIA driver ${r.version} is installed${r.reboot ? ' — restart the PC to finish' : ''}.` : `NVIDIA's installer finished — restart the PC to finish the change to ${r.version}.`;
+        }, async () => { await reread(); await openMaker('nvapp'); });
+      } else if (ub.dataset.wu) {
+        const id = ub.dataset.wu;
+        await update('wu:' + id, async () => {
+          const r = await a.wuInstall([id]);
+          if (r.error) throw new Error(r.error);
+          if (!r.done && r.msg !== 'Already installed') throw new Error(r.msg || 'Windows Update did not install it');
+          picked.delete(id); if (D.wu && D.wu.list) D.wu.list = D.wu.list.filter((u) => u.id !== id);
+          return `The driver is installed${r.reboot ? ' — restart the PC to finish' : ''}.`;
+        }, reread);
+      } else {
+        const k = ub.dataset.sw;
+        await update('sw:' + ub.dataset.up, async () => {
+          const r = await a.upgrade(ub.dataset.up);
+          if (!r || !r.ok) throw new Error((r && r.error) || 'The update did not finish');
+          return `${SW[k] ? SW[k][0] : 'The app'} is updated.`;
+        }, async () => { await reread(); if (SW[k]) await openMaker(k); });
+      }
       return true;
     }
     if (t.closest('.drv-check')) { check(true); return true; }
@@ -335,6 +490,8 @@
       msg = '';
       await run('install', async () => {
         const r = await api().wuInstall(ids);
+        if (r.error) throw new Error(r.error);
+        msgBad = !r.done && r.msg !== 'Already installed';
         msg = `${r.done || 0} of ${r.total || ids.length} installed${r.reboot ? ' — restart the PC to finish' : ''}${r.msg ? ' · ' + r.msg : ''}`;
         picked.clear();
       });

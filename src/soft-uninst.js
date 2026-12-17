@@ -1,5 +1,5 @@
 /* =========================================================
-   Software › Uninstaller — take drivers and apps off the PC properly
+   Software › DDU — take drivers and apps off the PC properly
    Drivers: like DDU. Every driver package in Windows' driver store, by hardware,
    with the devices that use it. Remove one, or clean a graphics maker's whole
    driver (packages, services, leftover folders) — best done in Safe Mode.

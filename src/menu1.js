@@ -361,7 +361,7 @@
       <div class="panes" data-split="right">
         <section class="pane todo-pane">
           <div class="pane-head">
-            <h3>Things to do</h3>
+            <h3 class="h-full">Things to do</h3>
             <span class="todo-count"></span>
             <button class="chip pi-new" title="Put a new note on the board">+ Note</button>
             <button class="chip todo-hist" title="Notes you finished, and when">History</button>

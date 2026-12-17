@@ -38,6 +38,29 @@ fn paths_ok(paths: &[String]) -> Result<(), String> {
 }
 
 /* ---------- places: your folders and drives ---------- */
+/// what a drive is made of: "nvme", "ssd" or "hdd" (Windows is asked once per drive; no admin rights needed)
+fn disk_kind(letter: char) -> &'static str {
+    use windows::Win32::{Foundation::CloseHandle, Storage::FileSystem::*, System::{Ioctl::*, IO::DeviceIoControl}};
+    static KEPT: once_cell::sync::Lazy<std::sync::Mutex<std::collections::HashMap<char, &'static str>>> = once_cell::sync::Lazy::new(Default::default);
+    if let Some(k) = KEPT.lock().ok().and_then(|k| k.get(&letter).copied()) { return k; }
+    let w = wide(&format!(r"\\.\{letter}:"));
+    let k = unsafe {
+        let Ok(h) = CreateFileW(windows::core::PCWSTR(w.as_ptr()), 0, FILE_SHARE_READ | FILE_SHARE_WRITE, None, OPEN_EXISTING, FILE_FLAGS_AND_ATTRIBUTES(0), None) else { return "" };
+        let ask = |id: STORAGE_PROPERTY_ID, out: &mut [u8]| {
+            let q = STORAGE_PROPERTY_QUERY { PropertyId: id, QueryType: PropertyStandardQuery, ..Default::default() };
+            let mut n = 0u32;
+            DeviceIoControl(h, IOCTL_STORAGE_QUERY_PROPERTY, Some(&q as *const _ as *const _), std::mem::size_of_val(&q) as u32, Some(out.as_mut_ptr() as *mut _), out.len() as u32, Some(&mut n), None).is_ok()
+        };
+        let (mut d, mut s) = ([0u8; 1024], [0u8; 16]);
+        // STORAGE_DEVICE_DESCRIPTOR: the bus is the number at 28 (17 = NVMe); seek penalty: one yes/no at 8
+        let nvme = ask(StorageDeviceProperty, &mut d) && d[28] == 17;
+        let k = if nvme { "nvme" } else if ask(StorageDeviceSeekPenaltyProperty, &mut s) { if s[8] != 0 { "hdd" } else { "ssd" } } else { "" };
+        let _ = CloseHandle(h);
+        k
+    };
+    if let Ok(mut m) = KEPT.lock() { m.insert(letter, k); }
+    k
+}
 fn drives() -> Vec<Value> {
     use windows::core::PCWSTR;
     use windows::Win32::Storage::FileSystem::{GetDiskFreeSpaceExW, GetDriveTypeW, GetLogicalDrives, GetVolumeInformationW};
@@ -54,7 +77,9 @@ fn drives() -> Vec<Value> {
         let label = String::from_utf16_lossy(&name[..name.iter().position(|&c| c == 0).unwrap_or(0)]);
         let (mut free, mut total) = (0u64, 0u64);
         if has_vol { let _ = unsafe { GetDiskFreeSpaceExW(PCWSTR(w.as_ptr()), Some(&mut free), Some(&mut total), None) }; }
-        out.push(json!({ "letter": letter.to_string(), "path": root, "label": label, "kind": kind, "free": free, "total": total, "ready": has_vol }));
+        let disk = if kind == "fixed" { disk_kind(letter) } else { "" };
+        let sys = std::env::var("SystemDrive").is_ok_and(|s| s.starts_with(letter));
+        out.push(json!({ "letter": letter.to_string(), "disk": disk, "sys": sys, "path": root, "label": label, "kind": kind, "free": free, "total": total, "ready": has_vol }));
     }
     out
 }
@@ -381,14 +406,23 @@ pub async fn fx_peek(path: String) -> Result<Value, String> {
 
 /// the size of a folder (everything inside), for Properties-style info; stops after 20 s
 #[tauri::command]
-pub async fn fx_size(path: String) -> Result<Value, String> {
+pub async fn fx_size(path: String) -> Result<Value, String> { count(path, None).await }
+/// the same for the folder you have chosen in the list: choosing another one stops the count
+#[tauri::command]
+pub async fn fx_size_sel(path: String) -> Result<Value, String> {
+    let n = SEL.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+    count(path, Some(n)).await
+}
+static SEL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+async fn count(path: String, sel: Option<u64>) -> Result<Value, String> {
     let r = abs(&path)?;
     tauri::async_runtime::spawn_blocking(move || {
         let start = std::time::Instant::now();
         let (mut bytes, mut files, mut folders) = (0u64, 0u64, 0u64);
         let mut stack = vec![r];
         while let Some(d) = stack.pop() {
-            if start.elapsed().as_secs() > 20 { return json!({ "bytes": bytes, "files": files, "folders": folders, "partial": true }); }
+            if sel.is_some_and(|n| n != SEL.load(std::sync::atomic::Ordering::Relaxed)) { return json!({ "stopped": true }); }
+            if start.elapsed().as_secs() > if sel.is_some() { 60 } else { 20 } { return json!({ "bytes": bytes, "files": files, "folders": folders, "partial": true }); }
             let Ok(rd) = std::fs::read_dir(&d) else { continue };
             for e in rd.flatten() {
                 let Ok(md) = e.metadata() else { continue };

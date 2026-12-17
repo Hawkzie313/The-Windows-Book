@@ -117,7 +117,8 @@
   }
 
   function badge(t) {
-    const risk = { safe: 'Safe', moderate: 'Moderate', advanced: 'Advanced' }[t.risk];
+    const isApp = t.kind === 'appx' || t.oneway;
+    const risk = (isApp ? { safe: '✓ Safe to remove', moderate: 'Safe, if you don’t use it', advanced: '! Better keep it' } : { safe: 'Safe', moderate: 'Moderate', advanced: 'Advanced' })[t.risk];
     return `<span class="tw-b risk-${t.risk}">${risk}</span>${t.rec ? '<span class="tw-b rec">★ Recommended</span>' : ''}${t.ed === 'pro' ? '<span class="tw-b ed pro" title="Needs Windows Pro, Enterprise or Education">Pro</span>' : ''}${t.admin ? '<span class="tw-b">Admin</span>' : ''}${RESTART[t.restart] ? `<span class="tw-b">${RESTART[t.restart]}</span>` : ''}`;
   }
 
@@ -141,6 +142,7 @@
           <div class="tw-title"><b>${esc(t.name)}</b><div class="tw-badges">${badge(t)}${status}</div></div>
           <button class="tw-more" title="Explain">${open[t.id] ? '−' : '?'}</button>
         </div>
+        ${isApp ? `<p class="tw-what">${esc(t.desc)}${t.risk === 'advanced' ? ` <b>${esc(t.affects)}</b>` : ''}</p>` : ''}
         <div class="tw-info">
           <p><span>What it does</span>${esc(t.desc)}</p>
           <p><span>What it affects</span>${esc(t.affects)}</p>
@@ -148,6 +150,15 @@
         </div>
         ${res ? `<div class="tw-res ${res.ok ? 'ok' : 'bad'}">${res.ok ? '✓' : '✕'} ${esc(res.msg || (res.ok ? 'Done' : 'Failed'))}</div>` : ''}
       </div>`;
+  }
+
+  // Debloat: what is on this PC first (safe ones on top), the rest in a folded list
+  let showGone = false;
+  function rows(list) {
+    if (cat !== 'debloat' || !loaded) return list.map(row).join('');
+    const R = { safe: 0, moderate: 1, advanced: 2 }, gone = list.filter((t) => state[t.id] === 'on' && !(t.id in pending) && !results[t.id]), here = list.filter((t) => !gone.includes(t)).sort((a, b) => R[a.risk] - R[b.risk]);
+    return `<div class="sub-h">On this PC · ${here.length}</div>${here.map(row).join('') || '<p class="muted-s">None of these apps are installed.</p>'}
+      ${gone.length ? `<button class="chip tw-gone">${showGone ? '▾' : '▸'} Not on this PC · ${gone.length}</button>${showGone ? gone.map(row).join('') : ''}` : ''}`;
   }
 
   function renderRight() {
@@ -161,7 +172,7 @@
       <div class="lib-head"><span class="chap-num">Section ${CATS.indexOf(c) + 1} of ${CATS.length}</span><h2 class="chap-title small">${esc(c[1])}</h2><div class="adv-sub">${esc(c[2])}</div></div>
       ${api().preview ? '<div class="adv-note">Preview — switches only change Windows inside the app.</div>' : ''}
       ${loadErr ? `<div class="adv-note bad">${esc(loadErr)} <button class="chip adv-reload">Try again</button></div>` : !loaded ? '<div class="adv-note">Reading your Windows settings…</div>' : ''}
-      <section class="pane grow"><div class="pane-body">${list.map(row).join('')}</div></section>`;
+      <section class="pane grow"><div class="pane-body">${rows(list)}</div></section>`;
     box.querySelector('.pane-body').scrollTop = scroll;
   }
   function renderAll() { renderLeft(); renderRight(); }

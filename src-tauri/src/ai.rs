@@ -79,13 +79,15 @@ struct Service {
     /// address that opens a new chat with a question already typed in ({q})
     ask: Option<&'static str>,
 }
-const SERVICES: [Service; 6] = [
+const SERVICES: [Service; 8] = [
     Service { id: "chatgpt", name: "ChatGPT", home: "https://chatgpt.com/", ask: Some("https://chatgpt.com/?q={q}") },
     Service { id: "copilot", name: "Copilot", home: "https://copilot.microsoft.com/", ask: Some("https://copilot.microsoft.com/?q={q}") },
     Service { id: "claude", name: "Claude", home: "https://claude.ai/new", ask: Some("https://claude.ai/new?q={q}") },
     Service { id: "gemini", name: "Gemini", home: "https://gemini.google.com/app", ask: None },
     Service { id: "grok", name: "Grok", home: "https://grok.com/", ask: Some("https://grok.com/?q={q}") },
     Service { id: "perplexity", name: "Perplexity", home: "https://www.perplexity.ai/", ask: Some("https://www.perplexity.ai/search?q={q}") },
+    Service { id: "deepseek", name: "DeepSeek", home: "https://chat.deepseek.com/", ask: None },
+    Service { id: "qwen", name: "Qwen", home: "https://chat.qwen.ai/", ask: Some("https://chat.qwen.ai/?text={q}") },
 ];
 /// one AI, built-in or your own local one
 #[derive(Clone)]
@@ -150,6 +152,22 @@ pub fn ai_local_set(app: AppHandle, name: String, url: String, exe: String, id: 
     *SHOWN.lock().unwrap() = None;
     emit_main(&app);
     Ok(v)
+}
+/// local AIs on this PC right now: pages that answer on their usual address, and programs in their usual folder
+#[tauri::command]
+pub async fn ai_local_find() -> Value {
+    const PAGES: [(&str, u16); 8] = [("Open WebUI", 3000), ("AnythingLLM", 3001), ("LocalAI / Open WebUI", 8080), ("text-generation-webui", 7860), ("ComfyUI", 8188), ("InvokeAI", 9090), ("SillyTavern", 8000), ("KoboldCpp", 5001)];
+    let mut found = vec![];
+    for (name, port) in PAGES {
+        let hit = tokio::time::timeout(std::time::Duration::from_millis(250), tokio::net::TcpStream::connect(("127.0.0.1", port))).await;
+        if matches!(hit, Ok(Ok(_))) { found.push(json!({ "name": name, "url": format!("http://127.0.0.1:{port}"), "exe": "" })); }
+    }
+    let (loc, home) = (dirs::data_local_dir().unwrap_or_default().join("Programs"), dirs::home_dir().unwrap_or_default());
+    for (name, p) in [("LM Studio", loc.join(r"LM Studio\LM Studio.exe")), ("Ollama", loc.join(r"Ollama\ollama app.exe")), ("Jan", loc.join(r"jan\Jan.exe")), ("AnythingLLM", loc.join(r"AnythingLLM\AnythingLLM.exe")),
+        ("Msty", loc.join(r"Msty\Msty.exe")), ("ComfyUI", loc.join(r"@comfyorgcomfyui-electron\ComfyUI.exe")), ("GPT4All", home.join(r"gpt4all\bin\chat.exe"))] {
+        if p.is_file() { found.push(json!({ "name": name, "url": "", "exe": p.display().to_string() })); }
+    }
+    json!(found)
 }
 /// choose the local AI's program (LM Studio, Jan, Ollama…)
 #[tauri::command]
@@ -372,13 +390,14 @@ fn in_folder(name: &str) -> Option<PathBuf> {
 /// deadlock in a main-thread command). Needs one of the sites open; otherwise the last answer is kept.
 static SIGNED: Lazy<Mutex<Value>> = Lazy::new(|| Mutex::new(json!({})));
 /// (service, address to read cookies for, cookie names that mean "signed in")
-const SIGN_COOKIES: [(&str, &str, &[&str]); 6] = [
+const SIGN_COOKIES: [(&str, &str, &[&str]); 7] = [
     ("chatgpt", "https://chatgpt.com/", &["__Secure-next-auth.session-token", "__Secure-next-auth.session-token.0"]),
     ("claude", "https://claude.ai/", &["sessionKey"]),
     ("gemini", "https://gemini.google.com/", &["__Secure-1PSID", "SID"]),
     ("copilot", "https://login.live.com/", &["__Host-MSAAUTH", "__Host-MSAAUTHP", "MSPAuth"]),
     ("grok", "https://grok.com/", &["sso", "sso-rw"]),
     ("perplexity", "https://www.perplexity.ai/", &["__Secure-next-auth.session-token"]),
+    ("qwen", "https://chat.qwen.ai/", &["token"]),
 ];
 /// the sites whose cookies "Sign out" clears for each service
 fn sign_sites(id: &str) -> &'static [&'static str] {
@@ -388,6 +407,8 @@ fn sign_sites(id: &str) -> &'static [&'static str] {
         "gemini" => &["https://gemini.google.com/", "https://accounts.google.com/", "https://www.google.com/", "https://google.com/"],
         "grok" => &["https://grok.com/", "https://accounts.x.ai/", "https://x.ai/"],
         "perplexity" => &["https://www.perplexity.ai/", "https://perplexity.ai/"],
+        "deepseek" => &["https://chat.deepseek.com/", "https://www.deepseek.com/"],
+        "qwen" => &["https://chat.qwen.ai/", "https://qwen.ai/"],
         "copilot" => &["https://copilot.microsoft.com/", "https://login.live.com/", "https://login.microsoftonline.com/", "https://www.bing.com/", "https://account.microsoft.com/"],
         _ => &[],
     }
@@ -523,6 +544,8 @@ fn signin_url(id: &str) -> &'static str {
         "grok" => "https://accounts.x.ai/sign-in?redirect=grok-com",
         "gemini" => "https://accounts.google.com/AccountChooser?continue=https%3A%2F%2Fgemini.google.com%2Fapp&service=bard",
         "perplexity" => "https://www.perplexity.ai/",
+        "deepseek" => "https://chat.deepseek.com/sign_in",
+        "qwen" => "https://chat.qwen.ai/auth",
         // Copilot and Perplexity sign in from their own page (the Sign in button at the top)
         _ => "https://copilot.microsoft.com/",
     }

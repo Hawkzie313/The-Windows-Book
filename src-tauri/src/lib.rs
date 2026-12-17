@@ -16,8 +16,18 @@ mod about;
 mod backup;
 mod bookmarks;
 mod covers;
+mod pcgames;
+mod wish;
+mod quiet;
+mod looks;
+mod frames;
+mod gamefacts;
 mod scstats;
 mod gamestats;
+mod gameprof;
+mod ginv;
+mod onedrive;
+mod photos;
 mod hardware;
 mod ai;
 mod keybinds;
@@ -34,6 +44,7 @@ mod files;
 mod freegames;
 mod drivers;
 mod games;
+mod gfx;
 mod gtools;
 mod monitor;
 mod procs;
@@ -166,9 +177,11 @@ pub fn run() {
     check_debug_flags();
     // a backup chosen in Settings › Backup goes into place before anything is read
     backup::apply_pending();
+    gfx::setup();
 
     let handler: fn(Invoke<Wry>) -> bool = tauri::generate_handler![
         shell::app_ready,
+        gfx::gfx_soft, gfx::gfx_ok, gfx::gfx_stuck,
         shell::tray_profiles,
         shell::win_minimize,
         shell::ui_fit,
@@ -195,9 +208,10 @@ pub fn run() {
         winset::ws_set,
         winset::ws_batch,
         gtools::gt_wiki, gtools::gt_wiki_page, gtools::gt_wiki_search, gtools::gt_open, gtools::gt_map_pick, gtools::gt_map_forget, gtools::gt_web_view, gtools::gt_web_move, gtools::gt_web_hide, gtools::gt_web_url, hwcheck::hw_tools, hwcheck::hw_install, hwcheck::hw_run, hwcheck::hw_site,
+        pcgames::games_scan, pcgames::games_pc_move, pcgames::games_pc_unhide, looks::looks_put, looks::looks_apply, looks::looks_undo, looks::looks_state, frames::looks_frame, quiet::launchers_state, quiet::launchers_quiet, quiet::launchers_do, gamefacts::game_facts, gamefacts::game_disk, games::games_progress, games::games_uninstall, wish::wish_search, wish::wish_info, wish::wish_open, wish::wish_tell,
         freegames::fg_list, freegames::fg_open, freegames::sales_list, freegames::sales_open, freegames::fg_apps, freegames::fg_claim, freegames::fg_info, freegames::fg_steam_page, freegames::fg_key_site, games::games_platforms, games::games_plat_play, games::games_plat_fav, games::games_plat_folders, games::games_updates, games::games_update_game, snip::snip_state, snip::snip_take, snip::snip_windows, uninst::un_drivers, uninst::un_driver_remove, uninst::un_wu_drivers, uninst::un_state, uninst::un_safe_mode, uninst::un_apps, uninst::un_app_run, uninst::un_leftovers, uninst::un_clean, uninst::un_open_backups, snip::snip_set, snip::snip_pick_folder, snip::snip_open_folder, snip::snip_copy, snip::snip_delete, snip::snip_save_as, snip::snip_reveal, snip::snip_data, softfiles::sw_open, softfiles::sw_reopen, softfiles::sw_recent, softfiles::sw_forget, softfiles::sw_save, softfiles::sw_reveal, softfiles::sw_rename, games::games_notes_list, games::games_notes, games::games_plat_folder_add, games::games_plat_folder_remove,
         drivers::drv_devices,
-        peripherals::drv_peripherals, drivers::drv_wu, drivers::drv_wu_install, drivers::drv_nvidia, drivers::drv_apps, drivers::drv_open, drivers::drv_locate, drivers::drv_run,
+        peripherals::drv_peripherals, drivers::drv_wu, drivers::drv_wu_install, drivers::drv_nv_install, drivers::drv_app_open, drivers::drv_nvidia, drivers::drv_apps, drivers::drv_install, drivers::drv_open, drivers::drv_locate, drivers::drv_run,
         files::fx_places,
         files::fx_quick,
         files::fx_list,
@@ -214,7 +228,7 @@ pub fn run() {
         files::fx_search_stop,
         files::fx_thumb,
         files::fx_peek,
-        files::fx_size,
+        files::fx_size, files::fx_size_sel,
         files::fx_zip,
         files::fx_unzip,
         files::fx_bin,
@@ -248,7 +262,8 @@ pub fn run() {
         games::games_reorder,
         games::games_launch,
         games::games_stats,
-        games::games_extra,
+        games::games_extra, gameprof::prof_get, gameprof::prof_open, ginv::ginv_games, ginv::ginv_items, ginv::ginv_price, ginv::ginv_open, ginv::ginv_gw2_key,
+        onedrive::od_state, onedrive::od_favs, onedrive::od_phone, photos::photos_folders, photos::photos_scan, photos::photos_stop, photos::photos_go, photos::photos_logs, photos::photos_undo,
         games::games_open_folder,
         remote::rm_state,
         remote::rm_host_set,
@@ -284,7 +299,7 @@ pub fn run() {
         ai::ai_signout,
         ai::ai_local_set,
         ai::ai_local_pick,
-        ai::ai_local_run,
+        ai::ai_local_run, ai::ai_local_find,
         ai::ai_local_logo,
         keybinds::kb_state,
         keybinds::kb_set, keybinds::kb_macros, keybinds::kb_macros_set, keybinds::kb_macro_test, keybinds::kb_playing,
@@ -417,6 +432,7 @@ pub fn run() {
             handler(invoke)
         })
         .setup(|app| {
+            onedrive::watch();
             let _ = util::APP.set(app.handle().clone());
             shell::setup(app.handle())?;
             update::clean_temp();
@@ -427,6 +443,7 @@ pub fn run() {
             capture::start_awake_keeper();
             remote::setup();
             ai::setup();
+            frames::setup();
             Ok(())
         })
         .build(tauri::generate_context!())

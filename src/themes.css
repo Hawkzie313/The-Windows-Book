@@ -12,15 +12,18 @@
 /* ---------- the big titles may have a font of their own (Dracula's blackletter, Western's wood type) ---------- */
 .chap-title, .cover-content h1, .sb-name, .tb-title { font-family: var(--display, var(--serif)); }
 
-/* ---------- chapter icons in the menu (all themes) ---------- */
-.menu li .num { position: relative; border: 0 !important; background: none !important; width: 34px; height: 34px; color: var(--gold); }
-.menu li .num .ci-fr { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; --fr-fill: rgba(var(--ink-rgb),.55); }
-.menu li .num .ci { position: absolute; left: 22%; top: 22%; width: 56%; height: 56%; overflow: visible; color: var(--gold); }
-.menu li:hover .num .ci { color: var(--gold-hi); }
-.menu li.active .num { background: none !important; }
-.menu li.active .num .ci-fr { --fr-fill: var(--gold); }
-.menu li.active .num .ci { color: var(--on-gold); }
-.menu li:hover .num { box-shadow: none; filter: drop-shadow(0 0 6px rgba(var(--gold-rgb),.55)); }
+/* ---------- chapter icons in the menu (all themes): painted icons (art.js), no ring around them ---------- */
+.menu li .num { position: relative; border: 0 !important; background: none !important; box-shadow: none !important; width: 40px; height: 40px; border-radius: 0; color: var(--gold); }
+.menu li .num .ci { display: none; width: 78%; height: 78%; overflow: visible; color: var(--ci-col, var(--gold)); }
+.menu li .num .ci-art { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 2px 3px rgba(0,0,0,.45)); transition: transform .25s cubic-bezier(.3,1.6,.5,1); }
+.menu li:hover .num .ci-art { transform: scale(1.1) rotate(-3deg); }
+.menu li.active .num .ci-art { transform: scale(1.08); filter: drop-shadow(0 2px 3px rgba(0,0,0,.45)) drop-shadow(0 0 7px rgba(var(--gold-rgb),.6)); }
+:root.calm .menu li .num .ci-art { transition: none; }
+/* ⚙ Look › Coloured chapter icons off: plain line icons in the theme's colour */
+:root.twb-plainicons .menu li .num .ci-art { display: none; }
+:root.twb-plainicons .menu li .num .ci { display: block; }
+:root.twb-plainicons .menu li:hover .num .ci, :root.twb-plainicons .menu li.active .num .ci { color: var(--gold-hi); }
+.menu li .num::before, .menu li .num::after { display: none !important; }
 .menu li.active .num { animation: none; }
 
 /* ---------- the page-turn effects: an overlay on the stage, only while a page turns ---------- */
@@ -244,8 +247,6 @@
 :root[data-twb-theme="modern"] .chap-title, :root[data-twb-theme="modern"] .cover-content h1, :root[data-twb-theme="modern"] .sb-name, :root[data-twb-theme="modern"] .tb-title { background: none; color: var(--gold-hi); filter: none; letter-spacing: .04em; text-transform: none; font-weight: 800; }
 :root[data-twb-theme="modern"] .menu li.active { background: rgba(var(--accent-rgb),.16); border-color: transparent; box-shadow: inset 3px 0 0 var(--accent); }
 :root[data-twb-theme="modern"] .menu li.active::before { display: none; }
-:root[data-twb-theme="modern"] .menu li.active .num .ci-fr { --fr-fill: var(--accent); }
-:root[data-twb-theme="modern"] .menu li.active .num .ci { color: #fff; }
 :root[data-twb-theme="modern"] .chip.on, :root[data-twb-theme="modern"] .gold-btn { background: var(--accent); border-color: var(--accent); color: #fff; }
 :root[data-twb-theme="modern"] .card, :root[data-twb-theme="modern"] .pane { background: rgba(255,255,255,.025); border-color: rgba(var(--gold-rgb),.12); box-shadow: none; }
 
@@ -300,7 +301,7 @@
 .pane, .card, .hz-toast, .twb-ask-card { position: relative; }
 .app::after, .page::after, .pane::after, .card::after, .hz-toast::after, .twb-ask-card::after, .me-card::after, .fx-menu::after, .aps::after {
   content: ""; position: absolute; inset: var(--fr-in, 3px); pointer-events: none; z-index: 5; box-sizing: border-box;
-  border: var(--frs, 22px) solid transparent; border-image: var(--frb) 40 / var(--frs, 22px) round; }
+  border: var(--frs, 22px) solid transparent; border-image: var(--frb) 33.3333% / var(--frs, 22px) round; }
 .app::after { --frs: 30px; --fr-in: 4px; z-index: 80; }
 .page::after { --frs: 16px; --fr-in: 5px; border-image-source: var(--frb-e); opacity: .9; z-index: 3; }
 .book.closed .page::after { display: none; }
@@ -310,10 +311,6 @@
 .pane::after { --frs: 16px; --fr-in: 2px; opacity: .9; }
 .card::after { --frs: 15px; --fr-in: 2px; opacity: .85; }
 
-/* the inner chapter symbols in the theme's second colour */
-.menu li .num .ci { color: var(--ci-col, var(--gold)); }
-.menu li:hover .num .ci { color: var(--ci-col, var(--gold-hi)); filter: brightness(1.2); }
-.menu li.active .num .ci { color: var(--on-gold); filter: none; }
 
 /* the theme's frame is the only frame: the thin plain outlines go, and each frame sits right at the edge */
 :root:not(.twb-noframes) :is(.app, .page, .pane, .card, .hz-toast, .twb-ask-card, .me-card, .aps, .sidebar) { border-color: transparent !important; }
@@ -323,16 +320,11 @@
 .pane::after, .card::after { --fr-in: 0px; }
 .aps::after, .me-card::after, .twb-ask-card::after, .hz-toast::after, .fx-menu::after { --fr-in: 1px; }
 :root:not(.twb-noframes) .sidebar::after { content: ""; position: absolute; inset: 1px; pointer-events: none; z-index: 3; box-sizing: border-box;
-  border: 16px solid transparent; border-image: var(--frb-e) 40 / 16px round; }
+  border: 16px solid transparent; border-image: var(--frb-e) 33.3333% / 16px round; }
 
 /* Settings › Look › Fancy frames off: no decorated frames, the plain thin outlines come back */
 :root.twb-noframes :is(.app, .page, .pane, .card, .hz-toast, .twb-ask-card, .me-card, .fx-menu, .aps)::after { display: none !important; }
 
-/* each chapter's symbol in its own soft colour: its hue, mixed with the theme's icon colour so it still belongs to the theme (⚙ Look › Coloured chapter icons) */
-:root:not(.twb-plainicons) .menu li .num .ci { color: color-mix(in oklch, oklch(0.8 0.14 var(--ci-hue, 80)) 62%, var(--ci-col, var(--gold))); }
-:root:not(.twb-plainicons) .menu li:hover .num .ci { color: color-mix(in oklch, oklch(0.88 0.15 var(--ci-hue, 80)) 70%, var(--ci-col, var(--gold-hi))); filter: none; }
-:root:not(.twb-plainicons)[data-twb-mode="light"] .menu li .num .ci { color: color-mix(in oklch, oklch(0.5 0.14 var(--ci-hue, 80)) 62%, var(--ci-col, var(--gold))); }
-:root:not(.twb-plainicons) .menu li.active .num .ci { color: var(--on-gold); }
 
 /* ---------- Pearlescent: Space, Sci-fi and Fantasy shimmer like pearl and opal ---------- */
 :root[data-twb-theme="space"] { --pearl: linear-gradient(110deg, #fff6fc 0%, #cbb8ff 18%, #9fd6ff 36%, #ffd0ec 54%, #d6c8ff 72%, #b8ecff 88%, #fff6fc 100%); }
@@ -466,3 +458,14 @@
 .page::after, .pane::after { opacity: calc(var(--fr-op, 1) * .9); }
 .card::after { opacity: calc(var(--fr-op, 1) * .85); }
 :root:not(.twb-noframes) .sidebar::after { opacity: var(--fr-op, 1); }
+
+/* ---------- each chapter's title: its own colour, typeface and finish (app.js titleLook) ---------- */
+#book { --ct1: color-mix(in oklch, oklch(0.93 0.09 var(--ct-h, 80)) 82%, var(--gold-hi)); --ct2: color-mix(in oklch, oklch(0.8 0.165 var(--ct-h, 80)) 84%, var(--gold)); --ct3: color-mix(in oklch, oklch(0.67 0.17 calc(var(--ct-h, 80) + 38)) 84%, var(--accent)); }
+:root[data-twb-mode="light"] #book { --ct1: oklch(0.52 0.16 var(--ct-h, 80)); --ct2: oklch(0.45 0.17 var(--ct-h, 80)); --ct3: oklch(0.38 0.15 calc(var(--ct-h, 80) + 38)); }
+:root #book[data-finish] :is(.pl-head, .lib-head, .page-inner) .chap-title { font-family: var(--ct-font, var(--display, var(--serif))), var(--display, var(--serif)); font-size-adjust: .5; line-height: 1.2; padding: .04em .1em .08em 0;
+  background: linear-gradient(180deg, var(--ct1), var(--ct2) 55%, var(--ct3)) !important; -webkit-background-clip: text !important; background-clip: text !important; color: transparent !important; -webkit-text-fill-color: transparent; text-shadow: none; letter-spacing: .05em; text-transform: none; animation: none;
+  filter: drop-shadow(0 1px 1px rgba(0,0,0,.4)); }
+:root #book[data-finish="1"] :is(.pl-head, .lib-head, .page-inner) .chap-title { background-image: linear-gradient(100deg, var(--ct2), var(--ct1) 45%, var(--ct3)) !important; filter: drop-shadow(0 0 9px color-mix(in oklch, var(--ct2) 45%, transparent)); }
+:root #book[data-finish="2"] :is(.pl-head, .lib-head, .page-inner) .chap-title { background-image: linear-gradient(180deg, var(--ct1) 46%, var(--ct3) 54%, var(--ct2)) !important; }
+:root #book[data-finish="3"] :is(.pl-head, .lib-head, .page-inner) .chap-title { background-image: linear-gradient(120deg, var(--ct1), var(--ct3)) !important; filter: drop-shadow(1.5px 1.5px 0 color-mix(in oklch, var(--ct3) 45%, transparent)); }
+:root[data-twb-mode="light"] #book[data-finish] .chap-title { filter: none !important; }

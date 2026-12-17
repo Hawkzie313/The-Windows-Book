@@ -1188,7 +1188,7 @@
       if (t.closest('[data-shopmore]')) { e.stopPropagation(); S.shopLim = (S.shopLim || 8) + 8; return shopResults(); }
       if (t.closest('[data-more]')) { const ul = t.closest('ul'), sc = ul ? ul.scrollTop : 0; S.lim += 80; paintLeft(); paintRight(); const u2 = L.querySelector('.hw-opts'); if (u2) u2.scrollTop = sc; return; }
       const tab = t.closest('[data-tab]'); if (tab) return setTab(tab.dataset.tab);
-      if (S.tab === 'drv' && window.TwbDrivers && t.closest('.hw-left') && t.closest('[data-drv], [data-open], [data-dl], [data-up], [data-locate], [data-run], [data-forget]')) return window.TwbDrivers.click(e);
+      if (S.tab === 'drv' && window.TwbDrivers && t.closest('.hw-left') && t.closest('[data-drv], [data-drvview], [data-drvmaker], [data-open], [data-nv], [data-wu], [data-up], [data-locate], [data-run], [data-forget]')) return window.TwbDrivers.click(e);
       if (t.closest('.hw-upd')) {
         S.updating = true; paintSrc();
         return api().update().then(() => { S.parts = {}; S.meta = null; }).catch((err) => { S.err.update = String(err.message || err); })

@@ -1,167 +1,125 @@
 /* =========================================================
-   Gaming Tools › My Inventory — what you carry in each game
-   Pick a game, then keep your items in Favorites · Critical · Mats · For sale · General.
-   Add, remove, count up and down, move between lists, sort, and see what runs low.
-   Saved on this PC only (localStorage).
+   Gaming Tools › My Inventory — your items in games, found by the book itself.
+   Steam: every game of yours that keeps items in Steam's inventory (ginv.rs asks Steam which ones).
+   Guild Wars 2: the official API with your own key. Read only: nothing is traded or sold from here.
    ========================================================= */
 (function () {
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  const num = (v) => { const n = parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.')); return isFinite(n) ? n : 0; };
+  const big = (n) => (+n || 0).toLocaleString('en-GB').replace(/,/g, ' ');
+  const why = (e) => String((e && e.message) || e);
   const toast = (m, i) => window.TwbSoft && window.TwbSoft.toast(m, i);
-  const ask = (t, f, ok) => (window.TwbSoft ? window.TwbSoft.ask(t, f, ok) : Promise.resolve(null));
+  const DEMO = {
+    games: async () => ({ games: [{ id: '730/2', name: 'Counter-Strike 2', icon: '', count: 219 }, { id: '440/2', name: 'Team Fortress 2', icon: '', count: 84 }, { id: '753/6', name: 'Steam · Community', icon: '', count: 1009 }], note: '', gw2: false }),
+    items: async () => ({ items: [['AK-47 | Redline (Field-Tested)', 'Rifle', 'Classified', 'd32ce6', 1], ['Sticker | Howling Dawn', 'Sticker', 'Exotic', 'd32ce6', 2], ['Revolution Case', 'Container', 'Base Grade', 'b0c3d9', 14], ['Glove Case Key', 'Key', 'Base Grade', 'b0c3d9', 3]].map(([name, group, rare, color, count], i) => ({ k: i + '', name, type: rare + ' ' + group, group, rare, color, count, trade: i !== 1, market: i !== 1, hash: name, icon: '' })), total: 20, part: false, at: Date.now(), market: true }),
+    price: async () => ({ low: '12,40 kr', mid: '12,90 kr', sold: '341' }), open: async () => true, gw2Key: async () => 'Demo.1234'
+  };
+  const api = () => (window.hawkzy && window.hawkzy.ginv) || DEMO;
+  const fav = load('twb-ginv-fav', {});         // game id -> [item keys]
+  const prices = {}, data = {};
+  let L = null, R = null, games = null, note = '', gw2 = false, cur = load('twb-ginv-cur', ''), busy = '', err = '', q = '', grp = '', sort = load('twb-ginv-sort', 'rare'), lim = 120, asked = false;
 
-  // the lists: Favorites shows starred items from every list
-  const TABS = [['fav', '★', 'Favorites'], ['crit', '⚠', 'Critical'], ['mats', '⛏', 'Mats'], ['sale', '💰', 'For sale'], ['gen', '🎒', 'General']];
-  const CATS = TABS.filter((t) => t[0] !== 'fav');
-  const SORTS = [['name', 'Name A–Z'], ['qty', 'Most first'], ['low', 'Running low first'], ['value', 'Worth most'], ['new', 'Newest']];
-  const STARTERS = ['Star Citizen', 'World of Warcraft', 'Diablo IV', 'Path of Exile 2', 'Conan Exiles', 'Minecraft', 'Valheim', 'Escape from Tarkov', 'EVE Online', 'Albion Online', 'Old School RuneScape', 'Final Fantasy XIV'];
-  const SAMPLE = { 'Conan Exiles': [['Hardened Steel Bar', 340, 'mats'], ['Healing Potion', 12, 'crit', 20], ['Star Metal Bar', 85, 'mats'], ['Legendary Sword', 1, 'sale', 0, 2500]] };
+  const left = () => `<section class="pane grow"><div class="pane-head"><h3>Games with items</h3><button class="chip iv2-again">Check again</button></div>
+    <div class="pane-body"><div class="iv2-games"></div><div class="iv2-more"></div></div></section>`;
+  const right = () => '<section class="pane grow"><div class="pane-body iv2-page"></div></section>';
 
-  let I = load('twb-inv', null);
-  if (!I) {
-    I = { games: [], cur: null, tab: 'gen', sort: 'name', q: '' };
-    const g = { id: uid(), name: 'Conan Exiles', cur: 'gold', items: SAMPLE['Conan Exiles'].map(([n, q, c, min, price]) => ({ id: uid(), name: n, qty: q, cat: c, min: min || 0, price: price || 0, fav: false, note: '', at: Date.now() })) };
-    I.games.push(g); I.cur = g.id;
+  function paintLeft() {
+    const list = [...(games || []), ...(gw2 ? [{ id: 'gw2', name: 'Guild Wars 2', icon: '', count: data.gw2 ? data.gw2.total : 0 }] : [])];
+    L.querySelector('.iv2-games').innerHTML = !games ? '<p class="sw-empty">Asking Steam which of your games have items…</p>'
+      : (note ? `<div class="note warn">${esc(note)}${/Public/.test(note) ? ' <button class="chip sm" data-ivopen="privacy">Open that page</button>' : ''}</div>` : '') +
+        list.map((g) => `<button class="iv2-g ${g.id === cur ? 'on' : ''}" data-ivg="${esc(g.id)}">${g.icon ? `<img src="${esc(g.icon)}" alt="">` : `<span class="iv2-i">${esc(g.name[0])}</span>`}<b>${esc(g.name)}</b><small>${g.count ? big(g.count) : ''}</small></button>`).join('') +
+        (!list.length && !note ? '<p class="sw-empty">None of your Steam games keep items right now.</p>' : '');
+    L.querySelector('.iv2-more').innerHTML = `<div class="sub-h">Guild Wars 2</div>${gw2 ? '<button class="chip" data-ivkey="off">Forget my key</button>'
+      : `<p class="tw-plain">Make a key on ArenaNet’s site with <b>account, inventories, characters</b> and <b>wallet</b> ticked, then paste it here. It only lets the book read, and stays on this PC.</p>
+        <div class="iv2-key"><input class="wd-in" type="password" placeholder="Paste your key" maxlength="80" autocomplete="off"><button class="chip on" data-ivkey="add">Add</button><button class="chip" data-ivopen="gw2key">Make a key</button></div>`}
+      <div class="note">Works by itself with every game that keeps its items in Steam: Counter-Strike 2, Dota 2, Team Fortress 2, Rust, PUBG, trading cards and more. Battlefield, Call of Duty, Diablo, Star Citizen and World of Warcraft don’t let other programs see your items. Last Epoch’s offline stash is on its page under Gaming › Game stats.</div>`;
   }
-  const keep = () => save('twb-inv', I);
-  const game = () => I.games.find((g) => g.id === I.cur) || I.games[0] || null;
-  let L = null, R = null;
-
-  const left = () => `
-    <section class="pane">
-      <div class="pane-head"><h3>Game</h3></div>
-      <div class="pane-body iv-game">
-        <div class="iv-grow"><select class="iv-gsel"></select><button class="chip sm iv-gadd" title="Add a game">＋</button><button class="chip sm iv-gren" title="Rename this game">✎</button><button class="chip sm iv-gdel" title="Remove this game and its items">🗑</button></div>
-        <label class="iv-cur">Money in this game <input class="wd-in iv-money" placeholder="gold, aUEC, ISK…" maxlength="16"></label>
-      </div>
-    </section>
-    <section class="pane grow">
-      <div class="pane-head"><h3>Add an item</h3></div>
-      <div class="pane-body">
-        <form class="iv-add">
-          <input class="wd-in iv-n" placeholder="Item name" maxlength="60" required>
-          <div class="iv-row"><label>How many<input class="wd-in iv-q" type="number" min="0" value="1"></label>
-            <label>List<select class="iv-c">${CATS.map(([k, i, n]) => `<option value="${k}">${i} ${n}</option>`).join('')}</select></label></div>
-          <div class="iv-row"><label title="Warn me when I have fewer than this">Warn below<input class="wd-in iv-min" type="number" min="0" placeholder="—"></label>
-            <label title="What one is worth or what you sell it for">Worth each<input class="wd-in iv-p" type="number" min="0" step="any" placeholder="—"></label></div>
-          <label class="sw-check"><input type="checkbox" class="iv-f"> ★ Favorite</label>
-          <button class="gold-btn iv-addb">＋ Add to inventory</button>
-        </form>
-        <div class="iv-sum"></div>
-      </div>
-    </section>`;
-  const right = () => `
-    <section class="pane grow">
-      <div class="pane-head"><div class="mon-tabs iv-tabs"></div></div>
-      <div class="pane-body">
-        <div class="iv-tools"><input class="wd-in iv-search" placeholder="Search items…"><select class="iv-sort">${SORTS.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></div>
-        <div class="iv-list"></div>
-      </div>
-    </section>`;
-
-  const low = (it) => it.min > 0 && it.qty < it.min;
+  // the rarest word found in an item's type decides its place
+  const RARE = ['contraband', 'extraordinary', 'covert', 'arcana', 'immortal', 'legendary', 'ascended', 'classified', 'unusual', 'exotic', 'mythical', 'restricted', 'strange', 'remarkable', 'mil-spec', 'masterwork', 'uncommon', 'rare', 'fine', 'high grade', 'industrial', 'consumer', 'common', 'basic', 'base'];
+  const rr = (i) => { const t = (i.rare + ' ' + i.type).toLowerCase(), n = RARE.findIndex((r) => t.includes(r)); return n < 0 ? 99 : n; };
   function shown() {
-    const g = game(); if (!g) return [];
-    const q = I.q.trim().toLowerCase();
-    let l = g.items.filter((it) => (I.tab === 'fav' ? it.fav : it.cat === I.tab) && (!q || `${it.name} ${it.note}`.toLowerCase().includes(q)));
-    const by = { name: (a, b) => a.name.localeCompare(b.name), qty: (a, b) => b.qty - a.qty, low: (a, b) => (low(b) - low(a)) || (a.qty / (a.min || 1e9)) - (b.qty / (b.min || 1e9)), value: (a, b) => b.qty * b.price - a.qty * a.price, new: (a, b) => b.at - a.at };
-    return l.sort(by[I.sort] || by.name);
+    const d = data[cur]; if (!d) return [];
+    const f = fav[cur] || [], t = q.trim().toLowerCase();
+    const l = d.items.filter((i) => (!grp || (grp === '★' ? f.includes(i.k) : (i.group || 'Other') === grp)) && (!t || (i.name + ' ' + i.type).toLowerCase().includes(t)));
+    const by = { rare: (a, b) => rr(a) - rr(b) || a.name.localeCompare(b.name), name: (a, b) => a.name.localeCompare(b.name), qty: (a, b) => b.count - a.count }[sort];
+    return l.sort((a, b) => (f.includes(b.k) - f.includes(a.k)) || by(a, b));
   }
-  function paint() {
-    if (!L) return;
-    const g = game();
-    const sel = L.querySelector('.iv-gsel');
-    sel.innerHTML = I.games.map((x) => `<option value="${x.id}" ${x.id === I.cur ? 'selected' : ''}>${esc(x.name)}</option>`).join('') || '<option>Add a game first</option>';
-    const m = L.querySelector('.iv-money'); if (document.activeElement !== m) m.value = g ? g.cur || '' : '';
-    const items = g ? g.items : [];
-    const count = (k) => items.filter((it) => (k === 'fav' ? it.fav : it.cat === k)).length;
-    R.querySelector('.iv-tabs').innerHTML = TABS.map(([k, i, n]) => `<button class="chip ${I.tab === k ? 'on' : ''}" data-tab="${k}">${i} ${n} <small>${count(k)}</small>${k === 'crit' && items.some((x) => x.cat === 'crit' && low(x)) ? '<b class="iv-dot"></b>' : ''}</button>`).join('');
-    R.querySelector('.iv-sort').value = I.sort;
-    const cur = g && g.cur ? ' ' + g.cur : '';
-    const list = shown();
-    R.querySelector('.iv-list').innerHTML = !g ? '<p class="sw-empty">Add a game on the left.</p>' : list.length ? list.map((it) => `
-      <div class="iv-item ${low(it) ? 'low' : ''} ${it.fav ? 'fav' : ''}" data-id="${it.id}">
-        <button class="iv-star" title="${it.fav ? 'Take off Favorites' : 'Add to Favorites'}">${it.fav ? '★' : '☆'}</button>
-        <div class="iv-main"><input class="iv-name" value="${esc(it.name)}" maxlength="60" title="Click to rename">
-          <div class="iv-meta">${low(it) ? `<span class="iv-warn">Low — warn below ${it.min}</span>` : it.min ? `<span>warn below ${it.min}</span>` : ''}${it.price ? `<span>${(+it.price).toLocaleString()}${esc(cur)} each · ${(it.qty * it.price).toLocaleString()}${esc(cur)} in all</span>` : ''}
-            <input class="iv-note" value="${esc(it.note)}" placeholder="+ note" maxlength="120"></div></div>
-        <div class="iv-qty"><button class="iv-dn" title="One less">−</button><input class="iv-q" type="number" min="0" value="${it.qty}"><button class="iv-up" title="One more">＋</button></div>
-        <select class="iv-mv" title="Move to another list">${CATS.map(([k, i, n]) => `<option value="${k}" ${it.cat === k ? 'selected' : ''}>${i} ${n}</option>`).join('')}</select>
-        <button class="iv-more" title="Warn level and worth">⋯</button>
-        <button class="iv-del" title="Remove">×</button>
-      </div>`).join('') : `<p class="sw-empty">${I.tab === 'fav' ? 'Star an item (☆) to see it here.' : 'Nothing in this list yet — add an item on the left.'}</p>`;
-    // the totals
-    const lowN = items.filter(low).length, worth = items.reduce((a, x) => a + (x.cat === 'sale' ? x.qty * x.price : 0), 0);
-    L.querySelector('.iv-sum').innerHTML = g ? `<div class="iv-s"><b>${items.length}</b><small>kinds of item</small></div><div class="iv-s"><b>${items.reduce((a, x) => a + x.qty, 0).toLocaleString()}</b><small>pieces</small></div>
-      <div class="iv-s ${lowN ? 'warn' : ''}"><b>${lowN}</b><small>running low</small></div><div class="iv-s"><b>${worth.toLocaleString()}</b><small>for sale${esc(cur)}</small></div>` : '';
+  function listHTML() {
+    const d = data[cur], l = shown(), f = fav[cur] || [];
+    const sell = (i) => { const p = prices[cur + i.hash]; return !d.market ? '' : i.market ? (p ? `<i>${esc(p)}</i>` : '<button class="iv2-price">What is it worth?</button>') : i.trade ? '<i>can be traded</i>' : '<i>yours to keep</i>'; };
+    return (l.slice(0, lim).map((i) => `<div class="iv2-it" data-k="${esc(i.k)}" style="--ic:${i.color ? '#' + esc(i.color) : 'var(--gold)'}">
+        <div class="iv2-pic">${i.icon ? `<img src="${esc(i.icon)}" alt="" loading="lazy">` : esc(i.name[0] || '?')}${i.count > 1 ? `<em>×${big(i.count)}</em>` : ''}</div>
+        <div class="iv2-t"><b title="${esc(i.name)}">${esc(i.name)}</b><small title="${esc(i.type)}">${esc(i.type || i.rare)}</small><span>${sell(i)}</span></div>
+        <button class="iv2-star" title="${f.includes(i.k) ? 'Take off Favourites' : 'Keep at the top'}">${f.includes(i.k) ? '★' : '☆'}</button></div>`).join('') +
+      (l.length > lim ? `<button class="chip iv2-next">Show more · ${big(l.length - lim)} left</button>` : '')) || '<p class="sw-empty">Nothing matches.</p>';
   }
-  const item = (el) => { const g = game(), row = el.closest('.iv-item'); return g && row ? g.items.find((x) => x.id === row.dataset.id) : null; };
-
-  function init(l, r) {
-    L = l.querySelector('.gt-sec[data-t="inv"]'); R = r.querySelector('.gt-sec[data-t="inv"]'); if (!L || !R) return;
-    L.querySelector('.iv-gsel').onchange = (e) => { I.cur = e.target.value; keep(); paint(); };
-    L.querySelector('.iv-gadd').onclick = async () => {
-      const res = await ask('Add a game', [{ key: 'n', label: 'Game', value: '', options: [['', 'Type a name below or pick one'], ...STARTERS.filter((s) => !I.games.some((g) => g.name === s)).map((s) => [s, s])] }, { key: 't', label: 'Or type its name', value: '' }], 'Add');
-      const n = res && String(res.t || res.n || '').trim(); if (!n) return;
-      const g = { id: uid(), name: n.slice(0, 50), cur: '', items: [] }; I.games.push(g); I.cur = g.id; keep(); paint();
-    };
-    L.querySelector('.iv-gren').onclick = async () => {
-      const g = game(); if (!g) return;
-      const res = await ask('Rename the game', [{ key: 'n', label: 'Name', value: g.name }], 'Rename');
-      if (res && String(res.n).trim()) { g.name = String(res.n).trim().slice(0, 50); keep(); paint(); }
-    };
-    L.querySelector('.iv-gdel').onclick = async () => {
-      const g = game(); if (!g) return;
-      const res = await ask(`Remove ${g.name}?`, [{ key: 'w', label: `Its ${g.items.length} items are removed too.`, value: 'no', options: [['no', 'No, keep it'], ['yes', 'Yes, remove it']] }], 'OK');
-      if (!res || res.w !== 'yes') return;
-      I.games = I.games.filter((x) => x.id !== g.id); I.cur = I.games[0] ? I.games[0].id : null; keep(); paint();
-    };
-    L.querySelector('.iv-money').oninput = (e) => { const g = game(); if (g) { g.cur = e.target.value.trim(); keep(); } };
-    L.querySelector('.iv-money').onchange = () => paint();
-    L.querySelector('.iv-add').onsubmit = (e) => {
-      e.preventDefault();
-      const g = game(); if (!g) return toast('Add a game first', '!');
-      const f = (c) => L.querySelector(c);
-      const name = f('.iv-n').value.trim(); if (!name) return;
-      const cat = f('.iv-c').value, same = g.items.find((x) => x.name.toLowerCase() === name.toLowerCase() && x.cat === cat);
-      if (same) { same.qty += Math.max(0, num(f('.iv-q').value)); toast(`${same.name}: now ${same.qty}`, '＋'); }
-      else g.items.push({ id: uid(), name: name.slice(0, 60), qty: Math.max(0, num(f('.iv-q').value)), cat, min: Math.max(0, num(f('.iv-min').value)), price: Math.max(0, num(f('.iv-p').value)), fav: f('.iv-f').checked, note: '', at: Date.now() });
-      if (I.tab !== 'fav' || !f('.iv-f').checked) I.tab = f('.iv-f').checked && I.tab === 'fav' ? 'fav' : cat;
-      f('.iv-n').value = ''; f('.iv-q').value = 1; f('.iv-min').value = ''; f('.iv-p').value = ''; f('.iv-f').checked = false; f('.iv-n').focus();
-      keep(); paint();
-    };
-    R.addEventListener('click', async (e) => {
-      const t = e.target, tb = t.closest('[data-tab]');
-      if (tb) { I.tab = tb.dataset.tab; keep(); return paint(); }
-      const it = item(t); if (!it) return;
-      const g = game();
-      if (t.closest('.iv-star')) it.fav = !it.fav;
-      else if (t.closest('.iv-up')) it.qty++;
-      else if (t.closest('.iv-dn')) it.qty = Math.max(0, it.qty - 1);
-      else if (t.closest('.iv-del')) g.items = g.items.filter((x) => x !== it);
-      else if (t.closest('.iv-more')) {
-        const res = await ask(it.name, [{ key: 'min', label: 'Warn me when I have fewer than (0 = never)', value: String(it.min || 0) }, { key: 'price', label: `Worth each${g.cur ? ' (' + g.cur + ')' : ''}`, value: String(it.price || 0) }], 'Save');
-        if (!res) return; it.min = Math.max(0, num(res.min)); it.price = Math.max(0, num(res.price));
-      } else return;
-      keep(); paint();
-    });
-    R.addEventListener('change', (e) => {
-      const t = e.target;
-      if (t.classList.contains('iv-sort')) { I.sort = t.value; keep(); return paint(); }
-      const it = item(t); if (!it) return;
-      if (t.classList.contains('iv-q')) it.qty = Math.max(0, Math.round(num(t.value)));
-      else if (t.classList.contains('iv-mv')) it.cat = t.value;
-      else if (t.classList.contains('iv-name')) { const v = t.value.trim(); if (v) it.name = v.slice(0, 60); }
-      else if (t.classList.contains('iv-note')) it.note = t.value.trim().slice(0, 120);
-      else return;
-      keep(); paint();
-    });
-    R.querySelector('.iv-search').oninput = (e) => { I.q = e.target.value; paint(); };
-    R.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('.iv-name, .iv-note, .iv-q')) e.target.blur(); });
+  const relist = () => { const el = R.querySelector('.iv2-list'); if (el) el.innerHTML = listHTML(); };
+  function paintRight() {
+    const el = R.querySelector('.iv2-page'), g = (games || []).find((x) => x.id === cur) || (cur === 'gw2' ? { name: 'Guild Wars 2' } : null), d = data[cur];
+    if (!g) { el.innerHTML = '<p class="sw-empty">Choose a game on the left to see your items.</p>'; return; }
+    if (!d) { el.innerHTML = `<div class="iv2-head"><h3>${esc(g.name)}</h3></div>${err ? `<div class="note warn">${esc(err)}</div>` : '<p class="sw-empty">Getting your items… a big inventory takes a little while.</p>'}`; return; }
+    const groups = {}; d.items.forEach((i) => { const k = i.group || 'Other'; groups[k] = (groups[k] || 0) + i.count; });
+    const top = Object.entries(groups).sort((a, b) => b[1] - a[1]).slice(0, 9);
+    const stat = (l, v) => `<div class="stat"><label>${l}</label><b title="${esc(v)}">${esc(v)}</b></div>`;
+    el.innerHTML = `<div class="iv2-head"><h3>${esc(g.name)}</h3><button class="chip iv2-fresh" ${busy === cur ? 'disabled' : ''}>${busy === cur ? 'Getting…' : 'Refresh'}</button>${cur !== 'gw2' ? `<button class="chip" data-ivopen="${esc(cur)}">Open in browser</button>` : ''}</div>
+      <div class="gs-tiles">${stat('Items', big(d.total))}${stat('Different', big(d.items.length))}${d.market ? stat('Can be sold', big(d.items.filter((i) => i.market).reduce((a, i) => a + i.count, 0))) : ''}${d.money ? stat('Wallet', d.money) : ''}</div>
+      ${d.part ? '<div class="note">This inventory is very big or only partly open, so the book shows what it got.</div>' : ''}${err ? `<div class="note warn">${esc(err)}</div>` : ''}
+      <div class="iv2-bar"><input class="wd-in iv2-q" placeholder="Search your items…" value="${esc(q)}"><select class="iv2-sort"><option value="rare">Rarest first</option><option value="name">Name A–Z</option><option value="qty">Most first</option></select></div>
+      <div class="iv2-grps"><button class="chip ${!grp ? 'on' : ''}" data-ivgrp="">All</button><button class="chip ${grp === '★' ? 'on' : ''}" data-ivgrp="★">★ Favourites</button>${top.length > 1 ? top.map(([k, n]) => `<button class="chip ${grp === k ? 'on' : ''}" data-ivgrp="${esc(k)}">${esc(k)} <small>${big(n)}</small></button>`).join('') : ''}</div>
+      <div class="iv2-list">${listHTML()}</div>`;
+    el.querySelector('.iv2-sort').value = sort;
+  }
+  const paint = () => { if (L) { paintLeft(); paintRight(); } };
+  async function pick(id, fresh) {
+    if (id !== cur) { q = ''; grp = ''; lim = 120; }
+    cur = id; save('twb-ginv-cur', id); err = '';
+    if ((data[id] && !fresh) || busy === id) return paint();
+    busy = id; paint();
+    try { data[id] = await api().items(id, fresh); } catch (e) { if (cur === id) err = why(e); }
+    if (busy === id) busy = '';
     paint();
   }
-  window.GtInv = [left, right, init];
+  async function find(fresh) {
+    games = null; asked = true; paint();
+    try { const v = await api().games(fresh); games = v.games || []; note = v.note || ''; gw2 = !!v.gw2; } catch (e) { games = []; note = why(e); }
+    if (!cur || ![...games.map((g) => g.id), gw2 ? 'gw2' : ''].includes(cur)) cur = games[0] ? games[0].id : gw2 ? 'gw2' : '';
+    if (cur) pick(cur, fresh); else paint();
+  }
+  async function key(b, add) {
+    const i = L.querySelector('.iv2-key input'); b.disabled = true;
+    try {
+      const n = await api().gw2Key(add ? i.value : ''); gw2 = add; delete data.gw2;
+      toast(add ? `Connected to ${n}` : 'Key forgotten', '✓');
+      if (add) return pick('gw2');
+      if (cur === 'gw2') cur = games && games[0] ? games[0].id : '';
+      paint();
+    } catch (x) { b.disabled = false; toast(why(x), '!'); }
+  }
+  async function click(e) {
+    const t = e.target, g = t.closest('[data-ivg]'), o = t.closest('[data-ivopen]'), gr = t.closest('[data-ivgrp]'), k = t.closest('[data-ivkey]');
+    if (g) return pick(g.dataset.ivg);
+    if (o) return api().open(o.dataset.ivopen);
+    if (gr) { grp = gr.dataset.ivgrp; lim = 120; return paintRight(); }
+    if (k) return key(k, k.dataset.ivkey === 'add');
+    if (t.closest('.iv2-again')) return find(true);
+    if (t.closest('.iv2-fresh')) return pick(cur, true);
+    if (t.closest('.iv2-next')) { lim += 200; return relist(); }
+    const row = t.closest('.iv2-it'), it = row && data[cur] && data[cur].items.find((i) => i.k === row.dataset.k); if (!it) return;
+    if (t.closest('.iv2-star')) { const f = (fav[cur] = fav[cur] || []), n = f.indexOf(it.k); if (n < 0) f.push(it.k); else f.splice(n, 1); save('twb-ginv-fav', fav); relist(); }
+    else if (t.closest('.iv2-price')) {
+      const c = cur; let p; t.textContent = '…';
+      try { const v = await api().price(c, it.hash); p = prices[c + it.hash] = v.low || v.mid; } catch (x) { p = why(x); }
+      const s = row.querySelector('.iv2-t span'); if (s) s.innerHTML = `<i>${esc(p)}</i>`;
+    }
+  }
+  function init(l, r) {
+    L = l.querySelector('.gt-sec[data-t="inv"]'); R = r.querySelector('.gt-sec[data-t="inv"]'); if (!L || !R) return;
+    L.addEventListener('click', click); R.addEventListener('click', click);
+    R.addEventListener('input', (e) => { if (e.target.matches('.iv2-q')) { q = e.target.value; lim = 120; relist(); } });
+    R.addEventListener('change', (e) => { if (e.target.matches('.iv2-sort')) { sort = e.target.value; save('twb-ginv-sort', sort); relist(); } });
+    paint();
+  }
+  // Steam is asked only when the tab is opened
+  window.GtInv = [left, right, init, () => { if (!asked) find(false); }];
 })();

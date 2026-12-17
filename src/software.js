@@ -173,7 +173,7 @@
 
   /* ---------- the chapter ---------- */
   const TABS = [['rec', '●', 'Recorder'], ['cut', '✂', 'Video editing'], ['code', '⌨', 'Coding'], ['photo', '◐', 'Photo edit'], ['snip', '⛶', 'Screenshots'],
-    ['pdf', '▤', 'PDF reader'], ['word', '¶', 'Writy'], ['excel', '▦', 'Mathy'], ['ddu', '⌫', 'Uninstaller']];
+    ['pdf', '▤', 'PDF reader'], ['word', '¶', 'Writy'], ['excel', '▦', 'Mathy'], ['ddu', '⌫', 'DDU']];
   const tools = () => window.SoftTools || {};
   let tool = load('twb-soft-tool', 'code'), L = null, R = null;
   if (!TABS.some((t) => t[0] === tool)) tool = 'code';

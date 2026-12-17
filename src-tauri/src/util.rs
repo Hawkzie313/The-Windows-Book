@@ -13,6 +13,9 @@ pub const PACKAGED: bool = !cfg!(debug_assertions);
 
 /// Same folder the Electron version used (%APPDATA%\the-windows-book), so saved data carries over.
 pub fn data_dir() -> PathBuf {
+    // test builds only: a folder of their own, away from your real book
+    #[cfg(debug_assertions)]
+    if let Some(d) = std::env::var_os("TWB_TEST_DATA") { let d = PathBuf::from(d); let _ = std::fs::create_dir_all(&d); return d; }
     let d = dirs::config_dir()
         .unwrap_or_else(|| PathBuf::from("."))
         .join("the-windows-book");

@@ -59,7 +59,12 @@
   // the dropdown between From and To: which family the lists show
   const FAM = [['bytes', 'Bytes', ['yi', 'yd']], ['bits', 'Bits', ['bd', 'bi']], ['all', 'Bits + bytes', ['yi', 'yd', 'bd', 'bi']]];
   const DT_DEF = { size: ['TB·1000', 'GB'], speed: ['Mbps', 'MB/s'] };
+  // things people know the size of: [name, number, unit, shown as]. Typical sizes, also used by Download time
+  const THINGS = [['Photo', '5', 'MB', 'KB'], ['Song', '10', 'MB', 'KB'], ['Album', '150', 'MB', 'GB'], ['Phone clip', '400', 'MB', 'GB'], ['TV episode', '1.5', 'GB', 'MB'],
+    ['HD movie', '4', 'GB', 'MB'], ['4K movie', '25', 'GB', 'MB'], ['4K Blu-ray', '80', 'GB', 'TB'], ['Small game', '10', 'GB', 'MB'], ['Game', '60', 'GB', 'MB'], ['Big game', '150', 'GB', 'TB'], ['Windows ISO', '6', 'GB', 'MB']];
   const DT_QUICK = {
+    things: THINGS,
+    stream: [['Music stream', '320', 'Kbps', 'MB/s'], ['HD stream', '5', 'Mbps', 'MB/s'], ['4K stream', '25', 'Mbps', 'MB/s'], ['Game stream', '50', 'Mbps', 'MB/s'], ['Video call', '4', 'Mbps', 'MB/s']],
     size: [['1 TB drive', '1', 'TB·1000', 'GB'], ['2 TB drive', '2', 'TB·1000', 'GB'], ['500 GB drive', '500', 'GB·1000', 'GB'], ['16 GB RAM', '16', 'GB', 'MB'],
       ['1 GB → MB', '1', 'GB', 'MB'], ['1024 MB → GB', '1024', 'MB', 'GB'], ['1 byte → bits', '1', 'B', 'bit']],
     speed: [['100 Mbps', '100', 'Mbps', 'MB/s'], ['500 Mbps', '500', 'Mbps', 'MB/s'], ['1 Gbps', '1', 'Gbps', 'MB/s'], ['2.5 Gbps', '2.5', 'Gbps', 'MB/s'],
@@ -131,7 +136,9 @@
     L.querySelector('.dt-from').innerHTML = opts(dt.from);
     L.querySelector('.dt-to').innerHTML = opts(dt.to);
     L.querySelectorAll('.dt-modes .chip').forEach((b) => b.classList.toggle('on', b.dataset.m === dt.mode));
-    L.querySelector('.dt-quick').innerHTML = DT_QUICK[dt.mode].map((q, i) => `<button class="chip dt-q" data-i="${i}">${esc(q[0])}</button>`).join('');
+    const chips = (k) => DT_QUICK[k].map((q, i) => `<button class="chip dt-q ${dt.value === q[1] && dt.from === q[2] ? 'on' : ''}" data-k="${k}" data-i="${i}" title="${esc(q[1])} ${esc(lab(q[2]))}">${esc(q[0])}</button>`).join('');
+    L.querySelector('.dt-quick').innerHTML = (dt.mode === 'size' ? [['Games, movies and files', 'things'], ['Drives and memory', 'size']] : [['Streaming', 'stream'], ['Internet and cables', 'speed']])
+      .map(([t, k]) => `<small class="dt-qh">${t}</small><div class="dt-qrow">${chips(k)}</div>`).join('');
   }
   function renderData() {
     if (!L || !L.querySelector('.dt-out')) return;
@@ -157,6 +164,7 @@
     R.querySelector('.dt-all').innerHTML = Object.entries(GROUPS[dt.mode]).map(([g, name]) => `<div class="sub-h">${esc(name)}</div>` +
       dUnits().filter((u) => u[2] === g).map((u) => `<div class="cv-unit ${u[0] === dt.to ? 'on' : ''} ${u[0] === dt.from ? 'src' : ''}" data-u="${esc(u[0])}" title="Show as ${esc(u[1])}">
         <span class="cu-name">${esc(u[1])}</span><span class="cu-val">${fmt(dConv(v, dt.from, u[0]))}</span><span class="cu-id">${esc(lab(u[0]))}</span></div>`).join('')).join('');
+    L.querySelectorAll('.dt-q').forEach((b) => { const q = DT_QUICK[b.dataset.k][+b.dataset.i]; b.classList.toggle('on', q[1] === dt.value.trim() && q[2] === dt.from); });
     save('twb-data', dt);
   }
   function mountData() {
@@ -180,7 +188,7 @@
     };
     L.querySelector('.dt-quick').onclick = (e) => {
       const b = e.target.closest('.dt-q'); if (!b) return;
-      const q = DT_QUICK[dt.mode][+b.dataset.i];
+      const q = DT_QUICK[b.dataset.k][+b.dataset.i];
       dt.value = q[1]; dt.from = q[2]; dt.to = q[3]; inp.value = q[1]; fillData(); renderData();
     };
     const o = L.querySelector('.dt-out');
@@ -658,7 +666,7 @@
      ===================================================== */
   const SZ_UNITS = [['KB', 1], ['MB', 2], ['GB', 3], ['TB', 4]];
   const SP_UNITS = [['kbps', 1e3, 'b'], ['Mbps', 1e6, 'b'], ['Gbps', 1e9, 'b'], ['KB/s', 1, 'B'], ['MB/s', 2, 'B'], ['GB/s', 3, 'B']];
-  const DL_SIZES = [['Photo', '5', 'MB'], ['Album', '150', 'MB'], ['HD movie', '4', 'GB'], ['Windows ISO', '6', 'GB'], ['4K movie', '25', 'GB'], ['Big game', '150', 'GB']];
+  const DL_SIZES = THINGS;
   const DL_SPEEDS = [1, 10, 25, 50, 100, 250, 500, 1000, 2500, 10000];
   let dl = load('twb-dl', { size: '100', sunit: 'GB', have: '', speed: '100', punit: 'Mbps', eff: 90, win: true });
   const base = () => (dl.win ? 1024 : 1000);

@@ -523,7 +523,17 @@
       }
     });
     renderAll();
-    if (!loaded) init();
+    (loaded ? Promise.resolve() : init()).then(lookNow).catch(() => {});
+  }
+  // opening the chapter looks at everything again: the apps on this PC, their new versions, the patch notes and your sources
+  let looked = 0;
+  async function lookNow() {
+    if (Date.now() - looked < 15000 || (data.status && data.status.checking)) return;
+    looked = Date.now();
+    data.status = { ...data.status, checking: true }; renderRight();
+    try { Object.assign(data, await api().check()); const d = await api().list(); data.pc = d.pc || data.pc; data.msgs = d.msgs || data.msgs; setApps(d.apps); } catch {}
+    data.status = { ...data.status, checking: false };
+    badge(); if (L && L.isConnected) renderAll();
   }
 
   window.MenuNine = { left, right, mount };

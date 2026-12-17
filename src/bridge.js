@@ -7,7 +7,7 @@
   if (!T || !T.core || !T.event) return;
 
   const toError = (e) => (e instanceof Error ? e : new Error(typeof e === 'string' ? e : (e && e.message) || String(e)));
-  const call = (cmd, args) => T.core.invoke(cmd, args || {}).catch((e) => { throw toError(e); });
+  const call = (cmd, args) => T.core.invoke(cmd, args || {}).then((r) => { if (window.__twbDid) window.__twbDid(cmd, args, r); return r; }, (e) => { throw toError(e); });
   const fire = (cmd, args) => { call(cmd, args).catch(() => {}); };
   const on = (event) => (cb) => { T.event.listen(event, (e) => cb(e.payload)); };
 
@@ -77,6 +77,9 @@
       setExe: (id) => call('games_set_exe', { id }), addFolder: () => call('games_add_folder'), setFolder: (id) => call('games_set_folder', { id }), update: (id, patch) => call('games_update', { id, patch }),
       remove: (id) => call('games_remove', { id }), reorder: (ids) => call('games_reorder', { ids }), launch: (id) => call('games_launch', { id }),
       stats: (id) => call('games_stats', { id }), extra: (id, fresh) => call('games_extra', { id, fresh: !!fresh }), openFolder: (id) => call('games_open_folder', { id }),
+      facts: (appid, name, fresh) => call('game_facts', { appid: appid || null, name: name || '', fresh: !!fresh }), disk: (plat, id) => call('game_disk', { plat, id }), progress: () => call('games_progress'), uninstall: (plat, id) => call('games_uninstall', { plat, id }),
+      launchers: () => call('launchers_state'), launchersQuiet: (quiet) => call('launchers_quiet', { quiet: !!quiet }), launcherDo: (plat, what) => call('launchers_do', { plat, what }),
+      scan: (force) => call('games_scan', { force: !!force }), onScan: on('games:scan'), pcMove: (id, group) => call('games_pc_move', { id, group }), pcUnhide: () => call('games_pc_unhide'),
       platforms: () => call('games_platforms'), onCovers: on('games:covers'), platPlay: (plat, id) => call('games_plat_play', { plat, id }), platFav: (plat, id) => call('games_plat_fav', { plat, id }),
       updates: () => call('games_updates'), update: (plat, id) => call('games_update_game', { plat, id }), notesList: () => call('games_notes_list'), sugTag: (tag) => call('sug_tag', { tag }), sugApp: (appid, name) => call('sug_app', { appid, name }), notes: (plat, id) => call('games_notes', { plat, id }),
       platFolders: () => call('games_plat_folders'), platFolderAdd: (plat) => call('games_plat_folder_add', { plat }), platFolderRemove: (plat, path) => call('games_plat_folder_remove', { plat, path })
@@ -92,7 +95,7 @@
     ai: {
       state: () => call('ai_state'), open: (id, q) => call('ai_open', { id, q }), close: (id) => call('ai_close', { id }),
       browser: (id) => call('ai_browser', { id }), file: (name, how) => call('ai_file', { name, how }), forget: () => call('ai_forget'), signout: (id) => call('ai_signout', { id }),
-      localSet: (name, url, exe, id) => call('ai_local_set', { name, url, exe, id: id || 'local' }), localPick: () => call('ai_local_pick'), localRun: (id) => call('ai_local_run', { id: id || 'local' }), localLogo: (clear, id) => call('ai_local_logo', { clear: !!clear, id: id || 'local' }),
+      localSet: (name, url, exe, id) => call('ai_local_set', { name, url, exe, id: id || 'local' }), localPick: () => call('ai_local_pick'), localFind: () => call('ai_local_find'), localRun: (id) => call('ai_local_run', { id: id || 'local' }), localLogo: (clear, id) => call('ai_local_logo', { clear: !!clear, id: id || 'local' }),
       view: (id, p, go) => call('ai_view', { id, x: p.x, y: p.y, w: p.w, h: p.h, go: go || null, themed: localStorage.getItem('twb-ai-theme') !== '0' }),
       move: (p) => call('ai_view_move', { x: p.x, y: p.y, w: p.w, h: p.h }), hide: (leave) => call('ai_view_hide', { leave: !!leave }),
       usage: () => call('ai_usage'), usageReset: (id) => call('ai_usage_reset', { id }), onUsage: on('ai:usage'),
@@ -103,6 +106,10 @@
       add: (p) => call('rt_map_add', { p }), del: (ext, proto) => call('rt_map_del', { ext, proto }),
       rename: (key, name) => call('rt_rename', { key, name }), login: (user, pass) => call('rt_login', { user, pass }), browser: () => call('rt_browser'),
       view: (p, go) => call('rt_view', { x: p.x, y: p.y, w: p.w, h: p.h, go: go || null }), move: (p) => call('rt_view_move', { x: p.x, y: p.y, w: p.w, h: p.h }), hide: () => call('rt_view_hide')
+    },
+    looks: {
+      state: () => call('looks_state'), put: (set, kind, name, pics, hot) => call('looks_put', { set, kind, name, pics, hot: hot || null }), apply: (set, parts, colours) => call('looks_apply', { set, parts, colours }),
+      undo: (parts) => call('looks_undo', { parts }), frame: (set, frame, bar) => call('looks_frame', { set, frame, bar }), explorer: () => call('proc_do', { what: 'explorer', exe: '', name: '' })
     },
     uninst: {
       drivers: () => call('un_drivers'), remove: (infs, gpu, blockWu, restore) => call('un_driver_remove', { infs, gpu: gpu || null, blockWu, restore }),
@@ -170,9 +177,14 @@
       macros: () => call('kb_macros'), setMacros: (macros) => call('kb_macros_set', { macros }), testMacro: (id) => call('kb_macro_test', { id }), playing: () => call('kb_playing'),
       games: { list: () => call('gk_list'), add: () => call('gk_add'), remove: (id) => call('gk_remove', { id }), rename: (id, name) => call('gk_rename', { id, name }), read: (id) => call('gk_read', { id }) }
     },
-    drivers: { devices: () => call('drv_devices'), peripherals: () => call('drv_peripherals'), wu: () => call('drv_wu'), wuInstall: (ids) => call('drv_wu_install', { ids }), nvidia: () => call('drv_nvidia'),
+    drivers: { devices: () => call('drv_devices'), peripherals: () => call('drv_peripherals'), wu: () => call('drv_wu'), wuInstall: (ids) => call('drv_wu_install', { ids }), nvInstall: () => call('drv_nv_install'), openApp: (name) => call('drv_app_open', { name }), onProgress: on('drv:progress'), nvidia: () => call('drv_nvidia'),
       apps: (located) => call('drv_apps', { located: located || [] }), open: (url) => call('drv_open', { url }),
-      locate: (name) => call('drv_locate', { name }), run: (path) => call('drv_run', { path }), upgrade: (id) => call('notify_upgrade', { id }) },
+      locate: (name) => call('drv_locate', { name }), run: (path) => call('drv_run', { path }), upgrade: (id) => call('notify_upgrade', { id }), install: (id) => call('drv_install', { id }) },
+    onedrive: { state: () => call('od_state'), favs: (favs, shown) => call('od_favs', { favs, shown: !!shown }), phone: (on, name) => call('od_phone', { on: !!on, name }), onPhone: on('onedrive:phone') },
+    photos: { folders: (root) => call('photos_folders', { root }), scan: (folders, dest, people, country) => call('photos_scan', { folders, dest, people: !!people, country: country || '' }), stop: () => call('photos_stop'), go: (groups) => call('photos_go', { groups }), logs: () => call('photos_logs'), undo: (id) => call('photos_undo', { id }), onProgress: on('photos:progress') },
+    prof: { get: (game, name, extra, region) => call('prof_get', { game, name, extra: extra || '', region: region || '' }), open: (id) => call('prof_open', { id }) },
+    ginv: { games: (fresh) => call('ginv_games', { fresh: !!fresh }), items: (id, fresh) => call('ginv_items', { id, fresh: !!fresh }), price: (id, hash) => call('ginv_price', { id, hash }), open: (id) => call('ginv_open', { id }), gw2Key: (key) => call('ginv_gw2_key', { key }) },
+    wish: { search: (q) => call('wish_search', { q }), info: (appid, cs) => call('wish_info', { appid, cs }), open: (kind, id) => call('wish_open', { kind, id }), tell: (title, text) => call('wish_tell', { title, text }) },
     freeGames: { list: (force) => call('fg_list', { force: !!force }), open: (id, page) => call('fg_open', { id, page: !!page }),
       apps: () => call('fg_apps'), claim: (id) => call('fg_claim', { id }),
       info: (id) => call('fg_info', { id }), steamPage: (id) => call('fg_steam_page', { id }), keySite: (id) => call('fg_key_site', { id }),
@@ -184,7 +196,7 @@
       rename: (path, name) => call('fx_rename', { path, name }), remove: (paths, permanent) => call('fx_delete', { paths, permanent: !!permanent }),
       transfer: (paths, dest, mov) => call('fx_transfer', { paths, dest, mov: !!mov }), clipGet: () => call('fx_clip_get'), clipSet: (paths, cut) => call('fx_clip_set', { paths, cut: !!cut }),
       search: (root, query, hidden) => call('fx_search', { root, query, hidden: !!hidden }), searchStop: () => call('fx_search_stop'),
-      thumb: (path, size) => call('fx_thumb', { path, size }), peek: (path) => call('fx_peek', { path }), size: (path) => call('fx_size', { path }),
+      thumb: (path, size) => call('fx_thumb', { path, size }), peek: (path) => call('fx_peek', { path }), size: (path) => call('fx_size', { path }), sizeSel: (path) => call('fx_size_sel', { path }),
       zip: (paths, dest) => call('fx_zip', { paths, dest }), unzip: (path) => call('fx_unzip', { path }),
       bin: () => call('fx_bin'), binRestore: (ids) => call('fx_bin_restore', { ids }), binEmpty: () => call('fx_bin_empty'),
       network: (host) => call('fx_network', { host: host || '' }), pin: (path, on) => call('fx_pin', { path, on: !!on }),
@@ -279,4 +291,24 @@
   // the page has drawn itself: show the window (the old Electron version's ready-to-show)
   const ready = () => requestAnimationFrame(() => fire('app_ready'));
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready); else ready();
+
+  // is the window really drawn? With a stuck graphics driver no picture ever arrives and the (see-through) window
+  // stays empty. Each time the book comes on screen it looks for pictures; 7 seconds without one → gfx_stuck,
+  // and the book starts again without graphics acceleration (gfx.rs)
+  let watching = 0;
+  function watchDraw() {
+    clearInterval(watching); if (document.hidden) return;
+    let drawn = 0, dry = 0;
+    const frame = () => { drawn++; if (drawn < 5) requestAnimationFrame(frame); else { clearInterval(watching); fire('gfx_ok'); } };
+    requestAnimationFrame(frame);
+    let last = 0;
+    watching = setInterval(() => {
+      if (document.hidden) return clearInterval(watching);
+      if (drawn !== last) { last = drawn; dry = 0; return; }
+      if (++dry < 7) return;
+      dry = 0; call('gfx_stuck').then((done) => { if (done) clearInterval(watching); }).catch(() => {});
+    }, 1000);
+  }
+  document.addEventListener('visibilitychange', watchDraw); watchDraw();
+  call('gfx_soft').then((soft) => { window.__twbSoftGfx = !!soft; if (soft) setTimeout(() => window.TwbSoft && window.TwbSoft.toast('The graphics driver is stuck, so the book runs without graphics acceleration. Restart the PC to fix it.', '⚠'), 2500); }).catch(() => {});
 })();

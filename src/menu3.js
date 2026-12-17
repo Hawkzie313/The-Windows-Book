@@ -126,7 +126,9 @@
   // the small gauges under them: watts and energy
   function mini(k, val, pct, sub, cls = '') {
     const p = Math.max(0, Math.min(100, pct || 0));
-    return `<div class="mg ${cls}" title="${k}: ${val} — ${sub}"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" class="mg-track" transform="rotate(135 30 30)"/><circle cx="30" cy="30" r="24" class="mg-val" transform="rotate(135 30 30)" style="stroke-dasharray:${(p / 100) * 113.1} 400"/></svg><div class="mg-mid"><b>${val}</b><label>${k}</label></div></div>`;
+    const ic = { CPU: 'M8 8h8v8H8z M5.5 5.5h13v13h-13z M9 2.5v3 M15 2.5v3 M9 18.5v3 M15 18.5v3 M2.5 9h3 M2.5 15h3 M18.5 9h3 M18.5 15h3', GPU: 'M2.5 7h19v10h-19z M5 17v2.5 M9 17v2.5 M8.5 12m-2.6 0a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0-5.2 0 M16 12m-2.6 0a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0-5.2 0',
+      Rest: 'M4 4h16v16H4z M7.5 7.5h4v4h-4z M15 7.5v5 M17.5 7.5v5 M7.5 15.5h9', Total: 'M13.5 2.5L5 13.5h6l-1 8 8.5-11h-6z', Today: 'M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0 M12 3v2 M12 19v2 M3 12h2 M19 12h2 M5.6 5.6l1.4 1.4 M17 17l1.4 1.4 M18.4 5.6L17 7 M7 17l-1.4 1.4', 'All time': 'M7 8.5c-5 0-5 7 0 7 4 0 6-7 10-7 5 0 5 7 0 7-4 0-6-7-10-7z' }[k] || '';
+    return `<div class="mg mg-${k.toLowerCase().replace(' ', '')} ${cls}" title="${k}: ${val} — ${sub}"><div class="mg-ring"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" class="mg-track" transform="rotate(135 30 30)"/><circle cx="30" cy="30" r="24" class="mg-val" transform="rotate(135 30 30)" style="stroke-dasharray:${(Math.max(0, Math.min(100, pct || 0)) * 1.131).toFixed(1)} 400"/><g class="mg-ic" transform="translate(19 19) scale(.92)"><path d="${ic}"/></g></svg></div><div class="mg-txt"><b>${val}</b><label>${k}</label></div></div>`;
   }
   const spark = (arr, max) => { if (!arr.length) return ''; const step = 300 / (HIST - 1), off = (HIST - arr.length) * step; return arr.map((v, i) => `${(off + i * step).toFixed(1)},${(60 - (Math.min(v, max) / max) * 56 - 2).toFixed(1)}`).join(' '); };
   const stat = (label, val, sub, cls = '') => `<div class="stat ${cls}"><label>${label}</label><b>${val}</b>${sub != null ? `<small>${sub}</small>` : ''}</div>`;

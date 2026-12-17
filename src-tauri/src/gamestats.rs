@@ -108,6 +108,9 @@ fn steam_accounts(root: &Path) -> Vec<u64> {
     v.into_iter().map(|x| x.0).collect()
 }
 
+/// the Steam account used on this PC (32-bit number)
+pub fn steam_me() -> Option<u64> { steam_accounts(&steam_root()?).first().copied().filter(|x| *x > 0) }
+
 fn english(v: &Value) -> String {
     match v {
         Value::String(s) => s.clone(),
@@ -401,6 +404,15 @@ pub fn local_for(g: &Value, book_start: i64) -> Value {
     if let Some(d) = wow_root(s("exe")) {
         out.extend(wow_sections(&d));
         if source.is_empty() { source = "WTF folder"; }
+    }
+    let low = s("name").to_lowercase();
+    if low.contains("last epoch") {
+        let x = dirs::home_dir().map(|h| crate::gameprof::last_epoch(&h.join(r"AppData\LocalLow\Eleventh Hour Games\Last Epoch\Saves"))).unwrap_or_default();
+        if !x.is_empty() { source = "its saves"; out.splice(0..0, x); }
+    }
+    if low.starts_with("minecraft") {
+        let x = dirs::config_dir().map(|h| crate::gameprof::minecraft(&h.join(".minecraft"))).unwrap_or_default();
+        if !x.is_empty() { source = "its worlds"; out.splice(0..0, x); }
     }
     json!({ "sections": out, "source": source, "appid": appid, "handle": handle, "preBook": pre_book, "found": found })
 }

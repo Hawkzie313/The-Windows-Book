@@ -31,14 +31,31 @@
       can: [['Chat', 'free'], ['Pictures', 'free', 'Grok Imagine, a few a day free'], ['Voice', 'free'], ['Video', 'paid', 'Grok Imagine video, mostly on paid plans']] },
     { id: 'perplexity', best: 'Research with sources: every answer shows where it came from', free: 'Unlimited quick searches, a few Pro searches a day', paid: 'Pro about $20 a month — many Pro searches, newer models, files', about: 'An answer engine: it searches the web for you and writes the answer with numbered sources you can check.', name: 'Perplexity', by: 'Perplexity AI', mono: 'Px', site: 'perplexity.ai', account: 'Search works without an account',
       can: [['Search', 'free', 'answers with sources from the web'], ['Chat', 'free'], ['Files', 'paid', 'reading your own files, mostly on Pro'], ['Pictures', 'paid']] },
+    { id: 'deepseek', best: 'Maths, code and step-by-step reasoning without paying', free: 'Everything in the chat — DeepThink reasoning, web search and reading files', paid: 'Nothing to buy in the chat (only developers pay, for the API)', about: 'A strong open-model assistant from China. DeepThink shows its reasoning before it answers. Your chats are stored on servers in China, so keep private things out of it.', name: 'DeepSeek', by: 'DeepSeek', mono: 'Ds', site: 'deepseek.com', account: 'Needs a free account (e-mail or Google)',
+      can: [['Chat', 'free'], ['Reasoning', 'free', 'DeepThink: shows how it got to the answer'], ['Web search', 'free'], ['Files', 'free', 'reads the text in your files']] },
+    { id: 'qwen', best: 'Many languages, code, long texts and pictures for free', free: 'Chat, pictures, web search and files with fair-use limits', paid: 'Nothing to buy in the chat (only developers pay, for the API)', about: 'Alibaba’s assistant. Pick the model at the top of its page. Qwen 2.5 is also an open model: with Ollama you can run it on this PC (“ollama run qwen2.5”) and add it here as your Local AI. Run by a Chinese company, so keep private things out of it.', name: 'Qwen', by: 'Alibaba Cloud', mono: 'Qw', site: 'qwen.ai', account: 'Try it without an account; a free account keeps your chats',
+      can: [['Chat', 'free'], ['Pictures', 'free'], ['Web search', 'free'], ['Files & code', 'free'], ['Video', 'free', 'short clips, when it is not too busy']] },
     { id: 'local', best: 'Privacy, working offline, no limits', free: 'Everything — it runs on your own hardware', paid: 'None — only your PC’s power (a good graphics card helps)', about: 'An AI that runs on your own PC or home network — private, and it works without internet.', name: 'Local AI', by: 'Your own', mono: 'L', account: 'Runs on your PC — nothing leaves it', local: true,
       can: [['Chat', 'free'], ['Private', 'free', 'runs on your own PC or home network'], ['Offline', 'free', 'works without internet once the model is downloaded']] },
     { id: 'local2', best: 'A second model of your own, e.g. one for pictures', free: 'Everything — it runs on your own hardware', paid: 'None — only your PC’s power', about: 'A second AI of your own on this PC or your home network — for example one for chat and one for pictures.', name: 'Local AI 2', by: 'Your own', mono: 'L2', account: 'Runs on your PC — nothing leaves it', local: true,
       can: [['Chat', 'free'], ['Private', 'free', 'runs on your own PC or home network'], ['Offline', 'free', 'works without internet once the model is downloaded']] }
   ];
-  const LOCALS = ['local', 'local2'];   // up to two AIs of your own; only one "+" shows at a time
+  const LOCALS = ['local', 'local2'];   // up to two AIs of your own, each with its own place in the row
+  // how each AI looks in the row: its own colour, what it is for, and what is free / paid (short)
+  const TILE = {
+    chatgpt: ['16,163,127', 'Text, ideas and pictures', 'Daily limit', '≈ $20/mo'],
+    copilot: ['70,150,255', 'Web answers, Windows, Office', 'Basic chat', 'MS 365'],
+    claude: ['217,119,87', 'Long texts, files and code', 'Daily limit', '≈ $20/mo'],
+    gemini: ['150,120,255', 'Google, music and video', 'Basic chat', '≈ $20/mo'],
+    grok: ['176,188,204', 'News and trends from X', 'Small limit', 'SuperGrok'],
+    perplexity: ['32,184,205', 'Research with its sources', 'Basic search', '≈ $20/mo'],
+    deepseek: ['77,107,254', 'Maths, code, reasoning', 'Everything', 'Nothing'],
+    qwen: ['140,90,245', 'Languages, code, pictures', 'Fair use', 'Nothing'],
+    local: ['232,190,90', 'Your own, private', 'Everything', 'Nothing'],
+    local2: ['230,120,180', 'A second AI of your own', 'Everything', 'Nothing']
+  };
   // well-known local AIs: a web page on this PC, or a program
-  const LOCAL_PRESETS = [['Open WebUI (Ollama)', 'http://localhost:3000'], ['text-generation-webui', 'http://127.0.0.1:7860'], ['ComfyUI (pictures)', 'http://127.0.0.1:8188'],
+  const LOCAL_PRESETS = [['Qwen 2.5 (Ollama + Open WebUI)', 'http://localhost:3000'], ['DeepSeek-R1 (Ollama + Open WebUI)', 'http://localhost:3000'], ['Open WebUI (Ollama)', 'http://localhost:3000'], ['text-generation-webui', 'http://127.0.0.1:7860'], ['ComfyUI (pictures)', 'http://127.0.0.1:8188'],
     ['AnythingLLM', 'http://localhost:3001'], ['LocalAI', 'http://localhost:8080']];
   // each AI's own logo (its site's icon, the same way the Software chapter shows them); the letter if it can't load
   const badLogo = new Set();
@@ -59,6 +76,7 @@
       demo: true, state: async () => j(), open: async () => ({}), browser: async () => true, file: async () => true,
       view: async () => ({}), move: async () => {}, hide: async () => {},
       localLogo: async (clear, id = 'local') => { st[id] = { ...st[id], logo: clear ? null : 'https://www.google.com/s2/favicons?domain=openwebui.com&sz=128' }; return st[id]; },
+      localFind: async () => [{ name: 'Open WebUI', url: 'http://127.0.0.1:3000', exe: '' }, { name: 'LM Studio', url: '', exe: 'C:\\Users\\you\\AppData\\Local\\Programs\\LM Studio\\LM Studio.exe' }],
       localSet: async (name, url, exe, id = 'local') => { st[id] = url || exe ? { name: name || 'Local AI', url, exe } : {}; return st[id]; }, localPick: async () => 'C:\\Program Files\\LM Studio\\LM Studio.exe', localRun: async () => {},
       forget: async () => { st.signedIn = false; st.signed = {}; return { done: true }; }, onChanged: () => {},
       signout: async (id) => { st.signed = { ...st.signed, [id]: false }; return { signed: st.signed }; },
@@ -76,7 +94,13 @@
   const local = (id = 'local') => (st && st[id]) || {};
   const localSet = (id = 'local') => !!(local(id).url || local(id).exe);
   const nameOf = (s) => s.local ? (local(s.id).name || s.name) : s.name;
-  const freeSlot = () => LOCALS.find((id) => !localSet(id));     // the one "+" in the row
+  let foundAi = null;     // local AIs seen on this PC (null = still looking)
+  async function findLocal() {
+    foundAi = null;
+    try { foundAi = (await api().localFind()) || []; } catch { foundAi = []; }
+    if (editLocal && L && L.isConnected) { readForm(); renderCards(); }
+  }
+  function openForm(id) { const l = local(id); editLocal = { id, name: l.name || '', url: l.url || '', exe: l.exe || '' }; exp = ''; hideNow(); renderCards(); findLocal(); const c = L.querySelector('.ai-fold .ai-card'); if (c) c.scrollIntoView({ block: 'start' }); }
   let wantGo = null;  // a one-off action for the next update: home / signin / back / reload
 
   /* ---------- page HTML ---------- */
@@ -84,7 +108,7 @@
     return `
     <div class="planner ai">
       <div class="pl-head"><span class="chap-num">Chapter XI</span><h2 class="chap-title small">AI</h2></div>
-      <p class="rm-lead">Pick an AI — it opens on the right page. It is <b>that AI’s own website</b>: free, or your paid plan once you sign in.</p>
+      <p class="rm-lead">Pick an AI — its own website opens on the right page.</p>
       <div class="ai-grid"></div>
       <section class="pane grow">
         <div class="pane-head"><h3>Made with AI</h3><button class="chip ai-folder" title="Open Downloads\\The Windows Book AI">Open folder</button></div>
@@ -106,27 +130,35 @@
   /* ---------- left page ---------- */
   let outArm = '';
   const signedTo = (id) => !!(st && st.signed && st.signed[id]);
-  // the AIs as a row of icons; the one you click folds out below as a small card (click it again to fold it away)
-  let exp = localStorage.getItem('twb-ai-exp');
+  // the AIs as tiles: logo, name, what it is for, free / paid. A click shows that AI on the right page;
+  // only "More info" opens its details (click it again to fold them away)
+  let exp = '';
   function renderCards() {
     const el = L && L.querySelector('.ai-grid'); if (!el) return;
-    if (exp == null) exp = pick || 'chatgpt';
     const icon = (s) => {
-      const add = s.local && !localSet(s.id);
-      if (add && s.id !== freeSlot()) return '';      // only one "+" at a time
-      return `<button class="ai-ico ${s.id === exp || (add && editLocal && editLocal.id === s.id) ? 'on' : ''} ${s.id === pick && !add ? 'showing' : ''} ${add ? 'add' : ''}" data-ai="${s.id}" title="${esc(add ? 'Add your own local AI' : nameOf(s))}">
-        ${add ? '<span class="ai-mono">+</span>' : logo(s)}${signedTo(s.id) ? '<i class="ai-dot" title="Signed in"></i>' : ''}</button>`;
+      const add = s.local && !localSet(s.id), [rgb, what, free, paid] = TILE[s.id];
+      const u = add || s.local ? '' : ringOf(s);
+      return `<div class="ai-tile ${s.id === pick && !add ? 'showing' : ''} ${add ? 'ai-new' : ''} ${(s.id === exp && !editLocal) || (editLocal && editLocal.id === s.id) ? 'on' : ''}" data-ai="${s.id}" style="--ac:${rgb}">
+        <button class="ai-ico" data-ai="${s.id}" title="${esc(add ? 'Add a local AI of your choice' : `Show ${nameOf(s)} on the right page`)}">
+          <span class="ai-lg">${u}${add ? '<span class="ai-mono">+</span>' : logo(s)}${signedTo(s.id) ? '<i class="ai-dot" title="Signed in"></i>' : ''}</span>
+          <b class="ai-tn">${esc(add ? (s.id === 'local2' ? 'Add a second local AI' : 'Add a local AI') : nameOf(s))}</b>
+          <span class="ai-what">${esc(what)}</span>
+          <span class="ai-fp free"><i>Free</i>${esc(free)}</span>
+          <span class="ai-fp paid ${s.local ? 'zero' : ''}"><i>Paid</i>${esc(paid)}</span>
+        </button>
+        <button class="ai-info" data-info="${s.id}">${add ? 'Choose…' : s.id === exp && !editLocal ? 'Less info' : 'More info'}</button></div>`;
     };
     const s = SERVICES.find((x) => x.id === exp);
     const lid = editLocal ? editLocal.id : s && s.local ? s.id : '';
     // only what changed is redrawn: the logos are not loaded again and the card does not blink
-    const icons = SERVICES.map(icon).join(''), fold = s || editLocal ? (lid ? localCard(lid) : cardOf(s)) : '';
+    // the second place for a local AI shows once the first one is in use
+    const icons = SERVICES.filter((x) => x.id !== 'local2' || localSet('local') || localSet('local2')).map(icon).join(''), fold = (s && !(s.local && !localSet(s.id))) || editLocal ? (lid ? localCard(lid) : cardOf(s)) : '';
     if (!el.querySelector('.ai-icons')) el.innerHTML = '<div class="ai-icons"></div><div class="ai-fold"></div>';
     const ic = el.querySelector('.ai-icons'), fo = el.querySelector('.ai-fold');
     if (ic._h !== icons) {
       const tmp = document.createElement('div'); tmp.innerHTML = icons;
       const now = [...ic.children], next = [...tmp.children];
-      if (now.length === next.length && now.every((b, i) => b.dataset.ai === next[i].dataset.ai && b.innerHTML === next[i].innerHTML)) now.forEach((b, i) => { b.className = next[i].className; b.title = next[i].title; });
+      if (now.length === next.length && now.every((b, i) => b.dataset.ai === next[i].dataset.ai)) now.forEach((b, i) => { b.className = next[i].className; if (b._h !== next[i].innerHTML) { const h = next[i].innerHTML; b.innerHTML = h; b._h = h; } });
       else ic.innerHTML = icons;
       ic._h = icons;
     }
@@ -139,12 +171,18 @@
   /* ---------- how close you are to each AI's limit ----------
      The sites never tell how much is left, so the book counts the messages you send on them (the app core sees each send)
      and compares that with the free plan's usual limit — a guide you can change to your own plan's numbers. */
-  const LIMITS = { chatgpt: [10, 5], copilot: [50, 24], claude: [15, 5], gemini: [50, 24], grok: [15, 2], perplexity: [5, 24] };   // [messages, hours]
+  const LIMITS = { chatgpt: [10, 5], copilot: [50, 24], claude: [15, 5], gemini: [50, 24], grok: [15, 2], perplexity: [5, 24], deepseek: [50, 24], qwen: [50, 24] };   // [messages, hours]
   let usage = {}, limEdit = '';
   const myLimits = () => { try { return JSON.parse(localStorage.getItem('twb-ai-limits') || '{}') || {}; } catch { return {}; } };
   const limitOf = (id) => { const m = myLimits()[id]; return m && m[0] > 0 && m[1] > 0 ? [+m[0], +m[1], true] : LIMITS[id] ? [...LIMITS[id], false] : null; };
   async function loadUsage() { try { usage = (await api().usage()) || {}; } catch { usage = {}; } if (L && L.isConnected && !editLocal) renderCards(); }
   const hm = (ms) => { const m = Math.max(1, Math.ceil(ms / 60000)); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60 ? (m % 60) + ' min' : ''}`.trim() : `${m} min`; };
+  // a thin ring round the logo: how much of the limit is used
+  function ringOf(s) {
+    const lim = limitOf(s.id); if (!lim) return '';
+    const n = (usage[s.id] || []).filter((t) => Date.now() - t < lim[1] * 36e5).length, p = Math.min(1, n / lim[0]), C = 2 * Math.PI * 25;
+    return `<svg class="ai-ring ${p >= 0.9 ? 'red' : p >= 0.7 ? 'amber' : ''}" viewBox="0 0 54 54"><title>${n} of about ${lim[0]} messages used in ${lim[1]} h — more under More info</title><circle cx="27" cy="27" r="25"/><circle cx="27" cy="27" r="25" class="v" style="stroke-dasharray:${(p * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 27 27)"/></svg>`;
+  }
   function meterOf(s) {
     const lim = limitOf(s.id); if (!lim) return '';
     const [max, hrs, own] = lim, win = hrs * 36e5, now = Date.now();
@@ -178,19 +216,20 @@
         ${meterOf(s)}
       </div>`;
   }
-  // after the six sites: your own AI. Not added yet → a button; open form → name, address and/or program
+  // after the sites: your own AI. Not added yet → a button; open form → name, address and/or program
   function localCard(id) {
     const s = SERVICES.find((x) => x.id === id), l = local(id), e = editLocal, isSet = localSet(id);
     if (e) return `<div class="ai-card ai-localform open" data-id="${id}">
         ${logo(s)}
         <div class="ai-mid">
-          <div class="ai-name">Your local AI<small>An AI that runs on this PC or your home network — Ollama with Open WebUI, LM Studio, Jan, ComfyUI…</small></div>
+          <div class="ai-name">Local AI ${id === 'local2' ? 2 : 1} — your choice<small>An AI that runs on this PC or your home network — Ollama with Open WebUI, LM Studio, Jan, ComfyUI…</small></div>
           <div class="frm two ai-lf">
             <label>Name<input class="ai-l-name" value="${esc(e.name)}" placeholder="Local AI" maxlength="40" spellcheck="false"></label>
             <label>Web address (shows in the book)<input class="ai-l-url" value="${esc(e.url)}" placeholder="http://localhost:3000" spellcheck="false"></label>
             <label class="span2">Program (starts it)<span class="ai-l-exe">${e.exe ? esc(e.exe) : '<i>none</i>'}</span></label>
           </div>
-          <div class="seg ai-l-presets">${LOCAL_PRESETS.map(([n, u]) => `<button class="chip ai-l-pre" data-n="${esc(n)}" data-u="${esc(u)}" title="${esc(u)}">${esc(n)}</button>`).join('')}</div>
+          <div class="ai-l-found"><b>On this PC now</b>${foundAi === null ? '<small>Looking…</small>' : foundAi.length ? foundAi.map((x, i) => `<button class="chip ai-l-fnd" data-i="${i}" title="${esc(x.url || x.exe)}">${esc(x.name)}</button>`).join('') : '<small>None seen running or installed. Pick one below, or choose its program.</small>'}</div>
+          <div class="seg ai-l-presets"><small>Usual addresses</small>${LOCAL_PRESETS.map(([n, u]) => `<button class="chip ai-l-pre" data-n="${esc(n)}" data-u="${esc(u)}" title="${esc(u)}">${esc(n)}</button>`).join('')}</div>
         </div>
         <div class="ai-btns">
           <button class="gold-btn sm ai-l-save">Save</button>
@@ -247,12 +286,13 @@
         <button class="chip ai-go" data-go="back" title="Back">←</button>
         <button class="chip ai-go" data-go="reload" title="Reload">⟳</button>
         <button class="chip ai-go" data-go="home" title="Start a new chat">New chat</button>
+        ${!s0.local && !signedTo(pick) ? `<button class="chip ai-signbar" title="Sign in to use your own account and paid plan">Sign in</button>` : ''}
         <button class="chip ai-pop" title="Open ${esc(s.name)} in its own window">Pop out</button>
         <button class="chip ai-theme ${themed() ? 'on' : ''}" title="Show the AI in the book's colours (black, purple and gold) — or as its own site looks">Book colours</button>
       </span>`;
     const w = R.querySelector('.ai-wait');
     if (s0.local && !local(pick).url) {
-      w.innerHTML = localSet() ? `<b>${esc(s.name)}</b> is a program of its own.<small>Press Start — it opens in its own window. Add its web address (if it has one) to show it here.</small><button class="gold-btn sm ai-l-run">Start ${esc(s.name)}</button>`
+      w.innerHTML = localSet(pick) ? `<b>${esc(s.name)}</b> is a program of its own.<small>Press Start — it opens in its own window. Add its web address (if it has one) to show it here.</small><button class="gold-btn sm ai-l-run">Start ${esc(s.name)}</button>`
         : '<b>Add your local AI</b> on the left page.';
       return;
     }
@@ -300,6 +340,7 @@
   async function refresh() {
     try { st = await api().state(); } catch { return; }
     if (!L || !L.isConnected) return;
+    renderBar();
     if (!editLocal) renderCards();      // not while you type in the local AI form
     renderFiles(); renderSigns();
   }
@@ -318,7 +359,7 @@
   function mount(l, r) {
     L = l; R = r; shown = null;
     loadUsage();
-    if (exp && exp !== pick) exp = pick;     // the card that's open always belongs to the AI that's showing
+    exp = '';            // details only when you ask for them
     L.addEventListener('click', async (e) => {
       const b = e.target.closest('button');
       const a = api();
@@ -334,19 +375,18 @@
         if (b.classList.contains('ai-lim-zero')) { try { usage = (await a.usageReset(id)) || {}; } catch {} delete usage[id]; }
         localStorage.setItem('twb-ai-limits', JSON.stringify(all)); limEdit = ''; return renderCards();
       }
-      if (b && b.classList.contains('ai-ico')) {
-        const id = b.dataset.ai;
-        if (LOCALS.includes(id) && !localSet(id)) { exp = id; editLocal = editLocal ? null : { id, name: '', url: '', exe: '' }; if (editLocal) hideNow(); localStorage.setItem('twb-ai-exp', exp); renderCards(); if (!editLocal) sync(); return; }
-        if (editLocal) editLocal = null;
-        // a new AI: pick it and show its card. The one already showing: its card folds away or back out.
-        exp = id;
-        localStorage.setItem('twb-ai-exp', exp);
-        if (!LOCALS.includes(id) || local(id).url) choose(id);
-        return renderCards();
+      if (b && (b.classList.contains('ai-ico') || b.classList.contains('ai-info'))) {
+        const id = b.dataset.ai || b.dataset.info, was = editLocal && editLocal.id;
+        if (editLocal) { editLocal = null; shown = null; }
+        if (LOCALS.includes(id) && !localSet(id)) { if (was === id) { renderCards(); return sync(); } return openForm(id); }
+        if (b.classList.contains('ai-info')) { exp = exp === id && !was ? '' : id; renderCards(); sync(); const c = L.querySelector('.ai-fold .ai-card'); if (c) c.scrollIntoView({ block: 'nearest' }); return; }
+        exp = '';            // picking an AI only shows it; the details stay away until you ask for them
+        choose(id); renderCards(); return sync();
       }
+      if (b && b.classList.contains('ai-l-fnd')) { readForm(); const x = (foundAi || [])[+b.dataset.i]; if (x) { if (x.url) editLocal.url = x.url; if (x.exe) editLocal.exe = x.exe; if (!editLocal.name) editLocal.name = x.name; } return renderCards(); }
       const slot = (b && b.closest('.ai-card') && LOCALS.includes(b.closest('.ai-card').dataset.id) && b.closest('.ai-card').dataset.id) || (editLocal && editLocal.id) || 'local';
-      if (b && b.classList.contains('ai-l-add')) { editLocal = { id: slot, name: '', url: '', exe: '' }; hideNow(); return renderCards(); }
-      if (b && b.classList.contains('ai-l-edit')) { const l = local(slot); editLocal = { id: slot, name: l.name || '', url: l.url || '', exe: l.exe || '' }; hideNow(); return renderCards(); }
+      if (b && b.classList.contains('ai-l-add')) return openForm(slot);
+      if (b && b.classList.contains('ai-l-edit')) return openForm(slot);
       if (b && b.classList.contains('ai-l-cancel')) { editLocal = null; renderCards(); return sync(); }
       if (b && b.classList.contains('ai-l-pre')) { readForm(); editLocal.url = b.dataset.u; if (!editLocal.name) editLocal.name = b.dataset.n.replace(/ \(.*\)$/, ''); return renderCards(); }
       if (b && b.classList.contains('ai-l-pick')) { readForm(); const f = await a.localPick().catch(() => null); if (f) { editLocal.exe = f; if (!editLocal.name) editLocal.name = f.split('\\').pop().replace(/\.(exe|lnk|bat|cmd)$/i, ''); } return renderCards(); }
@@ -362,8 +402,8 @@
           const r2 = await a.localSet(editLocal.name, editLocal.url, editLocal.exe, slot);
           st = { ...st, [slot]: r2 }; editLocal = null; shown = null;
           say(r2 && (r2.url || r2.exe) ? `${r2.name} is saved.` : 'Local AI removed.');
-          if (r2 && (r2.url || r2.exe)) { pick = slot; exp = slot; localStorage.setItem('twb-ai-pick', pick); } else { if (pick === slot) pick = 'chatgpt'; exp = ''; }
-          localStorage.setItem('twb-ai-exp', exp);
+          if (r2 && (r2.url || r2.exe)) pick = slot; else if (pick === slot) pick = 'chatgpt';
+          exp = ''; localStorage.setItem('twb-ai-pick', pick);
           renderCards(); renderBar(); sync();
         } catch (err) { say(err.message || String(err), true); }
         return;
@@ -402,6 +442,7 @@
     R.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.classList.contains('ai-l-run')) { api().localRun(pick).then(() => say(`Starting ${local(pick).name || 'your local AI'}…`)).catch((err) => say(err.message || String(err), true)); return; }
+      if (b.classList.contains('ai-signbar')) { wantGo = 'signin'; return sync(); }
       if (b.classList.contains('ai-go')) { wantGo = b.dataset.go; sync(); }
       if (b.classList.contains('ai-theme')) { localStorage.setItem('twb-ai-theme', themed() ? '0' : '1'); renderBar(); shown = null; sync(); }
       else if (b.classList.contains('ai-pop')) { hideNow(); api().open(pick, '').catch((err) => say(err.message || String(err), true)); }

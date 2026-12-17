@@ -10,7 +10,7 @@
   const chapter = (name) => (window.HawkzyMenus || []).findIndex((m) => m.name === name);
 
   // everyday words people type, per spot
-  const EXTRA = {
+  const EXTRA = { looks: 'theme skin pink girly cute frame lace bow taskbar start menu icons folders cursor mouse pointer wallpaper sounds accent colour',
     network: 'wifi wi-fi internet ethernet ip dns lan', security: 'antivirus defender virus malware protection smartscreen',
     firewall: 'ports port open block', display: 'screen monitor resolution hdr refresh rate hz night light',
     sound: 'audio speakers headset microphone mic volume', power: 'battery sleep plan', devices: 'bluetooth mouse keyboard usb printer',
@@ -43,6 +43,7 @@
       ['pdf', 'PDF reader', 'pdf read fill form print document'], ['word', 'Writy', 'word processor document docx write letter print'],
       ['excel', 'Mathy', 'excel spreadsheet sheet xlsx csv formulas sum table cells']]
       .forEach(([k, t, w]) => add(t, 'Software', w, sw, `.soft-tabs .tool-tab[data-t="${k}"]`));
+    add('My Inventory', 'Gaming Tools', 'inventory items skins steam cs2 counter-strike dota tf2 rust pubg guild wars cards market price', chapter('Gaming Tools'), '.tool-tab[data-t="inv"]');
     add('New link', 'Handy Links', 'add link website bookmark url notes platform', chapter('Handy Links'), '.hl-new');
     const gt = chapter('Gaming Tools');
     [['profit', 'Profit split', 'share money players'], ['dice', 'Dice', 'roll random'], ['armoury', 'Armoury', 'weapons armor loadout'],
@@ -50,7 +51,10 @@
       .forEach(([k, t, w]) => add(t, 'Gaming Tools', w, gt, `.tool-tab[data-t="${k}"]`));
     add('Timer', 'Handy Tools', 'countdown stopwatch alarm lap', chapter('Handy Tools'), '.tool-tab[data-t="timer"]');
     const gm = chapter('Gaming');
+    add('Hall of Fame', 'Gaming', 'best games favourite podium rating my own stars wall', gm, '.gm-hoftab');
+    add('Wishlist', 'Gaming', 'wish games sale update news price', gm, '.gm-wishtab');
     add('Game stats', 'Gaming', 'kills deaths missions achievements characters k/d star citizen steam wow', gm, '.gm-statstab');
+    add('Player profiles (Battlefield 6, Overwatch, Dota, chess …)', 'Gaming', 'battlefield bf6 bf2042 overwatch dota wow runescape osrs chess lichess tetrio albion call of duty warzone stats player name k/d', gm, '.gm-statstab');
     add('Stream from a PC', 'Gaming', 'couch gaming play remote', gm, '.gm-libadd');
     add('Add a game', 'Gaming', 'hours played library', gm, '.gm-add');
     add('Free games', 'Gaming', 'free game giveaway epic steam gog keep forever free to play freestuff', gm, '.gm-freetab');
@@ -63,6 +67,9 @@
     add('Build my own desk', 'Hardware', 'custom desk size l-shaped u-shaped corner wing standing height cm', hwc, '.hw-tabs [data-tab="rig"]');
     const fx = chapter('My files');
     add('My files', 'My files', 'file explorer folders drives files tabs copy move delete rename zip unzip recycle bin search documents downloads desktop pictures', fx);
+    add('OneDrive favourites', 'My files', 'onedrive folders hide side bar explorer pin cloud', fx, '[data-odopenwin=fav]');
+    add('Sort my photos', 'My files', 'onedrive pictures photos sort year trip people camera screenshots duplicates copies', fx, '[data-odopenwin=sort]');
+    add('Phone folder (Samsung Galaxy)', 'My files', 'onedrive phone samsung galaxy camera roll backup sync pictures', fx, '[data-odopenwin=fav]');
     add('Recycle Bin', 'My files', 'deleted files restore put back empty trash', fx);
     add('Network', 'My files', 'network shares nas other pcs', fx);
     add('Properties', 'My files', 'file properties size on disk read only hidden unblock attributes drive label rename drive disk cleanup check disk', fx);
@@ -97,6 +104,7 @@
 
   /** turn to the chapter, then open the spot when it is there */
   function open(it) {
+    if (window.TwbBook) window.TwbBook.act('search');
     if (it.book) { window.HawkzyApp && window.HawkzyApp.open(it.book); return; }
     const here = (window.HawkzyMenus || [])[it.ch] && document.querySelector('.chap-title') && [...document.querySelectorAll('.chap-title')].some((h) => h.textContent.trim() === window.HawkzyMenus[it.ch].name);
     if (window.HawkzyGo) window.HawkzyGo(it.ch);
@@ -151,6 +159,7 @@
     ['AI', 'ChatGPT, Copilot, Claude, Gemini and Grok side by side — plus your own local AI.', ['Sign in once per service; the book remembers it.', 'Add your local AI (Open WebUI, LM Studio, Jan, ComfyUI…): its address on this PC or your home network, and/or its program.']],
     ['Keybinds', 'Every shortcut on your PC — what is taken and what is free.', ['Search a key to see which program uses it.']],
     ['Notifications', 'Messages and patch notes for your games and apps.', ['A soft chime plays for new items; turn it off in the book’s settings.']],
+    ['Trophies', 'The book’s own trophies in four levels, and your numbers: time, days, favourite chapters and what you did.', ['“Closest” shows the trophies you are nearest to.', 'Everything is counted only on this PC; “Pause counting” stops it.']],
     ['About', 'The app, updates and support.', ['New versions arrive by themselves; About shows when one is ready.']],
   ];
   function guide() {

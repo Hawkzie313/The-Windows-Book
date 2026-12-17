@@ -45,7 +45,7 @@ const HIDDEN_ARG: &str = "--hidden";
 pub static SHELL: Lazy<Shell> = Lazy::new(|| Shell {
     cfg: Mutex::new(AppCfg::default()),
     quitting: AtomicBool::new(false),
-    started_hidden: std::env::args().any(|a| a == HIDDEN_ARG),
+    started_hidden: std::env::args().any(|a| a == HIDDEN_ARG) && !crate::gfx::just_restarted(),
     shown_once: AtomicBool::new(false),
     last_max: AtomicBool::new(false),
     alarm: Mutex::new(None),
@@ -136,7 +136,7 @@ fn create_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     let w = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("The Windows Book")
         .inner_size(1360.0, 860.0)
-        .min_inner_size(800.0, 480.0) // fits a 720p screen even at 125 % Windows scaling (the page zooms out to fit)
+        .min_inner_size(440.0, 480.0) // small enough to stand beside a game; tall or small windows get their pages on top of each other
         .decorations(false) // custom title bar
         .transparent(true) // allows rounded corners
         .shadow(false)
@@ -268,6 +268,7 @@ pub fn show_book(app: &AppHandle) {
     let _ = w.show();
     let _ = w.set_focus();
     SHELL.shown_once.store(true, Ordering::SeqCst);
+    crate::gfx::watch(app);
 }
 
 pub fn quit_app(app: &AppHandle) {

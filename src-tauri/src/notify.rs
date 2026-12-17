@@ -433,7 +433,7 @@ pub fn parse_winget(text: &str) -> Vec<Value> {
     out
 }
 /// (ran at all, ok exit, stdout, stderr)
-async fn winget_run(args: &[&str], secs: u64) -> (bool, bool, String, String) {
+pub async fn winget_run(args: &[&str], secs: u64) -> (bool, bool, String, String) {
     let mut c = util::hidden_cmd(&winget_exe().display().to_string());
     c.args(args).kill_on_drop(true);
     match tokio::time::timeout(Duration::from_secs(secs), c.output()).await {

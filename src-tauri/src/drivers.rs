@@ -1,7 +1,7 @@
 //! Hardware → Drivers: the drivers your parts use, and newer ones.
 //! - which driver each device uses: read from Windows (Win32_PnPSignedDriver), on this PC only
 //! - newer drivers Microsoft has for this PC: Windows Update's own driver search (and install, with permission)
-//! - the newest NVIDIA GeForce driver: NVIDIA's public driver lookup (https)
+//! - the newest NVIDIA GeForce driver: NVIDIA's public driver lookup (https), and its quiet install (signature checked first)
 //! - the makers' own software (G HUB, iCUE, Synapse…): installed version from Windows, newer version from winget
 //! Links open only on the makers' own sites.
 use serde_json::{json, Value};
@@ -67,13 +67,17 @@ pub async fn drv_wu_install(ids: Vec<String>) -> Result<Value, String> {
     let script = format!(r#"{}$s = New-Object -ComObject Microsoft.Update.Session
 $s.ClientApplicationID = 'The Windows Book'
 $r = $s.CreateUpdateSearcher().Search("IsInstalled=0 and Type='Driver' and IsHidden=0")
+$ErrorActionPreference = 'Stop'
+try {{
 $c = New-Object -ComObject Microsoft.Update.UpdateColl
 foreach ($u in $r.Updates) {{ if ($A.ids -contains $u.Identity.UpdateID) {{ if (-not $u.EulaAccepted) {{ $u.AcceptEula() }}; [void]$c.Add($u) }} }}
 if ($c.Count -eq 0) {{ @{{ done = 0; reboot = $false; msg = 'Already installed' }} | ConvertTo-Json -Compress | Out-File -Encoding utf8 '__OUT__'; exit }}
-$dl = $s.CreateUpdateDownloader(); $dl.Updates = $c; [void]$dl.Download()
+$dl = $s.CreateUpdateDownloader(); $dl.Updates = $c; $got = $dl.Download()
+if ($got.ResultCode -notin 2,3) {{ throw ('Windows Update could not download it (0x{{0:X8}})' -f $got.HResult) }}
 $in = $s.CreateUpdateInstaller(); $in.Updates = $c; $res = $in.Install()
-$ok = 0; for ($i = 0; $i -lt $c.Count; $i++) {{ if ($res.GetUpdateResult($i).ResultCode -eq 2) {{ $ok++ }} }}
-@{{ done = $ok; total = $c.Count; reboot = [bool]$res.RebootRequired }} | ConvertTo-Json -Compress | Out-File -Encoding utf8 '__OUT__'"#, crate::ps::arg(json!({ "ids": ids })));
+$ok = 0; $bad = ''; for ($i = 0; $i -lt $c.Count; $i++) {{ $g = $res.GetUpdateResult($i); if ($g.ResultCode -in 2,3) {{ $ok++ }} else {{ $bad = 'Windows could not install it (0x{{0:X8}})' -f $g.HResult }} }}
+@{{ done = $ok; total = $c.Count; reboot = [bool]$res.RebootRequired; msg = $bad }} | ConvertTo-Json -Compress | Out-File -Encoding utf8 '__OUT__'
+}} catch {{ @{{ done = 0; reboot = $false; error = "$($_.Exception.Message)" }} | ConvertTo-Json -Compress | Out-File -Encoding utf8 '__OUT__' }}"#, crate::ps::arg(json!({ "ids": ids })));
     crate::ps::run_ps(&script, true).await.map_err(ps_err)
 }
 
@@ -91,6 +95,74 @@ pub async fn drv_nvidia() -> Result<Value, String> {
     let name = urlencoding_decode(d["Name"].as_str().unwrap_or("GeForce Game Ready Driver"));
     Ok(json!({ "version": ver, "date": d["ReleaseDateTime"].as_str().unwrap_or(""), "name": name, "size": d["DownloadURLFileSize"].as_str().unwrap_or(""),
         "url": if ok_dl { dl } else { "" }, "details": if det.starts_with("https://www.nvidia.com/") { det } else { "" } }))
+}
+
+/// the folder the driver is downloaded to; whatever way the install ends, it is removed again
+struct TempDir(std::path::PathBuf);
+impl Drop for TempDir { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); } }
+fn nv_step(step: &str, pct: u64) { crate::util::emit("drv:progress", json!({ "key": "nv", "step": step, "pct": pct })); }
+
+/// Update the NVIDIA driver from inside the book: download it from NVIDIA, check NVIDIA's signature, install it quietly.
+/// The address comes from NVIDIA's own lookup here, never from the page.
+#[tauri::command]
+pub async fn drv_nv_install() -> Result<Value, String> {
+    let _g = crate::util::single("drv-nv").map_err(|_| "The NVIDIA driver is already being updated".to_string())?;
+    let info = drv_nvidia().await?;
+    let url = info["url"].as_str().filter(|u| !u.is_empty()).ok_or("NVIDIA gave no download for this driver")?;
+    let dir = std::env::temp_dir().join(format!("twb-nv-{}-{}", std::process::id(), crate::util::now_ms()));
+    std::fs::create_dir(&dir).map_err(|e| format!("Could not make a folder for the download: {e}"))?;
+    let dir = TempDir(dir);
+    let file = dir.0.join("nvidia-driver.exe");
+    nv_step("download", 0);
+    let mut r = crate::util::HTTP.get(url).timeout(std::time::Duration::from_secs(2 * 3600)).send().await.map_err(|_| "Could not reach NVIDIA — check the internet connection".to_string())?;
+    if !r.status().is_success() { return Err(format!("NVIDIA's download answered {}", r.status().as_u16())); }
+    if !r.url().host_str().is_some_and(|h| h.ends_with(".nvidia.com")) { return Err("The download did not come from NVIDIA, so it was stopped".into()); }
+    let total = r.content_length().unwrap_or(0);
+    if !(50 * 1024 * 1024..4 * 1024 * 1024 * 1024).contains(&total) { return Err("NVIDIA's download has an unexpected size, so it was stopped".into()); }
+    {
+        use std::io::Write;
+        let mut out = std::fs::File::create(&file).map_err(|e| e.to_string())?;
+        let (mut got, mut last) = (0u64, 0u64);
+        while let Some(b) = r.chunk().await.map_err(|_| "The download was cut off — try again".to_string())? {
+            got += b.len() as u64;
+            if got > total { return Err("The download is bigger than NVIDIA said, so it was stopped".into()); }
+            out.write_all(&b).map_err(|e| format!("Could not save the download (is the disk full?): {e}"))?;
+            let pct = got * 100 / total;
+            if pct != last { last = pct; nv_step("download", pct); }
+        }
+        if got != total { return Err("The download was cut off — try again".into()); }
+    }
+    nv_step("install", 100);
+    // the file is held open (others may only read it) from the signature check until the installer is done
+    let script = format!("{}{}", crate::ps::arg(json!({ "f": file.display().to_string(), "want": info["version"] })), NV_INSTALL);
+    let v = crate::ps::run_ps(&script, true).await.map_err(ps_err)?;
+    if let Some(e) = v["error"].as_str().filter(|e| !e.is_empty()) { return Err(e.chars().take(300).collect()); }
+    Ok(json!({ "version": info["version"], "now": v["now"], "code": v["code"], "reboot": v["code"].as_i64() == Some(1) }))
+}
+const NV_INSTALL: &str = r#"$ErrorActionPreference = 'Stop'
+$lock = $null
+try {
+  $lock = [IO.File]::Open($A.f, 'Open', 'Read', 'Read')
+  $s = Get-AuthenticodeSignature -LiteralPath $A.f
+  if ($s.Status -ne 'Valid' -or $s.SignerCertificate.GetNameInfo('SimpleName', $false) -ne 'NVIDIA Corporation') { throw 'The download is not signed by NVIDIA, so it was not started.' }
+  $p = Start-Process -FilePath $A.f -ArgumentList '-s','-noreboot','-noeula' -PassThru -Wait
+  $now = ''; try { $now = "$((Get-CimInstance Win32_VideoController | Where-Object { $_.Name -match 'NVIDIA' } | Select-Object -First 1).DriverVersion)" } catch {}
+  $code = $p.ExitCode
+  if ($code -notin 0,1) { throw "NVIDIA's installer stopped with code $code. Close games and try again, or use NVIDIA's own page." }
+  @{ code = $code; now = $now } | ConvertTo-Json -Compress | Out-File -Encoding utf8 '__OUT__'
+} catch { @{ error = "$($_.Exception.Message)" } | ConvertTo-Json -Compress | Out-File -Encoding utf8 '__OUT__' }
+finally { if ($lock) { $lock.Dispose() } }"#;
+
+/// open a maker's app from the Start menu by its name (after its update, so you are back where you were)
+#[tauri::command]
+pub async fn drv_app_open(name: String) -> Result<bool, String> {
+    let name: String = name.chars().filter(|c| !c.is_control()).take(80).collect();
+    if name.trim().len() < 3 { return Ok(false); }
+    let script = format!(r#"{}$n = $A.n.ToLower()
+$a = Get-StartApps | Where-Object {{ $x = $_.Name.ToLower(); $x -eq $n -or $x.StartsWith($n) -or $n.StartsWith($x + ' ') }} | Sort-Object {{ [math]::Abs($_.Name.Length - $n.Length) }} | Select-Object -First 1
+if ($a) {{ Start-Process "shell:AppsFolder\$($a.AppID)" }}
+@{{ ok = [bool]$a }} | ConvertTo-Json -Compress | Out-File -Encoding utf8 '__OUT__'"#, crate::ps::arg(json!({ "n": name.trim() })));
+    Ok(crate::ps::run_ps(&script, false).await.map_err(ps_err)?["ok"].as_bool() == Some(true))
 }
 fn urlencoding_decode(s: &str) -> String {
     let b = s.as_bytes();
@@ -139,6 +211,18 @@ pub async fn drv_locate(app: tauri::AppHandle, name: String) -> Result<Value, St
     let v = versions(std::slice::from_ref(&ps)).await;
     Ok(json!({ "path": ps, "ver": v[&ps].as_str().unwrap_or("") }))
 }
+/// the makers' programs the book may install through Windows' own installer (winget)
+const INSTALL: [&str; 12] = ["Logitech.GHUB", "Logitech.OptionsPlus", "RazerInc.RazerInstaller.Synapse4", "Corsair.iCUE.5", "SteelSeries.GG", "Asus.ArmouryCrate",
+    "Intel.IntelDriverAndSupportAssistant", "NZXT.CAM", "Elgato.CameraHub", "Elgato.StreamDeck", "Jabra.Direct", "LianLi.LConnect3"];
+#[tauri::command]
+pub async fn drv_install(id: String) -> Result<bool, String> {
+    let Some(id) = INSTALL.iter().find(|x| **x == id) else { return Err("The book can't install this one — use the maker's page".into()) };
+    let _g = crate::util::single("drv_install")?;
+    let (_, ok, out, _) = crate::notify::winget_run(&["install", "--id", id, "--exact", "--source", "winget", "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"], 1200).await;
+    if ok { return Ok(true); }
+    let last: String = out.lines().map(str::trim).rfind(|l| l.len() > 8 && l.chars().any(char::is_alphabetic)).unwrap_or("Windows' installer (winget) didn't finish").chars().take(220).collect();
+    Err(last)
+}
 /// open a program you located yourself
 #[tauri::command]
 pub fn drv_run(app: tauri::AppHandle, path: String) -> bool {
@@ -146,7 +230,9 @@ pub fn drv_run(app: tauri::AppHandle, path: String) -> bool {
     is_exe(&path) && std::path::Path::new(&path).is_file() && app.opener().open_path(path, None::<&str>).is_ok()
 }
 
-const HOSTS: [&str; 52] = ["www.nvidia.com", "us.download.nvidia.com", "international.download.nvidia.com", "www.amd.com", "www.intel.com", "www.asus.com", "rog.asus.com",
+const HOSTS: [&str; 70] = ["support.logi.com", "mysupport.razer.com", "en.akkogear.com", "cherryxtrfy.com", "zowie.benq.com", "www.wacom.com", "www.adata.com", "support.hp.com", "www.lenovo.com", "pcsupport.lenovo.com",
+    "www.tp-link.com", "www.netgear.com", "www.canon-europe.com", "epson.com", "support.brother.com", "www.hp.com", "www.8bitdo.eu", "www.keychron.com",
+    "www.nvidia.com", "us.download.nvidia.com", "international.download.nvidia.com", "www.amd.com", "www.intel.com", "www.asus.com", "rog.asus.com",
     "www.msi.com", "www.gigabyte.com", "www.asrock.com", "www.logitechg.com", "www.logitech.com", "www.razer.com", "www.corsair.com", "steelseries.com", "hyperx.com",
     "www.gloriousgaming.com", "www.turtlebeach.com", "wooting.io", "nzxt.com", "lian-li.com", "www.elgato.com", "www.samsung.com", "semiconductor.samsung.com", "www.lg.com",
     "www.dell.com", "www.benq.com", "www.coolermaster.com", "www.deepcool.com", "www.thermaltake.com", "www.kingston.com", "www.westerndigital.com", "www.crucial.com",

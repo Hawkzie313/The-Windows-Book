@@ -68,13 +68,13 @@
 
   function badge() {
     const li = document.querySelector('#menu li[data-chapter="Gaming"]'); if (!li) return;
-    const n = unseen();
+    const w = window.TwbWish ? window.TwbWish.unseen() : 0, n = unseen() + w;
     let b = li.querySelector('.menu-badge');
     if (!n) { if (b) b.remove(); return; }
     if (!b) { b = document.createElement('span'); b.className = 'menu-badge'; li.appendChild(b); }
     b.textContent = n > 99 ? '99+' : n;
     const f = unseenFree(), sl = unseenSales();
-    b.title = [f ? `${f} new free game${f === 1 ? '' : 's'}` : '', sl ? `${sl} sale${sl === 1 ? '' : 's'} started` : ''].filter(Boolean).join(' · ');
+    b.title = [f ? `${f} new free game${f === 1 ? '' : 's'}` : '', sl ? `${sl} sale${sl === 1 ? '' : 's'} started` : '', w ? `news about ${w} game${w === 1 ? '' : 's'} on your wishlist` : ''].filter(Boolean).join(' · ');
   }
   function toast(list) {
     const box = document.getElementById('app'); if (!box || !list.length) return;

@@ -222,7 +222,9 @@ fn exe_of(pid: u32) -> Option<PathBuf> {
     }
 }
 /// "Discord", "Google Chrome": the program's own description, else its file name
-pub fn app_name(exe: &Path) -> String {
+pub fn app_name(exe: &Path) -> String { file_text(exe, "FileDescription") }
+/// one of the texts in a program's file ("FileDescription", "ProductName"), else its file name
+pub fn file_text(exe: &Path, what: &str) -> String {
     use windows::Win32::Storage::FileSystem::*;
     let fallback = || exe.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
     let w = wide(&exe.display().to_string());
@@ -237,7 +239,7 @@ pub fn app_name(exe: &Path) -> String {
             let t = std::slice::from_raw_parts(p as *const u16, 2);
             format!("{:04x}{:04x}", t[0], t[1])
         } else { "040904b0".into() };
-        let q = wide(&format!(r"\StringFileInfo\{tr}\FileDescription"));
+        let q = wide(&format!(r"\StringFileInfo\{tr}\{what}"));
         if VerQueryValueW(buf.as_ptr() as _, PCWSTR(q.as_ptr()), &mut p, &mut l).as_bool() && l > 1 {
             let s = String::from_utf16_lossy(std::slice::from_raw_parts(p as *const u16, l as usize - 1)).trim().to_string();
             if !s.is_empty() && s.len() < 80 { return s; }

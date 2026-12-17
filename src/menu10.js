@@ -15,6 +15,54 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.7.18', date: '2026-12-17', title: 'Looks for Windows itself, fancy frames, a Hall of Fame and Gaming that works on its own', items: [
+      'Settings › Windows looks (new): six looks for Windows itself: Cherry blossom, Bows and hearts, Lilac dream, Rose gold, Mermaid and Midnight fairy. Each has colours for the taskbar, Start and windows, a wallpaper for your screen, desktop, drive and folder icons, mouse pointers and soft sounds. See it first, choose the parts, and put Windows back as it was with one click',
+      'Windows looks › Fancy frames (new): lace and gold around the window you work in, in every program, and along the taskbar. They show while the book runs and stay away from games and films in full screen',
+      'Gaming › This PC finds more: games are looked for on every drive, also ones Steam or Epic have lost track of, and downloaded games that aren’t installed yet. Copies without a shop go under Pirated games',
+      'Gaming: genre, tags, review score, how many play now, size and release date on every game’s right page',
+      'Gaming: give every game your own rating from 1 to 10 and sort by it',
+      'Gaming › Hall of Fame (new): your best games on a podium and a wall, in your own order, with a note on why',
+      'Gaming works by itself: Steam, Epic Games and Battle.net start minimised when a game needs them and stay down. Playing, updating with progress and uninstalling are all in the book',
+      'My files: the size of the chosen folder is counted by itself and shown under Details and at the bottom',
+      'My files: new icons for your drives. Windows’ drive, NVMe, SSD, hard disk, USB stick, network and disc each have their own sign, and every drive its own colour'
+    ] },
+    { v: '0.7.17', date: '2026-12-17', title: 'New icons, photos sorted by trip, OneDrive favourites, player profiles and an inventory that fills itself', items: [
+      'Faster: a page turns the moment you click and is done in about a third of a second, without stutter also in a big window, and buttons light up at once. The frames, shadows and moving pages are much lighter for the graphics card',
+      'New icons: every chapter, every page in Settings and all folders and file types in My files have painted icons in real colours, bigger and without the gold ring. ⚙ › Look › Coloured chapter icons brings back the plain ones',
+      'Every chapter’s title has a font and colours of its own that follow the theme',
+      'Settings: tiles that fill the page, with bigger icons',
+      'My files › OneDrive (new): choose up to five favourite folders. They are pinned in File Explorer, and the long list of all OneDrive folders can be hidden from its side bar. Nothing is moved, and it can be turned back',
+      'My files › OneDrive › Sort my photos (new): pictures and videos by year, and in each year by trip (named after the place), people, camera month, screenshots, chats and videos. Folders you named yourself keep their name, and exact copies are put apart. You see the plan first, can rename or leave out anything, and can put every file back',
+      'My files › OneDrive › Phone folder (new): new pictures from the phone go to a folder with its name, like Samsung Galaxy A55, while the book runs',
+      'Handy Links: My bookmarks and App links now both show all your links, each one once. Links you had twice are put together, with the stars, ratings and notes of both. Every link is marked Official, Unofficial or Not checked; click the mark to change it',
+      'PC Monitor › Power: CPU, GPU, rest, total, today and all time each have their own colour and sign, with bigger numbers under the ring',
+      'Gaming › Game stats › Player profiles (new): type your player name once and see your stats from Battlefield 6, 2042, V, 1 and 4, Overwatch 2, Dota 2, World of Warcraft, Old School RuneScape, Albion Online, Chess.com, Lichess and TETR.IO. Last Epoch and Minecraft are read from the saves on this PC. Call of Duty, Fortnite, Apex, VALORANT and League don’t share theirs, and the book says so',
+      'Gaming Tools › My Inventory is back and fills itself: the items of every game that keeps them in Steam (Counter-Strike 2, Dota 2, Team Fortress 2, Rust, PUBG, trading cards and more), with pictures, rarity, search, favourites and what an item sells for. Guild Wars 2 works with your own key',
+      'AI: DeepSeek and Qwen, with what they are good for, what is free and where your text is stored. The second local AI only shows when the first one is added',
+      'Hardware › Drivers › All makers (new): Intel, NVIDIA, AMD, Logitech, HyperX, Razer, Corsair, SteelSeries, ASUS, MSI, printers, network cards and about 35 more, each with its own driver page and app',
+      'Software › Uninstaller is now called DDU',
+      'Advanced › Debloat: over 30 more apps, what each one does right on its row, and whether it is safe to remove, safe if you don’t use it or better kept. Apps on this PC come first',
+      'Advanced › Interface: 23 more options'
+    ] },
+    { v: '0.7.16', date: '2026-12-17', title: 'Trophies and your book in numbers, a wishlist, many more games found and faster pages', items: [
+      'Trophies (new chapter): 42 trophies in four levels — easy, medium, hard and three extreme ones that take months. Medium and up count days and weeks, not only clicks, so nobody finishes them in a day. “Closest” shows the ones you are nearest to, and three are surprises',
+      'Trophies › Your book in numbers (new): time in the book, days used and days in a row, a calendar of the last half year, your favourite chapters, when you read and what you did on the PC. Counted only on this PC from this version on; pause it or start over whenever you like',
+      'Gaming Tools › My Inventory is taken out for now; what you saved in it is kept for when it comes back',
+      'Faster: pages turn at once when you click and no longer wait for each other. The turn is drawn ahead of time, so it stays smooth also on a busy PC, and a new click in the middle of a turn goes straight on',
+      'The book remembers where you are: every chapter, tab, list and text stays where you left it — when you open a patch note, start an update, change chapter, or after the book was closed or updated. Nothing jumps to the top any more',
+      'Tall and small windows: the two pages go one above the other, like a book turned on its side, with the chapters as icons and the tabs on one line. ⚙ › Look has a choice for it: by itself, always side by side or always stacked',
+      'Gaming › This PC: finds many more games — Xbox and Game Pass, Ubisoft Connect, EA app, Rockstar, Riot, Amazon Games and itch.io, and a search through all your drives for games no launcher knows about (Other games)',
+      'Gaming › This PC › Pirated games (new): games with a crack’s or repack’s files in their folder get their own group, and the book says which file it saw. Wrong? Move the game to Other games, or hide it',
+      'Gaming › Wishlist (new): add games from Steam and the other stores. See the price in each store, the lowest price ever, the release date and the latest news — and the book tells you when a game comes out, goes on sale, gets a new date, a patch or news',
+      'Notifications, About, Updates and Patch notes look for news every time you open them',
+      'The book opens even when the graphics driver is stuck: instead of an empty, invisible window it starts again by itself without graphics acceleration, and tells you to restart the PC',
+      'Hardware › Drivers: Update now updates the driver, right in the book. NVIDIA: downloads it from NVIDIA, checks NVIDIA’s signature and installs it, with a progress bar (RTX and GTX 16 desktop cards; laptop and older chips get NVIDIA’s page). Windows Update drivers and the makers’ apps each have their own Update button',
+      'Hardware › Drivers: the maker’s app opens when its update is done — a tick turns that off — and if an update fails you see why',
+      'Handy Tools › Data: buttons for things you know the size of — photo, song, album, HD movie, 4K movie, 4K Blu-ray, small, normal and big game and more — and streams under Speed. Download time has the same buttons',
+      'AI: every AI has its own tile and colour, with what it is good for and what is free and what is paid under the logo. A click only shows that AI; the details open with “More info”',
+      'AI: two local AIs of your own choosing, each with its own place. The book looks for the ones already on this PC, or you give an address or choose a program',
+      'A few titles that were cut off beside their buttons (Things to do, My keybinds, Updates) and names in the PC Monitor gauges are whole again'
+    ] },
     { v: '0.7.15', date: '2026-12-15', title: 'An uninstaller like DDU, My Inventory, macros, a stress test with a score and shop prices in the book', items: [
       'Software › Uninstaller (new): removes old drivers the way DDU does — a clean NVIDIA, AMD or Intel graphics driver removal, or any driver you tick, with a restore point first, Safe Mode on one click and Windows Update kept from putting the driver back. For apps: uninstall, then it finds the leftover folders and registry keys and removes the ones you tick (registry keys are backed up first, folders go to the Recycle Bin)',
       'Every chapter: its name is the big title, with “Chapter V” on a badge under it — each theme has its own badge',
@@ -747,9 +795,9 @@
   ];
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI'];
+  const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII'];
   const api = () => (window.hawkzy && window.hawkzy.about) || {
-    info: async () => ({ version: '0.7.15', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
+    info: async () => ({ version: '0.7.18', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
     installUpdate: async () => ({ error: 'dev' }),
     security: async () => null,
     checkUpdate: async () => ({ state: 'preview' }), open: async () => {}
@@ -877,13 +925,25 @@
     st.innerHTML = line;
     box.innerHTML = html;
     const ib = box.querySelector('.ab-install'); if (ib) ib.onclick = installNow;
+    if (installing && ib) { ib.disabled = true; ib.textContent = 'Updating…'; showProg(); }       // you came back to the page while it was downloading
     R.querySelector('.ab-upd-sub').textContent = info ? 'You have ' + info.version : '';
   }
 
-  let installing = false;
+  let installing = false, lastProg = null;
+  function showProg() {
+    const p = lastProg, pr = R && R.querySelector('.ab-prog'); if (!pr) return;
+    pr.hidden = false;
+    if (!p) { pr.querySelector('span').textContent = 'Getting ready…'; return; }
+    if (p.installing) { pr.querySelector('i').style.width = '100%'; pr.querySelector('span').textContent = `Installing ${p.version || ''} — the book will close and open again…`; return; }
+    pr.querySelector('i').style.width = (p.percent || 0) + '%';
+    pr.querySelector('span').textContent = p.total ? `Downloading ${p.percent}% · ${p.mb} / ${p.total} MB` : 'Downloading…';
+  }
   async function installNow() {
     if (installing) return;
-    installing = true;
+    installing = true; lastProg = null;
+    // the new version opens the book on the page you leave it on
+    if (window.TwbPlace) window.TwbPlace.flush();
+    try { localStorage.setItem('twb-reopen', '1'); } catch {}
     const box = R.querySelector('.ab-new'); if (!box) return;
     box.querySelector('.ab-install').disabled = true;
     box.querySelector('.ab-install').textContent = 'Updating…';
@@ -898,12 +958,10 @@
   }
   if (window.hawkzy && window.hawkzy.about && window.hawkzy.about.onUpdateProgress) {
     window.hawkzy.about.onUpdateProgress((p) => {
-      const pr = R && R.querySelector('.ab-prog'); if (!pr) return;
-      pr.hidden = false; pr.classList.toggle('bad', !!p.error);
-      if (p.error) { pr.querySelector('span').textContent = 'Update failed: ' + p.error + ' — nothing was changed.'; installing = false; return; }
-      if (p.installing) { pr.querySelector('i').style.width = '100%'; pr.querySelector('span').textContent = `Installing ${p.version || ''} — the book will close and open again…`; return; }
-      pr.querySelector('i').style.width = (p.percent || 0) + '%';
-      pr.querySelector('span').textContent = p.total ? `Downloading ${p.percent}% · ${p.mb} / ${p.total} MB` : 'Downloading…';
+      lastProg = p.error ? null : p;
+      const pr = R && R.querySelector('.ab-prog');
+      if (p.error) { installing = false; try { localStorage.removeItem('twb-reopen'); } catch {} if (pr) { pr.hidden = false; pr.classList.add('bad'); pr.querySelector('span').textContent = 'Update failed: ' + p.error + ' — nothing was changed.'; } return; }
+      if (pr) { pr.classList.remove('bad'); showProg(); }
     });
   }
 

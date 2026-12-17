@@ -23,6 +23,7 @@
     ]},
     { title: 'Windows', items: [
       { id: 'personal', icon: '✦', name: 'Personalization', desc: 'Theme, wallpaper, slideshow and tray icons' },
+      { id: 'looks',    icon: '❀', name: 'Windows looks', desc: 'Taskbar, icons, pointers and fancy frames' },
       { id: 'startup',  icon: '▶', name: 'Startup', desc: 'What starts with Windows' },
       { id: 'apps',     icon: '▣', name: 'Installed apps', desc: 'Uninstall apps and see where they live' },
       { id: 'features', icon: '⊞', name: 'Windows features', desc: 'WSL, Hyper-V, Sandbox, .NET 3.5 and more' },
@@ -32,28 +33,8 @@
     ]}
   ];
 
-  // line icons for the Settings tiles (drawn, sharp at any size)
-  const SI = {
-    system:   '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
-    boot:     '<path d="M12 3v8"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/>',
-    display:  '<rect x="2.5" y="4" width="19" height="13" rx="1.5"/><path d="M9 20h6"/><path d="M12 7.5v6M9 10.5h6" opacity=".6"/>',
-    sound:    '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',
-    power:    '<path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12z"/>',
-    network:  '<path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.6 16a5 5 0 0 1 6.8 0"/><circle cx="12" cy="19.3" r="1.2"/>',
-    devices:  '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h1M9 10h1M12 10h1M15 10h1M18 10h0M7 14h10"/>',
-    pagefile: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/>',
-    security: '<path d="M12 2.5l8 3v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10v-6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
-    firewall: '<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 9.3h18M3 14.6h18M9 4v5.3M15 4v5.3M6 9.3v5.3M12 9.3v5.3M18 9.3v5.3M9 14.6V20M15 14.6V20"/>',
-    bitlocker:'<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.4"/>',
-    personal: '<path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.6-.8 1.6-1.6 0-1.1-.9-1.4-.9-2.4 0-.9.7-1.5 1.6-1.5H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="15" cy="7" r="1.2"/>',
-    startup:  '<path d="M12 2.5c3.5 2 5.5 5.6 5 10l-2.5 3h-5L7 12.5c-.5-4.4 1.5-8 5-10z"/><circle cx="12" cy="9" r="1.7"/><path d="M9.5 15.5L8 20l2.6-1.6M14.5 15.5L16 20l-2.6-1.6"/>',
-    apps:     '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
-    features: '<path d="M12 3l8.5 4.5L12 12 3.5 7.5z"/><path d="M3.5 12L12 16.5 20.5 12M3.5 16.5L12 21l8.5-4.5"/>',
-    ctxmenu:  '<path d="M5 3l12 7.2-5.3 1 3.2 6-2.2 1.1-3.2-6.1L5 16.4z"/>',
-    update:   '<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/>',
-    privacy:  '<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>'
-  };
-  const ico = (it) => SI[it.id] ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${SI[it.id]}</svg>` : it.icon;
+  // the painted icons (art.js)
+  const ico = (it) => (window.TwbArt && TwbArt.setting(it.id)) || it.icon;
   const ALL = GROUPS.flatMap((g) => g.items);
   window.HawkzySettingsList = ALL;   // for Search the book
   let live = null, liveOn = false;
@@ -69,11 +50,11 @@
       </div>
       <div class="set-list">
         ${GROUPS.map((g) => `
-          <div class="set-group">${g.title}</div><div class="set-grid">
+          <div class="set-group">${g.title}</div><div class="set-grid" data-n="${g.items.length}">
           ${g.items.map((it) => `
             <button class="set-item set-tile" data-id="${it.id}" title="${it.desc}">
               <span class="set-ico">${ico(it)}</span>
-              <span class="set-txt"><b>${it.name}</b></span>
+              <span class="set-txt"><b>${it.name}</b><small>${it.desc}</small></span>
             </button>`).join('')}</div>`).join('')}
       </div>
     </div>`;
@@ -155,6 +136,7 @@
       const scroll = keepScroll && detail.querySelector('.ws-body') ? detail.querySelector('.ws-body').scrollTop : 0;
       if (!keepScroll) { detail.innerHTML = head(it) + `<div class="ws-body"><div class="adv-note">Reading your Windows settings…</div></div>`; Object.keys(msgs).forEach((k) => delete msgs[k]); findText = ''; }
       cur = it;
+      if (it.id === 'looks' && window.TwbLooks) { detail.innerHTML = head(it) + '<div class="ws-body lk-body"></div>'; return window.TwbLooks.open(detail.querySelector('.ws-body')); }
       const a = ws();
       if (!a) { detail.querySelector('.ws-body').innerHTML = '<div class="adv-note">These settings work in the Windows app.</div>'; return; }
       let r; try { r = await a.read(it.id); } catch (e) { r = { error: String(e.message || e) }; }

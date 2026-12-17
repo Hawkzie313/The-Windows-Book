@@ -182,7 +182,8 @@
 
   const fromDefaults = () => DEFAULTS.map(([name, apps]) => ({ id: uid(), name, apps: apps.map(([n, url, p, note]) => ({ id: uid(), name: n, url, plat: p.split(' '), note: note || '' })) }));
   let lib = load('hawkzy-lib', null) || fromDefaults();
-  // the four parts of Handy Links. Each link is one kind; Favorites are the links you starred, wherever they are
+  // the four parts of Handy Links. My bookmarks and App links both hold all your links (each one once); Misc is apart,
+  // and Favorites are the links you starred, wherever they are
   const KINDS = { fav: 'Favorites', bm: 'My bookmarks', app: 'App links', misc: 'Misc' };
   const KICO = { fav: 'M12 2.8l2.8 5.8 6.4.9-4.6 4.5 1.1 6.3L12 17.3l-5.7 3 1.1-6.3L2.8 9.5l6.4-.9z', bm: 'M6 3h12v18l-6-4.2L6 21z',
     app: 'M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z', misc: 'M3 7.5l9-4.5 9 4.5-9 4.5z M3 7.5v9l9 4.5 9-4.5v-9 M12 12v9' };
@@ -199,7 +200,7 @@
   }
   const addedAt = (a) => a.added || parseInt(String(a.id).slice(0, -4), 36) || 0;
   const SORTS = { mine: 'Your order', used: 'Most used', rated: 'Best rated', recent: 'Recently opened', newest: 'Newest', az: 'A – Z' };
-  const SHOWS = { all: 'All links', top: 'Rated ★★★★ and up', rated: 'Rated', used: 'Opened before', unused: 'Never opened' };
+  const SHOWS = { all: 'All links', off: 'Only official', unoff: 'Only unofficial', top: 'Rated ★★★★ and up', rated: 'Rated', used: 'Opened before', unused: 'Never opened' };
   // every change to the links can be undone, one step at a time (the last 30, kept while the book is open)
   let lastSaved = JSON.stringify(lib); const undoStack = [];
   const undoBtn = () => { try { const b = L && L.querySelector('.hl-undo'); if (b) b.disabled = !undoStack.length; } catch {} };   // (L is set up further down)
@@ -252,9 +253,59 @@
   let editing = null;        // app id being edited, or 'new'
   let L = null, R = null;
 
+  /* ---------- official or not ----------
+     Official: the maker's own site, from the book's list. Unofficial: fan sites, wikis, mirrors and forums the book knows.
+     Anything else is "not checked" until you click its mark and say which it is. */
+  const SHARED = /(^|\.)(github\.com|github\.io|gitlab\.com|sourceforge\.net|civitai\.com|huggingface\.co)$/;   // many makers on one site: only the exact page counts
+  const site = (h) => { const p = h.split('.'); return p.slice(p.length > 2 && /^(co|com|org|net|gov|ac)$/.test(p[p.length - 2]) ? -3 : -2).join('.'); };
+  const OFF_HOST = new Set(), OFF_PAGE = [];
+  DEFAULTS.forEach(([, apps]) => apps.forEach(([, u]) => { const h = host(u); if (SHARED.test(h)) OFF_PAGE.push(u.toLowerCase().replace(/\/+$/, '')); else OFF_HOST.add(site(h)); }));
+  ('google.com youtube.com gmail.com facebook.com instagram.com whatsapp.com messenger.com x.com twitter.com reddit.com tiktok.com snapchat.com linkedin.com pinterest.com twitch.tv kick.com netflix.com hbomax.com max.com disneyplus.com primevideo.com viaplay.no viaplay.com spotify.com tidal.com soundcloud.com ' +
+    'apple.com icloud.com microsoft.com live.com office.com outlook.com xbox.com bing.com amazon.com amazon.co.uk amazon.de amazon.se ebay.com aliexpress.com temu.com paypal.com klarna.com revolut.com wise.com stripe.com github.com gitlab.com stackoverflow.com wikipedia.org wikimedia.org ' +
+    'openai.com chatgpt.com claude.ai anthropic.com perplexity.ai deepseek.com qwen.ai x.ai grok.com mistral.ai ollama.com huggingface.co civitai.com midjourney.com steampowered.com steamcommunity.com epicgames.com ea.com ubisoft.com gog.com battle.net blizzard.com rockstargames.com riotgames.com playvalorant.com leagueoflegends.com playstation.com nintendo.com ' +
+    'robertsspaceindustries.com callofduty.com activision.com minecraft.net mojang.com roblox.com bungie.net pathofexile.com lastepoch.com warframe.com guildwars2.com arena.net eveonline.com runescape.com albiononline.com larian.com cdprojektred.com bethesda.net funcom.com valvesoftware.com counter-strike.net dota2.com fortnite.com ' +
+    'nvidia.com amd.com intel.com asus.com msi.com gigabyte.com asrock.com corsair.com razer.com logitech.com logitechg.com steelseries.com hyperx.com hp.com dell.com lenovo.com acer.com samsung.com lg.com sony.com kingston.com crucial.com seagate.com westerndigital.com nzxt.com bequiet.com noctua.at coolermaster.com tp-link.com netgear.com ui.com elgato.com ' +
+    'adobe.com canva.com figma.com notion.so dropbox.com mega.io proton.me protonvpn.com nordvpn.com mullvad.net bitwarden.com 1password.com mozilla.org brave.com vivaldi.com opera.com python.org nodejs.org rust-lang.org docker.com unity.com unrealengine.com blender.org autodesk.com jetbrains.com cloudflare.com digitalocean.com discord.com telegram.org signal.org zoom.us slack.com ' +
+    'vg.no nrk.no dagbladet.no aftenposten.no tv2.no finn.no dnb.no nordea.no sparebank1.no sbanken.no vipps.no altinn.no nav.no skatteetaten.no helsenorge.no posten.no postnord.no bring.no yr.no telenor.no telia.no ice.no komplett.no elkjop.no power.no netonnet.no proshop.no multicom.no prisjakt.no ikea.com clasohlson.com kjell.com vy.no ruter.no entur.no sas.no norwegian.com wikihow.com imdb.com')
+    .split(' ').forEach((d) => OFF_HOST.add(d));
+  const UNOFF = /(^|\.)(fandom\.com|wiki\.gg|fextralife\.com|gamepedia\.com|nexusmods\.com|moddb\.com|softonic\.com|filehippo\.com|uptodown\.com|softpedia\.com|majorgeeks\.com|download\.cnet\.com|techspot\.com|fileplanet\.com|filehorse\.com|portableapps\.com|apkmirror\.com|apkpure\.com|oceanofgames\.com|steamunlocked\.\w+|fitgirl-repacks\.\w+|dodi-repacks\.\w+|igg-games\.com|archive\.org|steamdb\.info|steamgriddb\.com|protondb\.com|pcgamingwiki\.com|tracker\.gg|wowhead\.com|maxroll\.gg|mobalytics\.gg|icy-veins\.com|erkul\.games|uexcorp\.space|starcitizen\.tools|sc-trade\.tools|scunpacked\.com|lastepochtools\.com|d4builds\.gg|poedb\.tw|g2a\.com|kinguin\.net|cdkeys\.com|eneba\.com|instant-gaming\.com|isthereanydeal\.com|howlongtobeat\.com|gamepressure\.com|ign\.com|gamefaqs\.gamespot\.com)$/i;
+  // true = official, false = unofficial, null = the book doesn't know
+  function isOff(a) {
+    if (typeof a.off === 'boolean') return a.off;
+    const h = host(a.url); if (!h) return null;
+    if (UNOFF.test(h) && !DEFAULTS.some(([, l]) => l.some((d) => host(d[1]) === h))) return false;
+    if (/(^|\.)reddit\.com$/.test(h) && /^\/(r|u|user)\//.test(new URL(a.url).pathname)) return false;
+    if (SHARED.test(h)) { const u = a.url.toLowerCase().replace(/\/+$/, ''); return OFF_PAGE.some((p) => u === p || u.startsWith(p + '/')) || (new URL(a.url).pathname === '/' && OFF_HOST.has(site(h))) ? true : null; }
+    return OFF_HOST.has(site(h)) && !/^(sites|docs|drive|forms)\.google\.com$/.test(h) ? true : null;
+  }
+  const offMark = (a) => { const o = isOff(a); return `<button class="sw-off ${o === true ? 'yes' : o === false ? 'no' : 'q'}" title="${o === true ? 'Official: the maker’s own site' : o === false ? 'Unofficial: not the maker’s own site' : 'The book doesn’t know this site'}${typeof a.off === 'boolean' ? ' (you marked it)' : ''}. Click to change the mark.">${o === true ? '✔ Official' : o === false ? '◇ Unofficial' : '? Not checked'}</button>`; };
+
+  /* ---------- the same link is kept once ---------- */
+  // same address, or same name on the same site. The app link wins; stars, ratings, counts and your own notes are put together
+  function mergeSame() {
+    const by = new Map(), gone = new Set(), all = lib.flatMap((c) => c.apps), imp = (x) => /^From /.test(x.note || '');
+    const keys = (a) => { const h = host(a.url).replace(/^m\./, ''); return ['u:' + normUrl(a.url), ...(h ? ['n:' + h + '|' + a.name.trim().toLowerCase()] : [])]; };
+    const newer = (a, b) => addedAt(a) > addedAt(b);
+    [...all.filter((a) => a.kind === 'app'), ...all.filter((a) => a.kind !== 'app' && !imp(a)), ...all.filter((a) => a.kind !== 'app' && imp(a))].forEach((a) => {
+      const ks = keys(a), t = ks.map((k) => by.get(k)).find(Boolean);
+      if (!t) { ks.forEach((k) => by.set(k, a)); return; }
+      const def = DEFAULTS.flatMap(([, l]) => l).find((d) => d[0].toLowerCase() === t.name.toLowerCase() && host(d[1]) === host(t.url));
+      if (t.kind !== 'app' && newer(a, t) && !imp(a)) { t.name = a.name; t.url = a.url; }            // two of your own: the newest name and address
+      t.plat = [...new Set([...t.plat, ...a.plat, ...(def ? def[2].split(' ') : [])])];
+      const notes = [t.note, a.note].filter((x) => x && !/^From /.test(x));
+      t.note = [...new Set(notes)].join(' · ').slice(0, 300) || (def && def[3]) || (t.kind === 'app' ? '' : t.note || '');
+      if (a.fav) t.fav = true; if (a.rate > (t.rate || 0)) t.rate = a.rate; if (a.uses) t.uses = (t.uses || 0) + a.uses; if (a.last > (t.last || 0)) t.last = a.last;
+      if (typeof t.off !== 'boolean' && typeof a.off === 'boolean') t.off = a.off;
+      ks.forEach((k) => by.has(k) || by.set(k, t)); gone.add(a);
+    });
+    if (gone.size) lib.forEach((c) => { c.apps = c.apps.filter((a) => !gone.has(a)); });
+    return gone.size;
+  }
+
   const chapOf = (a) => lib.find((c) => c.apps.includes(a));
-  const inTab = (a, t = st.tab) => t === 'fav' ? !!a.fav : (a.kind || 'app') === t;
+  const inTab = (a, t = st.tab) => t === 'fav' ? !!a.fav : t === 'misc' ? a.kind === 'misc' : a.kind !== 'misc';
   const shown = (a) => { const r = a.rate || 0, u = a.uses || 0;
+    if (st.show === 'off' || st.show === 'unoff') return isOff(a) === (st.show === 'off');
     return st.show === 'top' ? r >= 4 : st.show === 'rated' ? r > 0 : st.show === 'used' ? u > 0 : st.show === 'unused' ? !u : true; };
   const match = (a) => (st.q
     ? st.q.toLowerCase().split(/\s+/).every((w) => [a.name, a.note, host(a.url), (chapOf(a) || {}).name, KINDS[a.kind], ...a.plat.map((p) => PLAT[p])].join(' ').toLowerCase().includes(w))
@@ -314,7 +365,7 @@
       <span class="sw-ico"><span class="sw-mono">${esc(a.name.replace(/[^A-Za-z0-9]/g, '').slice(0, 2) || '?')}</span>
         ${h ? `<img src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(h)}&sz=64" alt="" class="fav">` : ''}</span>
       <span class="sw-main">
-        <b>${esc(a.name)}</b>
+        <b>${esc(a.name)}</b>${offMark(a)}
         ${a.note ? `<small class="sw-note">${esc(a.note)}</small>` : ''}
         ${a.kind === 'app' ? `<span class="sw-plats">${a.plat.filter((p) => PLAT[p]).map((p) => `<i class="pl" title="${PLAT[p]}">${PSHORT[p]}</i>`).join('')}</span>` : ''}
         <span class="sw-meta"><span class="sw-rate" title="Your rating — click a star (click it again to clear)">${[1, 2, 3, 4, 5].map((n) => `<i data-r="${n}" class="${n <= (a.rate || 0) ? 'on' : ''}">★</i>`).join('')}</span>${a.uses ? `<small class="sw-used" title="How often you opened it from the book">${a.uses}×</small>` : ''}</span>
@@ -382,7 +433,7 @@
         <div class="hl-platf"><span class="hl-lbl">Platforms <small>— pick one or more</small></span>
           <div class="hl-plats" role="group" aria-label="Platforms">${Object.entries(PLAT).map(([k, n]) => `<button type="button" class="chip hl-p ${sel.has(k) ? 'on' : ''}" data-p="${k}" aria-pressed="${sel.has(k)}">${n}</button>`).join('')}<button type="button" class="chip hl-pall">All</button></div></div>
         <label>Link<input class="hl-url" maxlength="600" value="${esc(a ? a.url : '')}" placeholder="https://…" spellcheck="false"></label>
-        <div class="hl-kindf"><span class="hl-lbl">Goes in</span><div class="hl-kinds" role="group" aria-label="Part of Handy Links">${['bm', 'app', 'misc'].map((k) => `<button type="button" class="chip hl-k ${k === kind ? 'on' : ''}" data-k="${k}">${KINDS[k]}</button>`).join('')}<button type="button" class="chip hl-fav ${fav ? 'on' : ''}" aria-pressed="${fav}">${fav ? '★' : '☆'} Favorite</button></div></div>
+        <div class="hl-kindf"><span class="hl-lbl">Goes in</span><div class="hl-kinds" role="group" aria-label="Part of Handy Links">${[[kind === 'misc' ? 'bm' : kind, 'My bookmarks and App links'], ['misc', 'Misc']].map(([k, n]) => `<button type="button" class="chip hl-k ${k === kind ? 'on' : ''}" data-k="${k}">${n}</button>`).join('')}<button type="button" class="chip hl-fav ${fav ? 'on' : ''}" aria-pressed="${fav}">${fav ? '★' : '☆'} Favorite</button></div></div>
         <label>Notes<textarea class="hl-note" maxlength="300" rows="3" placeholder="Optional — what it is, a login hint, anything">${esc(a ? a.note : '')}</textarea></label>
         <label>Section<select class="hl-chap">${lib.map((c) => `<option value="${c.id}" ${c.id === chapId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}<option value="__new">+ New section…</option></select></label>
         <label class="hl-newsec" hidden>Name of the new section<input class="hl-secname" maxlength="40" placeholder="e.g. My favourites"></label>
@@ -411,7 +462,8 @@
         const { a: cur, c } = findApp(a.id); Object.assign(cur, data);
         if (c !== target) { c.apps = c.apps.filter((x) => x !== cur); target.apps.push(cur); }
       }
-      if (!(st.tab === 'fav' && fav)) st.tab = kind;
+      if (!(st.tab === 'fav' && fav)) st.tab = kind === 'misc' ? 'misc' : st.tab === 'app' ? 'app' : 'bm';
+      const both = mergeSame(); if (both && window.TwbSoft) window.TwbSoft.toast('You had this link already, so the two were put together', '✓');
       st.chap = target.id; st.q = ''; save('hawkzy-lib-st', st);
       if (L && L.querySelector('.lib-search')) L.querySelector('.lib-search').value = '';
       saveLib(); renderToc(); renderRight(); close();
@@ -605,7 +657,7 @@
         c.apps.push(...l);
         if (!first || (need && sec === NEEDS)) first = c;
       }
-      saveLib();
+      mergeSame(); saveLib();
       if (first) { st.tab = 'bm'; st.chap = first.id; st.q = ''; save('hawkzy-lib-st', st); if (L && L.querySelector('.lib-search')) L.querySelector('.lib-search').value = ''; }
       renderToc(); renderRight(); close();
     };
@@ -659,7 +711,7 @@
       for (const id of [...pick]) if (!list.some((x) => x.a.id === id)) pick.delete(id);
       q('.hl-mtools').innerHTML = `<label class="hl-mall"><input type="checkbox" ${list.length && pick.size === list.length ? 'checked' : ''}> ${pick.size ? `<b>${pick.size}</b> picked` : find ? `${list.length} found` : esc(c ? c.name : '')}</label>
         <span class="hl-mact">${pick.size ? `<select class="hl-mmove"><option value="">Move to…</option>${lib.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select><button class="chip hl-mdelsel">Delete ${pick.size}</button>` : ''}
-        ${!find && c && c.apps.length > 1 ? '<button class="chip hl-msort" title="Sort this category A–Z">A–Z</button>' : ''}${!find ? '<button class="chip hl-mdup" title="Remove links you have twice (the first one is kept)">Remove doubles</button>' : ''}</span>`;
+        ${!find && c && c.apps.length > 1 ? '<button class="chip hl-msort" title="Sort this category A–Z">A–Z</button>' : ''}${!find ? '<button class="chip hl-mdup" title="Links you have twice become one, with the stars, ratings and notes of both">Merge doubles</button>' : ''}</span>`;
       q('.hl-mlinks').innerHTML = list.length ? list.map(({ a, c: in_ }) => { const h = host(a.url); return `<div class="hl-mlink ${pick.has(a.id) ? 'on' : ''}" data-id="${a.id}">
         <input type="checkbox" class="hl-mpick" ${pick.has(a.id) ? 'checked' : ''}><span class="hl-grip" title="Drag to move">⠿</span>
         <span class="hl-mfav">${h ? `<img src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(h)}&sz=32" alt="">` : ''}</span>
@@ -761,9 +813,8 @@
       }
       if (t.closest('.hl-msort')) { const c = curC(); c.apps.sort((x, y) => x.name.localeCompare(y.name, undefined, { sensitivity: 'base' })); return changed(); }
       if (t.closest('.hl-mdup')) {
-        const seen = new Set(); let n = 0;
-        for (const c of lib) c.apps = c.apps.filter((a) => { const k = normUrl(a.url); if (seen.has(k)) { n++; return false; } seen.add(k); return true; });
-        q('.hl-msg').textContent = n ? `Removed ${n} double${n === 1 ? '' : 's'}` : 'No doubles found'; return n ? changed() : paint();
+        const n = mergeSame();
+        q('.hl-msg').textContent = n ? `Put ${n} double${n === 1 ? '' : 's'} together` : 'No doubles found'; return n ? changed() : paint();
       }
       if (t.closest('.hl-mnewc')) {
         let name = 'New category', i = 2; while (lib.some((c) => c.name === name)) name = `New category ${i++}`;
@@ -918,6 +969,7 @@
       const t = e.target;
       if (t.closest('.lib-add')) return linkWin(null, curChap());
       if (t.closest('.sw-fav')) { const { a } = findApp(t.closest('.sw-card').dataset.id); if (a) { a.fav = !a.fav; saveLib(); renderToc(); renderRight(); } return; }
+      if (t.closest('.sw-off')) { const { a } = findApp(t.closest('.sw-card').dataset.id); if (a) { a.off = isOff(a) !== true; saveLib(); renderToc(); renderRight(); } return; }
       if (t.closest('.sw-rate i')) { const { a } = findApp(t.closest('.sw-card').dataset.id), n = +t.closest('.sw-rate i').dataset.r; if (a) { a.rate = a.rate === n ? 0 : n; saveLib(); renderToc(); renderRight(); } return; }
       if (t.closest('.sw-edit')) { const { a, c } = findApp(t.closest('.sw-card').dataset.id); return a && linkWin(a, c.id); }
       if (t.closest('.ef-cancel')) { editing = null; return renderRight(); }
@@ -952,6 +1004,13 @@
     R.querySelector('.lib-right').addEventListener('load', (e) => { if (e.target.classList && e.target.classList.contains('fav')) e.target.classList.add('ok'); }, true);
     R.querySelector('.lib-right').addEventListener('error', (e) => { if (e.target.classList && e.target.classList.contains('fav')) e.target.remove(); }, true);
     renderToc(); renderRight();
+  }
+
+  // the first time: your bookmarks and the app links become one list (the list from before is kept as twb-hl-before-merge)
+  if (localStorage.getItem('hawkzy-lib') && !load('twb-hl-merged', 0)) {
+    const before = JSON.stringify(lib), n = mergeSame();
+    if (n) { try { localStorage.setItem('twb-hl-before-merge', before); } catch {} saveQuiet(); }
+    save('twb-hl-merged', 1);
   }
 
   window.MenuSeven = { left, right, mount };

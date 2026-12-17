@@ -83,6 +83,29 @@ fn epic_catalog() -> HashMap<String, String> {
     out
 }
 
+/// Epic's own names for its games: by catalog number, and by the folder Epic installs them in ("JWE2" → "Jurassic World Evolution 2")
+pub(crate) fn epic_titles() -> std::sync::Arc<HashMap<String, String>> {
+    type Kept = (Option<std::time::SystemTime>, std::sync::Arc<HashMap<String, String>>);
+    static K: Lazy<Mutex<Option<Kept>>> = Lazy::new(|| Mutex::new(None));
+    let f = PathBuf::from(std::env::var("ProgramData").unwrap_or(r"C:\ProgramData".into())).join(r"Epic\EpicGamesLauncher\Data\Catalog\catcache.bin");
+    let at = std::fs::metadata(&f).ok().and_then(|m| m.modified().ok());
+    let Ok(mut k) = K.lock() else { return Default::default() };
+    if let Some((t, m)) = k.as_ref() { if *t == at { return m.clone(); } }
+    let mut out = HashMap::new();
+    let items = std::fs::read(&f).ok().filter(|b| b.len() < 64 << 20).map(|b| b.into_iter().filter(|x| !x.is_ascii_whitespace()).collect::<Vec<u8>>())
+        .and_then(|b| base64::engine::general_purpose::STANDARD.decode(b).ok()).and_then(|b| serde_json::from_slice::<Value>(&b).ok()).unwrap_or(Value::Null);
+    for it in items.as_array().into_iter().flatten() {
+        let t = it["title"].as_str().unwrap_or("").replace(['™', '®', '©', '\u{fffd}', '?'], "").split_whitespace().collect::<Vec<_>>().join(" ");
+        // (the ™ signs reach this file as a "?"); a code name in one word is no better than the folder's own
+        if t.is_empty() || t.chars().count() > 100 || it["title"].as_str().is_some_and(|x| x.matches('?').count() > 2) || (!t.contains(' ') && t.chars().filter(|c| c.is_uppercase()).count() > 2 && t.len() > 12) { continue; }
+        if let Some(id) = it["id"].as_str() { out.insert(id.to_string(), t.clone()); }
+        if let Some(d) = it["customAttributes"]["FolderName"]["value"].as_str().filter(|d| d.len() > 2) { out.entry(format!("dir:{}", d.to_lowercase())).or_insert(t); }
+    }
+    let m = std::sync::Arc::new(out);
+    *k = Some((at, m.clone()));
+    m
+}
+
 fn enc(s: &str) -> String { url::form_urlencoded::byte_serialize(s.as_bytes()).collect() }
 
 /// the Steam store: a game of exactly that name → its tall library picture
