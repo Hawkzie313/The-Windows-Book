@@ -15,6 +15,11 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.8.1', date: '2026-12-17', title: 'Start at the logo from the taskbar, a book that only closes and new feedback and settings icons', items: [
+      'The Windows key and the taskbar’s Start button open the Start menu at the book’s logo too, while the book can be seen. When the book is away, Start is back where Windows keeps it',
+      'Side menu: the closing book only closes the book, so its front shows again. It no longer sends the book to the tray',
+      'Side menu: feedback (ideas, changes and bugs) has a light bulb instead of a bug, and the settings gear is metal'
+    ] },
     { v: '0.8.0', date: '2026-12-17', title: 'The book as your desktop, Rainmeter widgets, a Start logo, all your achievements, mods and game repair', items: [
       'Rainmeter (new chapter under Advanced): clocks, PC meters, music, weather, news, launchers, notes and more on your desktop, one element at a time. Each has 22 looks, its own colours, letters, size and place, with a live preview. Packs from VisualSkins or your own .rmskin file can be switched on part by part. ⚙ › Background & startup chooses whether they show only in desktop mode or always',
       'Desktop mode (new button at the bottom of the side menu): the book and its background become your desktop and the taskbar is gone. The title bar shows your open programs, sound, messages and the clock. Put the book away and it becomes one big logo. The same button brings the window and the taskbar back',
@@ -820,7 +825,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII'];
   const api = () => (window.hawkzy && window.hawkzy.about) || {
-    info: async () => ({ version: '0.8.0', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
+    info: async () => ({ version: '0.8.1', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
     installUpdate: async () => ({ error: 'dev' }),
     security: async () => null,
     checkUpdate: async () => ({ state: 'preview' }), open: async () => {}

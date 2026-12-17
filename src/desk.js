@@ -22,6 +22,10 @@
   // in desktop mode the small logo in the title bar does the same: it is there when the book is put away too
   const small = document.querySelector('.tb-left');
   small.addEventListener('click', () => { if (on) openStart(small); });
+  // the Windows key and the taskbar's Start button open Start at the logo too: the book tells Windows where the logo is
+  let aimed = '';
+  const aim = () => { if (!hk || !hk.startAim || document.hidden) return; const el = (on && away) || !start.getBoundingClientRect().width ? small : start, p = spot(el).map(Math.round), s = p.join(','); if (s !== aimed) { aimed = s; hk.startAim(p[0], p[1]); } };
+  setInterval(aim, 1200); window.addEventListener('resize', () => setTimeout(aim, 300)); setTimeout(aim, 800);
 
   /* ---------- what stands in the title bar in desktop mode ---------- */
   const dk = document.createElement('div');

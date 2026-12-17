@@ -137,8 +137,38 @@ fn open_start(x: f64, y: f64) {
     while shut < 3 { nap(60); if cloaked(st) && se.is_none_or(cloaked) { shut += 1; if shut == 1 { SHUT_AT.store(util::now_ms(), Ordering::SeqCst); } } else { shut = 0; } }
     start_back_if_app();
 }
-// in desktop mode the Windows key opens it at the logo too, so it stays there
-fn start_back_if_app() { if !ON.load(Ordering::SeqCst) { start_back(); } }
+// while the book can be seen, the Windows key and the taskbar's Start button open it at the logo too, so it stays there
+fn start_back_if_app() { if !ON.load(Ordering::SeqCst) && !book_shown() { start_back(); } }
+fn book_shown() -> bool { main_hwnd().is_some_and(|h| unsafe { IsWindowVisible(h).as_bool() && !IsIconic(h).as_bool() }) }
+static AIM: Mutex<Option<(f64, f64)>> = Mutex::new(None);
+/// where the logo is now (lower left corner, pixels inside the book): Start opens there, whoever opens it
+#[tauri::command]
+pub fn win_start_aim(x: f64, y: f64) { if let Ok(mut a) = AIM.lock() { *a = Some((x, y)); } }
+/// keeps the closed Start menu at the logo while the book can be seen, and gives it back to Windows when the book is away
+pub fn start_aim() {
+    let (mut st, mut se): (Option<HWND>, Option<HWND>) = (None, None);
+    let (mut last, mut n) = (None::<(i32, i32, i32, i32)>, 0u32);
+    loop {
+        nap(700); n += 1;
+        if OPENING.load(Ordering::SeqCst) { continue; }
+        let aim = AIM.lock().ok().and_then(|a| *a);
+        let (Some((x, y)), true) = (aim, book_shown()) else {
+            if last.take().is_some() && !ON.load(Ordering::SeqCst) { start_back(); }
+            continue;
+        };
+        let alive = |h: Option<HWND>| h.is_some_and(|h| unsafe { IsWindow(Some(h)).as_bool() });
+        if !alive(st) || (se.is_none() && n % 15 == 0) || (se.is_some() && !alive(se)) { (st, se) = start_windows(); last = None; }
+        let (Some(s), Some(p)) = (st, at(x, y)) else { continue };
+        if !cloaked(s) { continue; }                                      // open now: leave it where it is
+        let r = rect_of(s);
+        let now = (p.x, p.y, r.left, r.top);
+        if last == Some(now) { continue; }
+        remember(&[Some(s), se]);
+        place(s, se, p.x, p.y);
+        let r = rect_of(s);
+        last = Some((p.x, p.y, r.left, r.top));
+    }
+}
 
 /* ---------- the taskbar ---------- */
 const FLAG: &str = "taskbar-away.txt";

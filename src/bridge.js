@@ -55,6 +55,7 @@
     close:    () => fire('win_close'),
     tray:     () => fire('win_tray'),
     start:    (x, y) => call('win_start', { x, y }).catch(() => {}),
+    startAim: (x, y) => call('win_start_aim', { x, y }).catch(() => {}),
     desk: { set: (on, x, y) => call('desk_set', { on: !!on, x, y }), wins: () => call('desk_wins'), win: (id, what) => call('desk_win', { id, what }), panel: (what) => call('desk_panel', { what }),
       icons: (paths) => call('ws_icons', { paths }), onState: on('desk:state'), onWins: on('desk:wins') },
     sys:      () => call('sys'),

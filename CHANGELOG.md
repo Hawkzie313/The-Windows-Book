@@ -2,6 +2,14 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 0.8.1 — Start at the logo from the taskbar, a book that only closes and new feedback and settings icons
+
+*2026-12-17*
+
+- The Windows key and the taskbar’s Start button open the Start menu at the book’s logo too, while the book can be seen. When the book is away, Start is back where Windows keeps it
+- Side menu: the closing book only closes the book, so its front shows again. It no longer sends the book to the tray
+- Side menu: feedback (ideas, changes and bugs) has a light bulb instead of a bug, and the settings gear is metal
+
 ## 0.8.0 — The book as your desktop, Rainmeter widgets, a Start logo, all your achievements, mods and game repair
 
 *2026-12-17*
