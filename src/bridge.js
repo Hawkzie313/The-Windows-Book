@@ -7,7 +7,7 @@
   if (!T || !T.core || !T.event) return;
 
   const toError = (e) => (e instanceof Error ? e : new Error(typeof e === 'string' ? e : (e && e.message) || String(e)));
-  const call = (cmd, args) => T.core.invoke(cmd, args || {}).then((r) => { if (window.__twbDid) window.__twbDid(cmd, args, r); return r; }, (e) => { throw toError(e); });
+  const call = (cmd, args) => T.core.invoke(cmd, args || {}).catch((e) => { throw toError(e); });
   const fire = (cmd, args) => { call(cmd, args).catch(() => {}); };
   const on = (event) => (cb) => { T.event.listen(event, (e) => cb(e.payload)); };
 
@@ -54,6 +54,9 @@
     maximize: () => fire('win_maximize'),
     close:    () => fire('win_close'),
     tray:     () => fire('win_tray'),
+    start:    (x, y) => call('win_start', { x, y }).catch(() => {}),
+    desk: { set: (on, x, y) => call('desk_set', { on: !!on, x, y }), wins: () => call('desk_wins'), win: (id, what) => call('desk_win', { id, what }), panel: (what) => call('desk_panel', { what }),
+      icons: (paths) => call('ws_icons', { paths }), onState: on('desk:state'), onWins: on('desk:wins') },
     sys:      () => call('sys'),
     sysSmart: () => call('sys_smart'),
     procs: {
@@ -183,6 +186,16 @@
     onedrive: { state: () => call('od_state'), favs: (favs, shown) => call('od_favs', { favs, shown: !!shown }), phone: (on, name) => call('od_phone', { on: !!on, name }), onPhone: on('onedrive:phone') },
     photos: { folders: (root) => call('photos_folders', { root }), scan: (folders, dest, people, country) => call('photos_scan', { folders, dest, people: !!people, country: country || '' }), stop: () => call('photos_stop'), go: (groups) => call('photos_go', { groups }), logs: () => call('photos_logs'), undo: (id) => call('photos_undo', { id }), onProgress: on('photos:progress') },
     prof: { get: (game, name, extra, region) => call('prof_get', { game, name, extra: extra || '', region: region || '' }), open: (id) => call('prof_open', { id }) },
+    ach: { list: (all) => call('ach_list', { all: !!all }), game: (appid, all) => call('ach_game', { appid: String(appid), all: !!all }) },
+    repair: { parts: () => call('rep_parts'), part: (id, again) => call('rep_part', { id, again: !!again }), windows: () => call('rep_windows'), caches: () => call('rep_caches'), cacheClear: (ids) => call('rep_cache_clear', { ids }),
+      crashes: (plat, id) => call('rep_crashes', { plat, id }), games: () => call('rep_games'), game: (plat, id) => call('rep_game', { plat, id }), run: (plat, id, what, on) => call('rep_do', { plat, id, what, on: !!on }), onStep: on('repair:step') },
+    rain: { state: () => call('rn_state'), set: (o) => call('rn_set', { power: o.power ?? null, mode: o.mode ?? null, boot: o.boot ?? null, book: o.book ?? null }), put: (item, ini, pos) => call('rn_put', { item, ini, pos }), del: (id) => call('rn_del', { id }), move: (id, x, y) => call('rn_move', { id, x, y }),
+      hide: (hide, show) => call('rn_hide', { hide, show }), fonts: () => call('rn_fonts'), pick: (kind) => call('rn_pick', { kind }), install: () => call('rn_install'), manage: () => call('rn_manage'), packs: () => call('rn_packs'),
+      packOn: (config, file, win) => call('rn_pack_on', { config, file: file ?? null, win: win ?? null }), packDel: (root) => call('rn_pack_del', { root }), packFile: () => call('rn_pack_file'), shop: (tag, pg) => call('rn_shop', { tag, pg }), shopInfo: (slug) => call('rn_shop_info', { slug }), shopGet: (slug) => call('rn_shop_get', { slug }), open: (slug) => call('rn_open', { slug }) },
+    mods: { games: () => call('mods_games'), find: (q) => call('mods_find_game', { q }), browse: (src, key, q, sort, cat, page) => call('mods_browse', { src, key, q, sort, cat, page }), cats: (src, key, gid) => call('mods_cats', { src, key, gid }),
+      info: (src, key, id, gid) => call('mods_info', { src, key, id, gid }), install: (plat, id, src, sid, info) => call('mods_install', { plat, id, src, sid, info }), fetch: (plat, id, src, key, sid, info) => call('mods_fetch', { plat, id, src, key, sid, info }),
+      fetchStop: () => call('mods_fetch_stop'), take: () => call('mods_take'), fromFile: (plat, id) => call('mods_from_file', { plat, id }), open: (url, steam) => call('mods_open', { url, steam: !!steam }), installed: () => call('mods_installed'),
+      toggle: (id, on) => call('mods_toggle', { id, on: !!on }), remove: (id) => call('mods_remove', { id }), folder: (plat, id, what) => call('mods_folder', { plat, id, what }), onState: on('mods:state') },
     wish: { search: (q) => call('wish_search', { q }), info: (appid, cs) => call('wish_info', { appid, cs }), open: (kind, id) => call('wish_open', { kind, id }), tell: (title, text) => call('wish_tell', { title, text }) },
     freeGames: { list: (force) => call('fg_list', { force: !!force }), open: (id, page) => call('fg_open', { id, page: !!page }),
       apps: () => call('fg_apps'), claim: (id) => call('fg_claim', { id }),
@@ -278,6 +291,7 @@
   window.addEventListener('mousedown', (e) => {
     if (e.button !== 0 || !inDragArea(e.target)) return;
     e.preventDefault();
+    if (document.documentElement.classList.contains('desk')) return;   // the book is the desktop: it stays where it is
     if (e.detail === 2) fire('win_maximize');      // double-click the title bar: maximize / restore
     else fire('win_drag');
   });

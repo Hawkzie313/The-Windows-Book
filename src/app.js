@@ -7,8 +7,8 @@
 const MENUS = [
   { name: 'Main',       intro: 'Clock, calendar, events and things to do.', ...window.MenuOne },
   { name: 'PC Monitor', intro: 'Temperatures, usage, memory and drives.', ...window.MenuThree },
-  { name: 'Gaming',     intro: 'Your favourite games and hours played.', ...window.MenuSix },
-  { name: 'Gaming Tools', intro: 'Profit split, dice, armoury, names, DPS, maps and game wikis.', ...window.MenuFive },
+  { name: 'Gaming',     intro: 'Your games, hours played and every achievement.', ...window.MenuSix },
+  { name: 'Gaming Tools', intro: 'Profit split, dice, armoury, names, DPS, maps, game wikis, mods and game repair.', ...window.MenuFive },
   { name: 'Keybinds',   intro: 'Every shortcut key on your PC — what is taken, what it does, what is free — and your own.', ...window.MenuKeys },
   { name: 'Handy Tools', intro: 'Converters and everyday computing helpers.', ...window.MenuFour },
   { name: 'My files',   intro: 'Your folders and drives, in tabs — copy, move, search and preview.', ...window.MenuFiles },
@@ -18,9 +18,9 @@ const MENUS = [
   { name: 'Handy Links', intro: 'Links to the official sites of software — and your own links.', ...window.MenuSeven },
   { name: 'Settings',   intro: 'General PC and Windows settings.', ...window.SettingsPage },
   { name: 'Advanced',   intro: 'Debloat, optimise and clean Windows.', ...window.MenuEight },
+  { name: 'Rainmeter',  intro: 'Clocks, meters, music, weather and more on your desktop, one element at a time.', ...window.MenuRain },
   { name: 'Remote',     intro: 'Control another PC, or play your games from the couch.', ...window.MenuRemote },
   { name: 'Notifications', intro: 'Messages and patch notes.', ...window.MenuNine },
-  { name: 'Trophies',   intro: 'What you have earned, and how you use the book.', ...window.MenuTrophies },
   { name: 'About',      intro: 'The app, the maker and updates.', ...window.MenuTen }
 ];
 
@@ -64,7 +64,7 @@ let current = -1;   // which menu is open (-1 = book closed)
 
 // each chapter's own colour: a hue, blended with the theme's colour in themes.css
 const HUE = { 'Main': 250, 'PC Monitor': 160, 'Gaming': 25, 'Gaming Tools': 300, 'Keybinds': 75, 'Handy Tools': 200, 'My files': 95, 'Software': 340,
-    'Hardware': 130, 'AI': 275, 'Handy Links': 220, 'Settings': 50, 'Advanced': 0, 'Remote': 180, 'Notifications': 110, 'Trophies': 60, 'About': 315 };
+    'Hardware': 130, 'AI': 275, 'Handy Links': 220, 'Settings': 50, 'Advanced': 0, 'Rainmeter': 205, 'Remote': 180, 'Notifications': 110, 'About': 315 };
 
 /* ---------- build menu ---------- */
 MENUS.forEach((m, i) => {
@@ -100,7 +100,17 @@ function titleLook(n) {
   if (own && own !== 'theme') b.style.removeProperty('--ct-font'); else b.style.setProperty('--ct-font', `"TWB ${fam[i % fam.length]}"`);
   b.dataset.finish = i % 4;
 }
-new MutationObserver(titleLook).observe(document.documentElement, { attributes: true, attributeFilter: ['data-twb-theme', 'style'] });
+// the chapter menu wears the same typefaces as the titles: each name its chapter's own, or the one picked in ⚙ Look
+let menuFont = '';
+function menuLook() {
+  const th = document.documentElement.dataset.twbTheme, fam = TITLE_FONTS[TITLE_FAMILY[th] || 'classic'];
+  const own = (() => { try { return HawkzyApp.look().font; } catch { return 'theme'; } })(), key = `${th}|${own}`;
+  if (key === menuFont) return; menuFont = key;
+  [...menuEl.children].forEach((li, i) => li.style.setProperty('--ml-font', own && own !== 'theme' ? 'var(--display)' : `"TWB ${fam[i % fam.length]}"`));
+  if (window.__twbSbFit && document.fonts) setTimeout(() => document.fonts.ready.then(window.__twbSbFit), 60);
+}
+setTimeout(menuLook, 0);
+new MutationObserver(() => { titleLook(); menuLook(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-twb-theme', 'style'] });
 
 function setActive(i) {
   [...menuEl.children].forEach((li, n) => li.classList.toggle('active', n === i));
@@ -117,7 +127,6 @@ function mountMenu(i) {
   titleLook(i);
   leftInner.innerHTML = leftPageHTML(i); rightInner.innerHTML = rightPageHTML(i);
   try { if (m.mount) m.mount(leftInner, rightInner); } catch (e) { console.error(e); }
-  if (window.TwbBook) window.TwbBook.page(m.name, i);
   if (window.TwbPlace) window.TwbPlace.enter(m.name, leftInner, rightInner);
 }
 
@@ -273,7 +282,6 @@ function closeBook() {
   coverBackInner.replaceChildren(...s.childNodes);
   setActive(-1);
   current = -1;
-  if (window.TwbBook) window.TwbBook.page('');
   swingCover(false, () => { coverBackInner.innerHTML = ''; });
   scrollStills(coverBackInner);
 }
@@ -394,6 +402,10 @@ closeBtn.addEventListener('click', () => {
   setTimeout(() => { if (window.hawkzy && window.hawkzy.tray) window.hawkzy.tray(); setTimeout(() => closeBtn.classList.remove('going'), 400); }, Math.max(open ? COVER_MS + 120 : 0, 1000));
 });
 window.HawkzyGo = go;
+// the Trophies chapter is gone (0.8.0): so is what it kept
+try { localStorage.removeItem('twb-book'); } catch {}
+// the book put away in desktop mode (desk.js): closed, and its page emptied so nothing of it keeps working
+window.TwbBook0 = { close: () => { const page = current; closeBook(); return { page, ms: page >= 0 ? COVER_MS + 60 : 0 }; }, empty: () => { if (moving) moving.finish(); if (current < 0) emptyPages(); } };
 // the app core can open a page (e.g. clicking "update ready" opens About)
 if (window.hawkzy && window.hawkzy.onGoto) window.hawkzy.onGoto((page) => { if (page === 'about') { const a = MENUS.findIndex((m) => m.name === 'About'); if (a >= 0) go(a); } });
 window.HawkzyMenus = MENUS;
@@ -552,7 +564,7 @@ function localStorageSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
 /* ---------- "TEST VERSION" label in the title bar ---------- */
 (async () => {
   try {
-    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.7.19' };
+    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.8.0' };
     if (/test|beta|alpha/i.test(i.version)) {
       const b = document.createElement('span'); b.className = 'tb-test'; b.textContent = 'Test version ' + i.version; b.title = 'This is a test build — please report anything strange';
       document.querySelector('.tb-left').appendChild(b);

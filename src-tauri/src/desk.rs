@@ -1,0 +1,391 @@
+//! 1. The Start menu at the logo: Windows' own Start menu, moved to where the book's logo is.
+//! 2. Desktop mode: the book lies over the whole screen, under every other window, and the taskbar is gone.
+//!    A second, tiny process waits for the book to end, so the taskbar always comes back, also after a crash.
+use crate::util;
+use serde_json::{json, Value};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering};
+use std::sync::Mutex;
+use std::time::Duration;
+use windows::core::{w, BOOL};
+use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
+use windows::Win32::Graphics::Gdi::{ClientToScreen, GetMonitorInfoW, MonitorFromPoint, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
+use windows::Win32::UI::HiDpi::GetDpiForWindow;
+use windows::Win32::UI::Input::KeyboardAndMouse::*;
+use windows::Win32::UI::Shell::{DefSubclassProc, SHAppBarMessage, SetWindowSubclass, ABM_GETSTATE, ABM_SETSTATE, APPBARDATA};
+use windows::Win32::UI::WindowsAndMessaging::*;
+
+fn hwnd(v: isize) -> HWND { HWND(v as *mut _) }
+fn nap(ms: u64) { std::thread::sleep(Duration::from_millis(ms)); }
+fn pid_of(h: HWND) -> u32 { let mut p = 0; unsafe { GetWindowThreadProcessId(h, Some(&mut p)); } p }
+fn rect_of(h: HWND) -> RECT { let mut r = RECT::default(); unsafe { let _ = GetWindowRect(h, &mut r); } r }
+fn class_of(h: HWND) -> String { let mut b = [0u16; 80]; let n = unsafe { GetClassNameW(h, &mut b) }.max(0) as usize; String::from_utf16_lossy(&b[..n]) }
+fn cloaked(h: HWND) -> bool { let mut c = 0u32; unsafe { DwmGetWindowAttribute(h, DWMWA_CLOAKED, &mut c as *mut _ as *mut _, 4).is_ok() && c != 0 } }
+fn screens(m: windows::Win32::Graphics::Gdi::HMONITOR) -> (RECT, RECT) {
+    let mut i = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+    unsafe { let _ = GetMonitorInfoW(m, &mut i); }
+    (i.rcMonitor, i.rcWork)
+}
+fn main_hwnd() -> Option<HWND> { crate::shell::main_window(util::APP.get()?)?.hwnd().ok().map(|h| hwnd(h.0 as isize)) }
+/// Windows + a key
+fn win_key(k: Option<u16>) {
+    let one = |vk: VIRTUAL_KEY, up: bool| {
+        let mut fl = if up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) };
+        if vk == VK_LWIN { fl |= KEYEVENTF_EXTENDEDKEY; }
+        INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: vk, dwFlags: fl, ..Default::default() } } }
+    };
+    let mut v = vec![one(VK_LWIN, false)];
+    if let Some(k) = k { v.push(one(VIRTUAL_KEY(k), false)); v.push(one(VIRTUAL_KEY(k), true)); }
+    v.push(one(VK_LWIN, true));
+    unsafe { SendInput(&v, std::mem::size_of::<INPUT>() as i32); }
+}
+
+/* ---------- the Start menu at the logo ---------- */
+/// the windows of the Start menu and of its search
+fn start_windows() -> (Option<HWND>, Option<HWND>) {
+    let (mut st, mut se, mut a) = (None, None, None);
+    unsafe {
+        while let Ok(h) = FindWindowExW(None, a, w!("Windows.UI.Core.CoreWindow"), None) {
+            a = Some(h);
+            let exe = crate::games::proc_path(pid_of(h)).unwrap_or_default().to_lowercase();
+            if st.is_none() && exe.ends_with("\\startmenuexperiencehost.exe") { st = Some(h); }
+            if se.is_none() && exe.ends_with("\\searchhost.exe") { se = Some(h); }
+        }
+    }
+    (st, se)
+}
+/// where the panel lies inside its window (the window is as big as the screen; only the panel can be seen)
+fn panel(h: HWND) -> Option<RECT> {
+    use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
+    use windows::Win32::UI::Accessibility::{CUIAutomation, IUIAutomation, TreeScope_Children};
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        let u: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER).ok()?;
+        let l = u.ElementFromHandle(h).ok()?.FindAll(TreeScope_Children, &u.CreateTrueCondition().ok()?).ok()?;
+        let mut o: Option<RECT> = None;
+        for i in 0..l.Length().ok()? {
+            let Ok(r) = l.GetElement(i).and_then(|e| e.CurrentBoundingRectangle()) else { continue };
+            if r.right - r.left < 8 || r.bottom - r.top < 8 { continue; }
+            o = Some(match o { None => r, Some(b) => RECT { left: b.left.min(r.left), top: b.top.min(r.top), right: b.right.max(r.right), bottom: b.bottom.max(r.bottom) } });
+        }
+        let (r, w) = (o?, rect_of(h));
+        let m = (16 * GetDpiForWindow(h).max(96) / 96) as i32;
+        Some(RECT { left: r.left - w.left, top: r.top - w.top - m, right: r.right - w.left, bottom: r.bottom - w.top + m * 3 / 4 })
+    }
+}
+type Pos = (isize, i32, i32);
+static BACK: Mutex<Vec<Pos>> = Mutex::new(Vec::new());                    // where Windows had them
+static PANEL: Mutex<Option<(i32, i32, RECT)>> = Mutex::new(None);         // measured for a window of this size
+static OPENING: AtomicBool = AtomicBool::new(false);
+static SHUT_AT: AtomicU64 = AtomicU64::new(0);
+fn put(h: HWND, x: i32, y: i32) { unsafe { let _ = SetWindowPos(h, None, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE); } }
+fn start_back() {
+    let v = BACK.lock().map(|mut b| std::mem::take(&mut *b)).unwrap_or_default();
+    for (h, x, y) in v { if unsafe { IsWindow(Some(hwnd(h))) }.as_bool() { put(hwnd(h), x, y); } }
+}
+/// put the panel's corner at (x, y) on the screen, as far as it fits
+fn place(st: HWND, se: Option<HWND>, x: i32, y: i32) {
+    let r = rect_of(st);
+    let (w, h) = (r.right - r.left, r.bottom - r.top);
+    let k = unsafe { GetDpiForWindow(st) }.max(96) as f32 / 96.0;
+    let p = PANEL.lock().ok().and_then(|p| p.filter(|p| p.0 == w && p.1 == h).map(|p| p.2)).unwrap_or_else(|| {
+        let (pw, ph) = ((862.0 * k) as i32, (723.0 * k) as i32);
+        RECT { left: (w - pw) / 2, top: h - ph - (14.0 * k) as i32, right: (w + pw) / 2, bottom: h - (14.0 * k) as i32 }
+    });
+    let (mon, work) = screens(unsafe { MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST) });
+    let a = if ON.load(Ordering::SeqCst) { mon } else { work };
+    let fit = |v: i32, len: i32, lo: i32, hi: i32| v.min(hi - len - 8).max(lo + 8);
+    let (x, y2) = (fit(x, p.right - p.left, a.left, a.right), fit(y, p.bottom - p.top, a.top, a.bottom));
+    put(st, x - p.left, y2 - p.top);
+    if let Some(se) = se { let s = rect_of(se); put(se, fit(x, s.right - s.left, a.left, a.right), fit(y, s.bottom - s.top, a.top, a.bottom)); }
+}
+fn remember(list: &[Option<HWND>]) {
+    if let Ok(mut b) = BACK.lock() { if b.is_empty() { for h in list.iter().flatten() { let r = rect_of(*h); b.push((h.0 as isize, r.left, r.top)); } } }
+}
+/// x, y: the logo's lower left corner, in pixels inside the book
+#[tauri::command]
+pub async fn win_start(x: f64, y: f64) {
+    if util::now_ms().saturating_sub(SHUT_AT.load(Ordering::SeqCst)) < 400 || OPENING.swap(true, Ordering::SeqCst) { return; }   // this click just closed it
+    std::thread::spawn(move || {
+        open_start(x, y);
+        OPENING.store(false, Ordering::SeqCst);
+    });
+}
+fn at(x: f64, y: f64) -> Option<POINT> {
+    let mut p = POINT { x: x.clamp(-1e5, 1e5) as i32, y: y.clamp(-1e5, 1e5) as i32 };
+    unsafe { ClientToScreen(main_hwnd()?, &mut p) }.as_bool().then_some(p)
+}
+fn open_start(x: f64, y: f64) {
+    let (st, se) = start_windows();
+    let (Some(st), Some(p)) = (st, at(x, y)) else { return win_key(None) };
+    if !cloaked(st) { return win_key(None); }                             // it is open: close it
+    remember(&[Some(st), se]);
+    place(st, se, p.x, p.y);
+    win_key(None);
+    let mut n = 0;
+    while cloaked(st) { nap(20); n += 1; if n > 75 { return start_back_if_app(); } }
+    nap(280);                                                             // it slides in first
+    if !cloaked(st) {
+        if let Some(m) = panel(st) {
+            let r = rect_of(st);
+            let now = (r.right - r.left, r.bottom - r.top, m);
+            let same = PANEL.lock().map(|mut o| { let s = o.is_some_and(|o| o.0 == now.0 && o.1 == now.1 && (o.2.left - m.left).abs() < 4 && (o.2.top - m.top).abs() < 4); *o = Some(now); s }).unwrap_or(true);
+            if !same { place(st, se, p.x, p.y); }
+        }
+    }
+    let mut shut = 0;
+    while shut < 3 { nap(60); if cloaked(st) && se.is_none_or(cloaked) { shut += 1; if shut == 1 { SHUT_AT.store(util::now_ms(), Ordering::SeqCst); } } else { shut = 0; } }
+    start_back_if_app();
+}
+// in desktop mode the Windows key opens it at the logo too, so it stays there
+fn start_back_if_app() { if !ON.load(Ordering::SeqCst) { start_back(); } }
+
+/* ---------- the taskbar ---------- */
+const FLAG: &str = "taskbar-away.txt";
+fn bars() -> Vec<HWND> {
+    let mut v = vec![];
+    unsafe {
+        if let Ok(h) = FindWindowW(w!("Shell_TrayWnd"), None) { v.push(h); }
+        let mut a = None;
+        while let Ok(h) = FindWindowExW(None, a, w!("Shell_SecondaryTrayWnd"), None) { v.push(h); a = Some(h); if v.len() > 12 { break; } }
+    }
+    v
+}
+fn bar_state(set: Option<isize>) -> isize {
+    let h = unsafe { FindWindowW(w!("Shell_TrayWnd"), None) }.unwrap_or_default();
+    let mut d = APPBARDATA { cbSize: std::mem::size_of::<APPBARDATA>() as u32, hWnd: h, lParam: LPARAM(set.unwrap_or(0)), ..Default::default() };
+    unsafe { SHAppBarMessage(if set.is_some() { ABM_SETSTATE } else { ABM_GETSTATE }, &mut d) as isize }
+}
+/// a test build can run desktop mode without touching the taskbar
+fn leave_bar() -> bool { cfg!(debug_assertions) && std::env::var_os("TWB_KEEP_TASKBAR").is_some() }
+/// Away: auto-hide gives its strip of the screen back to the windows, and see-through keeps it away
+/// when Windows shows it again by itself (it does that each time Start opens).
+fn bar_off() {
+    if leave_bar() { return; }
+    let f = util::data_file(FLAG);
+    if !f.exists() { let _ = util::write_atomic(&f, bar_state(None).to_string().as_bytes()); }
+    if bar_state(None) & 1 == 0 { bar_state(Some(1)); }
+    unsafe {
+        for h in bars() {
+            let ex = GetWindowLongW(h, GWL_EXSTYLE);
+            if ex as u32 & WS_EX_LAYERED.0 == 0 { SetWindowLongW(h, GWL_EXSTYLE, ex | WS_EX_LAYERED.0 as i32); }
+            let _ = SetLayeredWindowAttributes(h, Default::default(), 0, LWA_ALPHA);
+            if IsWindowVisible(h).as_bool() && !OPENING.load(Ordering::SeqCst) { let _ = ShowWindow(h, SW_HIDE); }
+        }
+    }
+}
+/// back exactly as it was; does nothing when the book never took it away
+pub fn bar_back() {
+    let f = util::data_file(FLAG);
+    let Ok(t) = std::fs::read_to_string(&f) else { return };
+    let was = t.trim().parse::<isize>().unwrap_or(0);
+    for _ in 0..20 { if !bars().is_empty() { break; } nap(500); }          // Explorer may be starting again itself
+    unsafe {
+        for h in bars() {
+            let _ = SetLayeredWindowAttributes(h, Default::default(), 255, LWA_ALPHA);
+            let ex = GetWindowLongW(h, GWL_EXSTYLE);
+            SetWindowLongW(h, GWL_EXSTYLE, ex & !(WS_EX_LAYERED.0 as i32));
+            let _ = ShowWindow(h, SW_SHOWNA);
+        }
+    }
+    bar_state(Some(was));
+    let _ = std::fs::remove_file(f);
+}
+/// the tiny second process: `TheWindowsBook.exe --taskbar-back <pid>` waits for the book to end
+pub fn guard() -> bool {
+    let a: Vec<String> = std::env::args().collect();
+    let Some(pid) = a.iter().position(|x| x == "--taskbar-back").and_then(|i| a.get(i + 1)).and_then(|p| p.parse::<u32>().ok()) else { return false };
+    use windows::Win32::System::Threading::{OpenProcess, WaitForSingleObject, INFINITE, PROCESS_SYNCHRONIZE};
+    unsafe { if let Ok(h) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) { WaitForSingleObject(h, INFINITE); let _ = CloseHandle(h); } }
+    bar_back();
+    true
+}
+fn start_guard() -> bool {
+    static DONE: AtomicBool = AtomicBool::new(false);
+    if DONE.load(Ordering::SeqCst) { return true; }
+    let ok = std::env::current_exe().and_then(|e| std::process::Command::new(e).arg("--taskbar-back").arg(std::process::id().to_string()).spawn()).is_ok();
+    DONE.store(ok, Ordering::SeqCst);
+    ok
+}
+
+/* ---------- desktop mode ---------- */
+static ON: AtomicBool = AtomicBool::new(false);
+static RAISE: AtomicBool = AtomicBool::new(false);
+static WIN: AtomicIsize = AtomicIsize::new(0);
+static HOOKED: AtomicBool = AtomicBool::new(false);
+static AREA: Mutex<RECT> = Mutex::new(RECT { left: 0, top: 0, right: 0, bottom: 0 });
+static WAS: Mutex<Option<(RECT, bool)>> = Mutex::new(None);
+
+/// the book's window in desktop mode: always the size of the screen and always the lowest window
+unsafe extern "system" fn low(h: HWND, m: u32, wp: WPARAM, lp: LPARAM, _: usize, _: usize) -> LRESULT {
+    if ON.load(Ordering::Relaxed) {
+        if m == WM_WINDOWPOSCHANGING && lp.0 != 0 && !unsafe { IsIconic(h) }.as_bool() {
+            let p = unsafe { &mut *(lp.0 as *mut WINDOWPOS) };
+            if let Ok(a) = AREA.try_lock() { (p.x, p.y, p.cx, p.cy) = (a.left, a.top, a.right - a.left, a.bottom - a.top); }
+            if !RAISE.load(Ordering::Relaxed) { p.hwndInsertAfter = HWND_BOTTOM; p.flags &= !SWP_NOZORDER; }
+        }
+        if m == WM_SYSCOMMAND && matches!((wp.0 & 0xFFF0) as u32, SC_MINIMIZE | SC_MAXIMIZE | SC_MOVE | SC_SIZE) { return LRESULT(0); }
+    }
+    unsafe { DefSubclassProc(h, m, wp, lp) }
+}
+pub fn on() -> bool { ON.load(Ordering::SeqCst) }
+
+/// x, y: the logo's lower left corner, so the Windows key opens Start there as well
+#[tauri::command]
+pub async fn desk_set(app: tauri::AppHandle, on: bool, x: f64, y: f64) -> Result<bool, String> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let a = app.clone();
+    app.run_on_main_thread(move || { let _ = tx.send(if on { enter(&a) } else { leave(&a); Ok(()) }); }).map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(Duration::from_secs(8)).unwrap_or(Err("The window did not answer".into()))).await.map_err(|e| e.to_string())??;
+    if on {
+        std::thread::spawn(move || { nap(900); if self::on() { if let ((Some(st), se), Some(p)) = (start_windows(), at(x, y)) { if cloaked(st) { remember(&[Some(st), se]); place(st, se, p.x, p.y); } } } });
+    }
+    Ok(self::on())
+}
+fn enter(app: &tauri::AppHandle) -> Result<(), String> {
+    if on() { return Ok(()); }
+    let w = crate::shell::main_window(app).ok_or("No window")?;
+    if !leave_bar() && !start_guard() { return Err("The book could not start the guard that brings the taskbar back, so it left the taskbar alone".into()); }
+    let h = main_hwnd().ok_or("No window")?;
+    let max = w.is_maximized().unwrap_or(false);
+    if max { let _ = w.unmaximize(); }
+    if let Ok(mut s) = WAS.lock() { *s = Some((rect_of(h), max)); }
+    if let Ok(mut a) = AREA.lock() { *a = screens(unsafe { MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST) }).0; }
+    WIN.store(h.0 as isize, Ordering::SeqCst);
+    ON.store(true, Ordering::SeqCst);
+    unsafe {
+        if !HOOKED.swap(true, Ordering::SeqCst) { let _ = SetWindowSubclass(h, Some(low), 0x7B, 0); }
+        // a window over the whole screen is not a game: Windows keeps showing messages
+        let _ = SetPropW(h, w!("NonRudeHWND"), Some(windows::Win32::Foundation::HANDLE(1 as *mut _)));
+        let _ = SetWindowPos(h, Some(HWND_BOTTOM), 0, 0, 0, 0, SWP_NOACTIVATE | SWP_FRAMECHANGED);
+    }
+    bar_off();
+    if !leave_bar() { clear_screen(); }
+    std::thread::spawn(watch);
+    util::emit("desk:state", true);
+    crate::rain::changed();
+    Ok(())
+}
+/// the programs on this screen step aside, so the new desktop can be seen (they stand in the title bar)
+fn clear_screen() {
+    let mine = unsafe { MonitorFromWindow(hwnd(WIN.load(Ordering::SeqCst)), MONITOR_DEFAULTTONEAREST) };
+    let mut v: Vec<isize> = vec![];
+    unsafe {
+        let _ = EnumWindows(Some(each), LPARAM(&mut v as *mut _ as isize));
+        for h in v.into_iter().map(hwnd).filter(|h| is_program(*h) && !IsIconic(*h).as_bool()) {
+            if MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST) == mine { let _ = ShowWindowAsync(h, SW_SHOWMINNOACTIVE); }
+        }
+    }
+}
+/// the window as it was, and the taskbar back
+pub fn leave(app: &tauri::AppHandle) {
+    if !ON.swap(false, Ordering::SeqCst) { return; }
+    bar_back();
+    start_back();
+    if let Some(h) = main_hwnd() {
+        let (r, max) = WAS.lock().ok().and_then(|mut w| w.take()).unwrap_or((RECT { left: 80, top: 60, right: 1440, bottom: 920 }, false));
+        unsafe {
+            let _ = RemovePropW(h, w!("NonRudeHWND"));
+            if RAISE.swap(false, Ordering::SeqCst) { let _ = SetWindowPos(h, Some(HWND_NOTOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); }
+            let _ = SetWindowPos(h, Some(HWND_TOP), r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_FRAMECHANGED);
+        }
+        if max { if let Some(w) = crate::shell::main_window(app) { let _ = w.maximize(); } }
+    }
+    util::emit("desk:state", false);
+    crate::rain::changed();
+}
+/// a few times a second, in desktop mode only: is the taskbar still away, the book still on the screen, and which programs are open?
+fn watch() {
+    let (mut last, mut n) = (String::new(), 0u32);
+    while on() {
+        bar_off();
+        let h = hwnd(WIN.load(Ordering::SeqCst));
+        unsafe {
+            if IsWindowVisible(h).as_bool() {
+                if IsIconic(h).as_bool() { let _ = ShowWindow(h, SW_SHOWNOACTIVATE); }
+                // Windows + D puts Windows' own desktop in front of everything. The book is the desktop, so it goes on top
+                // until a program comes to the front again
+                let f = GetForegroundWindow();
+                let c = class_of(f);
+                let up = RAISE.load(Ordering::SeqCst);
+                if matches!(c.as_str(), "Progman" | "WorkerW") {
+                    RAISE.store(true, Ordering::SeqCst);
+                    let _ = SetWindowPos(h, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOACTIVATE);
+                    let _ = SetForegroundWindow(h);
+                } else if up && f != h && !f.is_invalid() && c != "Windows.UI.Core.CoreWindow" {
+                    let _ = SetWindowPos(h, Some(HWND_NOTOPMOST), 0, 0, 0, 0, SWP_NOACTIVATE);
+                    RAISE.store(false, Ordering::SeqCst);
+                    let _ = SetWindowPos(h, Some(HWND_BOTTOM), 0, 0, 0, 0, SWP_NOACTIVATE);
+                }
+            }
+            if n % 12 == 0 {                                                // another screen size or scale
+                let m = screens(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST)).0;
+                let new = AREA.lock().map(|mut a| { let c = *a != m && m.right > m.left; if c { *a = m; } c }).unwrap_or(false);
+                if new { let _ = SetWindowPos(h, None, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOZORDER); }
+            }
+        }
+        if n % 2 == 0 {
+            let l = open_windows();
+            let t = l.to_string();
+            if t != last { last = t; util::emit("desk:wins", l); }
+        }
+        n = n.wrapping_add(1);
+        nap(250);
+    }
+}
+
+/* ---------- the open programs (the taskbar is gone, so the book lists them) ---------- */
+unsafe extern "system" fn each(h: HWND, lp: LPARAM) -> BOOL {
+    let v = unsafe { &mut *(lp.0 as *mut Vec<isize>) };
+    v.push(h.0 as isize);
+    BOOL(1)
+}
+fn is_program(h: HWND) -> bool {
+    unsafe {
+        if !IsWindowVisible(h).as_bool() || cloaked(h) || pid_of(h) == std::process::id() { return false; }
+        let ex = GetWindowLongW(h, GWL_EXSTYLE) as u32;
+        if ex & WS_EX_APPWINDOW.0 == 0 && (ex & (WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0) != 0 || GetWindow(h, GW_OWNER).is_ok_and(|o| !o.is_invalid())) { return false; }
+        GetWindowTextLengthW(h) > 0 && !matches!(class_of(h).as_str(), "Progman" | "WorkerW" | "Windows.UI.Core.CoreWindow" | "Shell_TrayWnd")
+    }
+}
+fn open_windows() -> Value {
+    let mut v: Vec<isize> = vec![];
+    unsafe { let _ = EnumWindows(Some(each), LPARAM(&mut v as *mut _ as isize)); }
+    let front = unsafe { GetForegroundWindow() }.0 as isize;
+    let mut v: Vec<isize> = v.into_iter().filter(|h| is_program(hwnd(*h))).collect();
+    v.sort_unstable();                                                     // a place of its own, not the order they lie in
+    json!(v.into_iter().take(40).map(|h| {
+        let mut b = [0u16; 160];
+        let n = unsafe { GetWindowTextW(hwnd(h), &mut b) }.max(0) as usize;
+        json!({ "id": h.to_string(), "title": String::from_utf16_lossy(&b[..n]), "exe": crate::games::proc_path(pid_of(hwnd(h))).unwrap_or_default(), "min": unsafe { IsIconic(hwnd(h)) }.as_bool(), "front": h == front })
+    }).collect::<Vec<_>>())
+}
+#[tauri::command]
+pub async fn desk_wins() -> Value { tauri::async_runtime::spawn_blocking(open_windows).await.unwrap_or_else(|_| json!([])) }
+/// show | min | close one of them
+#[tauri::command]
+pub fn desk_win(id: String, what: String) -> Result<(), String> {
+    let h = hwnd(id.parse().map_err(|_| "Unknown window")?);
+    if !unsafe { IsWindow(Some(h)) }.as_bool() || !is_program(h) { return Err("It is closed already".into()); }
+    unsafe {
+        match what.as_str() {
+            "show" => { if IsIconic(h).as_bool() { let _ = ShowWindow(h, SW_RESTORE); } let _ = SetForegroundWindow(h); let _ = BringWindowToTop(h); }
+            "min" => { let _ = ShowWindow(h, SW_MINIMIZE); }
+            "close" => { let _ = PostMessageW(Some(h), WM_CLOSE, WPARAM(0), LPARAM(0)); }
+            _ => return Err("Unknown".into()),
+        }
+    }
+    Ok(())
+}
+/// Windows' own panels that hang on the taskbar: sound, network and battery, or messages and the calendar
+#[tauri::command]
+pub fn desk_panel(what: String) { match what.as_str() { "quick" => win_key(Some(b'A' as u16)), "news" => win_key(Some(b'N' as u16)), _ => {} } }
+
+pub fn shutdown() { ON.store(false, Ordering::SeqCst); start_back(); bar_back(); }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    #[ignore]
+    fn live_windows() { println!("{:#}", super::open_windows()); let (a, b) = super::start_windows(); println!("start {a:?} search {b:?}"); }
+}

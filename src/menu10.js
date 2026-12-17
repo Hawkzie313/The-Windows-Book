@@ -15,6 +15,18 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.8.0', date: '2026-12-17', title: 'The book as your desktop, Rainmeter widgets, a Start logo, all your achievements, mods and game repair', items: [
+      'Rainmeter (new chapter under Advanced): clocks, PC meters, music, weather, news, launchers, notes and more on your desktop, one element at a time. Each has 22 looks, its own colours, letters, size and place, with a live preview. Packs from VisualSkins or your own .rmskin file can be switched on part by part. ⚙ › Background & startup chooses whether they show only in desktop mode or always',
+      'Desktop mode (new button at the bottom of the side menu): the book and its background become your desktop and the taskbar is gone. The title bar shows your open programs, sound, messages and the clock. Put the book away and it becomes one big logo. The same button brings the window and the taskbar back',
+      'New logo: a window of four panes that is also an open book. It takes the colours of every theme, and a click on it opens the Windows Start menu right there',
+      'Gaming › Achievements (new): every achievement of every Steam game on this PC, what is left, which one is easiest and how rare each is. Games from other stores can be followed by hand. The Trophies chapter is gone',
+      'Gaming Tools › Mods (new): browse and install mods from Nexus Mods, Thunderstore, Modrinth, the Steam Workshop and CurseForge, with search, kinds and sorting. Installed mods shows them by game, to turn off, on or remove',
+      'Gaming Tools › Game repair (new): puts in missing DirectX, Visual C++ and .NET parts, resets caches, checks a game’s files, repairs its anti-cheat and firewall rule, and shows why it crashed',
+      'Gaming › Suggested games: right-click a game, or press the heart, to put it on your wishlist',
+      'AI: two rows of big, clean logos with the name under them. A click opens the AI, with free or paid and what you used in its details',
+      'Handy Links: App links and My bookmarks are apart again. Merging tidies only your bookmarks',
+      'Side menu: the chapter names follow the fonts of the titles and the closing book really closes'
+    ] },
     { v: '0.7.19', date: '2026-12-17', title: 'Wishlist alarms on every game, bolder AI cards and a tidier side menu', items: [
       'Gaming: right-click any game to put it on your wishlist, in every list. A small window asks when to ring: when it comes out, when an offer ends, or at a day and time of your own, 1 hour before if you don’t change it',
       'Gaming › Wishlist: alarms as a Windows notification with the alarm sound, also while the book is in the tray. Steam’s exact release hour and the end of its sales are read by itself',
@@ -808,7 +820,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII'];
   const api = () => (window.hawkzy && window.hawkzy.about) || {
-    info: async () => ({ version: '0.7.19', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
+    info: async () => ({ version: '0.8.0', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
     installUpdate: async () => ({ error: 'dev' }),
     security: async () => null,
     checkUpdate: async () => ({ state: 'preview' }), open: async () => {}

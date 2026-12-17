@@ -13,6 +13,11 @@
 <!-- Reusable gold ornaments -->
 <svg width="0" height="0" style="position:absolute">
   <defs>
+    <linearGradient id="lgA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="lg1"/><stop offset="1" class="lg2"/></linearGradient>
+    <linearGradient id="lgB" x1="0" y1="1" x2="1" y2="0"><stop offset="0" class="lg3"/><stop offset=".45" class="lg2"/><stop offset="1" class="lg1"/></linearGradient>
+    <linearGradient id="lgD" x1="1" y1="1" x2="0" y2="0"><stop offset="0" class="lg4"/><stop offset=".55" class="lg3"/><stop offset="1" class="lg2"/></linearGradient>
+    <linearGradient id="lgE" x1="1" y1="0" x2="0" y2="1"><stop offset="0" class="lg3"/><stop offset=".5" class="lg2"/><stop offset="1" class="lg4"/></linearGradient>
+    <radialGradient id="lgG"><stop offset="0" class="lg5"/><stop offset=".35" class="lg5" stop-opacity=".45"/><stop offset="1" class="lg5" stop-opacity="0"/></radialGradient>
     <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" style="stop-color:var(--orn1)"/>
       <stop offset=".45" style="stop-color:var(--orn2)"/>
@@ -50,6 +55,13 @@
       <circle cx="10" cy="12" r="2" fill="url(#gold)"/>
       <circle cx="290" cy="12" r="2" fill="url(#gold)"/>
     </symbol>
+    <!-- the logo: a window of four panes that is an open book. Its colours come from the theme (style.css, .lg-…) -->
+    <symbol id="book-logo" viewBox="40 20 566 586">
+      <path class="lg-c" d="M80 73Q62 74 62 92V490Q62 506 78 506C190 508 285 528 323 588C361 528 456 508 568 506Q584 506 584 490V92Q584 74 566 73L333 150 323 168 313 150Z"/>
+      <g><path class="lg-a" d="M96 39C180 62 258 88 299 113Q313 122 313 138V297Q313 310 301 305C240 283 170 268 95 254Q86 252 86 242V48Q86 36 96 39Z"/><path class="lg-s" d="M96 39C180 62 258 88 299 113Q311 121 313 133C240 92 170 76 86 70V48Q86 36 96 39Z"/><path class="lg-b" d="M92 280C160 286 240 302 302 326Q313 330 313 342V548Q313 563 304 553C262 505 180 494 91 490Q80 489 80 479V291Q80 279 92 280Z"/><path class="lg-s" d="M92 280C160 286 226 299 270 314C180 318 108 340 80 400V291Q80 279 92 280Z"/></g>
+      <g transform="matrix(-1 0 0 1 646 0)"><path class="lg-d" d="M96 39C180 62 258 88 299 113Q313 122 313 138V297Q313 310 301 305C240 283 170 268 95 254Q86 252 86 242V48Q86 36 96 39Z"/><path class="lg-s" d="M96 39C180 62 258 88 299 113Q311 121 313 133C240 92 170 76 86 70V48Q86 36 96 39Z"/><path class="lg-e" d="M92 280C160 286 240 302 302 326Q313 330 313 342V548Q313 563 304 553C262 505 180 494 91 490Q80 489 80 479V291Q80 279 92 280Z"/><path class="lg-s" d="M92 280C160 286 226 299 270 314C180 318 108 340 80 400V291Q80 279 92 280Z"/></g>
+      <path class="lg-m" d="M323 120V585"/><circle class="lg-g" cx="323" cy="325" r="60"/><circle class="lg-g" cx="323" cy="325" r="22"/>
+    </symbol>
     <symbol id="emblem" viewBox="0 0 200 200">
       <g fill="none" stroke="url(#gold)">
         <circle cx="100" cy="100" r="92" stroke-width="2"/>
@@ -69,7 +81,7 @@
   <!-- ===== TITLE BAR ===== -->
   <header class="titlebar">
     <div class="tb-left">
-      <svg class="tb-logo"><use href="#emblem"/></svg>
+      <svg class="tb-logo"><use href="#book-logo"/></svg>
       <span class="tb-title">The Windows Book</span>
     </div>
     <svg class="tb-divider"><use href="#divider"/></svg>
@@ -88,7 +100,7 @@
       <svg class="corner bl"><use href="#corner"/></svg>
       <button class="sb-mini" id="sbMini" title="Show only the icons" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 3.5L5 8l4.5 4.5M13 3.5L8.5 8l4.5 4.5"/></svg></button>
       <div class="sb-head">
-        <svg class="sb-emblem"><use href="#emblem"/></svg>
+        <button class="sb-start" id="btnStart" title="Start: open the Windows Start menu" aria-label="Start: open the Windows Start menu"><svg class="sb-emblem" viewBox="40 20 566 586" aria-hidden="true"><use href="#book-logo"/></svg></button>
         <div class="sb-name"><small>The</small>Windows Book</div>
         <svg class="sb-div"><use href="#divider"/></svg>
       </div>
@@ -98,9 +110,13 @@
         <button class="wc gear" id="btnSettings" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/><circle cx="12" cy="12" r="6.5"/></svg></button>
         </div>
         <button class="wc sb-report" id="btnReport" title="Report a bug or give feedback" aria-label="Report a bug or give feedback"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5h15a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V17.5h-1A1.5 1.5 0 0 1 3 16V7a1.5 1.5 0 0 1 1.5-1.5z"/><path d="M12 8.8v3.6"/><circle cx="12" cy="14.9" r=".35" fill="currentColor"/></svg></button>
-        <button class="close-book" id="closeBook" title="Close the book — it goes to the tray" aria-label="Close the book to the tray"><svg viewBox="0 0 48 36" aria-hidden="true">
-          <path class="cb-l" d="M23 31.5L4 27.5V24.5L23 28.5Z"/><path class="cb-p" d="M23 28C17 24.2 11 23.2 5.5 24M23 28C17 22.6 10.5 21.7 6 22.4M23 28C17.5 21.2 11 20.2 7 20.8"/>
-          <g class="cb-r"><path class="cb-l" d="M23 31.5L36.5 8.5L39.5 10L25.6 31.8Z"/><path class="cb-p" d="M23 28C25.5 20.5 29.5 14.5 34.5 10.5M23 28C24.6 20 27.6 14 31.8 9.8M23 28C23.8 19.8 25.8 13.8 29.2 9.6"/></g>
+        <button class="wc sb-report sb-desk" id="btnDesk" aria-label="Switch between desktop mode and app mode"></button>
+        <button class="close-book" id="closeBook" title="Close the book — it goes to the tray" aria-label="Close the book to the tray"><svg viewBox="0 0 48 40" aria-hidden="true">
+          <path class="cb-k" d="M5 35.500Q2.500 35.500 2.500 31.500T5 27.500H8V35.500Z"/><rect class="cb-k" x="5" y="34" width="39" height="3.200" rx="1.400"/>
+          <path class="cb-w" d="M7.500 27.800H41.500Q39.800 31 41.500 34H7.500Q5.600 31 7.500 27.800Z"/><path class="cb-n" d="M8 29.400H40.700M7.400 31H40.200M8 32.500H40.700"/>
+          <path class="cb-w cb-f" d="M6.500 27.600Q22 21.500 40.500 22.800L41 24.200Q23 24 7 28.600Z"/>
+          <g class="cb-r"><path class="cb-k" d="M3.400 27.500 41.600 10.700Q43 10.100 43.600 11.400T43 13.600L6 30Q3.800 30.600 3.200 29.200T3.400 27.500Z"/><path class="cb-n2" d="M10 26.300 38.500 13.700"/></g>
+          <path class="cb-a" d="M45.600 17.500Q46.800 21.500 45 25.500M42.700 23.700 44.800 26.200 47.500 24.600"/>
         </svg></button>
       </div>
     </nav>
@@ -175,6 +191,8 @@
 <script src="menu4-rec.js"></script>
 <script src="menu4.js"></script>
 <script src="menu5-more.js"></script>
+<script src="mods.js"></script>
+<script src="repair.js"></script>
 <script src="menu5.js"></script>
 <script src="sales-data.js"></script>
 <script src="freegames.js"></script>
@@ -183,6 +201,7 @@
 <script src="suggest.js"></script>
 <script src="gameprof.js"></script>
 <script src="gamecard.js"></script>
+<script src="achieve.js"></script>
 <script src="menu6.js"></script>
 <script src="menu7.js"></script>
 <script src="software.js"></script>
@@ -206,12 +225,15 @@
 <script src="onedrive.js"></script>
 <script src="menu-files.js"></script>
 <script src="menu-remote.js"></script>
+<script src="ailogos.js"></script>
 <script src="menu-ai.js"></script>
 <script src="menu-keys.js"></script>
 <script src="menu9.js"></script>
 <script src="menu10.js"></script>
-<script src="trophies.js"></script>
 <script src="place.js"></script>
+<script src="rain-kit.js"></script>
+<script src="rain.js"></script>
 <script src="app.js"></script>
+<script src="desk.js"></script>
 </body>
 </html>

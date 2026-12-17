@@ -136,7 +136,7 @@
             ${g.hours ? `<span><b>${g.hours} h</b><small>people usually play</small></span>` : ''}
           </div>
           <p class="sg-why">${g.why.length ? `Because you play <b>${esc(g.why.join(' and '))}</b> · ` : ''}Matches ${g.tags.map((t) => `<i>${esc(t)}</i>`).join(' ')}</p>
-          <div class="sg-btns"><button class="gold-btn sm" data-sgopen="steam">Open in Steam</button><button class="chip" data-sgopen="web">Store page ↗</button><button class="chip" data-sghide title="Don’t suggest this one again">Not for me</button></div>
+          <div class="sg-btns"><button class="gold-btn sm" data-sgopen="steam">Open in Steam</button><button class="chip" data-sgwish>${window.TwbWish && window.TwbWish.onList({ name: g.name, appid: g.id }) ? '♥ On your wishlist' : '♡ Add to wishlist'}</button><button class="chip" data-sgopen="web">Store page ↗</button><button class="chip" data-sghide title="Don’t suggest this one again">Not for me</button></div>
         </div></section>` : ''}
       <section class="pane grow sg-taste">
         <div class="pane-head"><h3>What you like</h3><span class="muted-s">${st.genres.length}/5 genres</span></div>
@@ -158,6 +158,7 @@
         if (gb) { const t = gb.dataset.sgg, i = st.genres.indexOf(t); if (i >= 0) st.genres.splice(i, 1); else if (st.genres.length < 5) st.genres.push(t); else { st.genres.pop(); st.genres.push(t); } keep(); fetchLists(); return onChange(); }
         const o = e.target.closest('[data-sgopen]');
         if (o && picked) return openUrl(o.dataset.sgopen === 'steam' ? `steam://store/${picked.id}` : `https://store.steampowered.com/app/${picked.id}/`);
+        if (e.target.closest('[data-sgwish]') && picked && window.TwbWish) return window.TwbWish.ask({ name: picked.name, appid: String(picked.id) });
         if (e.target.closest('[data-sghide]') && picked) { st.hide = [...st.hide, picked.id].slice(-300); keep(); sel = null; return onChange(); }
         if (e.target.closest('.sg-unhide')) { st.hide = []; keep(); return onChange(); }
       });
@@ -172,7 +173,7 @@
 
   window.GmSuggest = {
     setup(o) { played = o.played; ready = o.ready || ready; onChange = o.changed; },
-    left, right,
+    left, right, picked: () => picked,
     leave() { const g = L && L.querySelector('.gm-grid'); if (g) g.classList.remove('sg-on'); }
   };
 })();

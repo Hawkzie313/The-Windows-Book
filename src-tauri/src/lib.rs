@@ -13,6 +13,9 @@
    ========================================================= */
 
 mod about;
+mod achieve;
+mod mods;
+mod repair;
 mod backup;
 mod bookmarks;
 mod covers;
@@ -54,6 +57,8 @@ mod ps;
 mod rates;
 mod recorder;
 mod remote;
+mod desk;
+mod rain;
 mod shell;
 mod shoplook;
 mod snip;
@@ -173,6 +178,7 @@ fn check_debug_flags() {
 }
 
 pub fn run() {
+    if desk::guard() { return; }          // the tiny second process that brings the taskbar back
     check_debug_flags();
     // a backup chosen in Settings › Backup goes into place before anything is read
     backup::apply_pending();
@@ -185,7 +191,10 @@ pub fn run() {
         shell::win_minimize,
         shell::ui_fit,
         shell::win_maximize,
-        shell::win_close, shell::win_tray,
+        shell::win_close, shell::win_tray, desk::win_start, desk::desk_set, desk::desk_wins, desk::desk_win, desk::desk_panel, rain::rn_state, rain::rn_set, rain::rn_put, rain::rn_del, rain::rn_move, rain::rn_hide, rain::rn_fonts, rain::rn_pick, rain::rn_install, rain::rn_manage, rain::rn_packs, rain::rn_pack_on, rain::rn_pack_del, rain::rn_pack_file, rain::rn_shop, rain::rn_shop_info, rain::rn_shop_get, rain::rn_open,
+        achieve::ach_list, achieve::ach_game,
+        repair::rep_parts, repair::rep_part, repair::rep_windows, repair::rep_caches, repair::rep_cache_clear, repair::rep_crashes, repair::rep_games, repair::rep_game, repair::rep_do,
+        mods::mods_games, mods::mods_find_game, mods::mods_browse, mods::mods_cats, mods::mods_info, mods::mods_install, mods::mods_fetch, mods::mods_fetch_stop, mods::mods_take, mods::mods_from_file, mods::mods_open, mods::mods_installed, mods::mods_toggle, mods::mods_remove, mods::mods_folder,
         shell::win_drag,
         shell::app_settings,
         shell::app_set_settings,
@@ -433,6 +442,8 @@ pub fn run() {
         .setup(|app| {
             onedrive::watch();
             let _ = util::APP.set(app.handle().clone());
+            std::thread::spawn(desk::bar_back);
+            rain::changed();   // left over from a book that was cut off
             shell::setup(app.handle())?;
             update::clean_temp();
             // no update check in the background: it runs when you open the About page
@@ -457,7 +468,7 @@ pub fn run() {
                 api.prevent_exit();
             }
         }
-        RunEvent::Exit => { stress::shutdown(); recorder::shutdown(); remote::shutdown(); tools::shutdown(); games::flush(); }
+        RunEvent::Exit => { desk::shutdown(); rain::shutdown(); stress::shutdown(); recorder::shutdown(); remote::shutdown(); tools::shutdown(); games::flush(); }
         _ => {}
     });
 }

@@ -680,8 +680,8 @@
     if (!panes) return;
     const key = 'hawkzy-split-' + panes.dataset.split;
     const top = panes.children[0], bar = panes.children[1];
-    const apply = (pct) => { top.style.flex = `0 0 ${pct}%`; };
-    apply(load(key, def));
+    const apply = (pct) => { top.style.flex = pct ? `0 0 ${pct}%` : ''; };
+    apply(load(key, def));      // def 0: as high as what is in it, until you drag
     bar.addEventListener('mousedown', (e) => {
       e.preventDefault();
       const box = panes.getBoundingClientRect();
@@ -699,7 +699,7 @@
       document.addEventListener('mousemove', move);
       document.addEventListener('mouseup', up);
     });
-    bar.addEventListener('dblclick', () => { apply(50); save(key, 50); });
+    bar.addEventListener('dblclick', () => { const d = def === 0 ? 0 : 50; apply(d); save(key, d); });
   }
 
   window.MenuOne = { left, right, mount };

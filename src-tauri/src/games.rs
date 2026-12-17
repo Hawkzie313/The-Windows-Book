@@ -1377,7 +1377,7 @@ fn steam_extra() -> Vec<(String, String)> {
     out
 }
 /// every Steam game: Steam's own libraries and the folders you chose, each once
-fn steam_all() -> Vec<(String, String)> {
+pub(crate) fn steam_all() -> Vec<(String, String)> {
     let mut v = steam_installed();
     v.extend(steam_extra());
     let mut seen = HashSet::new();
@@ -1464,6 +1464,29 @@ pub async fn games_platforms() -> Value {
 }
 fn find_plat(plat: &str, id: &str) -> Option<PlatGame> {
     plat_games().into_iter().find(|g| g.plat == plat && g.id == id)
+}
+/// a game that is installed here, for Game repair and Mods
+#[derive(Clone, Debug)]
+pub struct Game { pub plat: String, pub id: String, pub name: String, pub dir: PathBuf, pub exe: Option<PathBuf> }
+pub fn installed() -> Vec<Game> {
+    let mut v: Vec<Game> = steam_installed().into_iter().filter(|(_, n)| !NOT_GAMES.is_match(n)).filter_map(|(id, name)| steam_install_dir(&id).filter(|d| d.is_dir()).map(|dir| Game { plat: "steam".into(), id, name, dir, exe: None })).collect();
+    v.extend(plat_games().into_iter().filter_map(|g| g.dir.filter(|d| d.is_dir()).map(|dir| Game { plat: g.plat.into(), id: g.id, name: g.name, dir, exe: g.exe })));
+    // the ones you added yourself as a program
+    let own: Vec<Value> = DB.lock().map(|d| d.games.iter().filter(|g| s(g, "kind") != "steam" && s(g, "plat").is_empty()).cloned().collect()).unwrap_or_default();
+    for g in own {
+        let Some(dir) = game_root(&g).filter(|d| d.is_dir()) else { continue };
+        if v.iter().any(|x| same_dir(&x.dir, &dir)) { continue; }
+        v.push(Game { plat: "fav".into(), id: s(&g, "id").into(), name: s(&g, "name").into(), dir, exe: Some(PathBuf::from(s(&g, "exe"))).filter(|e| e.is_file()) });
+    }
+    v.retain(|g| !is_broad_dir(&g.dir));
+    v.sort_by_key(|g| g.name.to_lowercase());
+    v
+}
+pub fn game_of(plat: &str, id: &str) -> Option<Game> { installed().into_iter().find(|g| g.plat == plat && g.id == id) }
+pub(crate) fn proc_path(pid: u32) -> Option<String> { let (h, p, _) = open_proc(pid)?; unsafe { let _ = windows::Win32::Foundation::CloseHandle(h); } Some(p).filter(|p| !p.is_empty()) }
+pub(crate) fn end_proc(pid: u32) -> bool {
+    use windows::Win32::System::Threading::{OpenProcess, TerminateProcess, PROCESS_TERMINATE};
+    unsafe { OpenProcess(PROCESS_TERMINATE, false, pid).map(|h| { let r = TerminateProcess(h, 1).is_ok(); let _ = windows::Win32::Foundation::CloseHandle(h); r }).unwrap_or(false) }
 }
 /// where a game lies on this PC, and its size when Steam keeps it
 pub(crate) fn place_of(plat: &str, id: &str) -> (Option<PathBuf>, u64) {

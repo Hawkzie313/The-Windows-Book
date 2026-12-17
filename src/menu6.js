@@ -211,9 +211,9 @@
 
   const GT = () => window.TwbGameTabs;
   // the page you were on is the page you come back to
-  const SAVED = ['gstats', 'free', 'sales', 'gupd', 'gnotes', 'wish', 'hof'];
+  const SAVED = ['gstats', 'free', 'sales', 'gupd', 'gnotes', 'wish', 'hof', 'ach'];
   const keepPanel = () => save('hawkzy-gm-view', SAVED.includes(panel) ? panel : '');
-  const OWN = ['gstats', 'free', 'sales', 'gupd', 'gnotes', 'wish', 'hof'];         // tabs with a page of their own
+  const OWN = ['gstats', 'free', 'sales', 'gupd', 'gnotes', 'wish', 'hof', 'ach'];         // tabs with a page of their own
   const WL = () => window.TwbWish;
   // a game's facts, your rating and the Hall of Fame (gamecard.js)
   const GC = () => window.TwbGameCard;
@@ -230,6 +230,12 @@
     panel = 'wish';
     if (lib !== 'local') { lib = 'local'; save('hawkzy-gm-lib', lib); }
     WL().open(); renderLeft(); renderRight();
+  }
+  const AC = () => window.TwbAch;                                                   // Achievements (achieve.js)
+  function openAch() {
+    panel = 'ach';
+    if (lib !== 'local') { lib = 'local'; save('hawkzy-gm-lib', lib); }
+    renderLeft(); renderRight();
   }
   const isGT = () => panel === 'gupd' || panel === 'gnotes';
   function openGT(which) {
@@ -255,10 +261,11 @@
       free: I('<rect x="3" y="8" width="18" height="13" rx="1.5"/><path d="M12 8v13M3 12h18M12 8c-2-5-7-4-5-1 1 1 5 1 5 1Zm0 0c2-5 7-4 5-1-1 1-5 1-5 1Z"/>'),
       sales: I('<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/>'),
       upd: I('<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>'), notes: I('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"/><path d="M14 3v6h6M8 13h8M8 17h6"/>'),
-      hof: I('<path d="M4 18h16M4.500 15 3 7l5 3.500L12 4l4 6.500L21 7l-1.500 8z"/>'), pcs: I('<path d="M5 12h14M13 6l6 6-6 6"/>'), add: I('<path d="M12 5v14M5 12h14"/>'), wish: I('<path d="M12 20.5S3.5 15.4 3.5 9.2A4.7 4.7 0 0 1 12 6.4a4.7 4.7 0 0 1 8.5 2.8c0 6.2-8.5 11.3-8.5 11.3Z"/>') };
+      hof: I('<path d="M4 18h16M4.500 15 3 7l5 3.500L12 4l4 6.500L21 7l-1.500 8z"/>'), pcs: I('<path d="M5 12h14M13 6l6 6-6 6"/>'), add: I('<path d="M12 5v14M5 12h14"/>'), ach: I('<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 4.500 3.500 5M17 6h3c0 3-1 4.500-3.500 5M12 14v4M8 20h8"/>'), wish: I('<path d="M12 20.5S3.5 15.4 3.5 9.2A4.7 4.7 0 0 1 12 6.4a4.7 4.7 0 0 1 8.5 2.8c0 6.2-8.5 11.3-8.5 11.3Z"/>') };
     el.classList.add('gm-ltabs');
     el.innerHTML = `<button class="chip ${lib === 'local' && !OWN.includes(panel) ? 'on' : ''}" data-lib="local">${ICO.pc}<b>This PC</b></button>` +
       `<button class="chip gm-statstab ${panel === 'gstats' ? 'on' : ''}" title="Everything each game keeps about you: kills, missions, achievements, characters …">${ICO.stats}<b>Game stats</b></button>` +
+      (AC() ? `<button class="chip gm-achtab ${panel === 'ach' ? 'on' : ''}" title="Every achievement of every game: what you have, what is left and how rare it is">${ICO.ach}<b>Achievements</b></button>` : '') +
       `<button class="chip gm-freetab ${panel === 'free' ? 'on' : ''}" title="Games that are free to keep — or free to play for a while — right now">${ICO.free}<b>Free games</b>${freeNew() ? ` <b class="gm-freen">${freeNew()}</b>` : ''}</button>` +
       `<button class="chip gm-salestab ${panel === 'sales' ? 'on' : ''}" title="When the next big sales start on Steam, Epic, GOG and the other PC stores">${ICO.sales}<b>Major sales</b>${salesNew() ? ` <b class="gm-freen">${salesNew()}</b>` : ''}</button>` +
       (GC() ? `<button class="chip gm-hoftab ${panel === 'hof' ? 'on' : ''}" title="The games you put on the wall yourself">${ICO.hof}<b>Hall of Fame</b></button>` : '') +
@@ -303,12 +310,13 @@
     renderLibs();
     L.querySelector('.planner').classList.toggle('gm-free-on', panel === 'free');
     L.querySelector('.planner').classList.toggle('gm-sales-on', panel === 'sales');
-    L.querySelector('.gm-sort').hidden = panel === 'free' || panel === 'sales' || panel === 'sug' || panel === 'wish' || panel === 'hof' || isGT();
+    L.querySelector('.gm-sort').hidden = panel === 'free' || panel === 'sales' || panel === 'sug' || panel === 'wish' || panel === 'hof' || panel === 'ach' || isGT();
     if (panel !== 'sug' && SG()) SG().leave();
-    L.querySelector('.gm-plats').hidden = remote() || ['gstats', 'free', 'sales', 'pair', 'gupd', 'gnotes', 'wish', 'hof'].includes(panel);
+    L.querySelector('.gm-plats').hidden = remote() || ['gstats', 'free', 'sales', 'pair', 'gupd', 'gnotes', 'wish', 'hof', 'ach'].includes(panel);
     L.querySelector('.gm-psort').hidden = true;
     L.querySelector('.gm-sum').hidden = false;
     if (isGT()) return GT().left(panel, L, morph);
+    if (panel === 'ach') return AC().left(L, morph);
     if (panel === 'wish') return WL().left(L, morph, coverHTML, wireImgs);
     if (panel === 'hof') return GC().hallLeft(L, morph, coverHTML, wireImgs, findKey, hrs);
     if (panel === 'free') return renderFreeLeft();
@@ -695,6 +703,7 @@
     if (panel === 'plat' && !remote()) return renderPlatRight(box);
     if (panel === 'pair') return renderPair(box);
     if (isGT()) return GT().right(panel, box);
+    if (panel === 'ach') return AC().right(box, morph);
     if (panel === 'wish') return WL().right(box, morph, coverHTML, wireImgs);
     if (panel === 'hof') return GC().hallRight(box, morph, coverHTML, wireImgs, findKey, hrs);
     if (panel === 'free') return renderFreeRight(box);
@@ -1142,6 +1151,13 @@
     setTimeout(() => { if (L === l && l.isConnected) scanPC(false); }, 900);
     setTimeout(() => { if (GT() && L && L.isConnected) GT().peek(); }, 1500);   // the Updates tab shows how many need one
     if (GT()) GT().bind((leftOnly) => { if (!L || !L.isConnected) return; if (isGT()) { renderLeft(); if (!leftOnly) renderRight(); } else renderLibs(); }, () => !!(L && L.isConnected));
+    if (AC()) {
+      AC().setup((leftOnly) => { if (L && L.isConnected && panel === 'ach') { renderLeft(); if (!leftOnly) renderRight(); } });
+      [L.querySelector('.gm-note'), L.querySelector('.gm-grid'), R.querySelector('.gm-right')].forEach((x) => {
+        x.addEventListener('click', (e) => { if (panel === 'ach') { e.stopImmediatePropagation(); AC().click(e); } });
+        ['input', 'change'].forEach((t) => x.addEventListener(t, (e) => { if (panel === 'ach') { e.stopImmediatePropagation(); AC().input(e); } }));
+      });
+    }
     L.querySelector('.gm-note').addEventListener('input', (e) => { if (isGT()) GT().input(e); else if (panel === 'wish') WL().input(e); });
     if (unsubWish) unsubWish();
     unsubWish = WL() ? WL().on((what) => {
@@ -1206,7 +1222,7 @@
       GC().onFacts(() => { if (L && L.isConnected && ['plat', 'detail', 'hof'].includes(panel) && !remote()) { clearTimeout(t); t = setTimeout(renderRight, 30); } });
     }
     if (!load('hawkzy-gm-panel', '') && view) {
-      if (view === 'free') openFree(); else if (view === 'sales') openSales(); else if (view === 'gstats') { panel = 'gstats'; lib = 'local'; } else if (view === 'wish') openWish(); else if (view === 'hof') { if (GC()) openHall(); } else if (GT()) openGT(view);
+      if (view === 'free') openFree(); else if (view === 'sales') openSales(); else if (view === 'gstats') { panel = 'gstats'; lib = 'local'; } else if (view === 'wish') openWish(); else if (view === 'ach') openAch(); else if (view === 'hof') { if (GC()) openHall(); } else if (GT()) openGT(view);
     }
     if (load('hawkzy-gm-panel', '') === 'sales') { save('hawkzy-gm-panel', ''); setTimeout(openSales, 0); }
     if (load('hawkzy-gm-panel', '') === 'free') { save('hawkzy-gm-panel', ''); setTimeout(openFree, 0); }
@@ -1222,6 +1238,7 @@
       if (b.classList.contains('gm-salestab')) return openSales();
       if (b.classList.contains('gm-wishtab')) return openWish();
       if (b.classList.contains('gm-hoftab')) return openHall();
+      if (b.classList.contains('gm-achtab')) return openAch();
       if (b.classList.contains('gm-updtab')) return openGT('gupd');
       if (b.classList.contains('gm-notestab')) return openGT('gnotes');
       if (b.classList.contains('gm-statstab')) {
@@ -1261,6 +1278,8 @@
     R.querySelector('.gm-right').addEventListener('contextmenu', (e) => {
       if (remote() || !WL() || e.target.closest('input, textarea, a')) return;
       const g = panel === 'plat' ? platGames(plat).find((x) => x.id === platSel[plat]) : panel === 'detail' || panel === 'gstats' ? data.games.find((x) => String(x.id) === String(sel)) : null;
+      const o = panel === 'sug' && SG() && SG().picked();
+      if (o) return wishMenu(e, { name: o.name, appid: String(o.id) });
       if (g) (panel === 'plat' ? platMenu : favMenu)(e, g);
     });
     R.querySelector('.gm-right').addEventListener('change', (e) => { const q = e.target.closest('[data-lnq]'); if (q) api().launchersQuiet(q.checked).then(() => askLaunchers(true)); });

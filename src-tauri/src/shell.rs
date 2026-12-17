@@ -243,6 +243,7 @@ pub fn main_window(app: &AppHandle) -> Option<tauri::Window> {
 }
 
 fn hide_to_tray(app: &AppHandle) {
+    crate::desk::leave(app); // the taskbar comes back first
     if let Some(w) = main_window(app) {
         let _ = w.hide();
     }

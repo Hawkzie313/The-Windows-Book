@@ -429,7 +429,28 @@
           <select class="st-wwish">${[[60, 'Every hour'], [120, 'Every 2 hours'], [360, 'Every 6 hours'], [1440, 'Once a day'], [0, 'Only when I open Wishlist']].map(([v, n]) => opt(String(v), n, String(work.wish))).join('')}</select></div>
         <label class="tg-row"><span><b>Quiet while a game runs</b><small>No page, click or notification sounds from the book while you play (alarms for your reminders still ring).</small></span>${sw('st-gquiet', !!work.gameQuiet)}</label>
       </div>
+      ${rainHtml()}
       <p class="tool-note">The first part is for the whole PC; the rest belongs to the profile you are using, “${esc(p.name)}”.</p>`;
+  }
+  /* ---------- Rainmeter (its own chapter): when its elements are on the desktop ---------- */
+  let rn = null;
+  function rainHtml() {
+    if (!rn) return '';
+    const opt = (v, n, cur) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${esc(n)}</option>`;
+    if (!rn.have) return `<div class="aps-sec"><h4>Rainmeter <small class="muted-s">· for the whole PC</small></h4><p class="tool-note">Rainmeter isn’t on this PC yet: get it in the Rainmeter chapter.</p></div>`;
+    return `<div class="aps-sec"><h4>Rainmeter <small class="muted-s">· for the whole PC</small></h4>
+        <label class="tg-row"><span><b>Rainmeter is on</b><small>The book starts and stops Rainmeter with your elements on it.</small></span>${sw('st-rnpower', !!rn.power)}</label>
+        <div class="tg-row"><span><b>When the elements are on the desktop</b><small>Only in desktop mode: Rainmeter starts when the book becomes your desktop and closes in app mode, so it uses nothing then. Always: it keeps running, also when the book is closed, until you switch it off.</small></span>
+          <select class="st-rnmode" ${rn.power ? '' : 'disabled'}>${opt('desk', 'Only in desktop mode', rn.mode)}${opt('always', 'Always, until I switch it off', rn.mode)}</select></div>
+        <label class="tg-row"><span><b>Rainmeter starts with Windows</b><small>${rn.mode === 'always' ? 'Your elements are there from the moment you sign in, also before the book starts.' : 'Only for “Always”: in desktop mode the book starts Rainmeter itself.'}</small></span>${sw('st-rnboot', !!rn.boot, !rn.power || rn.mode !== 'always')}</label>
+        <div class="tg-row"><span><b>While the book is open in desktop mode</b><small>Elements under the open book wait until you put it away, so the book stays easy to read.</small></span>
+          <select class="st-rnbook" ${rn.power ? '' : 'disabled'}>${opt('smart', 'Hide only the ones under the book', rn.book)}${opt('all', 'Show them all', rn.book)}${opt('away', 'Hide them all', rn.book)}</select></div>
+      </div>`;
+  }
+  async function rnSet(o) {
+    const r = hz().rain; if (!r) return msg('Works in the Windows app', true);
+    try { await r.set(o); rn = await r.state(); if (window.TwbRain) window.TwbRain.cover(); msg('Saved'); } catch (e) { msg(errText(e), true); }
+    paint();
   }
   /* ---------- background work and the picture behind the book ---------- */
   const bgWork = () => { let w = {}; try { w = JSON.parse(readLS('twb-bgwork') || '{}') || {}; } catch {} return { free: 60, sales: 360, wish: 120, gameQuiet: false, ...w }; };
@@ -696,6 +717,10 @@
     if (t.classList.contains('pf-tray')) { p.opts.tray = t.value; save(); return msg(t.value ? `Double-clicking the tray icon now opens ${t.selectedOptions[0].textContent}` : 'Double-clicking the tray icon just opens the book'); }
     if (t.classList.contains('st-pages')) { if (window.__twbPages) window.__twbPages(t.value); return msg('Saved'); }
     if (t.classList.contains('st-open')) { p.opts.open = t.value; save(); return msg(t.value === '' ? 'The book starts on its closed cover' : t.value === 'last' ? 'The book opens where you left off' : `The book opens at ${t.value.slice(5)}`); }
+    if (t.classList.contains('st-rnpower')) return rnSet({ power: t.checked });
+    if (t.classList.contains('st-rnmode')) return rnSet({ mode: t.value });
+    if (t.classList.contains('st-rnboot')) return rnSet({ boot: t.checked });
+    if (t.classList.contains('st-rnbook')) return rnSet({ book: t.value });
     if (t.classList.contains('st-ssound')) { p.opts.startSound = t.checked; save(); if (t.checked && window.HawkzyFx) window.HawkzyFx.chime(); return paint(); }
     if (t.classList.contains('st-scene')) return setLook('scene', t.checked);
     if (t.classList.contains('st-dim')) return setLook('bgDim', +t.value);
@@ -755,6 +780,7 @@
     note = { text: '', bad: false };
     paint();
     try { const a = hz().app; if (a) { app = await a.settings(); if (tab === 'start') paint(); } } catch {}
+    try { const r = hz().rain; if (r) { rn = await r.state(); if (tab === 'start') paint(); } } catch {}
   }
   /* the panel can be dragged by its top bar and resized from its corner; it remembers where you left it */
   function movable(box) {
@@ -815,7 +841,7 @@
     const gear = document.getElementById('btnSettings');
     if (gear) {
       gear.title = 'Settings for the book';
-      if (window.TwbArt) { gear.innerHTML = window.TwbArt.setting('gear'); const bug = document.getElementById('btnReport'); if (bug) bug.innerHTML = window.TwbArt.setting('bug'); }
+      if (window.TwbArt) { gear.innerHTML = window.TwbArt.setting('gear'); const bug = document.getElementById('btnReport'); if (bug) bug.innerHTML = window.TwbArt.setting('bug'); const dk = document.getElementById('btnDesk'); if (dk) dk.innerHTML = window.TwbArt.setting('deskapp'); }
       const pb = document.createElement('button');
       pb.className = 'wc pf-bar'; pb.id = 'btnProfile';
       gear.parentNode.insertBefore(pb, gear);

@@ -17,7 +17,8 @@
 
   const TOOLS = [
     ['profit', '⚖︎', 'Profit'], ['dice', '◆', 'Dice'], ['armoury', '⛨︎', 'Armoury'],
-    ['names', '✎︎', 'Names'], ['dps', '⚔︎', 'DPS'], ['map', '⌖', 'Map'], ['wiki', '❡', 'Wiki']
+    ['names', '✎︎', 'Names'], ['dps', '⚔︎', 'DPS'], ['map', '⌖', 'Map'], ['wiki', '❡', 'Wiki'],
+    ['mods', '❖', 'Mods'], ['repair', '✚', 'Game repair']
   ];
   let tool = load('hawkzy-gt-tool', 'profit');
   let L = null, R = null;
@@ -473,7 +474,6 @@
     decide(x);
     dc.history.unshift({ t: Date.now(), sides: dc.sides, text: `${x.name}: ${x.winner ? x.winner + ' wins (' + x.wonBy + ')' : x.tied ? 'tie between ' + x.tied.join(' & ') : 'everyone passed'}` });
     dc.history = dc.history.slice(0, 40); dcSave();
-    if (window.TwbBook) window.TwbBook.act('dice');
     rolling = true; dcRenderResults(true); dcRenderHistory();
   }
   function bigDie(v, cls) { L.querySelector('.dc-big').innerHTML = dieSVG(v, 'big ' + (cls || '')); }
@@ -522,7 +522,7 @@
     R.querySelector('.dc-all').onclick = () => dcRollAll();
     L.querySelector('.dc-big').onclick = () => {
       if (rolling) return;
-      const v = 1 + rnd(dc.sides); rolling = true; if (window.TwbBook) window.TwbBook.act('dice');
+      const v = 1 + rnd(dc.sides); rolling = true;
       bigDie('', 'spin');
       let t = 0; const iv = setInterval(() => {
         L.querySelector('.dc-big .d-num').textContent = 1 + rnd(dc.sides);
@@ -1675,7 +1675,8 @@
      PAGES
      ======================================================= */
   const SECTIONS = { profit: [pfLeft, pfRight], dice: [dcLeft, dcRight], armoury: [arLeft, arRight], names: [nmLeft, nmRight], dps: [dpLeft, dpRight],
-    map: [() => window.GtMore.map[0](), () => window.GtMore.map[1]()], wiki: [() => window.GtMore.wiki[0](), () => window.GtMore.wiki[1]()] };
+    map: [() => window.GtMore.map[0](), () => window.GtMore.map[1]()], wiki: [() => window.GtMore.wiki[0](), () => window.GtMore.wiki[1]()],
+    mods: [() => window.GtMore.mods[0](), () => window.GtMore.mods[1]()], repair: [() => window.GtMore.repair[0](), () => window.GtMore.repair[1]()] };
 
   function left() {
     return `
@@ -1692,10 +1693,11 @@
     tool = t; save('hawkzy-gt-tool', t);
     [L, R].forEach((p) => p.querySelectorAll('.gt-sec').forEach((s) => s.classList.toggle('on', s.dataset.t === t)));
     L.querySelectorAll('.gt-tabs .tool-tab').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
+    const m = window.GtMore[t]; if (m && m[3]) m[3]();          // Mods and Game repair look around only when you open them
   }
   function mount(l, r) {
     L = l; R = r;
-    pfInit(); dcInit(); arInit(); nmInit(); dpsInit(); window.GtMore.map[2](L, R); window.GtMore.wiki[2](L, R);
+    pfInit(); dcInit(); arInit(); nmInit(); dpsInit(); window.GtMore.map[2](L, R); window.GtMore.wiki[2](L, R); window.GtMore.mods[2](L, R); window.GtMore.repair[2](L, R);
     L.querySelectorAll('.gt-tabs .tool-tab').forEach((b) => (b.onclick = () => setTool(b.dataset.t)));
     setTool(SECTIONS[tool] ? tool : 'profit');
   }

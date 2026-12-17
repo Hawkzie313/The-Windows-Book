@@ -60,6 +60,8 @@
   // each AI's own logo (its site's icon, the same way the Software chapter shows them); the letter if it can't load
   const badLogo = new Set();
   const logo = (s) => {
+    const mark = !s.local && window.TwbAiLogos && window.TwbAiLogos[s.id];
+    if (mark) return `<span class="ai-mono mark">${mark}</span>`;
     const src = s.local ? local(s.id).logo : s.site ? `https://www.google.com/s2/favicons?domain=${s.site}&sz=128` : '';
     return src && !badLogo.has(src) ? `<span class="ai-mono logo"><img class="ai-logo" src="${esc(src)}" alt="" data-mono="${esc(s.mono)}"></span>` : `<span class="ai-mono">${esc(s.mono)}</span>`;
   };
@@ -108,8 +110,8 @@
     return `
     <div class="planner ai">
       <div class="pl-head"><span class="chap-num">Chapter XI</span><h2 class="chap-title small">AI</h2></div>
-      <p class="rm-lead">Pick an AI — its own website opens on the right page.</p>
-      <div class="panes ai-split" data-split="ai">
+      <p class="rm-lead">Pick an AI: it opens on the right page, and its details here. Click it again to fold them away.</p>
+      <div class="panes ai-split" data-split="ai2">
       <div class="ai-grid"></div>
       <div class="splitter" title="Drag up or down"><svg><use href="#divider"/></svg></div>
       <section class="pane grow">
@@ -133,23 +135,17 @@
   /* ---------- left page ---------- */
   let outArm = '';
   const signedTo = (id) => !!(st && st.signed && st.signed[id]);
-  // the AIs as tiles: logo, name, what it is for, free / paid. A click shows that AI on the right page;
-  // only "More info" opens its details (click it again to fold them away)
+  // the AIs as two rows of clean logos with the name under them. Free / paid and what you used are in the details.
+  // A click shows that AI on the right page and its details under the rows (click it again to fold them away)
   let exp = '';
   function renderCards() {
     const el = L && L.querySelector('.ai-grid'); if (!el) return;
     const icon = (s) => {
       const add = s.local && !localSet(s.id), [rgb, what, free, paid] = TILE[s.id];
-      const u = add || s.local ? '' : ringOf(s);
-      return `<div class="ai-tile ${s.id === pick && !add ? 'showing' : ''} ${add ? 'ai-new' : ''} ${(s.id === exp && !editLocal) || (editLocal && editLocal.id === s.id) ? 'on' : ''}" data-ai="${s.id}" style="--ac:${rgb}">
-        <span class="ai-wm" aria-hidden="true">${add ? '' : logo(s)}</span>
-        <button class="ai-ico" data-ai="${s.id}" title="${esc(add ? 'Add a local AI of your choice' : `Show ${nameOf(s)} on the right page`)}">
-          <span class="ai-lg">${u}${add ? '<span class="ai-mono">+</span>' : logo(s)}${signedTo(s.id) ? '<i class="ai-dot" title="Signed in"></i>' : ''}</span>
-          <b class="ai-tn">${esc(add ? (s.id === 'local2' ? 'Add a second local AI' : 'Add a local AI') : nameOf(s))}</b>
-          <span class="ai-what">${esc(what)}</span>
-          <span class="ai-fps"><span class="ai-fp free"><i>Free</i>${esc(free)}</span><span class="ai-fp paid ${s.local ? 'zero' : ''}"><i>Paid</i>${esc(paid)}</span></span>
-        </button>
-        <button class="ai-info" data-info="${s.id}">${add ? 'Choose…' : s.id === exp && !editLocal ? 'Less info' : 'More info'}</button></div>`;
+      const lim = add || s.local ? null : limitOf(s.id), n = lim ? usedOf(s.id, lim) : 0;
+      const tip = add ? 'Add a local AI of your choice' : `${nameOf(s)}: ${what}\nFree: ${free} · Paid: ${paid}${lim ? `\nUsed: ${n} of about ${lim[0]} messages in ${lim[1]} h` : ''}${signedTo(s.id) ? '\nSigned in' : ''}`;
+      return `<button class="ai-rb ${s.id === pick && !add ? 'showing' : ''} ${add ? 'ai-new' : ''} ${(s.id === exp && !editLocal) || (editLocal && editLocal.id === s.id) ? 'on' : ''}" data-ai="${s.id}" style="--ac:${rgb}" title="${esc(tip)}">
+        ${add ? '<span class="ai-mono">+</span>' : logo(s)}<b class="ai-tn">${esc(add ? (s.id === 'local2' ? 'Add another' : 'Add yours') : nameOf(s))}</b></button>`;
     };
     const s = SERVICES.find((x) => x.id === exp);
     const lid = editLocal ? editLocal.id : s && s.local ? s.id : '';
@@ -180,12 +176,7 @@
   const limitOf = (id) => { const m = myLimits()[id]; return m && m[0] > 0 && m[1] > 0 ? [+m[0], +m[1], true] : LIMITS[id] ? [...LIMITS[id], false] : null; };
   async function loadUsage() { try { usage = (await api().usage()) || {}; } catch { usage = {}; } if (L && L.isConnected && !editLocal) renderCards(); }
   const hm = (ms) => { const m = Math.max(1, Math.ceil(ms / 60000)); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60 ? (m % 60) + ' min' : ''}`.trim() : `${m} min`; };
-  // a thin ring round the logo: how much of the limit is used
-  function ringOf(s) {
-    const lim = limitOf(s.id); if (!lim) return '';
-    const n = (usage[s.id] || []).filter((t) => Date.now() - t < lim[1] * 36e5).length, p = Math.min(1, n / lim[0]), C = 2 * Math.PI * 25;
-    return `<svg class="ai-ring ${p >= 0.9 ? 'red' : p >= 0.7 ? 'amber' : ''}" viewBox="0 0 54 54"><title>${n} of about ${lim[0]} messages used in ${lim[1]} h — more under More info</title><circle cx="27" cy="27" r="25"/><circle cx="27" cy="27" r="25" class="v" style="stroke-dasharray:${(p * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 27 27)"/></svg>`;
-  }
+  const usedOf = (id, lim) => (usage[id] || []).filter((t) => Date.now() - t < lim[1] * 36e5).length;
   function meterOf(s) {
     const lim = limitOf(s.id); if (!lim) return '';
     const [max, hrs, own] = lim, win = hrs * 36e5, now = Date.now();
@@ -360,7 +351,7 @@
 
   /* ---------- mount ---------- */
   function mount(l, r) {
-    L = l; R = r; window.HawkzySplit && window.HawkzySplit(L.querySelector('.ai-split'), 78); shown = null;
+    L = l; R = r; window.HawkzySplit && window.HawkzySplit(L.querySelector('.ai-split'), 0); shown = null;
     loadUsage();
     exp = '';            // details only when you ask for them
     L.addEventListener('click', async (e) => {
@@ -378,12 +369,11 @@
         if (b.classList.contains('ai-lim-zero')) { try { usage = (await a.usageReset(id)) || {}; } catch {} delete usage[id]; }
         localStorage.setItem('twb-ai-limits', JSON.stringify(all)); limEdit = ''; return renderCards();
       }
-      if (b && (b.classList.contains('ai-ico') || b.classList.contains('ai-info'))) {
-        const id = b.dataset.ai || b.dataset.info, was = editLocal && editLocal.id;
+      if (b && b.classList.contains('ai-rb')) {
+        const id = b.dataset.ai, was = editLocal && editLocal.id;
         if (editLocal) { editLocal = null; shown = null; }
         if (LOCALS.includes(id) && !localSet(id)) { if (was === id) { renderCards(); return sync(); } return openForm(id); }
-        if (b.classList.contains('ai-info')) { exp = exp === id && !was ? '' : id; renderCards(); sync(); const c = L.querySelector('.ai-fold .ai-card'); if (c) c.scrollIntoView({ block: 'nearest' }); return; }
-        exp = '';            // picking an AI only shows it; the details stay away until you ask for them
+        exp = exp === id && !was ? '' : id;
         choose(id); renderCards(); return sync();
       }
       if (b && b.classList.contains('ai-l-fnd')) { readForm(); const x = (foundAi || [])[+b.dataset.i]; if (x) { if (x.url) editLocal.url = x.url; if (x.exe) editLocal.exe = x.exe; if (!editLocal.name) editLocal.name = x.name; } return renderCards(); }

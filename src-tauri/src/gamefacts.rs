@@ -113,7 +113,7 @@ pub async fn game_disk(plat: String, id: String) -> Result<Value, String> {
     let size = if known > 0 { json!({ "bytes": known }) } else { crate::files::fx_size(dir.display().to_string()).await? };
     Ok(json!({ "dir": dir.display().to_string(), "bytes": size["bytes"], "partial": size["partial"], "free": free_on(&dir) }))
 }
-fn free_on(p: &Path) -> Option<u64> {
+pub(crate) fn free_on(p: &Path) -> Option<u64> {
     use windows::{core::HSTRING, Win32::Storage::FileSystem::GetDiskFreeSpaceExW};
     let mut f = 0u64;
     unsafe { GetDiskFreeSpaceExW(&HSTRING::from(p), Some(&mut f), None, None) }.ok().map(|_| f)

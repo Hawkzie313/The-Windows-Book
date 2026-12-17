@@ -507,8 +507,8 @@
   function stopMapWeb() { clearInterval(webTimer); webTimer = null; webShown = null; }
 
   /* ---------- handed to Gaming Tools (menu5.js) ---------- */
-  window.GtMore = {
+  window.GtMore = Object.assign(window.GtMore || {}, {
     map: [mapLeft, mapRight, (l, r) => { L = l; R = r; mapInit(); }],
     wiki: [wikiLeft, wikiRight, (l, r) => { L = l; R = r; wikiInit(); }]
-  };
+  });
 })();

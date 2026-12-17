@@ -45,7 +45,8 @@
     add('New link', 'Handy Links', 'add link website bookmark url notes platform', chapter('Handy Links'), '.hl-new');
     const gt = chapter('Gaming Tools');
     [['profit', 'Profit split', 'share money players'], ['dice', 'Dice', 'roll random'], ['armoury', 'Armoury', 'weapons armor loadout'],
-      ['names', 'Names', 'name generator'], ['dps', 'DPS', 'damage per second']]
+      ['names', 'Names', 'name generator'], ['dps', 'DPS', 'damage per second'], ['map', 'Map', 'interactive maps pins'], ['wiki', 'Wiki', 'game wikis fandom'], ['mods', 'Mods', 'mod nexus vortex curseforge thunderstore steam workshop modrinth install addon'],
+      ['repair', 'Game repair', 'fix crash directx visual c++ .net verify files cache reset dll missing anti-cheat']]
       .forEach(([k, t, w]) => add(t, 'Gaming Tools', w, gt, `.tool-tab[data-t="${k}"]`));
     add('Timer', 'Handy Tools', 'countdown stopwatch alarm lap', chapter('Handy Tools'), '.tool-tab[data-t="timer"]');
     const gm = chapter('Gaming');
@@ -102,7 +103,6 @@
 
   /** turn to the chapter, then open the spot when it is there */
   function open(it) {
-    if (window.TwbBook) window.TwbBook.act('search');
     if (it.book) { window.HawkzyApp && window.HawkzyApp.open(it.book); return; }
     const here = (window.HawkzyMenus || [])[it.ch] && document.querySelector('.chap-title') && [...document.querySelectorAll('.chap-title')].some((h) => h.textContent.trim() === window.HawkzyMenus[it.ch].name);
     if (window.HawkzyGo) window.HawkzyGo(it.ch);
@@ -146,18 +146,18 @@
     ['Settings', 'The Windows settings people actually use, in one place — and they really change your PC.', ['Pick a section on the left; the right page shows its switches.', 'Anything marked admin asks Windows for permission first.', 'Windows Security has one switch that turns all protection on or off.']],
     ['PC Monitor', 'Live temperatures, usage, memory and drives.', ['Watch temperatures while gaming to spot overheating.', 'Drive health warns you before a disk fails.']],
     ['Handy Tools', 'Everyday helpers: units, currency, calculator, data, downloads, OCR and clocks.', ['Tabs at the top switch tools.', 'Right-click a currency to pin it to the top.']],
-    ['Gaming Tools', 'Profit split, dice, armoury, timers, names and DPS for your gaming sessions.', ['Profit split shares a reward fairly after costs.', 'Timers keep running when you switch chapters.']],
-    ['Gaming', 'Your games, hours played and each game’s own stats.', ['Add a game with the + box; the book counts its hours while it runs.', 'The Game stats tab shows kills, missions, achievements and more that the game keeps — checked again each time you close the game.', 'Hours found in a game’s own files count as playtime from before the book.']],
+    ['Gaming Tools', 'Profit split, dice, armoury, names, DPS, maps, mods and game repair for your gaming sessions.', ['Profit split shares a reward fairly after costs.', 'Mods: pick a game, browse its mods and press Install; Installed mods turns them on and off.', 'Game repair: Fix everything missing puts in DirectX, Visual C++ and .NET; pick a game to check its files.']],
+    ['Gaming', 'Your games, hours played and each game’s own stats.', ['Add a game with the + box; the book counts its hours while it runs.', 'The Achievements tab keeps every achievement of every game: what is left, which is easiest and how rare each one is.', 'The Game stats tab shows kills, missions, achievements and more that the game keeps — checked again each time you close the game.', 'Hours found in a game’s own files count as playtime from before the book.']],
     ['Software', 'The book’s own programs: recorder, video editor, coding, photo edit, PDF reader, Writy and Mathy.', ['The recorder and video editor work together: record, then trim.', 'Screenshots: pick a keybind for it on the Keybinds page (Set keybind takes you there).', '⤢ Full page spreads Coding, Photo edit, PDF, Word and Excel over both pages.']],
     ['Handy Links', 'Links to the official sites of software — and your own links.', ['+ New link adds your own: name, platform, link and notes.', 'Every built-in link goes to the maker’s own page.']],
     ['Hardware', 'Your PC in 3D, upgrades and dream builds.', ['My PC: choose your case, cooler, power supply and fans in the list — the 3D view uses their real sizes. Point at a part for its specs.', 'Add a part (sound card, an extra drive…) and press Lock PC when the list is right.', 'My rig: your desk — screens, keyboard, mouse, desk, chair, headset, speakers, webcam.', 'Recommended upgrade: pick what the PC is for and a budget — the best gain per dollar comes first.', 'Dream build: every part from an online database that updates itself once a month; the book checks that the parts fit together.']],
     ['Advanced', 'Debloat, optimise and clean Windows.', ['Make a restore point first — the button is at the top.', 'Each tweak says how safe it is and what it changes; most can be turned back off.', 'Startup apps shows what slows down your PC’s start.']],
     ['My files', 'Your folders and drives, the book’s own way.', ['Ctrl+T opens a tab; middle-click a folder to open it in a new one.', 'Click the address bar to type a path; type in Search to look inside the folder you are in.', 'Right-click for everything else: open with, ZIP, pin to Quick access, properties, a terminal here; double-click an ISO to mount it.', 'Delete goes to the Recycle Bin; Shift+Delete deletes for good (it asks first).']],
+    ['Rainmeter', 'Widgets on your desktop: clocks, PC meters, music, weather, news, launchers and notes.', ['Choose an element, a look and its options, then press Put it on my desktop.', 'My desktop shows where each one stands; drag it there or on the real desktop.', 'Packs: get one from VisualSkins or open a .rmskin file, then switch on only the parts you want.', '⚙ › Background & startup: only in desktop mode, or always until you switch it off.']],
     ['Remote', 'Control another PC, or play your games from the couch.', ['Pair two PCs once with a code; after that they find each other.']],
     ['AI', 'ChatGPT, Copilot, Claude, Gemini and Grok side by side — plus your own local AI.', ['Sign in once per service; the book remembers it.', 'Add your local AI (Open WebUI, LM Studio, Jan, ComfyUI…): its address on this PC or your home network, and/or its program.']],
     ['Keybinds', 'Every shortcut on your PC — what is taken and what is free.', ['Search a key to see which program uses it.']],
     ['Notifications', 'Messages and patch notes for your games and apps.', ['A soft chime plays for new items; turn it off in the book’s settings.']],
-    ['Trophies', 'The book’s own trophies in four levels, and your numbers: time, days, favourite chapters and what you did.', ['“Closest” shows the trophies you are nearest to.', 'Everything is counted only on this PC; “Pause counting” stops it.']],
     ['About', 'The app, updates and support.', ['New versions arrive by themselves; About shows when one is ready.']],
   ];
   function guide() {

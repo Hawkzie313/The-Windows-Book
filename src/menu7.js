@@ -182,7 +182,8 @@
 
   const fromDefaults = () => DEFAULTS.map(([name, apps]) => ({ id: uid(), name, apps: apps.map(([n, url, p, note]) => ({ id: uid(), name: n, url, plat: p.split(' '), note: note || '' })) }));
   let lib = load('hawkzy-lib', null) || fromDefaults();
-  // the four parts of Handy Links. My bookmarks and App links both hold all your links (each one once); Misc is apart,
+  // the four parts of Handy Links. App links: the book's list and the ones you add there. My bookmarks: your own links and
+  // what comes in from your browsers. The two never mix: a link can be in both. Misc is apart,
   // and Favorites are the links you starred, wherever they are
   const KINDS = { fav: 'Favorites', bm: 'My bookmarks', app: 'App links', misc: 'Misc' };
   const KICO = { fav: 'M12 2.8l2.8 5.8 6.4.9-4.6 4.5 1.1 6.3L12 17.3l-5.7 3 1.1-6.3L2.8 9.5l6.4-.9z', bm: 'M6 3h12v18l-6-4.2L6 21z',
@@ -281,10 +282,10 @@
   const offMark = (a) => { const o = isOff(a); return `<button class="sw-off ${o === true ? 'yes' : o === false ? 'no' : 'q'}" title="${o === true ? 'Official: the maker’s own site' : o === false ? 'Unofficial: not the maker’s own site' : 'The book doesn’t know this site'}${typeof a.off === 'boolean' ? ' (you marked it)' : ''}. Click to change the mark.">${o === true ? '✔ Official' : o === false ? '◇ Unofficial' : '? Not checked'}</button>`; };
 
   /* ---------- the same link is kept once ---------- */
-  // same address, or same name on the same site. The app link wins; stars, ratings, counts and your own notes are put together
+  // same address, or same name on the same site, inside one part (bookmarks with bookmarks, app links with app links). Stars, ratings, counts and your own notes are put together
   function mergeSame() {
     const by = new Map(), gone = new Set(), all = lib.flatMap((c) => c.apps), imp = (x) => /^From /.test(x.note || '');
-    const keys = (a) => { const h = host(a.url).replace(/^m\./, ''); return ['u:' + normUrl(a.url), ...(h ? ['n:' + h + '|' + a.name.trim().toLowerCase()] : [])]; };
+    const keys = (a) => { const h = host(a.url).replace(/^m\./, ''); return ['u:' + normUrl(a.url), ...(h ? ['n:' + h + '|' + a.name.trim().toLowerCase()] : [])].map((k) => `${a.kind}:${k}`); };      // only within the same part
     const newer = (a, b) => addedAt(a) > addedAt(b);
     [...all.filter((a) => a.kind === 'app'), ...all.filter((a) => a.kind !== 'app' && !imp(a)), ...all.filter((a) => a.kind !== 'app' && imp(a))].forEach((a) => {
       const ks = keys(a), t = ks.map((k) => by.get(k)).find(Boolean);
@@ -303,7 +304,7 @@
   }
 
   const chapOf = (a) => lib.find((c) => c.apps.includes(a));
-  const inTab = (a, t = st.tab) => t === 'fav' ? !!a.fav : t === 'misc' ? a.kind === 'misc' : a.kind !== 'misc';
+  const inTab = (a, t = st.tab) => t === 'fav' ? !!a.fav : a.kind === t;
   const shown = (a) => { const r = a.rate || 0, u = a.uses || 0;
     if (st.show === 'off' || st.show === 'unoff') return isOff(a) === (st.show === 'off');
     return st.show === 'top' ? r >= 4 : st.show === 'rated' ? r > 0 : st.show === 'used' ? u > 0 : st.show === 'unused' ? !u : true; };
@@ -425,7 +426,7 @@
     const el = document.createElement('div');
     el.className = 'twb-ask hl-win';
     const sel = new Set(a ? a.plat.filter((p) => PLAT[p]) : ['win']);
-    let kind = a ? (a.kind || 'app') : (st.tab === 'fav' ? 'bm' : st.tab), fav = a ? !!a.fav : st.tab === 'fav';
+    let kind = a ? (a.kind || 'bm') : (st.tab === 'fav' ? 'bm' : st.tab), fav = a ? !!a.fav : st.tab === 'fav';
     el.innerHTML = `<div class="twb-ask-card hl-card" role="dialog" aria-modal="true" aria-label="${a ? 'Change link' : 'New link'}">
       <div class="fx-phead"><span class="hl-ico">🔗</span><h3>${a ? 'Change link' : 'New link'}</h3><button class="ico hl-x" title="Close (Esc)">×</button></div>
       <div class="frm hl-frm">
@@ -433,7 +434,7 @@
         <div class="hl-platf"><span class="hl-lbl">Platforms <small>— pick one or more</small></span>
           <div class="hl-plats" role="group" aria-label="Platforms">${Object.entries(PLAT).map(([k, n]) => `<button type="button" class="chip hl-p ${sel.has(k) ? 'on' : ''}" data-p="${k}" aria-pressed="${sel.has(k)}">${n}</button>`).join('')}<button type="button" class="chip hl-pall">All</button></div></div>
         <label>Link<input class="hl-url" maxlength="600" value="${esc(a ? a.url : '')}" placeholder="https://…" spellcheck="false"></label>
-        <div class="hl-kindf"><span class="hl-lbl">Goes in</span><div class="hl-kinds" role="group" aria-label="Part of Handy Links">${[[kind === 'misc' ? 'bm' : kind, 'My bookmarks and App links'], ['misc', 'Misc']].map(([k, n]) => `<button type="button" class="chip hl-k ${k === kind ? 'on' : ''}" data-k="${k}">${n}</button>`).join('')}<button type="button" class="chip hl-fav ${fav ? 'on' : ''}" aria-pressed="${fav}">${fav ? '★' : '☆'} Favorite</button></div></div>
+        <div class="hl-kindf"><span class="hl-lbl">Goes in</span><div class="hl-kinds" role="group" aria-label="Part of Handy Links">${['bm', 'app', 'misc'].map((k) => [k, KINDS[k]]).map(([k, n]) => `<button type="button" class="chip hl-k ${k === kind ? 'on' : ''}" data-k="${k}">${n}</button>`).join('')}<button type="button" class="chip hl-fav ${fav ? 'on' : ''}" aria-pressed="${fav}">${fav ? '★' : '☆'} Favorite</button></div></div>
         <label>Notes<textarea class="hl-note" maxlength="300" rows="3" placeholder="Optional — what it is, a login hint, anything">${esc(a ? a.note : '')}</textarea></label>
         <label>Section<select class="hl-chap">${lib.map((c) => `<option value="${c.id}" ${c.id === chapId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}<option value="__new">+ New section…</option></select></label>
         <label class="hl-newsec" hidden>Name of the new section<input class="hl-secname" maxlength="40" placeholder="e.g. My favourites"></label>
@@ -462,7 +463,7 @@
         const { a: cur, c } = findApp(a.id); Object.assign(cur, data);
         if (c !== target) { c.apps = c.apps.filter((x) => x !== cur); target.apps.push(cur); }
       }
-      if (!(st.tab === 'fav' && fav)) st.tab = kind === 'misc' ? 'misc' : st.tab === 'app' ? 'app' : 'bm';
+      if (!(st.tab === 'fav' && fav)) st.tab = kind;
       const both = mergeSame(); if (both && window.TwbSoft) window.TwbSoft.toast('You had this link already, so the two were put together', '✓');
       st.chap = target.id; st.q = ''; save('hawkzy-lib-st', st);
       if (L && L.querySelector('.lib-search')) L.querySelector('.lib-search').value = '';
@@ -590,7 +591,7 @@
     let sources = [], on = new Set(), byKind = load('twb-hl-imp-kind', true), mine = null, plan = null;
 
     function makePlan() {
-      const have = new Set(lib.flatMap((c) => c.apps.map((a) => normUrl(a.url))));
+      const have = new Set(lib.flatMap((c) => c.apps.filter((a) => a.kind === 'bm').map((a) => normUrl(a.url))));
       const groups = new Map(); let skipped = 0;
       for (const s of sources) {
         if (!on.has(s.id)) continue;
@@ -1006,11 +1007,22 @@
     renderToc(); renderRight();
   }
 
-  // the first time: your bookmarks and the app links become one list (the list from before is kept as twb-hl-before-merge)
-  if (localStorage.getItem('hawkzy-lib') && !load('twb-hl-merged', 0)) {
-    const before = JSON.stringify(lib), n = mergeSame();
-    if (n) { try { localStorage.setItem('twb-hl-before-merge', before); } catch {} saveQuiet(); }
-    save('twb-hl-merged', 1);
+  // 0.7.17 put bookmarks and app links together in one list. Now they are apart again: the bookmarks that went into
+  // an app link then come back, from the list that was kept (twb-hl-before-merge)
+  if (localStorage.getItem('hawkzy-lib') && load('twb-hl-merged', 0) !== 2) {
+    const old = load('twb-hl-before-merge', null);
+    if (Array.isArray(old)) {
+      const id = (a) => host(a.url).replace(/^m\./, '') + '|' + String(a.name).trim().toLowerCase();
+      const all = lib.flatMap((c) => c.apps), bm = new Set(all.filter((a) => a.kind === 'bm').map((a) => normUrl(a.url)));
+      const apps = new Set(all.filter((a) => a.kind === 'app').flatMap((a) => [normUrl(a.url), id(a)]));
+      for (const c of old) for (const a of c.apps || []) {
+        if (a.kind !== 'bm' || bm.has(normUrl(a.url)) || !(apps.has(normUrl(a.url)) || apps.has(id(a)))) continue;
+        let to = lib.find((x) => x.id === c.id) || lib.find((x) => x.name.toLowerCase() === String(c.name).toLowerCase());
+        if (!to) { to = { ...c, apps: [] }; lib.push(to); }
+        to.apps.push(a); bm.add(normUrl(a.url));
+      }
+    }
+    mergeSame(); saveQuiet(); save('twb-hl-merged', 2);
   }
 
   window.MenuSeven = { left, right, mount };

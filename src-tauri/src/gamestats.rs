@@ -52,7 +52,7 @@ pub fn binary_kv(b: &[u8]) -> Option<Value> {
     obj(b, &mut i, 0).map(Value::Object)
 }
 
-fn steam_root() -> Option<PathBuf> {
+pub(crate) fn steam_root() -> Option<PathBuf> {
     use winreg::enums::HKEY_CURRENT_USER;
     let p: String = winreg::RegKey::predef(HKEY_CURRENT_USER).open_subkey(r"Software\Valve\Steam").ok()?.get_value("SteamPath").ok()?;
     let p = PathBuf::from(p.replace('/', "\\"));
@@ -90,7 +90,7 @@ fn vdf_value(txt: &str, key: &str) -> Option<String> {
     })
 }
 /// Steam accounts on this PC, the last one signed in first (32-bit account ids)
-fn steam_accounts(root: &Path) -> Vec<u64> {
+pub(crate) fn steam_accounts(root: &Path) -> Vec<u64> {
     let txt = std::fs::read_to_string(root.join("config").join("loginusers.vdf")).unwrap_or_default();
     let mut v: Vec<(u64, u64)> = vec![];
     let mut cur: Option<u64> = None;
@@ -111,7 +111,7 @@ fn steam_accounts(root: &Path) -> Vec<u64> {
 /// the Steam account used on this PC (32-bit number)
 pub fn steam_me() -> Option<u64> { steam_accounts(&steam_root()?).first().copied().filter(|x| *x > 0) }
 
-fn english(v: &Value) -> String {
+pub(crate) fn english(v: &Value) -> String {
     match v {
         Value::String(s) => s.clone(),
         Value::Object(m) => m.get("english").or_else(|| m.values().next()).map(english).unwrap_or_default(),
@@ -119,7 +119,7 @@ fn english(v: &Value) -> String {
     }
 }
 /// "monstersKilled" → "Monsters killed"; None for names that mean nothing ("stat_12", "achievement_stat_6")
-fn pretty(name: &str) -> Option<String> {
+pub(crate) fn pretty(name: &str) -> Option<String> {
     let low = name.to_lowercase();
     let digits_only = low.trim_start_matches("ach").trim_start_matches("ievement").trim_start_matches('_')
         .trim_start_matches("stat").trim_start_matches('_').bytes().all(|b| b.is_ascii_digit());
@@ -136,7 +136,7 @@ fn pretty(name: &str) -> Option<String> {
     let mut ch = out.chars();
     ch.next().map(|f| f.to_uppercase().collect::<String>() + ch.as_str())
 }
-fn num(v: &Value) -> Option<f64> { v.as_f64().or_else(|| v.as_str().and_then(|s| s.parse().ok())) }
+pub(crate) fn num(v: &Value) -> Option<f64> { v.as_f64().or_else(|| v.as_str().and_then(|s| s.parse().ok())) }
 
 /// Steam's local stats for one game: schema (names) + this user's values
 pub fn steam_sections(schema: &Value, user: &Value) -> Vec<Value> {
