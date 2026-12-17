@@ -15,6 +15,17 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.7.19', date: '2026-12-17', title: 'Wishlist alarms on every game, bolder AI cards and a tidier side menu', items: [
+      'Gaming: right-click any game to put it on your wishlist, in every list. A small window asks when to ring: when it comes out, when an offer ends, or at a day and time of your own, 1 hour before if you don’t change it',
+      'Gaming › Wishlist: alarms as a Windows notification with the alarm sound, also while the book is in the tray. Steam’s exact release hour and the end of its sales are read by itself',
+      'Gaming: Pirated games is no longer a tab of its own. Those games are under Other games',
+      'AI: every AI has its own colour and a much bigger logo, and the line above Made with AI can be dragged up and down',
+      'Handy Tools › Screenshots: moved here from Software',
+      'Handy Links: the white circle behind the logos is gone, and the logos are bigger',
+      'Settings: PC, Security and Windows each have a frame, a name plate and a colour of their own',
+      'Side menu: profile, settings and bug report are bigger painted icons without rings, evenly spread. The chapters fit the height of the window',
+      'Gaming Tools: My Inventory is removed'
+    ] },
     { v: '0.7.18', date: '2026-12-17', title: 'Looks for Windows itself, fancy frames, a Hall of Fame and Gaming that works on its own', items: [
       'Settings › Windows looks (new): six looks for Windows itself: Cherry blossom, Bows and hearts, Lilac dream, Rose gold, Mermaid and Midnight fairy. Each has colours for the taskbar, Start and windows, a wallpaper for your screen, desktop, drive and folder icons, mouse pointers and soft sounds. See it first, choose the parts, and put Windows back as it was with one click',
       'Windows looks › Fancy frames (new): lace and gold around the window you work in, in every program, and along the taskbar. They show while the book runs and stay away from games and films in full screen',
@@ -797,7 +808,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII'];
   const api = () => (window.hawkzy && window.hawkzy.about) || {
-    info: async () => ({ version: '0.7.18', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
+    info: async () => ({ version: '0.7.19', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
     installUpdate: async () => ({ error: 'dev' }),
     security: async () => null,
     checkUpdate: async () => ({ state: 'preview' }), open: async () => {}

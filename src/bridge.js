@@ -183,7 +183,6 @@
     onedrive: { state: () => call('od_state'), favs: (favs, shown) => call('od_favs', { favs, shown: !!shown }), phone: (on, name) => call('od_phone', { on: !!on, name }), onPhone: on('onedrive:phone') },
     photos: { folders: (root) => call('photos_folders', { root }), scan: (folders, dest, people, country) => call('photos_scan', { folders, dest, people: !!people, country: country || '' }), stop: () => call('photos_stop'), go: (groups) => call('photos_go', { groups }), logs: () => call('photos_logs'), undo: (id) => call('photos_undo', { id }), onProgress: on('photos:progress') },
     prof: { get: (game, name, extra, region) => call('prof_get', { game, name, extra: extra || '', region: region || '' }), open: (id) => call('prof_open', { id }) },
-    ginv: { games: (fresh) => call('ginv_games', { fresh: !!fresh }), items: (id, fresh) => call('ginv_items', { id, fresh: !!fresh }), price: (id, hash) => call('ginv_price', { id, hash }), open: (id) => call('ginv_open', { id }), gw2Key: (key) => call('ginv_gw2_key', { key }) },
     wish: { search: (q) => call('wish_search', { q }), info: (appid, cs) => call('wish_info', { appid, cs }), open: (kind, id) => call('wish_open', { kind, id }), tell: (title, text) => call('wish_tell', { title, text }) },
     freeGames: { list: (force) => call('fg_list', { force: !!force }), open: (id, page) => call('fg_open', { id, page: !!page }),
       apps: () => call('fg_apps'), claim: (id) => call('fg_claim', { id }),

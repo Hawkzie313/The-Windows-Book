@@ -50,12 +50,12 @@
       </div>
       <div class="set-list">
         ${GROUPS.map((g) => `
-          <div class="set-group">${g.title}</div><div class="set-grid" data-n="${g.items.length}">
+          <section class="set-cat" data-cat="${g.title.toLowerCase()}" data-n="${g.items.length}"><h3 class="set-plate">${window.TwbArt ? window.TwbArt.setting({ PC: 'system', Security: 'security', Windows: 'features' }[g.title]) : ''}<span>${g.title}</span></h3><div class="set-grid" data-n="${g.items.length}">
           ${g.items.map((it) => `
             <button class="set-item set-tile" data-id="${it.id}" title="${it.desc}">
               <span class="set-ico">${ico(it)}</span>
               <span class="set-txt"><b>${it.name}</b><small>${it.desc}</small></span>
-            </button>`).join('')}</div>`).join('')}
+            </button>`).join('')}</div></section>`).join('')}
       </div>
     </div>`;
   }

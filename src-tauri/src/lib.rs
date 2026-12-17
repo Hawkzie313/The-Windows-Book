@@ -25,7 +25,6 @@ mod gamefacts;
 mod scstats;
 mod gamestats;
 mod gameprof;
-mod ginv;
 mod onedrive;
 mod photos;
 mod hardware;
@@ -262,7 +261,7 @@ pub fn run() {
         games::games_reorder,
         games::games_launch,
         games::games_stats,
-        games::games_extra, gameprof::prof_get, gameprof::prof_open, ginv::ginv_games, ginv::ginv_items, ginv::ginv_price, ginv::ginv_open, ginv::ginv_gw2_key,
+        games::games_extra, gameprof::prof_get, gameprof::prof_open,
         onedrive::od_state, onedrive::od_favs, onedrive::od_phone, photos::photos_folders, photos::photos_scan, photos::photos_stop, photos::photos_go, photos::photos_logs, photos::photos_undo,
         games::games_open_folder,
         remote::rm_state,

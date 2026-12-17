@@ -2,6 +2,20 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 0.7.19 — Wishlist alarms on every game, bolder AI cards and a tidier side menu
+
+*2026-12-17*
+
+- Gaming: right-click any game to put it on your wishlist, in every list. A small window asks when to ring: when it comes out, when an offer ends, or at a day and time of your own, 1 hour before if you don’t change it
+- Gaming › Wishlist: alarms as a Windows notification with the alarm sound, also while the book is in the tray. Steam’s exact release hour and the end of its sales are read by itself
+- Gaming: Pirated games is no longer a tab of its own. Those games are under Other games
+- AI: every AI has its own colour and a much bigger logo, and the line above Made with AI can be dragged up and down
+- Handy Tools › Screenshots: moved here from Software
+- Handy Links: the white circle behind the logos is gone, and the logos are bigger
+- Settings: PC, Security and Windows each have a frame, a name plate and a colour of their own
+- Side menu: profile, settings and bug report are bigger painted icons without rings, evenly spread. The chapters fit the height of the window
+- Gaming Tools: My Inventory is removed
+
 ## 0.7.18 — Looks for Windows itself, fancy frames, a Hall of Fame and Gaming that works on its own
 
 *2026-12-17*

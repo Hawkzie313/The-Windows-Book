@@ -12,8 +12,8 @@
 
   /* ---------- what a keybind can do ---------- */
   const TOOLS = [['calc', 'Calculator'], ['units', 'Unit converter'], ['cur', 'Currency'], ['data', 'Data sizes'], ['dl', 'Download time'],
-    ['ocr', 'OCR translator'], ['clk', 'Autoclicker']];
-  const SOFT = [['rec', 'Recorder'], ['cut', 'Video editing'], ['code', 'Coding'], ['photo', 'Photo edit'], ['snip', 'Screenshots'], ['pdf', 'PDF reader'], ['word', 'Writy'], ['excel', 'Mathy'], ['ddu', 'DDU']];
+    ['ocr', 'OCR translator'], ['clk', 'Autoclicker'], ['snip', 'Screenshots']];
+  const SOFT = [['rec', 'Recorder'], ['cut', 'Video editing'], ['code', 'Coding'], ['photo', 'Photo edit'], ['pdf', 'PDF reader'], ['word', 'Writy'], ['excel', 'Mathy'], ['ddu', 'DDU']];
   const DO = [['book:toggle', 'Show / hide the book'], ['book:show', 'Show the book'], ['app:profiles', 'Open Profiles'],
     ['ocr:start', 'OCR translator: start'], ['ocr:stop', 'OCR translator: stop'], ['ocr:area', 'OCR translator: pick an area'],
     ['rec:toggle', 'Recorder: start / stop'], ['clk:toggle', 'Autoclicker: start / stop'], ['snip:area', 'Screenshots: take a screenshot']];

@@ -531,8 +531,8 @@
   const when = (t) => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   /* ---------- tray icon double-click: open a chosen page or tool ---------- */
   const TRAY_TOOLS = [['calc', 'Calculator'], ['units', 'Unit converter'], ['cur', 'Currency'], ['data', 'Data sizes'], ['dl', 'Download time'],
-    ['ocr', 'OCR translator'], ['clk', 'Autoclicker']];
-  const TRAY_SOFT = [['rec', 'Recorder'], ['cut', 'Video editing'], ['code', 'Coding'], ['photo', 'Photo edit'], ['snip', 'Screenshots'], ['pdf', 'PDF reader'], ['word', 'Writy'], ['excel', 'Mathy']];
+    ['ocr', 'OCR translator'], ['clk', 'Autoclicker'], ['snip', 'Screenshots']];
+  const TRAY_SOFT = [['rec', 'Recorder'], ['cut', 'Video editing'], ['code', 'Coding'], ['photo', 'Photo edit'], ['pdf', 'PDF reader'], ['word', 'Writy'], ['excel', 'Mathy']];
   function trayOptions(sel) {
     const menus = window.HawkzyMenus || [];
     const o = (v, n) => `<option value="${v}" ${sel === v ? 'selected' : ''}>${esc(n)}</option>`;
@@ -815,6 +815,7 @@
     const gear = document.getElementById('btnSettings');
     if (gear) {
       gear.title = 'Settings for the book';
+      if (window.TwbArt) { gear.innerHTML = window.TwbArt.setting('gear'); const bug = document.getElementById('btnReport'); if (bug) bug.innerHTML = window.TwbArt.setting('bug'); }
       const pb = document.createElement('button');
       pb.className = 'wc pf-bar'; pb.id = 'btnProfile';
       gear.parentNode.insertBefore(pb, gear);

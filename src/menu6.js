@@ -43,7 +43,7 @@
         { plat: 'steam', id: '1245620', name: 'Elden Ring', hours: 187.3, lastPlayed: now - 3 * 864e5, fav: true, cover: '', coverWeb: '' },
         { plat: 'steam', id: '413150', name: 'Stardew Valley', hours: 64.1, lastPlayed: now - 20 * 864e5, cover: '', coverWeb: '' },
         { plat: 'steam', id: '1091500', name: 'Cyberpunk 2077', hours: 88.5, lastPlayed: now - 60 * 864e5, cover: '', coverWeb: '' },
-        { plat: 'xbox', id: 'mc', name: 'Minecraft for Windows', hours: 0, dir: 'D:\\XboxGames\\Minecraft' }, { plat: 'other', id: 'pc:1', name: 'Star Citizen', hours: 0, dir: 'D:\\Star Citizen\\StarCitizen\\LIVE' }, { plat: 'pirated', id: 'pc:2', name: 'Some Game', hours: 0, dir: 'D:\\Games\\Some.Game-RUNE', why: 'a Steam emulator (steam_emu.ini)' },
+        { plat: 'xbox', id: 'mc', name: 'Minecraft for Windows', hours: 0, dir: 'D:\\XboxGames\\Minecraft' }, { plat: 'other', id: 'pc:1', name: 'Star Citizen', hours: 0, dir: 'D:\\Star Citizen\\StarCitizen\\LIVE' }, { plat: 'other', id: 'pc:2', name: 'Some Game', hours: 0, dir: 'D:\\Games\\Some.Game-RUNE', why: 'a Steam emulator (steam_emu.ini)' },
         { plat: 'epic', id: 'Fortnite', name: 'Fortnite', hours: 0, cover: '', icon: '' }, { plat: 'epic', id: 'Kinglet', name: 'Rocket League', hours: 0, cover: '', icon: '' },
         { plat: 'bnet', id: 'wow', name: 'World of Warcraft', hours: 0, fav: true }, { plat: 'bnet', id: 'fenris', name: 'Diablo IV', hours: 0 }, { plat: 'bnet', id: 'wow_classic', name: 'Cataclysm Classic', hours: 0 }] }),
       platPlay: async () => true, platFav: async () => 'd' + Math.random()
@@ -63,10 +63,11 @@
   let steamList = null, steamFilter = '';
   // This PC → tabs: Favorites (the games you added) and every game launcher's own games
   const PLATS = [['fav', 'Favorites'], ['steam', 'Steam'], ['epic', 'Epic Games Store'], ['bnet', 'Battle.net'], ['gog', 'GOG Galaxy'], ['legacy', 'Legacy Games'],
-    ['xbox', 'Xbox'], ['ubi', 'Ubisoft Connect'], ['ea', 'EA app'], ['rockstar', 'Rockstar Games'], ['riot', 'Riot Games'], ['amazon', 'Amazon Games'], ['itch', 'itch.io'], ['other', 'Other games'], ['pirated', 'Pirated games']];
+    ['xbox', 'Xbox'], ['ubi', 'Ubisoft Connect'], ['ea', 'EA app'], ['rockstar', 'Rockstar Games'], ['riot', 'Riot Games'], ['amazon', 'Amazon Games'], ['itch', 'itch.io'], ['other', 'Other games']];
   const MORE = ['xbox', 'ubi', 'ea', 'rockstar', 'riot', 'amazon', 'itch'];      // their tab shows when there is a game for it
-  const FOUND = ['other', 'pirated'];                                             // games the book found on the drives
+  const FOUND = ['other'];                                             // games the book found on the drives
   const PLAT_NAME = Object.fromEntries(PLATS);
+  ['hawkzy-gm-names', 'hawkzy-gm-platsel', 'hawkzy-gm-plat'].forEach((k) => { const v = localStorage.getItem(k); if (v && v.includes('pirated')) localStorage.setItem(k, v.replace(/"pirated:/g, '"other:').replace(/"pirated"/g, '"other"')); });
   let plat = load('hawkzy-gm-plat', 'fav'), platData = null, platAt = 0, platBusy = false, platSel = load('hawkzy-gm-platsel', {}), platMsg = '';
   let pSort = load('hawkzy-gm-psort', {}), foldOpen = false;
   // your own names for launcher games (some launchers show a wrong or odd name): 'plat:id' → name
@@ -501,7 +502,7 @@
     if (all.length) lookGenres(all);
     if (!list.length && all.length) { grid.innerHTML = `<p class="muted-s gm-fgempty">None of your ${esc(PLAT_NAME[plat])} games ${gPick.length > 1 ? 'have these genres' : 'has this genre'}${gBusy ? ' (still looking up genres…)' : ''}. <button class="chip gm-gclear">Show all</button></p>`; return; }
     if (!list.length) {
-      grid.innerHTML = `<p class="muted-s gm-fgempty">${!platData ? 'Reading your games…' : FOUND.includes(plat) ? (scanning() ? 'Looking through your drives for games…' : plat === 'pirated' ? 'No pirated games found on this PC. A game shows here when its folder has a crack or a repack’s files in it. Have one the book missed? Add its folder above.' : 'No other games found on your drives. Have one the book missed? Add its folder above.') : ln[plat] ? `${PLAT_NAME[plat]} is on this PC, but it has no games installed.` : `${PLAT_NAME[plat]} isn’t installed on this PC (or the book can’t find its games).`}</p>`;
+      grid.innerHTML = `<p class="muted-s gm-fgempty">${!platData ? 'Reading your games…' : FOUND.includes(plat) ? (scanning() ? 'Looking through your drives for games…' : 'No other games found on your drives. Have one the book missed? Add its folder above.') : ln[plat] ? `${PLAT_NAME[plat]} is on this PC, but it has no games installed.` : `${PLAT_NAME[plat]} isn’t installed on this PC (or the book can’t find its games).`}</p>`;
       return;
     }
     if (!platSel[plat] || !list.some((g) => g.id === platSel[plat])) platSel[plat] = list[0].id;
@@ -551,7 +552,7 @@
     document.querySelectorAll('.gm-ctx').forEach((m) => m.remove());
     const m = document.createElement('div');
     m.className = 'fx-menu gm-ctx';
-    m.innerHTML = `<button data-a="play">▶ Play</button>${g.fav ? '<button data-a="open">★ Open in Favorites</button>' : '<button data-a="fav">☆ Add to Favorites</button>'}<hr><button data-a="ren">✎ Rename…</button>${GC() ? `<button data-a="hof">♛ ${GC().inHall(g) ? 'Take off the Hall of Fame' : 'Put in the Hall of Fame'}</button>` : ''}${api().uninstall && !kit(g) ? '<button data-a="un">🗑 Uninstall…</button>' : ''}${String(g.id).startsWith('pc:') ? `<button data-a="${g.plat === 'pirated' ? 'other' : 'pirated'}">⇄ Move to ${g.plat === 'pirated' ? 'Other games' : 'Pirated games'}</button><button data-a="hidden">⊘ Not a game — hide it</button>` : ''}`;
+    m.innerHTML = `<button data-a="play">▶ Play</button>${g.fav ? '<button data-a="open">★ Open in Favorites</button>' : '<button data-a="fav">☆ Add to Favorites</button>'}${WL() ? `<button data-a="wish">${WL().onList(g) ? '♥ On your wishlist: alarm…' : '♡ Add to wishlist…'}</button>` : ''}<hr><button data-a="ren">✎ Rename…</button>${GC() ? `<button data-a="hof">♛ ${GC().inHall(g) ? 'Take off the Hall of Fame' : 'Put in the Hall of Fame'}</button>` : ''}${api().uninstall && !kit(g) ? '<button data-a="un">🗑 Uninstall…</button>' : ''}${String(g.id).startsWith('pc:') ? `${g.plat === 'other' ? '' : '<button data-a="other">⇄ Move to Other games</button>'}<button data-a="hidden">⊘ Not a game — hide it</button>` : ''}`;
     document.body.appendChild(m);
     const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1, r = m.getBoundingClientRect();
     m.style.left = Math.min(e.clientX / z, innerWidth / z - r.width / z - 8) + 'px';
@@ -565,7 +566,8 @@
         save('hawkzy-gm-names', myNames); applyNames(); if (GC()) GC().forget(g); renderLeft(); renderRight();
       });
       m.remove();
-      if (['pirated', 'other', 'hidden'].includes(a.dataset.a)) return pcMove(g, a.dataset.a);
+      if (a.dataset.a === 'wish') return WL().ask(wishOf(g));
+      if (['other', 'hidden'].includes(a.dataset.a)) return pcMove(g, a.dataset.a);
       if (a.dataset.a === 'hof') { GC().toggleHall(g); renderLeft(); renderRight(); return; }
       if (a.dataset.a === 'un') { platSel[plat] = g.id; panel = 'plat'; api().uninstall(g.plat, g.id).then((r) => r, (err) => String((err && err.message) || err)).then((t) => { platMsg = t; renderLeft(); renderRight(); }); return; }
       platSel[plat] = g.id; panel = 'plat'; platMsg = '';
@@ -582,13 +584,37 @@
     m.onclick = (ev) => { const b = ev.target.closest('[data-r]'); if (!b) return; ev.stopPropagation(); finish(b.dataset.r === 'ok' ? inp.value : b.dataset.r === 'orig' ? '' : null); };
     inp.onkeydown = (ev) => { ev.stopPropagation(); if (ev.key === 'Enter') finish(inp.value); if (ev.key === 'Escape') finish(null); };
   }
+  // the game as the wishlist wants it: by its Steam number when there is one, else by name
+  const wishOf = (g) => ({ name: g._orig || g.name, appid: g.plat === 'steam' ? String(g.id) : g.kind === 'steam' && g.appid ? String(g.appid) : '', img: g.coverWeb || '' });
+  // the game under the mouse in the other lists: wishlist, free games, suggestions, Hall of Fame, updates and patch notes
+  function gameAt(e) {
+    const q = (s) => e.target.closest(s), name = (el) => ((el.querySelector('.gm-cap b, b') || {}).textContent || el.title || '').trim();
+    const wl = q('[data-wl]'); if (wl) return WL().get(wl.dataset.wl);
+    const fg = q('[data-fg]'); if (fg) { const g = (FG() ? FG().list() : []).find((x) => String(x.id) === fg.dataset.fg); return g && { name: g.title.replace(/\s*\((epic|steam|gog|itch)[^)]*\)|\s+(key )?giveaway$|\s+[-—–]\s+free (weekend|to keep).*$/gi, '').trim(), img: g.img || '', until: fgWhen(g.end), untilWhat: `Free in ${g.store || 'the store'}` }; }
+    const sg = q('[data-sg]'); if (sg) return { name: sg.title || name(sg), appid: sg.dataset.sg };
+    const hf = q('[data-hof]'); if (hf) return { name: hf.title || name(hf), appid: hf.dataset.hof.startsWith('s:') ? hf.dataset.hof.slice(2) : '' };
+    const gt = q('[data-gusel], [data-gnsel]'); if (gt) { const [p, ...id] = (gt.dataset.gusel || gt.dataset.gnsel).split(':'); return { name: name(gt), appid: p === 'steam' ? id.join(':') : '' }; }
+    return null;
+  }
+  function wishMenu(e, g) {
+    e.preventDefault();
+    document.querySelectorAll('.gm-ctx').forEach((m) => m.remove());
+    const m = document.createElement('div'), on = WL().onList(g); m.className = 'fx-menu gm-ctx';
+    m.innerHTML = `<button data-a="ask">${on ? '⏰ Alarm…' : '♡ Add to wishlist…'}</button>${on ? '<button data-a="off">✕ Remove from wishlist</button>' : ''}`;
+    document.body.appendChild(m);
+    const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1, r = m.getBoundingClientRect();
+    m.style.left = Math.min(e.clientX / z, innerWidth / z - r.width / z - 8) + 'px'; m.style.top = Math.min(e.clientY / z, innerHeight / z - r.height / z - 8) + 'px';
+    const off = (ev) => { if (ev.type === 'keydown' ? ev.key === 'Escape' : !m.contains(ev.target)) done(); }, done = () => { m.remove(); document.removeEventListener('pointerdown', off, true); document.removeEventListener('keydown', off, true); };
+    document.addEventListener('pointerdown', off, true); document.addEventListener('keydown', off, true);
+    m.onclick = (ev) => { const a = ev.target.closest('[data-a]'); if (!a) return; done(); if (a.dataset.a === 'ask') WL().ask(g); else WL().drop(on); };
+  }
   // right-click a game in Favorites: play or rename it
   function favMenu(e, g) {
     e.preventDefault();
     document.querySelectorAll('.gm-ctx').forEach((m) => m.remove());
     const m = document.createElement('div');
     m.className = 'fx-menu gm-ctx';
-    m.innerHTML = '<button data-a="play">▶ Play</button><button data-a="ren">✎ Rename…</button>' + (GC() ? `<button data-a="hof">♛ ${GC().inHall(g) ? 'Take off the Hall of Fame' : 'Put in the Hall of Fame'}</button>` : '');
+    m.innerHTML = '<button data-a="play">▶ Play</button>' + `${WL() ? `<button data-a="wish">${WL().onList(g) ? '♥ On your wishlist: alarm…' : '♡ Add to wishlist…'}</button>` : ''}` + '<button data-a="ren">✎ Rename…</button>' + (GC() ? `<button data-a="hof">♛ ${GC().inHall(g) ? 'Take off the Hall of Fame' : 'Put in the Hall of Fame'}</button>` : '');
     document.body.appendChild(m);
     const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1, r = m.getBoundingClientRect();
     m.style.left = Math.min(e.clientX / z, innerWidth / z - r.width / z - 8) + 'px';
@@ -598,6 +624,7 @@
     setTimeout(() => { document.addEventListener('pointerdown', off, true); document.addEventListener('keydown', off, true); });
     m.onclick = (ev) => {
       const a = ev.target.closest('[data-a]'); if (!a) return;
+      if (a.dataset.a === 'wish') { m.remove(); cleanup(); return WL().ask(wishOf(g)); }
       if (a.dataset.a === 'hof') { m.remove(); cleanup(); GC().toggleHall(g); renderLeft(); renderRight(); return; }
       if (a.dataset.a === 'play') { m.remove(); cleanup(); api().launch(g.id); toastPlay(g.name); return; }
       renameIn(m, g.name, g.name, async (v) => { cleanup(); if (v && v !== g.name) { if (GC()) GC().renamed(g, v); await api().update(g.id, { name: v }); refresh(true); } });
@@ -627,11 +654,11 @@
       <div class="pane-body">
         <div class="gm-pghero"><div class="gm-cover">${coverHTML(g, true)}</div>
           <dl class="gm-fgdl"><dt>${FOUND.includes(g.plat) ? 'Group' : 'Launcher'}</dt><dd>${esc(PLAT_NAME[g.plat])}</dd>
-            ${g.why ? `<dt>${g.plat === 'pirated' ? 'Why here' : 'Good to know'}</dt><dd>${esc(g.why[0].toUpperCase() + g.why.slice(1))}</dd>` : ''}${g.dir && g.plat !== 'steam' ? `<dt>Folder</dt><dd class="gm-pgdir" title="${esc(g.dir)}">${esc(g.dir)}</dd>` : ''}
+            ${g.why ? `<dt>Good to know</dt><dd>${esc(g.why[0].toUpperCase() + g.why.slice(1))}</dd>` : ''}${g.dir && g.plat !== 'steam' ? `<dt>Folder</dt><dd class="gm-pgdir" title="${esc(g.dir)}">${esc(g.dir)}</dd>` : ''}
             ${g.plat === 'steam' ? `<dt>Played</dt><dd>${hrs(g.hours)}</dd><dt>Last played</dt><dd>${when(g.lastPlayed)}</dd>` : `<dt>Played</dt><dd>${g.fav ? 'Counted in Favorites' : 'Add it to Favorites and the book counts your hours'}</dd>`}
             <dt>Favorites</dt><dd>${g.fav ? '<b class="gold">★ In your Favorites</b>' : 'Not yet'}</dd></dl></div>
         <div class="gm-fgbtns"><button class="gold-btn gm-pgplay">${kit(g) ? 'Open its folder' : '▶ Play'}</button>
-          ${g.fav ? `<button class="chip gm-pgopen">Open in Favorites</button>` : '<button class="chip gm-pgfav">☆ Add to Favorites</button>'}${String(g.id).startsWith('pc:') ? `<button class="chip gm-pgmove" data-to="${g.plat === 'pirated' ? 'other' : 'pirated'}">Move to ${g.plat === 'pirated' ? 'Other games' : 'Pirated games'}</button><button class="chip gm-pgmove" data-to="hidden" title="Not a game? Take it off the list — nothing is deleted from the PC">Hide</button>` : ''}</div>
+          ${g.fav ? `<button class="chip gm-pgopen">Open in Favorites</button>` : '<button class="chip gm-pgfav">☆ Add to Favorites</button>'}${String(g.id).startsWith('pc:') ? `${g.plat === 'other' ? '' : '<button class="chip gm-pgmove" data-to="other">Move to Other games</button>'}<button class="chip gm-pgmove" data-to="hidden" title="Not a game? Take it off the list — nothing is deleted from the PC">Hide</button>` : ''}</div>
         <p class="muted-s gm-how">${FOUND.includes(g.plat) ? 'Play starts the game’s own program' : g.lost ? 'Epic has no record of this copy any more, so Play starts the game’s own program and has Epic ready in the background. If the game asks for Epic, install it there in the same folder: Epic finds the files and only checks them.' : 'Play starts the game through'}${FOUND.includes(g.plat) ? '.' : g.lost ? '' : ` ${esc(PLAT_NAME[g.plat])}, which stays in the background.`}</p>
         ${platMsg ? `<p class="muted-s gm-fgmsg">${esc(platMsg)}</p>` : ''}
         ${launcherLine(g)}
@@ -1226,8 +1253,15 @@
     grid.addEventListener('contextmenu', (e) => {
       const pg = e.target.closest('[data-pg]');
       if (pg) { const g = platGames(plat).find((x) => x.id === pg.dataset.pg); if (g) platMenu(e, g); return; }
+      if (WL() && !remote()) { const o = gameAt(e); if (o) return wishMenu(e, o); }
       const fb = e.target.closest('.gm-box[data-id]'); if (!fb || fb.dataset.id === '__add' || remote()) return;
       const g = data.games.find((x) => String(x.id) === fb.dataset.id); if (g) favMenu(e, g);
+    });
+    // the right page: the game it is about
+    R.querySelector('.gm-right').addEventListener('contextmenu', (e) => {
+      if (remote() || !WL() || e.target.closest('input, textarea, a')) return;
+      const g = panel === 'plat' ? platGames(plat).find((x) => x.id === platSel[plat]) : panel === 'detail' || panel === 'gstats' ? data.games.find((x) => String(x.id) === String(sel)) : null;
+      if (g) (panel === 'plat' ? platMenu : favMenu)(e, g);
     });
     R.querySelector('.gm-right').addEventListener('change', (e) => { const q = e.target.closest('[data-lnq]'); if (q) api().launchersQuiet(q.checked).then(() => askLaunchers(true)); });
     // the genre filter: open / tick / show all

@@ -17,7 +17,7 @@
 
   const TOOLS = [
     ['profit', '⚖︎', 'Profit'], ['dice', '◆', 'Dice'], ['armoury', '⛨︎', 'Armoury'],
-    ['names', '✎︎', 'Names'], ['dps', '⚔︎', 'DPS'], ['inv', '▣', 'My Inventory'], ['map', '⌖', 'Map'], ['wiki', '❡', 'Wiki']
+    ['names', '✎︎', 'Names'], ['dps', '⚔︎', 'DPS'], ['map', '⌖', 'Map'], ['wiki', '❡', 'Wiki']
   ];
   let tool = load('hawkzy-gt-tool', 'profit');
   let L = null, R = null;
@@ -1674,7 +1674,7 @@
   /* =======================================================
      PAGES
      ======================================================= */
-  const SECTIONS = { profit: [pfLeft, pfRight], dice: [dcLeft, dcRight], armoury: [arLeft, arRight], names: [nmLeft, nmRight], dps: [dpLeft, dpRight], inv: [() => window.GtInv[0](), () => window.GtInv[1]()],
+  const SECTIONS = { profit: [pfLeft, pfRight], dice: [dcLeft, dcRight], armoury: [arLeft, arRight], names: [nmLeft, nmRight], dps: [dpLeft, dpRight],
     map: [() => window.GtMore.map[0](), () => window.GtMore.map[1]()], wiki: [() => window.GtMore.wiki[0](), () => window.GtMore.wiki[1]()] };
 
   function left() {
@@ -1692,11 +1692,10 @@
     tool = t; save('hawkzy-gt-tool', t);
     [L, R].forEach((p) => p.querySelectorAll('.gt-sec').forEach((s) => s.classList.toggle('on', s.dataset.t === t)));
     L.querySelectorAll('.gt-tabs .tool-tab').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
-    if (t === 'inv') window.GtInv[3]();
   }
   function mount(l, r) {
     L = l; R = r;
-    pfInit(); dcInit(); arInit(); nmInit(); dpsInit(); window.GtInv[2](L, R); window.GtMore.map[2](L, R); window.GtMore.wiki[2](L, R);
+    pfInit(); dcInit(); arInit(); nmInit(); dpsInit(); window.GtMore.map[2](L, R); window.GtMore.wiki[2](L, R);
     L.querySelectorAll('.gt-tabs .tool-tab').forEach((b) => (b.onclick = () => setTool(b.dataset.t)));
     setTool(SECTIONS[tool] ? tool : 'profit');
   }

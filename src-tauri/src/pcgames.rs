@@ -467,7 +467,8 @@ fn store_of(d: &str) -> Option<&'static str> {
     [("\\battle.net\\", "bnet"), ("\\epic games", "epic"), ("\\ubisoft", "ubi"), ("\\gog g", "gog"), ("\\legacy games", "legacy"), ("\\ea games\\", "ea"), ("\\origin games\\", "ea"), ("\\rockstar games\\", "rockstar"), ("\\amazon games\\", "amazon")]
         .into_iter().find(|(p, _)| d.contains(p)).map(|x| x.1)
 }
-fn group(p: &str) -> Option<&'static str> { ["other", "pirated"].into_iter().find(|x| *x == p) }
+/// ("pirated" was a group of its own in 0.7.16 – 0.7.18)
+fn group(p: &str) -> Option<&'static str> { (p == "other" || p == "pirated").then_some("other") }
 
 /// everything this file knows about, without what the launchers in `have` already list
 pub fn all(apps: &[Value], have: &[String]) -> Vec<PlatGame> {
@@ -495,7 +496,7 @@ pub fn all(apps: &[Value], have: &[String]) -> Vec<PlatGame> {
         if mv == "hidden" { continue; }
         let pirated = v["pirated"] == json!(true);
         if !names.insert(format!("{}{}", squash(&s("name")), pirated)) { continue; }
-        let plat = group(mv).unwrap_or(if pirated { "pirated" } else { match s("store").as_str() { "itch" => "itch", "ea" => "ea", _ => store_of(&d).unwrap_or("other") } });
+        let plat = group(mv).unwrap_or(if pirated { "other" } else { match s("store").as_str() { "itch" => "itch", "ea" => "ea", _ => store_of(&d).unwrap_or("other") } });
         // the store's own files say which game it is: then it is started the store's way
         if mv.is_empty() && !pirated {
             if let Some(mut g) = crate::games::epic_dir(&dir).or_else(|| crate::games::gog_dir(&dir)).or_else(|| crate::games::bnet_dir(&dir)) {
@@ -573,7 +574,7 @@ pub fn games_pc_move(id: String, group: String) -> Result<(), String> {
     let mut m = MINE.lock().map_err(|_| "Busy")?;
     match group.as_str() {
         "" => { m.remove(&id); }
-        "pirated" | "other" | "hidden" => { m.insert(id, group); }
+        "other" | "hidden" => { m.insert(id, group); }
         _ => return Err("Unknown group".into()),
     }
     save_mine(&m)

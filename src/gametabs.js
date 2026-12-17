@@ -12,7 +12,7 @@
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
   const api = () => (window.hawkzy && window.hawkzy.games && window.hawkzy.games.updates ? window.hawkzy.games : DEMO);
-  const PLAT = { steam: 'Steam', epic: 'Epic', bnet: 'Battle.net', gog: 'GOG', legacy: 'Legacy', local: 'Game', xbox: 'Xbox', ubi: 'Ubisoft', ea: 'EA', rockstar: 'Rockstar', riot: 'Riot', amazon: 'Amazon', itch: 'itch.io', other: 'Other', pirated: 'Pirated' };
+  const PLAT = { steam: 'Steam', epic: 'Epic', bnet: 'Battle.net', gog: 'GOG', legacy: 'Legacy', local: 'Game', xbox: 'Xbox', ubi: 'Ubisoft', ea: 'EA', rockstar: 'Rockstar', riot: 'Riot', amazon: 'Amazon', itch: 'itch.io', other: 'Other' };
   const ago = (t) => {
     if (!t) return '';
     const m = Math.round((Date.now() - t) / 60000);

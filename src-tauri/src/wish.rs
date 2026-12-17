@@ -68,7 +68,13 @@ pub async fn wish_info(appid: String, cs: String) -> Result<Value, String> {
         let v = util::get_json(&format!("{CS}/games?id={id}"), 1 << 20).await.unwrap_or(Value::Null);
         (id, v)
     };
-    let ((d, news), (cs, deals)) = tokio::join!(steam, shops);
+    // the exact hour it comes out and when Steam's sale ends (Steam's own shop pages read them here too)
+    let times = async {
+        if appid.is_empty() { return Value::Null; }
+        let q = json!({ "ids": [{ "appid": appid.parse::<u64>().unwrap_or(0) }], "context": { "language": "english", "country_code": country().to_uppercase() }, "data_request": { "include_release": true, "include_all_purchase_options": true } });
+        util::get_json(&format!("https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json={}", enc(&q.to_string())), 1 << 20).await.map(|v| v["response"]["store_items"][0].clone()).unwrap_or(Value::Null)
+    };
+    let ((d, news), (cs, deals), times) = tokio::join!(steam, shops, times);
     if !d.is_object() && !deals.is_object() { return Err("The stores didn’t answer for this game".into()); }
     let mut out = json!({ "cs": cs });
     if d.is_object() {
@@ -78,6 +84,9 @@ pub async fn wish_info(appid: String, cs: String) -> Result<Value, String> {
             "early": d["genres"].as_array().is_some_and(|g| g.iter().any(|x| x["id"] == json!("70"))), "img": pic(&d["header_image"]), "about": util_text(&cut(&d["short_description"], 500)),
             "genres": list(&d["genres"], 5), "dev": list(&d["developers"], 2),
             "price": if p.is_object() { json!({ "final": num(&p["final"]) / 100.0, "initial": num(&p["initial"]) / 100.0, "cur": cut(&p["currency"], 5), "pct": num(&p["discount_percent"]) }) } else { Value::Null } });
+        let (r, sale) = (&times["release"], &times["best_purchase_option"]["active_discounts"][0]["discount_end_date"]);
+        if r["coming_soon_display"] == json!("date_full") { out["steam"]["outAt"] = json!(num(&r["steam_release_date"]) * 1000.0); }
+        if num(sale) > 0.0 { out["steam"]["saleEnd"] = json!(num(sale) * 1000.0); }
         out["news"] = news["appnews"]["newsitems"].as_array().into_iter().flatten().map(|n| json!({ "id": cut(&n["gid"], 40), "title": cut(&n["title"], 160), "date": num(&n["date"]) * 1000.0, "url": pic(&n["url"]), "text": crate::games::news_text(&cut(&n["contents"], 500)) })).collect();
     }
     if deals.is_object() {
@@ -110,7 +119,7 @@ pub fn wish_open(app: AppHandle, kind: String, id: String) -> bool {
     }
 }
 
-/// a Windows notification about a game on the list (when the book is not in front)
+/// a Windows notification about a game on the list
 #[tauri::command]
 pub fn wish_tell(app: AppHandle, title: String, text: String) {
     crate::shell::notify(&app, &title.chars().take(120).collect::<String>(), &text.chars().take(240).collect::<String>());

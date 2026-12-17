@@ -109,11 +109,14 @@
     <div class="planner ai">
       <div class="pl-head"><span class="chap-num">Chapter XI</span><h2 class="chap-title small">AI</h2></div>
       <p class="rm-lead">Pick an AI — its own website opens on the right page.</p>
+      <div class="panes ai-split" data-split="ai">
       <div class="ai-grid"></div>
+      <div class="splitter" title="Drag up or down"><svg><use href="#divider"/></svg></div>
       <section class="pane grow">
         <div class="pane-head"><h3>Made with AI</h3><button class="chip ai-folder" title="Open Downloads\\The Windows Book AI">Open folder</button></div>
         <div class="pane-body ai-files"></div>
       </section>
+      </div>
       <div class="ai-signs"></div>
     </div>`;
   }
@@ -139,12 +142,12 @@
       const add = s.local && !localSet(s.id), [rgb, what, free, paid] = TILE[s.id];
       const u = add || s.local ? '' : ringOf(s);
       return `<div class="ai-tile ${s.id === pick && !add ? 'showing' : ''} ${add ? 'ai-new' : ''} ${(s.id === exp && !editLocal) || (editLocal && editLocal.id === s.id) ? 'on' : ''}" data-ai="${s.id}" style="--ac:${rgb}">
+        <span class="ai-wm" aria-hidden="true">${add ? '' : logo(s)}</span>
         <button class="ai-ico" data-ai="${s.id}" title="${esc(add ? 'Add a local AI of your choice' : `Show ${nameOf(s)} on the right page`)}">
           <span class="ai-lg">${u}${add ? '<span class="ai-mono">+</span>' : logo(s)}${signedTo(s.id) ? '<i class="ai-dot" title="Signed in"></i>' : ''}</span>
           <b class="ai-tn">${esc(add ? (s.id === 'local2' ? 'Add a second local AI' : 'Add a local AI') : nameOf(s))}</b>
           <span class="ai-what">${esc(what)}</span>
-          <span class="ai-fp free"><i>Free</i>${esc(free)}</span>
-          <span class="ai-fp paid ${s.local ? 'zero' : ''}"><i>Paid</i>${esc(paid)}</span>
+          <span class="ai-fps"><span class="ai-fp free"><i>Free</i>${esc(free)}</span><span class="ai-fp paid ${s.local ? 'zero' : ''}"><i>Paid</i>${esc(paid)}</span></span>
         </button>
         <button class="ai-info" data-info="${s.id}">${add ? 'Choose…' : s.id === exp && !editLocal ? 'Less info' : 'More info'}</button></div>`;
     };
@@ -357,7 +360,7 @@
 
   /* ---------- mount ---------- */
   function mount(l, r) {
-    L = l; R = r; shown = null;
+    L = l; R = r; window.HawkzySplit && window.HawkzySplit(L.querySelector('.ai-split'), 78); shown = null;
     loadUsage();
     exp = '';            // details only when you ask for them
     L.addEventListener('click', async (e) => {

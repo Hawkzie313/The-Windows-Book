@@ -1266,7 +1266,7 @@ pub(crate) fn known_dirs(apps: &[Value]) -> Vec<PathBuf> {
 }
 
 /* the folders you chose for each launcher (game-folders.json) */
-const PLATS: [&str; 14] = ["steam", "epic", "bnet", "gog", "legacy", "xbox", "ubi", "ea", "rockstar", "riot", "amazon", "itch", "other", "pirated"];
+const PLATS: [&str; 13] = ["steam", "epic", "bnet", "gog", "legacy", "xbox", "ubi", "ea", "rockstar", "riot", "amazon", "itch", "other"];
 fn plat_dirs() -> serde_json::Map<String, Value> {
     std::fs::read_to_string(util::data_file("game-folders.json")).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok())
         .and_then(|v| v.as_object().cloned()).unwrap_or_default()
@@ -1691,7 +1691,7 @@ pub fn news_text(raw: &str) -> String {
         (regex::Regex::new(r"(?i)\[/h[1-6]\]|</h[1-6]>").unwrap(), "\n"),
         (regex::Regex::new(r"(?i)\[\*\]|<li[^>]*>").unwrap(), "\n- "),
         (regex::Regex::new(r"(?i)\[/?(list|olist|p|quote|table|tr|td|th|code|noparse|spoiler)[^\]]*\]|</?(ul|ol|p|div|table|tr|td)[^>]*>|</li>|<br\s*/?>").unwrap(), "\n"),
-        (regex::Regex::new(r"(?i)\[url=[^\]]*\]|\[/url\]|\[/?(b|i|u|strike|hr)\]|<[^>]+>").unwrap(), ""),
+        (regex::Regex::new(r"(?i)\[url=[^\]]*\]|\[/url\]|\[/\*\]|\[/?(b|i|u|strike|hr)\]|<[^>]+>").unwrap(), ""),
     ]);
     let mut t = raw.replace("\\[", "[").replace("\\]", "]");
     for (re, to) in RULES.iter() { t = re.replace_all(&t, *to).to_string(); }
@@ -1802,7 +1802,7 @@ mod upd_tests {
     use super::*;
     #[test]
     fn bbcode_becomes_text() {
-        let t = news_text("[h2]Fixes[/h2][list][*]Crash fixed[*][b]Faster[/b] loading[/list][img]{STEAM_CLAN_IMAGE}/x.png[/img]");
+        let t = news_text("[h2]Fixes[/h2][list][*]Crash fixed[/*][*][b]Faster[/b] loading[/list][img]{STEAM_CLAN_IMAGE}/x.png[/img]");
         assert_eq!(t, "# Fixes\n\n- Crash fixed\n- Faster loading");
     }
     #[test]

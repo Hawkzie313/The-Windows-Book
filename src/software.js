@@ -16,11 +16,11 @@
     esc, load, save,
     api: () => (window.hawkzy && window.hawkzy.soft) || null,
     snip: () => (window.hawkzy && window.hawkzy.snip) || null,
-    toast(msg, icon) {
+    toast(msg, icon, from) {
       const box = document.getElementById('app'); if (!box) return;
       let w = box.querySelector('.hz-toasts'); if (!w) { w = document.createElement('div'); w.className = 'hz-toasts'; box.appendChild(w); }
       const el = document.createElement('div'); el.className = 'hz-toast';
-      el.innerHTML = `<span class="nt-ico" style="--c:#d4a640">${esc(icon || '✓')}</span><div><small>Software</small><b>${esc(msg)}</b></div>`;
+      el.innerHTML = `<span class="nt-ico" style="--c:#d4a640">${esc(icon || '✓')}</span><div><small>${esc(from || 'Software')}</small><b>${esc(msg)}</b></div>`;
       w.appendChild(el); setTimeout(() => el.classList.add('out'), 3800); setTimeout(() => el.remove(), 4400);
     },
     // a right-click / drop-down menu in the book's style: items [label, fn, {disabled, kbd}] or '-' for a line
@@ -172,7 +172,7 @@
   T.take = (tool) => { const p = pending[tool]; delete pending[tool]; return p; };
 
   /* ---------- the chapter ---------- */
-  const TABS = [['rec', '●', 'Recorder'], ['cut', '✂', 'Video editing'], ['code', '⌨', 'Coding'], ['photo', '◐', 'Photo edit'], ['snip', '⛶', 'Screenshots'],
+  const TABS = [['rec', '●', 'Recorder'], ['cut', '✂', 'Video editing'], ['code', '⌨', 'Coding'], ['photo', '◐', 'Photo edit'],
     ['pdf', '▤', 'PDF reader'], ['word', '¶', 'Writy'], ['excel', '▦', 'Mathy'], ['ddu', '⌫', 'DDU']];
   const tools = () => window.SoftTools || {};
   let tool = load('twb-soft-tool', 'code'), L = null, R = null;
