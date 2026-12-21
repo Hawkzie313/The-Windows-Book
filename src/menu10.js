@@ -15,6 +15,17 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.8.2', date: '2026-12-21', title: 'Pages that open at once, new 3D icons, a book that spins shut, and motherboard and power supply checks', items: [
+      'Windows’ settings are kept ready: a page opens with what the book already knows, instead of asking Windows every time. Once a day the book looks again quietly in the background and changes only what is different. A switch you flip is updated right away, and ⚙ › Windows settings, kept ready has a button to look now',
+      'PC Monitor › HW Checker › Motherboard check (new): temperatures, the clock battery, the memory slots and the graphics card’s slot, parts with a problem and the hardware errors Windows noted. HWiNFO and CPU-Z can be installed there too',
+      'PC Monitor › HW Checker › Power supply test (new): loads the processor and the graphics card together, lets go and loads again, and watches the 12, 5 and 3.3 volt lines. If the PC switches off during the test, the book tells you at the next start',
+      'New 3D icons for the chapters, folders, drives and buttons',
+      'The closing book in the side menu shuts the book: it spins and becomes a small book in the middle of the screen. A click opens it at the same page. Desktop mode uses it too, instead of the big logo',
+      'Rainmeter: a new element goes beside the small book, and in desktop mode elements stay above the book’s background. Only the ones the open book covers step aside',
+      'Start opens where you press it: beside the book’s logo, near the top, and in its usual place from the taskbar',
+      'Synthwave 84: sharp letters, without the blurry glow',
+      'The arrow keys no longer turn to another chapter'
+    ] },
     { v: '0.8.1', date: '2026-12-17', title: 'Start at the logo from the taskbar, a book that only closes and new feedback and settings icons', items: [
       'The Windows key and the taskbar’s Start button open the Start menu at the book’s logo too, while the book can be seen. When the book is away, Start is back where Windows keeps it',
       'Side menu: the closing book only closes the book, so its front shows again. It no longer sends the book to the tray',
@@ -825,7 +836,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII'];
   const api = () => (window.hawkzy && window.hawkzy.about) || {
-    info: async () => ({ version: '0.8.1', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
+    info: async () => ({ version: '0.8.2', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
     installUpdate: async () => ({ error: 'dev' }),
     security: async () => null,
     checkUpdate: async () => ({ state: 'preview' }), open: async () => {}

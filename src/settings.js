@@ -202,6 +202,7 @@
 
     // Windows changed something by itself (e.g. a resolution went back): read the open section again
     live = (c) => { if (cur && cur.id === c && !busy && document.contains(detail)) showCat(cur, true); };
+    if (!liveOn) window.addEventListener('twb-fresh', (e) => { if (e.detail.cmd === 'ws_read' && live) live(e.detail.arg); });
     if (!liveOn && ws() && ws().onChanged) { liveOn = true; ws().onChanged((c) => live && live(c)); }
     L.querySelectorAll('.set-item').forEach((b) => b.onclick = () => {
       selected = b.dataset.id;

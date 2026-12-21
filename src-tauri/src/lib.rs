@@ -71,6 +71,7 @@ mod update;
 mod util;
 mod videocut;
 mod winx;
+mod wincache;
 mod thumbs;
 mod weather;
 mod winset;
@@ -191,7 +192,7 @@ pub fn run() {
         shell::win_minimize,
         shell::ui_fit,
         shell::win_maximize,
-        shell::win_close, shell::win_tray, desk::win_start, desk::win_start_aim, desk::desk_set, desk::desk_wins, desk::desk_win, desk::desk_panel, rain::rn_state, rain::rn_set, rain::rn_put, rain::rn_del, rain::rn_move, rain::rn_hide, rain::rn_fonts, rain::rn_pick, rain::rn_install, rain::rn_manage, rain::rn_packs, rain::rn_pack_on, rain::rn_pack_del, rain::rn_pack_file, rain::rn_shop, rain::rn_shop_info, rain::rn_shop_get, rain::rn_open,
+        shell::win_close, shell::win_tray, desk::win_start, wincache::cache_load, wincache::cache_save, desk::desk_set, desk::desk_wins, desk::desk_win, desk::desk_panel, rain::rn_state, rain::rn_set, rain::rn_put, rain::rn_del, rain::rn_move, rain::rn_hide, rain::rn_fonts, rain::rn_pick, rain::rn_install, rain::rn_manage, rain::rn_packs, rain::rn_pack_on, rain::rn_pack_del, rain::rn_pack_file, rain::rn_shop, rain::rn_shop_info, rain::rn_shop_get, rain::rn_open,
         achieve::ach_list, achieve::ach_game,
         repair::rep_parts, repair::rep_part, repair::rep_windows, repair::rep_caches, repair::rep_cache_clear, repair::rep_crashes, repair::rep_games, repair::rep_game, repair::rep_do,
         mods::mods_games, mods::mods_find_game, mods::mods_browse, mods::mods_cats, mods::mods_info, mods::mods_install, mods::mods_fetch, mods::mods_fetch_stop, mods::mods_take, mods::mods_from_file, mods::mods_open, mods::mods_installed, mods::mods_toggle, mods::mods_remove, mods::mods_folder,
@@ -208,7 +209,7 @@ pub fn run() {
         about::sys_lhm_help,
         monitor::sys,
         procs::proc_list, procs::proc_info, procs::proc_end, procs::proc_priority, procs::proc_do,
-        stress::stress_start, stress::stress_stop, stress::stress_state, stress::stress_gpu_error,
+        stress::stress_start, stress::stress_psu_last, hwcheck::hw_board, stress::stress_stop, stress::stress_state, stress::stress_gpu_error,
         monitor::sys_smart,
         monitor::sys_health_events,
         about::sys_health_open,
@@ -443,7 +444,7 @@ pub fn run() {
             onedrive::watch();
             let _ = util::APP.set(app.handle().clone());
             std::thread::spawn(desk::bar_back);
-            std::thread::spawn(desk::start_aim);
+            std::thread::spawn(desk::start_home);
             rain::changed();   // left over from a book that was cut off
             shell::setup(app.handle())?;
             update::clean_temp();

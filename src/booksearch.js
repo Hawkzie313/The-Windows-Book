@@ -43,6 +43,11 @@
       ['excel', 'Mathy', 'excel spreadsheet sheet xlsx csv formulas sum table cells']]
       .forEach(([k, t, w]) => add(t, 'Software', w, sw, `.soft-tabs .tool-tab[data-t="${k}"]`));
     add('New link', 'Handy Links', 'add link website bookmark url notes platform', chapter('Handy Links'), '.hl-new');
+    const mo = chapter('PC Monitor');
+    add('HW Checker', 'PC Monitor', 'hardware check test memory ram memtest prime95 furmark occt disk', mo, '.mon-modes [data-mode="hw"]');
+    add('Motherboard check', 'PC Monitor', 'mainboard board bios voltage chipset age errors whea hwinfo cpu-z', mo, '.mon-modes [data-mode="hw"]');
+    add('Power supply test', 'PC Monitor', 'psu tester 12v rails watt load switches off shuts down', mo, '.mon-modes [data-mode="hw"]');
+    add('Stress test', 'PC Monitor', 'cpu gpu load score heat benchmark', mo, '.mon-modes [data-mode="stress"]');
     const gt = chapter('Gaming Tools');
     [['profit', 'Profit split', 'share money players'], ['dice', 'Dice', 'roll random'], ['armoury', 'Armoury', 'weapons armor loadout'],
       ['names', 'Names', 'name generator'], ['dps', 'DPS', 'damage per second'], ['map', 'Map', 'interactive maps pins'], ['wiki', 'Wiki', 'game wikis fandom'], ['mods', 'Mods', 'mod nexus vortex curseforge thunderstore steam workshop modrinth install addon'],

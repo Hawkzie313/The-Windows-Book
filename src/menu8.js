@@ -40,6 +40,7 @@
   let lastApply = null;
   let L = null, R = null;
 
+  window.addEventListener('twb-fresh', (e) => { if (e.detail.cmd === 'tw_state' && !busy && L && L.isConnected) loadState(); });
   const isOn = (id) => (id in pending ? pending[id] : state[id] === 'on');
   const nPending = () => Object.keys(pending).length;
 

@@ -374,7 +374,7 @@
       if (run && run.running) {
         while (run.samples.length * 1000 < now - run.started) {
           const k = run.samples.length, heat = Math.min(1, k / 40);
-          run.samples.push({ t: k * 1000, cpuTemp: 38 + heat * 48 + Math.random() * 3, gpuTemp: run.tests.includes('gpu') ? 36 + heat * 34 + Math.random() * 2 : 40, cpu: 99 + Math.random(), gpu: run.tests.includes('gpu') ? 97 + Math.random() * 3 : 3, clock: 5600 - heat * 500 + Math.random() * 60, power: 140 + heat * 110 });
+          run.samples.push({ t: k * 1000, cpuTemp: 38 + heat * 48 + Math.random() * 3, gpuTemp: run.tests.includes('gpu') ? 36 + heat * 34 + Math.random() * 2 : 40, cpu: 99 + Math.random(), gpu: run.tests.includes('gpu') ? 97 + Math.random() * 3 : 3, watts: 260 + heat * 420, v12: 12.09 - heat * .11 + Math.random() * .02, v5: 5.03 - heat * .02, v33: 3.33 - heat * .01, clock: 5600 - heat * 500 + Math.random() * 60, power: 140 + heat * 110 });
         }
         if (run.minutes && now - run.started > run.minutes * 60000) { run.running = false; run.reason = 'Finished: ' + run.minutes + ' minutes'; run.ended = now; }
       }
@@ -388,7 +388,7 @@
     return {
       start: async (o) => { run = { running: true, started: Date.now(), tests: o.tests, threads: o.threads.map((t) => t + 1), minutes: o.minutes, samples: [], errors: [], log: [{ at: Date.now(), msg: 'Started (preview — no real load)' }] }; return st(); },
       stop: async () => { if (run && run.running) { run.running = false; run.ended = Date.now(); run.reason = 'Stopped by you'; run.log.push({ at: Date.now(), msg: 'Stopped by you' }); } return st(); },
-      state: async (since) => { const x = st(); return { ...x, samples: x.samples.slice(since || 0) }; }, gpuError: async () => {}
+      psuLast: async () => null, state: async (since) => { const x = st(); return { ...x, samples: x.samples.slice(since || 0) }; }, gpuError: async () => {}
     };
   })();
   const sApi = () => (hz() && hz().stress) || sDemo;
@@ -595,9 +595,9 @@
     float d=length(z);a+=exp(-d*3.);z=z/max(dot(z,z),.35)+vec2(.11*sin(fi*.07+t),.09*cos(fi*.05-t));}
     a=a/float(n)*9.;col=mix(cb,ca,clamp(a,0.,1.))*(.35+.65*smoothstep(0.,1.,a));gl_FragColor=vec4(col,1.);}`;
   const cssRgb = (v) => { const m = getComputedStyle(document.documentElement).getPropertyValue(v).trim().match(/\d+(\.\d+)?/g) || [212, 175, 55]; return m.slice(0, 3).map((x) => +x / 255); };
-  function gpuStart() {
-    if (gpu.on || !sR) return;
-    const box = sR.querySelector('.st-gpu'), cv = box && box.querySelector('canvas'); if (!cv) return;
+  function gpuStart(where) {      // where: the HW Checker's power supply test has its own picture
+    const host = where || sR; if (gpu.on || !host) return; gpu.host = host;
+    const box = host.querySelector('.st-gpu'), cv = box && box.querySelector('canvas'); if (!cv) return;
     box.hidden = false;
     const gl = cv.getContext('webgl', { preserveDrawingBuffer: true, antialias: false, powerPreference: 'high-performance' });
     if (!gl) { sApi().gpuError('WebGL is not available'); return; }
@@ -617,13 +617,14 @@
     check();
     const loop = (now) => {
       if (!gpu.on) return;
+      if (gpu.rest) { gpu.fpsAt = now; gpu.frames = 0; gpu.raf = requestAnimationFrame(loop); return; }
       draw((now - gpu.t0) / 1000, cv.width, cv.height, gpu.iters);
       gpu.frames++;
       if (now - gpu.fpsAt >= 1000) {
         gpu.fps = gpu.frames * 1000 / (now - gpu.fpsAt); gpu.frames = 0; gpu.fpsAt = now;
         // as heavy as keeps about 30 pictures a second: the card works flat out, the book stays smooth
         if (gpu.fps > 40) gpu.iters = Math.min(4000, Math.round(gpu.iters * 1.25)); else if (gpu.fps < 25) gpu.iters = Math.max(40, Math.round(gpu.iters * .8));
-        const f = sR && sR.querySelector('.st-fps'); if (f) f.textContent = `${Math.round(gpu.fps)} fps · ${gpu.iters} steps`;
+        const f = gpu.host.querySelector('.st-fps'); if (f) f.textContent = `${Math.round(gpu.fps)} fps · ${gpu.iters} steps`;
       }
       if (now - gpu.lastCheck > 10000) { gpu.lastCheck = now; check(); }
       gpu.raf = requestAnimationFrame(loop);
@@ -631,8 +632,8 @@
     gpu.raf = requestAnimationFrame(loop);
   }
   function gpuStop() {
-    gpu.on = false; cancelAnimationFrame(gpu.raf);
-    const box = sR && sR.querySelector('.st-gpu'); if (box) box.hidden = true;
+    gpu.on = false; gpu.rest = false; cancelAnimationFrame(gpu.raf);
+    const box = gpu.host && gpu.host.querySelector('.st-gpu'); if (box) box.hidden = true;
     try { gpu.gl && gpu.gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch {}
     gpu.gl = null;
   }
@@ -676,9 +677,10 @@
     });
     paintOpts(); paintRun();
   }
-  function stressShow(on) { stopTimer(); if (on) { sTick(); sTimer = setInterval(sTick, 1000); } else gpuStop(); }
+  function stressShow(on) { stopTimer(); if (on) { sTick(); sTimer = setInterval(sTick, 1000); } else if (gpu.host === sR) gpuStop(); }
 
   window.MonMore = {
+    load: { api: sApi, threads: () => nThreads(), start: gpuStart, stop: gpuStop, rest: (on) => { gpu.rest = on; } },
     procs: { left: procsLeft, right: procsRight, mount: procsMount, show: procsShow },
     stress: { left: stressLeft, right: stressRight, mount: stressMount, show: stressShow }
   };

@@ -31,7 +31,8 @@
 
   async function take() {
     const a = api(); if (!a || !a.tweaks || !a.winset) return null;
-    const [tw, ...cats] = await Promise.all([a.tweaks.state().catch(() => null), ...CATS.map(readCat)]);
+    const look = () => Promise.all([a.tweaks.state().catch(() => null), ...CATS.map(readCat)]);
+    const [tw, ...cats] = await (a.cache ? a.cache.live(look) : look());      // a backup holds what Windows says now
     const defs = (window.HawkzyTweaks && window.HawkzyTweaks.TWEAKS) || [];
     const tweaks = {};
     const st = (tw && tw.state) || {};

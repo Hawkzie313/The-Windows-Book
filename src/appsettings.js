@@ -74,7 +74,7 @@
     ['nordic', 'Nordic', 'DM Serif titles, Work Sans'], ['pirate', 'Pirate', 'Pirata One titles, Almendra'], ['terminal', 'Terminal', 'VT323 titles, Share Tech Mono']].forEach(([k, name, note]) => {
     const f = window.TwbThemes.font(k); if (f && !FONTS['t-' + k]) FONTS['t-' + k] = { name, note, serif: f[0], body: f[1], display: f[2] || f[0] };
   });
-  FONTS.synthwave.display = '"TWB Monoton", "TWB Audiowide", sans-serif'; FONTS.modern.display = '"TWB Montserrat", "Segoe UI Semibold", sans-serif';
+  FONTS.synthwave.display = '"TWB Audiowide", sans-serif'; FONTS.modern.display = '"TWB Montserrat", "Segoe UI Semibold", sans-serif';
   FONTS.modern.serif = '"TWB Montserrat", "Segoe UI Semibold", sans-serif'; FONTS.modern.body = '"TWB Inter", "Segoe UI", sans-serif'; FONTS.modern.note = 'Montserrat titles, Inter text';
   // is a font really on this PC? (measure it against a fallback)
   const hasFont = (fam) => {
@@ -429,6 +429,8 @@
           <select class="st-wwish">${[[60, 'Every hour'], [120, 'Every 2 hours'], [360, 'Every 6 hours'], [1440, 'Once a day'], [0, 'Only when I open Wishlist']].map(([v, n]) => opt(String(v), n, String(work.wish))).join('')}</select></div>
         <label class="tg-row"><span><b>Quiet while a game runs</b><small>No page, click or notification sounds from the book while you play (alarms for your reminders still ring).</small></span>${sw('st-gquiet', !!work.gameQuiet)}</label>
       </div>
+      <div class="aps-sec"><h4>Windows settings, kept ready <small class="muted-s">· for the whole PC</small></h4>
+        <div class="tg-row"><span><b>Pages open at once</b><small>The book keeps what Windows said in small files. It looks again once a day in the background, and right after you change something here. Changed something in Windows itself? Press the button.</small></span><button class="chip st-wincache" ${hz().cache && hz().cache.busy() ? 'disabled' : ''}>${hz().cache && hz().cache.busy() ? 'Looking…' : 'Look at Windows now'}</button></div></div>
       ${rainHtml()}
       <p class="tool-note">The first part is for the whole PC; the rest belongs to the profile you are using, “${esc(p.name)}”.</p>`;
   }
@@ -652,6 +654,7 @@
     if (whoOpen && !t.closest('[data-switch]')) { whoOpen = false; paint(); }
     const nav = t.closest('.aps-nav button'); if (nav) { tab = nav.dataset.tab; note = { text: '', bad: false }; delArm = ''; armed = null; return paint(); }
     const th = t.closest('[data-theme]'); if (th) { active().look.font = 'theme'; return setLook('theme', th.dataset.theme); }   // a theme comes with its own fonts
+    if (t.closest('.st-wincache')) { const c = hz().cache; if (!c || c.busy()) return; const p = c.all(); msg('Looking at Windows. You can keep using the book'); if (tab === 'start') paint(); p.then(() => { msg('Everything is up to date'); if (root && tab === 'start') paint(); }); return; }
     const md = t.closest('[data-mode]'); if (md) return setLook('mode', md.dataset.mode);
     const fo = t.closest('[data-font]'); if (fo) return setLook('font', fo.dataset.font);
     if (t.closest('.aps-size100')) return setLook('size', 100);

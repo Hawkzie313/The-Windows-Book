@@ -151,7 +151,7 @@
     linear-gradient(90deg, rgba(255,126,219,.08) 1px, transparent 1px) 0 0 / 60px 100%,
     radial-gradient(700px 360px at 50% 62%, rgba(255,126,219,.20), transparent 70%), linear-gradient(180deg, var(--black), var(--night) 60%, var(--plum)); }
 :root[data-twb-theme="synthwave"] .chap-title, :root[data-twb-theme="synthwave"] .cover-content h1, :root[data-twb-theme="synthwave"] .sb-name, :root[data-twb-theme="synthwave"] .tb-title {
-  background: linear-gradient(180deg, #fff 0%, #ffd1f3 30%, #ff7edb 52%, #36f9f6 53%, #a2fffd 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 8px rgba(255,126,219,.5)); }
+  background: linear-gradient(180deg, #fff 0%, #ffd1f3 30%, #ff7edb 52%, #36f9f6 53%, #a2fffd 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: none; }
 :root[data-twb-theme="synthwave"] .cover-front { background: linear-gradient(180deg, transparent 70%, rgba(54,249,246,.08)), radial-gradient(90% 70% at 50% 40%, var(--purple-hi), var(--glow1) 45%, var(--night)); }
 :root[data-twb-theme="synthwave"] .cover-front::before { opacity: 1; background: linear-gradient(rgba(54,249,246,.18) 1px, transparent 1px) 0 100% / 100% 18px, linear-gradient(90deg, rgba(255,126,219,.14) 1px, transparent 1px) 0 0 / 30px 100%; -webkit-mask: linear-gradient(180deg, transparent 72%, #000); mask: linear-gradient(180deg, transparent 72%, #000); }
 :root[data-twb-theme="synthwave"] .menu li.active { box-shadow: 0 0 18px rgba(255,126,219,.35), inset 0 0 12px rgba(54,249,246,.15); }

@@ -422,7 +422,7 @@
     rose:      ['"TWB Playfair", ' + SERIF, '"TWB Cormorant", ' + SERIF, '"TWB Great Vibes", "TWB Playfair", ' + SERIF],
     gunmetal:  ['"TWB Teko", "Bahnschrift SemiBold Condensed", ' + SANS, '"Bahnschrift", ' + SANS, '"TWB Black Ops One", "TWB Teko", ' + SANS],
     blossom:   ['"TWB Comfortaa", ' + SANS, '"TWB Quicksand", ' + SANS, '"TWB Pacifico", "TWB Comfortaa", ' + SANS],
-    synthwave: ['"TWB Audiowide", ' + SANS, '"TWB Saira", ' + SANS, '"TWB Monoton", "TWB Audiowide", ' + SANS],
+    synthwave: ['"TWB Audiowide", ' + SANS, '"TWB Saira", ' + SANS, '"TWB Audiowide", ' + SANS],
     dracula:   ['"TWB Cinzel", ' + SERIF, '"TWB IM Fell", ' + SERIF, '"TWB Nosifer", "TWB Unifraktur", ' + SERIF],
     scifi:     ['"TWB Jura", "Bahnschrift", ' + SANS, '"TWB Jura", "TWB Exo 2", ' + SANS, '"TWB Oxanium Bold", ' + SANS],
     space:     ['"TWB Space Grotesk", ' + SANS, '"TWB Space Grotesk", ' + SANS, '"TWB Syncopate", "TWB Michroma", ' + SANS],

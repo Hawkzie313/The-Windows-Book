@@ -13,6 +13,8 @@ const TOOLS: &[Tool] = &[
     Tool { id: "prime95", winget: "mersenne.prime95", dirs: &["prime95", "mersenne"], exes: &["prime95.exe"], site: "https://www.mersenne.org/download/" },
     Tool { id: "furmark", winget: "Geeks3D.FurMark.2", dirs: &["furmark", "geeks3d"], exes: &["furmark_gui.exe", "furmark.exe"], site: "https://geeks3d.com/furmark/" },
     Tool { id: "occt", winget: "OCBase.OCCT.Personal", dirs: &["occt", "ocbase"], exes: &["occt.exe"], site: "https://www.ocbase.com/" },
+    Tool { id: "hwinfo", winget: "REALiX.HWiNFO", dirs: &["hwinfo"], exes: &["hwinfo64.exe", "hwinfo32.exe"], site: "https://www.hwinfo.com/download/" },
+    Tool { id: "cpuz", winget: "CPUID.CPU-Z", dirs: &["cpu-z", "cpuid"], exes: &["cpuz.exe", "cpuz_x64.exe"], site: "https://www.cpuid.com/softwares/cpu-z.html" },
     Tool { id: "cdi", winget: "CrystalDewWorld.CrystalDiskInfo", dirs: &["crystaldiskinfo"], exes: &["diskinfo64.exe", "diskinfo32.exe"], site: "https://crystalmark.info/en/software/crystaldiskinfo/" },
     Tool { id: "cdm", winget: "CrystalDewWorld.CrystalDiskMark", dirs: &["crystaldiskmark"], exes: &["diskmark64.exe", "diskmark32.exe"], site: "https://crystalmark.info/en/software/crystaldiskmark/" },
 ];
@@ -95,6 +97,10 @@ pub async fn hw_tools() -> Value {
         json!({ "tools": out, "winget": winget().is_some() })
     }).await.unwrap_or(Value::Null)
 }
+
+/// the book's own motherboard check: what Windows knows of the board, its memory slots and the parts on it
+#[tauri::command]
+pub async fn hw_board() -> Value { tauri::async_runtime::spawn_blocking(crate::monitor::board_facts).await.unwrap_or(Value::Null) }
 
 /// install one tool with winget (the maker's own package); Windows asks for permission itself when it needs to
 #[tauri::command]

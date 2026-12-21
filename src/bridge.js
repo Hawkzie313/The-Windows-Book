@@ -7,7 +7,80 @@
   if (!T || !T.core || !T.event) return;
 
   const toError = (e) => (e instanceof Error ? e : new Error(typeof e === 'string' ? e : (e && e.message) || String(e)));
-  const call = (cmd, args) => T.core.invoke(cmd, args || {}).catch((e) => { throw toError(e); });
+  const raw = (cmd, args) => T.core.invoke(cmd, args || {}).catch((e) => { throw toError(e); });
+
+  /* ---- what Windows said, kept in files (wincache.rs): a page that reads Windows opens at once.
+     Looked at again: once a day in the background (one thing at a time), after you change something in the book,
+     and when you press a page's own “look again” button. What differs is redrawn (event twb-fresh).
+     The few pages with readings that move by themselves are also looked at behind the page you open. ---- */
+  const DAY = 864e5, MOVES = /^ws_read\|(system|network|devices|security|update)$/;
+  const READS = new Set(['ws_read', 'tw_state', 'un_drivers', 'un_apps', 'drv_devices', 'drv_peripherals', 'drv_nvidia', 'rep_parts', 'rep_caches', 'hw_tools', 'hw_mine', 'kb_apps', 'kb_scan', 'rn_fonts']);
+  const LIVE = new Set(['ws_read|sound']);                                      // volumes: read straight from Windows, and quick
+  const WRITES = /^(ws_set|ws_act|ws_batch|tw_apply|tw_run|tw_store|un_driver_remove|un_wu_drivers|un_app_run|un_clean|drv_wu_install|drv_nv_install|drv_install|drv_run|notify_upgrade|rep_part|rep_windows|rep_cache_clear|rep_do|hw_install|kb_set|kb_macros_set|gk_add|gk_remove|looks_apply|looks_undo|looks_frame|reg_fix|reg_restore|clean_run|games_uninstall|upd_install)$/;
+  const kept = new Map(), going = new Map(), read1 = new Set(), soft = new Set(), hard = new Map();   // key → { at, v } …
+  const keyOf = (cmd, a) => { const x = Object.values(a || {}); return x.length ? `${cmd}|${x[0]}` : cmd; };
+  let force = 0, usedAt = Date.now();
+  const loaded = raw('cache_load').then((o) => { for (const [k, x] of Object.entries(o || {})) if (!kept.has(k)) kept.set(k, x); }).catch(() => {});
+  // read Windows now; the same question asked twice is asked once
+  function ask(cmd, args) {
+    const k = keyOf(cmd, args); if (going.has(k)) return going.get(k);
+    const p = raw(cmd, args).then((r) => {
+      read1.add(k); soft.delete(k); if ((hard.get(k) || 0) < Date.now()) hard.delete(k);
+      const v = JSON.stringify(r ?? null);
+      if (r && !r.error && !r.unsupported && v.length < 5e6) {
+        const was = kept.get(k), at = Date.now(); kept.set(k, { at, v });
+        raw('cache_save', { key: k, at, v }).catch(() => {});
+        if (was && was.v !== v) setTimeout(() => window.dispatchEvent(new CustomEvent('twb-fresh', { detail: { cmd, key: k, arg: Object.values(args || {})[0] } })), 0);
+      }
+      return v;
+    }).finally(() => going.delete(k));
+    going.set(k, p); return p;
+  }
+  async function call(cmd, args) {
+    if (READS.has(cmd) && !LIVE.has(keyOf(cmd, args))) {
+      const now = Date.now(), k = keyOf(cmd, args); usedAt = now;
+      await loaded;
+      const c = kept.get(k);
+      if (!c || force > now || hard.has(k)) return JSON.parse(await ask(cmd, args));
+      if (soft.has(k) || now - c.at > DAY || (MOVES.test(k) && now - c.at > 6e5)) ask(cmd, args).catch(() => {});
+      return JSON.parse(c.v);
+    }
+    if (!WRITES.test(cmd)) return raw(cmd, args);
+    await loaded;
+    const mine = (k) => (cmd.startsWith('ws_') ? k === `ws_read|${args && args.cat}` : k.startsWith(cmd.split('_')[0] + '_'));
+    await Promise.allSettled([...going].filter(([k]) => mine(k)).map(([, p]) => p));
+    // the core only changes what it has read itself since it started: a page shown from the files reads once first
+    const need = cmd === 'ws_batch' ? [] : cmd.startsWith('ws_') ? [['ws_read', { cat: args.cat }]] : /^un_(app_run|clean)$/.test(cmd) ? [['un_apps', {}]] : cmd === 'un_driver_remove' ? [['un_drivers', {}]] : [];
+    for (const [c, a] of need) if (!read1.has(keyOf(c, a)) && !LIVE.has(keyOf(c, a))) await ask(c, a).catch(() => {});
+    try { return await raw(cmd, args); } finally {
+      // its own page reads Windows again (an installer can still be busy: for five minutes), the others look behind the page
+      const till = Date.now() + (/^(ws_set|tw_apply|kb_set)$/.test(cmd) ? 0 : 3e5);
+      for (const k of kept.keys()) (mine(k) ? hard.set(k, till) : soft.add(k));
+    }
+  }
+  // a page's own “look again” button
+  document.addEventListener('click', (e) => {
+    const b = e.target instanceof Element && e.target.closest('button, [role="button"]'); if (!b) return;
+    if (/⟳|↻|\b(refresh|again|rescan|scan|look for|check|re-?read)\b/i.test(`${b.textContent.slice(0, 60)} ${b.title}`)) force = Date.now() + 2500;
+  }, true);
+  // once a day, and at the very first start: everything that is kept, slowly, while you aren't opening pages
+  const LIST = [...['system', 'display', 'power', 'network', 'devices', 'pagefile', 'security', 'firewall', 'personal', 'startup', 'apps', 'features', 'ctxmenu', 'update', 'privacy', 'boot'].map((cat) => ['ws_read', { cat }]),
+    ['tw_state'], ['un_apps'], ['un_drivers'], ['drv_devices'], ['rep_parts'], ['hw_tools'], ['hw_mine'], ['kb_apps'], ['rn_fonts']];
+  let daily = false;
+  async function lookAll(all) {
+    if (daily) return; daily = true; await loaded;
+    try {
+      for (const [cmd, a] of LIST) {
+        const c = kept.get(keyOf(cmd, a)); if (!all && c && Date.now() - c.at < DAY) continue;
+        while (!all && Date.now() - usedAt < 8000) await new Promise((r) => setTimeout(r, 4000));
+        await ask(cmd, a).catch(() => {});
+        await new Promise((r) => setTimeout(r, all ? 100 : 2500));
+      }
+      localStorage.setItem('twb-wincache-at', String(Date.now()));
+    } finally { daily = false; }
+  }
+  setTimeout(lookAll, 45e3); setInterval(lookAll, 36e5);
+  const cache = { live: async (f) => { force = Date.now() + 6e4; try { return await f(); } finally { force = 0; } }, all: () => lookAll(true), count: () => kept.size, busy: () => daily };
   const fire = (cmd, args) => { call(cmd, args).catch(() => {}); };
   const on = (event) => (cb) => { T.event.listen(event, (e) => cb(e.payload)); };
 
@@ -49,13 +122,13 @@
   } catch {}
 
   window.hawkzy = Object.freeze({
+    cache,
     minimize: () => fire('win_minimize'),
     uiFit: (size) => fire('ui_fit', { size }),
     maximize: () => fire('win_maximize'),
     close:    () => fire('win_close'),
     tray:     () => fire('win_tray'),
     start:    (x, y) => call('win_start', { x, y }).catch(() => {}),
-    startAim: (x, y) => call('win_start_aim', { x, y }).catch(() => {}),
     desk: { set: (on, x, y) => call('desk_set', { on: !!on, x, y }), wins: () => call('desk_wins'), win: (id, what) => call('desk_win', { id, what }), panel: (what) => call('desk_panel', { what }),
       icons: (paths) => call('ws_icons', { paths }), onState: on('desk:state'), onWins: on('desk:wins') },
     sys:      () => call('sys'),
@@ -64,10 +137,10 @@
       list: () => call('proc_list'), info: (pid) => call('proc_info', { pid }), end: (pids, tree) => call('proc_end', { pids, tree: !!tree }),
       priority: (pid, level) => call('proc_priority', { pid, level }), act: (what, exe, name) => call('proc_do', { what, exe: exe || '', name: name || '' })
     },
-    hwcheck: { tools: () => call('hw_tools'), install: (id) => call('hw_install', { id }), run: (id) => call('hw_run', { id }), site: (id) => call('hw_site', { id }) },
+    hwcheck: { tools: () => call('hw_tools'), install: (id) => call('hw_install', { id }), run: (id) => call('hw_run', { id }), site: (id) => call('hw_site', { id }), board: () => call('hw_board') },
     stress: {
       start: (opts) => call('stress_start', { opts }), stop: () => call('stress_stop'), state: (since) => call('stress_state', { since: since || 0 }),
-      gpuError: (what) => call('stress_gpu_error', { what })
+      gpuError: (what) => call('stress_gpu_error', { what }), psuLast: () => call('stress_psu_last')
     },
     sysLhm:   () => call('sys_lhm_help'),
     sens:     { status: () => call('sens_status'), setup: (driver) => call('sens_setup', { driver }), remove: () => call('sens_remove'), retry: () => call('sens_retry') },

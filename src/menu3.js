@@ -88,6 +88,7 @@
       };
     };
   })();
+  window.MonData = () => getData();
   async function getData() { return window.hawkzy && window.hawkzy.sys ? window.hawkzy.sys() : demo(); }
 
   /* ---------- pieces ---------- */

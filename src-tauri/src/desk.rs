@@ -102,7 +102,7 @@ fn place(st: HWND, se: Option<HWND>, x: i32, y: i32) {
 fn remember(list: &[Option<HWND>]) {
     if let Ok(mut b) = BACK.lock() { if b.is_empty() { for h in list.iter().flatten() { let r = rect_of(*h); b.push((h.0 as isize, r.left, r.top)); } } }
 }
-/// x, y: the logo's lower left corner, in pixels inside the book
+/// x, y: where the panel's upper left corner goes (beside the logo), in pixels inside the book
 #[tauri::command]
 pub async fn win_start(x: f64, y: f64) {
     if util::now_ms().saturating_sub(SHUT_AT.load(Ordering::SeqCst)) < 400 || OPENING.swap(true, Ordering::SeqCst) { return; }   // this click just closed it
@@ -137,36 +137,18 @@ fn open_start(x: f64, y: f64) {
     while shut < 3 { nap(60); if cloaked(st) && se.is_none_or(cloaked) { shut += 1; if shut == 1 { SHUT_AT.store(util::now_ms(), Ordering::SeqCst); } } else { shut = 0; } }
     start_back_if_app();
 }
-// while the book can be seen, the Windows key and the taskbar's Start button open it at the logo too, so it stays there
-fn start_back_if_app() { if !ON.load(Ordering::SeqCst) && !book_shown() { start_back(); } }
-fn book_shown() -> bool { main_hwnd().is_some_and(|h| unsafe { IsWindowVisible(h).as_bool() && !IsIconic(h).as_bool() }) }
-static AIM: Mutex<Option<(f64, f64)>> = Mutex::new(None);
-/// where the logo is now (lower left corner, pixels inside the book): Start opens there, whoever opens it
-#[tauri::command]
-pub fn win_start_aim(x: f64, y: f64) { if let Ok(mut a) = AIM.lock() { *a = Some((x, y)); } }
-/// keeps the closed Start menu at the logo while the book can be seen, and gives it back to Windows when the book is away
-pub fn start_aim() {
-    let (mut st, mut se): (Option<HWND>, Option<HWND>) = (None, None);
-    let (mut last, mut n) = (None::<(i32, i32, i32, i32)>, 0u32);
-    loop {
-        nap(700); n += 1;
-        if OPENING.load(Ordering::SeqCst) { continue; }
-        let aim = AIM.lock().ok().and_then(|a| *a);
-        let (Some((x, y)), true) = (aim, book_shown()) else {
-            if last.take().is_some() && !ON.load(Ordering::SeqCst) { start_back(); }
-            continue;
-        };
-        let alive = |h: Option<HWND>| h.is_some_and(|h| unsafe { IsWindow(Some(h)).as_bool() });
-        if !alive(st) || (se.is_none() && n % 15 == 0) || (se.is_some() && !alive(se)) { (st, se) = start_windows(); last = None; }
-        let (Some(s), Some(p)) = (st, at(x, y)) else { continue };
-        if !cloaked(s) { continue; }                                      // open now: leave it where it is
-        let r = rect_of(s);
-        let now = (p.x, p.y, r.left, r.top);
-        if last == Some(now) { continue; }
-        remember(&[Some(s), se]);
-        place(s, se, p.x, p.y);
-        let r = rect_of(s);
-        last = Some((p.x, p.y, r.left, r.top));
+// in desktop mode there is no taskbar: the Windows key opens it at the logo too. In app mode Windows gets its place back
+fn start_back_if_app() { if !ON.load(Ordering::SeqCst) { start_back(); } }
+/// 0.8.1 kept Start at the logo in app mode; a hard stop could leave it there. Its window is as big as the screen, so home is the screen's corner
+pub fn start_home() {
+    nap(3000);
+    if ON.load(Ordering::SeqCst) || OPENING.load(Ordering::SeqCst) { return; }
+    let (st, se) = start_windows();
+    for h in [st, se].into_iter().flatten() {
+        let r = rect_of(h);
+        let (mon, _) = screens(unsafe { MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST) });
+        let full = r.right - r.left == mon.right - mon.left;
+        if cloaked(h) && full && (r.left != mon.left || r.top < mon.top || r.bottom > mon.bottom) { put(h, mon.left, mon.bottom - (r.bottom - r.top)); }
     }
 }
 
@@ -260,7 +242,7 @@ unsafe extern "system" fn low(h: HWND, m: u32, wp: WPARAM, lp: LPARAM, _: usize,
 }
 pub fn on() -> bool { ON.load(Ordering::SeqCst) }
 
-/// x, y: the logo's lower left corner, so the Windows key opens Start there as well
+/// x, y: beside the logo, so the Windows key opens Start there as well
 #[tauri::command]
 pub async fn desk_set(app: tauri::AppHandle, on: bool, x: f64, y: f64) -> Result<bool, String> {
     let (tx, rx) = std::sync::mpsc::channel();
@@ -316,13 +298,35 @@ pub fn leave(app: &tauri::AppHandle) {
         let (r, max) = WAS.lock().ok().and_then(|mut w| w.take()).unwrap_or((RECT { left: 80, top: 60, right: 1440, bottom: 920 }, false));
         unsafe {
             let _ = RemovePropW(h, w!("NonRudeHWND"));
-            if RAISE.swap(false, Ordering::SeqCst) { let _ = SetWindowPos(h, Some(HWND_NOTOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); }
+            if RAISE.swap(false, Ordering::SeqCst) { skins_down(); let _ = SetWindowPos(h, Some(HWND_NOTOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); }
             let _ = SetWindowPos(h, Some(HWND_TOP), r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_FRAMECHANGED);
         }
         if max { if let Some(w) = crate::shell::main_window(app) { let _ = w.maximize(); } }
     }
     util::emit("desk:state", false);
     crate::rain::changed();
+}
+/* ---------- Rainmeter's elements lie on the desktop, and the book is the desktop: they always lie above it ---------- */
+static UP: Mutex<Vec<isize>> = Mutex::new(vec![]);                        // the ones lifted together with the book (Windows + D)
+/// (element, does it lie under the book?) from the front to the back
+fn skins(book: HWND) -> Vec<(HWND, bool)> {
+    let mut v: Vec<isize> = vec![];
+    unsafe { let _ = EnumWindows(Some(each), LPARAM(&mut v as *mut _ as isize)); }
+    let mut under = false;
+    v.into_iter().map(hwnd).filter_map(|h| { if h == book { under = true; return None; } (class_of(h) == "RainmeterMeterWindow").then_some((h, under)) }).collect()
+}
+fn skins_down() {
+    for h in UP.lock().map(|mut u| std::mem::take(&mut *u)).unwrap_or_default() { unsafe { let _ = SetWindowPos(hwnd(h), Some(HWND_NOTOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS); } }
+}
+fn skins_above(book: HWND) {
+    let l = skins(book);
+    if RAISE.load(Ordering::SeqCst) {
+        for (h, _) in l.iter().rev().filter(|(_, under)| *under) {
+            let top = unsafe { GetWindowLongW(*h, GWL_EXSTYLE) } as u32 & WS_EX_TOPMOST.0 != 0;
+            if !top { if let Ok(mut u) = UP.lock() { if !u.contains(&(h.0 as isize)) { u.push(h.0 as isize); } } }
+            unsafe { let _ = SetWindowPos(*h, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS); }
+        }
+    } else if l.iter().any(|(_, under)| *under) { unsafe { let _ = SetWindowPos(book, Some(HWND_BOTTOM), 0, 0, 0, 0, SWP_NOACTIVATE); } }
 }
 /// a few times a second, in desktop mode only: is the taskbar still away, the book still on the screen, and which programs are open?
 fn watch() {
@@ -345,9 +349,11 @@ fn watch() {
                 } else if up && f != h && !f.is_invalid() && c != "Windows.UI.Core.CoreWindow" {
                     let _ = SetWindowPos(h, Some(HWND_NOTOPMOST), 0, 0, 0, 0, SWP_NOACTIVATE);
                     RAISE.store(false, Ordering::SeqCst);
+                    skins_down();
                     let _ = SetWindowPos(h, Some(HWND_BOTTOM), 0, 0, 0, 0, SWP_NOACTIVATE);
                 }
             }
+            skins_above(h);
             if n % 12 == 0 {                                                // another screen size or scale
                 let m = screens(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST)).0;
                 let new = AREA.lock().map(|mut a| { let c = *a != m && m.right > m.left; if c { *a = m; } c }).unwrap_or(false);

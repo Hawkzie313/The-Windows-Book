@@ -115,6 +115,7 @@ new MutationObserver(() => { titleLook(); menuLook(); }).observe(document.docume
 function setActive(i) {
   [...menuEl.children].forEach((li, n) => li.classList.toggle('active', n === i));
   closeBtn.classList.toggle('show', i >= 0);
+  document.dispatchEvent(new CustomEvent('twb-book', { detail: i }));
 }
 
 /* ---------- open / turn / close ---------- */
@@ -134,6 +135,7 @@ function go(i) {
   if (!PAGES[i]) return;
   if (moving) moving.finish();             // a click while a page still turns: that page lands at once, the next one starts
   if (i === current) return;
+  if (window.TwbMini && TwbMini.on()) { TwbMini.grow().then(() => { if (current < 0) openBook(i); else go(i); }); return; }      // the small shut book grows back first
   if (current < 0) openBook(i);
   else turnTo(i);
 }
@@ -394,12 +396,12 @@ function turnTo(i) {
   window.__twbPages = (v) => { localStorageSet('twb-pages', v); set(); };
 })();
 
-// the book in the menu's corner: close the book, so its front shows
+// the book in the menu's corner: the book shuts, spins and becomes a small one in the middle of the screen (mini.js)
+if (window.TwbArt) closeBtn.innerHTML = TwbArt.use('book-shut');
 closeBtn.addEventListener('click', () => {
-  const open = current >= 0;
-  closeBtn.classList.add('going');
-  closeBook();                                       // only the book closes: its front shows again
-  setTimeout(() => closeBtn.classList.remove('going'), Math.max(open ? COVER_MS + 120 : 0, 700));
+  const page = current;
+  closeBook();
+  setTimeout(() => { if (current < 0) TwbMini.shrink(page); }, page >= 0 && !isCalm() ? COVER_MS + 40 : 0);
 });
 window.HawkzyGo = go;
 // the Trophies chapter is gone (0.8.0): so is what it kept
@@ -412,8 +414,6 @@ window.HawkzyMenus = MENUS;
 $('btnSettings').addEventListener('click', () => { if (window.HawkzyApp) { $('btnSettings').classList.add('on'); window.HawkzyApp.open(); } });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') closeBook();
-  if (current >= 0 && e.key === 'ArrowRight' && current < MENUS.length - 1) go(current + 1);
-  if (current >= 0 && e.key === 'ArrowLeft' && current > 0) go(current - 1);
 });
 
 /* ---------- the menu as a narrow list of icons only (the button at its top right) ---------- */
@@ -564,7 +564,7 @@ function localStorageSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
 /* ---------- "TEST VERSION" label in the title bar ---------- */
 (async () => {
   try {
-    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.8.1' };
+    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.8.2' };
     if (/test|beta|alpha/i.test(i.version)) {
       const b = document.createElement('span'); b.className = 'tb-test'; b.textContent = 'Test version ' + i.version; b.title = 'This is a test build — please report anything strange';
       document.querySelector('.tb-left').appendChild(b);

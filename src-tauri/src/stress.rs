@@ -18,6 +18,7 @@ pub struct Opts {
     temp: f64,                         // stop when the CPU reaches this (°C)
     #[serde(rename = "gpuTemp")] gpu_temp: f64,
     #[serde(rename = "stopOnError")] stop_on_error: bool,
+    #[serde(default)] psu: bool,       // the power supply test: full load, then load that jumps up and down, with the voltages watched
     #[serde(rename = "memPct")] mem_pct: Option<u64>,    // how much of the free memory the memory test takes
 }
 
@@ -40,6 +41,7 @@ struct Run {
 static RUN: Lazy<Mutex<Run>> = Lazy::new(|| Mutex::new(Run::default()));
 static STOP: Lazy<Mutex<Arc<AtomicBool>>> = Lazy::new(|| Mutex::new(Arc::new(AtomicBool::new(true))));
 static WORK: [AtomicU64; 5] = [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)];
+static PAUSE: AtomicBool = AtomicBool::new(false);   // the power supply test takes the load off for a moment
 const TESTS: [&str; 5] = ["cpu", "fpu", "cache", "mem", "disk"];
 
 /// a test is running now (PC Monitor then reads the temperatures every second)
@@ -60,7 +62,39 @@ fn name(t: &str) -> &'static str {
 fn finish(reason: &str) {
     STOP.lock().unwrap_or_else(|e| e.into_inner()).store(true, Ordering::SeqCst);
     let first = with(|r| { let was = r.running; if was { r.running = false; r.ended = crate::util::now_ms(); r.reason = reason.to_string(); } was });
-    if first { log(reason.to_string()); }
+    PAUSE.store(false, Ordering::SeqCst);
+    if first { log(reason.to_string()); if with(|r| r.opts.psu) { let _ = std::fs::remove_file(marker()); } }
+}
+
+/* ---------- the power supply test: a note on the disk tells the next start that the PC went off in the middle ---------- */
+fn marker() -> std::path::PathBuf { crate::util::data_file("psu-test.json") }
+fn mark(started: u64, watts: Option<f64>) {
+    use std::io::Write;
+    let _ = std::fs::File::create(marker()).and_then(|mut f| {
+        f.write_all(json!({ "started": started, "at": crate::util::now_ms(), "watts": watts }).to_string().as_bytes())?;
+        f.sync_all()      // onto the disk now: the power may go any moment
+    });
+}
+/// did the PC go off during the last power supply test? Told once
+#[tauri::command]
+pub async fn stress_psu_last() -> Value {
+    if running() { return Value::Null; }
+    tauri::async_runtime::spawn_blocking(|| {
+        let Some(m) = std::fs::read(marker()).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()) else { return Value::Null };
+        let _ = std::fs::remove_file(marker());
+        let cut = crate::monitor::power_cut_since(m["started"].as_u64().unwrap_or(u64::MAX));
+        json!({ "cut": cut, "started": m["started"], "at": m["at"], "watts": m["watts"] })
+    }).await.unwrap_or(Value::Null)
+}
+/// a supply line's voltage as the motherboard measures it ("+12V", "12V", "+3.3V", "3VCC"…)
+fn rail(d: &Value, volts: f64) -> Option<f64> {
+    let ok = |n: &str| {
+        let n = n.trim().trim_start_matches('+').to_lowercase().replace(' ', "");
+        match volts as u32 { 12 => n == "12v" || n == "12.0v", 5 => n == "5v" || n == "5vcc" || n == "5.0v", _ => n == "3.3v" || n == "3vcc" || n == "3.3vcc" }
+    };
+    d["sensors"].as_array()?.iter().filter(|h| h["kind"] == "board").flat_map(|h| h["sensors"].as_array().into_iter().flatten())
+        .filter(|s| s["t"] == "Voltage" && s["n"].as_str().is_some_and(&ok)).find_map(|s| s["v"].as_f64())
+        .filter(|v| (v - volts).abs() < volts * 0.2)      // a chip the reader can't scale gives nonsense: better nothing
 }
 
 /* ---------- the work: each returns a number that must be the same every time ---------- */
@@ -191,10 +225,11 @@ pub fn stress_start(opts: Opts) -> Result<Value, String> {
             let mut cache = vec![0u64; 32768];  // 256 KB
             let mut round = 0usize;
             while !stop.load(Ordering::Relaxed) {
+                if PAUSE.load(Ordering::Relaxed) { std::thread::sleep(Duration::from_millis(15)); continue; }
                 // take turns between the tests, about a second each
                 let test = compute[round % compute.len()];
                 let t0 = std::time::Instant::now();
-                while t0.elapsed() < Duration::from_millis(1000) && !stop.load(Ordering::Relaxed) {
+                while t0.elapsed() < Duration::from_millis(1000) && !stop.load(Ordering::Relaxed) && !PAUSE.load(Ordering::Relaxed) {
                     let k = (round + slot) % seeds.len();
                     let s = seeds[k];
                     let ok = match test {
@@ -211,6 +246,7 @@ pub fn stress_start(opts: Opts) -> Result<Value, String> {
             }
         }).ok();
     }
+    if opts.psu { mark(with(|r| r.started), None); }
     if tests.iter().any(|t| t == "disk") { let stop = stop.clone(); std::thread::Builder::new().name("stress-disk".into()).spawn(move || disk_loop(stop)).ok(); }
     { let stop = stop.clone(); std::thread::Builder::new().name("stress-watch".into()).spawn(move || watch(stop)).ok(); }
     Ok(state(0))
@@ -289,11 +325,19 @@ fn watch(stop: Arc<AtomicBool>) {
         let f = |v: &Value| v.as_f64();
         let (ct, gt, cu, gu, ck, pw) = (f(&d["cpuTemp"]), f(&d["gpu"]["temp"]), f(&d["cpu"]), f(&d["gpu"]["load"]), f(&d["cpuClock"]), f(&d["cpuPower"]));
         let now = crate::util::now_ms();
+        let watts = match (pw, f(&d["gpu"]["power"])) { (None, None) => None, (a, b) => Some(a.unwrap_or(0.0) + b.unwrap_or(0.0)) };
+        let (v12, v5, v33) = (rail(&d, 12.0), rail(&d, 5.0), rail(&d, 3.3));
+        if with(|r| r.opts.psu) {
+            // first full load without a break, then (from 60% of the time) 3 seconds on, 3 seconds off: jumps are the hardest for a supply
+            let (t, all) = with(|r| (now.saturating_sub(r.started), r.opts.minutes.max(1) * 60_000));
+            PAUSE.store(t > all * 6 / 10 && (t / 3000) % 2 == 1, Ordering::SeqCst);
+            if (t / 1000).is_multiple_of(4) { mark(now - t, watts); }
+        }
         let (limit, glimit, minutes, started, gpu_on) = with(|r| {
             let mx = |a: Option<f64>, b: Option<f64>| match (a, b) { (Some(a), Some(b)) => Some(a.max(b)), (a, None) => a, (None, b) => b };
             r.peak.0 = mx(r.peak.0, ct); r.peak.1 = mx(r.peak.1, gt); r.peak.2 = mx(r.peak.2, ck); r.peak.4 = mx(r.peak.4, pw);
             if cu.unwrap_or(0.0) > 80.0 { if let Some(c) = ck { r.peak.3 = Some(r.peak.3.map_or(c, |m: f64| m.min(c))); } }
-            r.samples.push(json!({ "t": now - r.started, "cpuTemp": ct, "gpuTemp": gt, "cpu": cu, "gpu": gu, "clock": ck, "power": pw }));
+            r.samples.push(json!({ "t": now - r.started, "cpuTemp": ct, "gpuTemp": gt, "cpu": cu, "gpu": gu, "clock": ck, "power": pw, "watts": watts, "v12": v12, "v5": v5, "v33": v33, "rest": PAUSE.load(Ordering::Relaxed) }));
             if r.samples.len() > 7200 { r.samples.remove(0); r.dropped += 1; }
             (r.opts.temp, r.opts.gpu_temp, r.opts.minutes, r.started, r.opts.tests.iter().any(|t| t == "gpu"))
         });
@@ -327,6 +371,7 @@ fn state(since: usize) -> Value {
             "running": r.running, "started": r.started, "ended": r.ended,
             "elapsed": if r.started == 0 { 0 } else if r.running { now - r.started } else { r.ended.saturating_sub(r.started) },
             "tests": r.opts.tests, "threads": r.opts.threads.iter().map(|t| t + 1).collect::<Vec<_>>(), "minutes": r.opts.minutes, "temp": r.opts.temp,
+            "psu": r.opts.psu, "rest": PAUSE.load(Ordering::Relaxed),
             "reason": r.reason, "errors": r.errors, "throttle": r.throttle, "memMB": r.mem_mb,
             "log": r.log.iter().map(|(t, m)| json!({ "at": t, "msg": m })).collect::<Vec<_>>(),
             "samples": r.samples.iter().skip(since.saturating_sub(r.dropped)).cloned().collect::<Vec<_>>(), "total": r.dropped + r.samples.len(),

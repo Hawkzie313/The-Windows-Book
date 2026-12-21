@@ -504,6 +504,26 @@ mod evt {
     }
 }
 
+/// did Windows note a power cut (it came back up without being shut down) after this time?
+pub fn power_cut_since(ms: u64) -> bool {
+    let ft = (ms as i128 + 11_644_473_600_000) * 10_000;
+    evt::events("*[System[Provider[@Name='Microsoft-Windows-Kernel-Power'] and EventID=41 and TimeCreated[timediff(@SystemTime) <= 2592000000]]]").iter().any(|(_, t)| *t as i128 > ft)
+}
+/// HW Checker › Motherboard: what only a look at the whole board tells: parts with a problem, how the graphics card is connected
+pub fn board_facts() -> Value {
+    let Ok(con) = WMIConnection::new() else { return Value::Null };
+    // 22 = switched off by you, 45 = not plugged in now: no faults
+    let bad: Vec<Value> = query(&con, "SELECT Name, PNPClass, DeviceID, ConfigManagerErrorCode FROM Win32_PnPEntity WHERE ConfigManagerErrorCode <> 0")
+        .iter().filter(|r| !matches!(v_num(r, "ConfigManagerErrorCode").unwrap_or(0.0) as u32, 0 | 22 | 45))
+        .take(30).map(|r| json!({ "name": v_str(r, "Name"), "class": v_str(r, "PNPClass"), "id": v_str(r, "DeviceID").split('\\').take(2).collect::<Vec<_>>().join("\\"), "code": v_num(r, "ConfigManagerErrorCode") })).collect();
+    let ram: Vec<Value> = query(&con, "SELECT Capacity, Speed, ConfiguredClockSpeed, DeviceLocator, PartNumber FROM Win32_PhysicalMemory").iter()
+        .map(|m| json!({ "slot": v_str(m, "DeviceLocator"), "gb": v_num(m, "Capacity").unwrap_or(0.0) / 1073741824.0, "rated": v_num(m, "Speed"), "now": v_num(m, "ConfiguredClockSpeed"), "part": v_str(m, "PartNumber").trim() })).collect();
+    let slots = query(&con, "SELECT MemoryDevices FROM Win32_PhysicalMemoryArray").iter().filter_map(|a| v_num(a, "MemoryDevices")).sum::<f64>();
+    let link = nvml_wrapper::Nvml::init().ok().and_then(|n| { let d = n.device_by_index(0).ok()?;
+        Some(json!({ "width": d.current_pcie_link_width().ok()?, "maxWidth": d.max_pcie_link_width().ok()?, "maxGen": d.max_pcie_link_gen().ok(), "name": d.name().ok() })) });
+    json!({ "bad": bad, "ram": ram, "ramSlots": slots, "link": link })
+}
+
 /// FILETIME → "2026-12-09T14:20:25.472Z"
 fn filetime_iso(ft: u64) -> String {
     let ms = (ft / 10_000) as i64 - 11_644_473_600_000;
