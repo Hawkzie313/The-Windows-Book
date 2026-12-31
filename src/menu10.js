@@ -15,6 +15,14 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.9.0', date: '2026-12-31', title: 'A Torrent chapter, My Computers, better free-game covers and an autoclicker that listens', items: [
+      'Torrent (new chapter, between Rainmeter and Remote): paste a magnet link, open a .torrent file or drop one on the book, choose the files and the folder, and it downloads. No ads and no other program. See the speed, the time left and every file; pause, limit the speed, or remove it with its files to the Recycle Bin',
+      'Torrent settings: what happens when a download is finished (stop at once is the standard), keep the PC awake, let others reach this PC (off until you turn it on) and open magnet links from your browser with the book',
+      'Hardware › My Computers (was My PC): this PC and up to nine more in a grid, each a desktop, laptop, mini or gaming computer, and what it is for: main, gaming, workstation, server, AI, media center or backup. Give its brand and model or its specs, choose its exact parts, and see it drawn',
+      'Free games: tall box covers that line up like the rest of Gaming, and the sign of the store each game is on',
+      'Autoclicker: a new speed counts at once, also while it is clicking, and F7 uses what the page shows',
+      'Settings › Profiles: the profiles are in a grid again'
+    ] },
     { v: '0.8.2', date: '2026-12-21', title: 'Pages that open at once, new 3D icons, a book that spins shut, and motherboard and power supply checks', items: [
       'Windows’ settings are kept ready: a page opens with what the book already knows, instead of asking Windows every time. Once a day the book looks again quietly in the background and changes only what is different. A switch you flip is updated right away, and ⚙ › Windows settings, kept ready has a button to look now',
       'PC Monitor › HW Checker › Motherboard check (new): temperatures, the clock battery, the memory slots and the graphics card’s slot, parts with a problem and the hardware errors Windows noted. HWiNFO and CPU-Z can be installed there too',
@@ -834,9 +842,9 @@
   ];
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII'];
+  const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII'];
   const api = () => (window.hawkzy && window.hawkzy.about) || {
-    info: async () => ({ version: '0.8.2', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
+    info: async () => ({ version: '0.9.0', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
     installUpdate: async () => ({ error: 'dev' }),
     security: async () => null,
     checkUpdate: async () => ({ state: 'preview' }), open: async () => {}
@@ -884,7 +892,7 @@
           </ul>
           <button class="chip ab-data">Open my data folder</button>
           <div class="sub-h">Security & fair play</div>
-          <p class="ab-fair">The Windows Book never injects into games and never reads or changes their memory. It opens no network ports — unless you turn on <b>Remote</b> (chapter IX) yourself; then only PCs you paired with a one-time code can connect, everything is encrypted, and you can stop it at any time. It only reads the names of running programs to count playtime. Two Handy Tools work only after you start them: the <b>OCR translator</b> reads the screen area you choose and shows a click-through overlay, and the <b>Autoclicker</b> sends mouse clicks and keys — its Game guard pauses it while a game is in front. Using automation in online games can break their rules; you choose where you use it.</p>
+          <p class="ab-fair">The Windows Book never injects into games and never reads or changes their memory. It opens no network ports unless you turn it on yourself. <b>Torrent</b> connects outwards to the others who share a file (they can see your IP address, as with every torrent program) and opens a port only with its own switch. With <b>Remote</b> on, only PCs you paired with a one-time code can connect, everything is encrypted, and you can stop it at any time. It only reads the names of running programs to count playtime. Two Handy Tools work only after you start them: the <b>OCR translator</b> reads the screen area you choose and shows a click-through overlay, and the <b>Autoclicker</b> sends mouse clicks and keys — its Game guard pauses it while a game is in front. Using automation in online games can break their rules; you choose where you use it.</p>
           <button class="gold-btn ab-sec">Run security check</button>
           <ul class="ab-checks"></ul>
         </div>

@@ -186,7 +186,7 @@ fn create_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
             if let Some(w) = main_window(&app2) { crate::webtune::away(&app2, w.is_minimized().unwrap_or(false) || !w.is_visible().unwrap_or(true)); }
         }
         // a clip dropped onto the book opens in the video editor (the path never goes through the page)
-        WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) => crate::videocut::dropped(&app2, paths),
+        WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) => { if !crate::torrent::arrived(paths.iter().map(|p| p.display().to_string())) { crate::videocut::dropped(&app2, paths) } }
         _ => {}
     });
     Ok(w)

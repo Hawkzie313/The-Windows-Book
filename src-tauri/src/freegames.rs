@@ -42,18 +42,31 @@ fn clean(v: &Value) -> Option<Value> {
     }))
 }
 
+/// the list with each game's box cover (the same tall covers as the rest of Gaming; looked up once, kept on this PC)
+fn with_covers(l: &[Value]) -> Vec<Value> {
+    let mut need = vec![];
+    let out = l.iter().map(|g| {
+        let t = g["title"].as_str().unwrap_or("");
+        let c = crate::covers::cached(t);
+        if c.is_empty() { need.push(("free".to_string(), t.to_string())); }
+        let mut g = g.clone(); g["cover"] = json!(c); g
+    }).collect();
+    if !need.is_empty() { crate::covers::fill(need); }
+    out
+}
+
 /// the list (fetched at most every 20 minutes unless `force`)
 #[tauri::command]
 pub async fn fg_list(force: Option<bool>) -> Result<Value, String> {
     if !force.unwrap_or(false) {
         if let Some((t, l)) = CACHE.lock().ok().and_then(|c| c.clone()) {
-            if t.elapsed() < Duration::from_secs(20 * 60) { return Ok(json!({ "items": l, "cached": true })); }
+            if t.elapsed() < Duration::from_secs(20 * 60) { return Ok(json!({ "items": with_covers(&l), "cached": true })); }
         }
     }
     let raw = crate::util::get_json(URL, 4_000_000).await?;
     let items: Vec<Value> = raw.as_array().map(|a| a.iter().take(200).filter_map(clean).collect()).unwrap_or_default();
     if let Ok(mut c) = CACHE.lock() { *c = Some((Instant::now(), items.clone())); }
-    Ok(json!({ "items": items, "cached": false }))
+    Ok(json!({ "items": with_covers(&items), "cached": false }))
 }
 
 /// open a giveaway (or its page) in the browser — only links from the list above
@@ -157,7 +170,7 @@ fn norm(x: &str) -> String { x.to_lowercase().chars().filter(|c| c.is_alphanumer
 struct Found { page: Option<url::Url>, key_site: String, appid: String }
 static FOUND: Lazy<Mutex<std::collections::HashMap<String, Found>>> = Lazy::new(|| Mutex::new(std::collections::HashMap::new()));
 /// the game's Steam app id, found by its name in Steam's store search (exact name first)
-async fn steam_search(title: &str) -> String {
+pub(crate) async fn steam_search(title: &str) -> String {
     let u = format!("https://store.steampowered.com/api/storesearch/?term={}&cc=us&l=en", urlenc(title));
     let Ok(v) = crate::util::get_json(&u, 300_000).await else { return String::new() };
     let items = v["items"].as_array().cloned().unwrap_or_default();

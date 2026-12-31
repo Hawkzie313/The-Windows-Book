@@ -109,6 +109,14 @@
     live().forEach((g) => { if (!seen.has(g.id)) { seen.add(g.id); ch = true; } });
     if (ch) { save('twb-free-seen', [...seen]); badge(); }
   }
+  // box covers arrive a moment later (looked up in the background): take them in without a new look at the list
+  if (window.hawkzy && window.hawkzy.games && window.hawkzy.games.onCovers) window.hawkzy.games.onCovers(async () => {
+    try {
+      const r = await api().list(false), by = new Map((r.items || []).map((g) => [g.id, g.cover]));
+      let ch = false; items.forEach((g) => { const c = by.get(g.id); if (c && c !== g.cover) { g.cover = c; ch = true; } });
+      if (ch) { save('twb-free-cache', items); subs.forEach((f) => f()); }
+    } catch {}
+  });
   // the store apps installed on this PC (for "Get it" in the app instead of the browser)
   let storeApps = null;
   async function loadApps() {

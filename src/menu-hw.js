@@ -67,7 +67,7 @@
     update: async () => ({ at: Date.now() })
   };
 
-  const TABS = [['pc', 'My PC'], ['rig', 'My rig'], ['drv', 'Drivers'], ['up', 'Recommended upgrade'], ['dream', 'Dream build']];
+  const TABS = [['pc', 'My Computers'], ['rig', 'My rig'], ['drv', 'Drivers'], ['up', 'Recommended upgrade'], ['dream', 'Dream build']];
   const S = {
     lim: 80, tab: load('twb-hw-tab', 'pc'), mine: null, parts: {}, loading: {}, err: {}, meta: null,
     myCase: load('twb-hw-case', null), caseQ: '', use: load('twb-hw-use', 'gaming'), budget: load('twb-hw-budget', 300),
@@ -466,10 +466,15 @@
   const kindOf = (slot) => (SLOTS.find((x) => x[0] === slot) || [])[1];
   const baseKind = (kind) => String(kind || '').split(':')[0];
   const typeOf = (kind) => String(kind || '').split(':')[1] || '';
-  const dr = S.dream;
+  let dr = S.dream;
+  // Hardware › My Computers: another computer's parts are chosen with the same lists as a dream build
+  const C = () => window.TwbComputers;
+  const other = () => (S.tab === 'pc' && C() ? C().get(C().data.sel) : null);
+  const useBuild = () => { const c = other(); dr = c ? c.parts : S.dream; };
+  const saveDr = () => { if (dr === S.dream) save('twb-hw-dream', S.dream); else C().save(); };
   // more parts, as many as you like: inside the PC (sound card, extra fans, more memory…) and at the desk (microphone, lights…)
   dr.parts = Array.isArray(dr.parts) ? dr.parts : []; dr.gear = Array.isArray(dr.gear) ? dr.gear : [];
-  if (dr.extra) { dr.gear.push({ ...dr.extra, k: dr.extra.k || 'other' }); delete dr.extra; save('twb-hw-dream', dr); }
+  if (dr.extra) { dr.gear.push({ ...dr.extra, k: dr.extra.k || 'other' }); delete dr.extra; saveDr(); }
   const extraPrice = (o) => o.free ? 0 : (D().price(o.k === 'free' ? 'other' : o.k, o) || 0) * (o.q2 || 1);
   const extrasTotal = () => [...dr.parts, ...dr.gear].reduce((a, o) => a + extraPrice(o), 0);
   // the search list for "Add a part" (inside the PC) or "Add more" (at the desk)
@@ -488,7 +493,7 @@
     const rows = list.map((o, i) => `<div class="hw-slot" data-ex="${which}:${i}"><span class="hw-sl">${esc(KIND_NAME[o.k] || o.t || 'Other')}</span>
       <span class="hw-pick hw-exn"><b>${esc(o.n)}</b><small>${esc(o.free ? 'your own' : specLine(o.k, o))}</small></span>
       <select class="hw-fanq hw-exq" data-ex="${which}:${i}" title="How many">${[1, 2, 3, 4, 5, 6].map((n) => `<option value="${n}" ${(o.q2 || 1) === n ? 'selected' : ''}>${n}×</option>`).join('')}</select>
-      <span class="hw-pr">${extraPrice(o) ? '≈ ' + money(extraPrice(o)) : o.free ? 'your own' : ''}</span>
+      <span class="hw-pr">${S.tab === 'pc' ? '' : extraPrice(o) ? '≈ ' + money(extraPrice(o)) : o.free ? 'your own' : ''}</span>
       <button class="del show hw-exdel" data-ex="${which}:${i}" title="Remove">×</button></div>`).join('');
     const label = which === 'gear' ? 'Add more' : 'Add a part', hint = which === 'gear' ? 'microphone, mouse pad, lights, console…' : 'sound card, network card, fans, more memory…';
     return rows + `<div class="hw-slot ${open ? 'open' : ''}" data-slot="${slot}"><span class="hw-sl">${label}</span>
@@ -532,16 +537,16 @@
   }
   function dreamModel() {
     const { gpu, board, ram, cooler, psu, cpu } = dr;
-    const drv = ['storage', 'storage2'].map((k) => dr[k]).filter(Boolean).map((s) => ({ kind: s.nvme ? 'nvme' : s.type === 'HDD' ? 'hdd' : 'ssd', name: s.n, lines: [s.cap >= 1000 ? s.cap / 1000 + ' TB' : s.cap + ' GB', s.if] }));
+    const drv = ['storage', 'storage2'].map((k) => dr[k]).filter(Boolean).map((s) => ({ kind: s.nvme ? 'nvme' : s.type === 'HDD' ? 'hdd' : 'ssd', name: s.n, lines: s.free ? [] : [s.cap >= 1000 ? s.cap / 1000 + ' TB' : s.cap + ' GB', s.if] })).map((d, i) => { const s = [dr.storage, dr.storage2].filter(Boolean)[i]; return s.free ? { ...d, kind: /nvme|m\.2/i.test(s.n) ? 'nvme' : /hdd|hard/i.test(s.n) ? 'hdd' : 'ssd' } : d; });
     return {
       case: dr.case ? caseModel(dr.case) : { name: 'Pick a case', type: 'ATX Mid Tower', panel: 'Tempered Glass' },
       board: board ? { name: board.n, ff: board.ff, socket: board.sock, info: [board.chip, board.ddr, board.slots ? board.slots + ' memory slots' : ''].filter(Boolean).join(' · ') } : { name: 'Pick a motherboard', ff: 'ATX' },
-      cpu: cpu ? { name: cpu.n, lines: [`${cpu.c} cores · ${cpu.t || ''} threads`, cpu.boost ? `Up to ${cpu.boost} GHz` : '', cpu.arch, cpu.tdp ? `${cpu.tdp} W` : ''] } : { name: 'Pick a processor' },
-      cooler: cooler ? { name: cooler.n, aio: !!cooler.water, size: cooler.rad, h: cooler.h, lines: [cooler.water ? `${cooler.rad || ''} mm water cooler` : `${cooler.h || '?'} mm tall air cooler`, cooler.noise ? `From ${cooler.noise} dB` : ''] } : { name: 'Pick a cooler' },
-      ram: ram ? { name: ram.n, count: ram.q || 2, slots: (board && board.slots) || 4, lines: [`${ram.cap} GB ${ram.ddr}`, ram.spd ? `${ram.spd} MT/s` : '', ram.cl ? `CL${ram.cl}` : ''] } : { count: 0 },
+      cpu: cpu ? { name: cpu.n, lines: cpu.free ? [] : [`${cpu.c} cores · ${cpu.t || ''} threads`, cpu.boost ? `Up to ${cpu.boost} GHz` : '', cpu.arch, cpu.tdp ? `${cpu.tdp} W` : ''] } : { name: 'Pick a processor' },
+      cooler: cooler ? { name: cooler.n, aio: !!cooler.water, size: cooler.rad, h: cooler.h, lines: cooler.free ? [] : [cooler.water ? `${cooler.rad || ''} mm water cooler` : `${cooler.h || '?'} mm tall air cooler`, cooler.noise ? `From ${cooler.noise} dB` : ''] } : { name: 'Pick a cooler' },
+      ram: ram ? { name: ram.n, count: ram.q || 2, slots: (board && board.slots) || 4, lines: ram.free ? [] : [`${ram.cap} GB ${ram.ddr}`, ram.spd ? `${ram.spd} MT/s` : '', ram.cl ? `CL${ram.cl}` : ''] } : { count: 0 },
       gpu: gpu ? { name: gpu.n, length: gpu.len, slots: gpu.slots, lines: [gpu.chip, gpu.mem ? `${gpu.mem} GB ${gpu.mt || ''}` : '', gpu.tdp ? `${gpu.tdp} W` : '', gpu.len ? `${gpu.len} mm long` : ''] } : null,
       drives: drv,
-      psu: psu ? { name: psu.n, lines: [`${psu.w} W`, psu.eff, psu.mod] } : { name: 'Pick a power supply' },
+      psu: psu ? { name: psu.n, lines: psu.free ? [] : [`${psu.w} W`, psu.eff, psu.mod] } : { name: 'Pick a power supply' },
       fans: null, keepSide: false
     };
   }
@@ -632,7 +637,7 @@
   }
   function right() { return `<div class="planner hw"><div class="hw-right"></div></div>`; }
 
-  function paint() { paintTabs(); paintLeft(); paintRight(); paintSrc(); }
+  function paint() { useBuild(); paintTabs(); paintLeft(); paintRight(); paintSrc(); }
   function paintTabs() {
     const t = L && L.querySelector('.hw-tabs'); if (!t) return;
     t.innerHTML = TABS.map(([k, n]) => `<button class="chip ${S.tab === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('');
@@ -642,7 +647,7 @@
     const m = S.meta, busy = loadingAny() || S.updating;
     const when = m && m.at ? new Date(m.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
     const err = Object.values(S.err).find(Boolean) || (m && m.err) || '';
-    const acts = !S.mine ? '' : S.tab === 'pc'
+    const acts = !S.mine ? '' : S.tab === 'pc' && C() && C().data.sel !== 'this' ? '' : S.tab === 'pc'
       ? `<button class="gold-btn sm hw-lock" data-which="pc">${S.pick.locked ? 'Unlock' : 'Lock PC'}</button>`
       : S.tab === 'rig' ? `<button class="gold-btn sm hw-lock" data-which="rig">${S.pick.rigLocked ? 'Unlock' : 'Lock rig'}</button>` : '';
     el.innerHTML = `${acts ? `<span class="hw-acts">${acts}</span>` : ''}<span class="hw-srcinfo"><span>${busy ? (S.meta ? 'Reading the parts list…' : 'Downloading the parts database (once a month, ~16 MB)…') : when ? `Parts database from ${esc(when)}${m.stale ? ' (the monthly update failed — using the saved copy)' : ''}` : 'Parts database: not downloaded yet'}
@@ -652,6 +657,7 @@
   }
 
   function paintLeft() {
+    useBuild();
     const el = L && L.querySelector('.hw-left'); if (!el) return;
     const keep = document.activeElement && el.contains(document.activeElement) && document.activeElement.matches('input') ? document.activeElement.className : '';
     const pos = keep ? document.activeElement.selectionStart : 0;
@@ -664,7 +670,16 @@
     if (keep) { const i = el.querySelector('input.' + keep.split(' ').join('.')); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch {} } }
   }
   function paintRight() {
+    useBuild();
     const el = R && R.querySelector('.hw-right'); if (!el) return;
+    if (S.tab === 'pc' && C() && C().F) {
+      // redrawn when the parts list arrives: keep the cursor where you are typing
+      const a = el.contains(document.activeElement) && document.activeElement.matches('.mc-in') ? document.activeElement : null, q = a && (a.dataset.fs ? `[data-fs="${a.dataset.fs}"]` : `[data-fi="${a.dataset.fi}"]`), at = a && a.selectionStart;
+      viewerFor = ''; el.innerHTML = C().form();
+      if (q) { const i = el.querySelector(q); if (i) { i.focus({ preventScroll: true }); i.setSelectionRange(at, at); if (i.dataset.fs) compSuggest(i); } }
+      return;
+    }
+    if (S.tab === 'pc' && other()) return paintOther(el);
     if (S.tab === 'pc') {
       // My PC is drawn flat, like My rig: the side panel view, to scale, with zoom (no 3D: far lighter on the PC)
       if (!el.querySelector('.hw-2d[data-for="pc"]')) el.innerHTML = view2dPane();
@@ -685,7 +700,62 @@
       mount2d(el.querySelector('.hw-2d'), dreamModel(), 'dream');
     }
   }
-  const view2dPane = (key = 'pc', title = 'My PC') => `<section class="pane grow hw-3dpane">
+  // another computer: a desktop you gave parts is drawn like this PC, the rest as a picture of its type
+  let delArmed = false;
+  function compFacts(c) {
+    const out = [['Type', c.type]];
+    if (c.brand || c.model) out.push(['Brand and model', [c.brand, c.model].filter(Boolean).join(' ')]);
+    SLOTS.slice(0, SLOTS.findIndex(([s]) => s === DESK)).forEach(([slot, kind, label]) => { const p = c.parts[slot]; if (p) out.push([label, p.n, p.free ? '' : specLine(kind, p)]); });
+    c.parts.parts.forEach((o) => out.push([KIND_NAME[o.k] || o.t || 'Part', ((o.q2 || 1) > 1 ? o.q2 + '× ' : '') + o.n]));
+    return out;
+  }
+  function paintOther(el) {
+    const c = other(), drawn = c.type === 'Desktop' && ['case', 'cpu', 'gpu', 'board', 'cooler', 'psu'].filter((k) => c.parts[k]).length > 1;
+    viewerFor = ''; el.innerHTML = C().view(c, compFacts(c), drawn, delArmed);
+    if (!drawn) return;
+    const m = dreamModel(), NAMES = { case: 'Case', board: 'Motherboard', cpu: 'Processor', cooler: 'CPU cooler', psu: 'Power supply' };
+    for (const [k, n] of Object.entries(NAMES)) if (m[k] && /^Pick a /.test(m[k].name || '')) m[k] = { ...m[k], name: n };
+    mount2d(el.querySelector('.hw-2d'), m, 'comp-' + c.id);
+  }
+  function otherLeft(c) {
+    const n = SLOTS.findIndex(([s]) => s === DESK);
+    return `<section class="pane grow"><div class="pane-head"><h3>Parts in ${esc(C().nameOf(c))}</h3><span class="muted-s">pick from the list, or type your own</span></div>
+      <div class="pane-body hw-slots">${SLOTS.slice(0, n).map(([slot, kind, label]) => slotHtml(slot, kind, label)).join('')}${dreamExtras('parts')}</div></section>`;
+  }
+  // a typed name → the part in the database, when it is clearly one of them
+  // (a processor is one product; a graphics card's chip is sold by many makers, so there only the full name counts)
+  const partFrom = (kind, t) => { if (kind !== 'cpu' && kind !== 'gpu') return null; const hit = shopFind(t).filter((r) => r.k === kind), full = hit.find((r) => r.x._l === t.toLowerCase());
+    const x = full ? full.x : kind === 'cpu' && /\d{3}/.test(t) && hit[0] && hit[0].score < 1 ? hit[0].x : null; if (!x) return null; const { _l, ...o } = x; return o; };
+  function compSuggest(inp) {
+    const ul = R.querySelector('.mc-sug'), k = inp.dataset.fs; if (!ul) return;
+    if ((k === 'cpu' || k === 'gpu') && !S.parts[k] && !S.err[k]) loadParts(k);   // its redraw shows the suggestions
+    const l = (k === 'cpu' || k === 'gpu') && inp.value.trim().length > 1 ? shopFind(inp.value).filter((r) => r.k === k).slice(0, 6) : [];
+    ul.hidden = !l.length; ul.innerHTML = l.map(({ x }) => `<li data-sug="${esc(x.n)}" data-k="${k}"><b>${esc(x.n)}</b><small>${esc(specLine(k, x))}</small></li>`).join('');
+    if (l.length) inp.closest('.mc-specs').insertBefore(ul, inp.closest('label').nextSibling);
+  }
+  // clicks and typing in My Computers, on either page; true when it was one of them
+  function compClick(e) {
+    const t = e.target, K = C(); if (S.tab !== 'pc' || !K) return false;
+    const all = () => { S.slot = S.my = ''; S.slotQ = ''; delArmed = false; if (viewer) { viewer.dispose(); viewer = null; } viewerFor = ''; R.querySelector('.hw-right').innerHTML = ''; paint(); };
+    const formed = () => ['cpu', 'gpu'].forEach((k) => loadParts(k));   // for the suggestions while you type
+    const mine = compMine(), pen = t.closest('[data-edit]');
+    if (pen) { K.open(pen.dataset.edit, mine); all(); formed(); return true; }
+    if (t.closest('.mc-add')) { K.open('new', mine); all(); formed(); const i = R.querySelector('.mc-in'); if (i) i.focus({ preventScroll: true }); return true; }
+    const card = t.closest('[data-comp]');
+    if (card) { K.cancel(); K.data.sel = card.dataset.comp; K.save(); all(); return true; }
+    const fk = t.closest('[data-fk]');
+    if (fk && K.F) { K.F[fk.dataset.fk] = fk.dataset.v; K.F.err = ''; const y = R.querySelector('.pane-body').scrollTop; paintRight(); R.querySelector('.pane-body').scrollTop = y; return true; }
+    const sg = t.closest('[data-sug]');
+    if (sg && K.F) { K.F.spec[sg.dataset.k] = sg.dataset.sug; R.querySelector(`[data-fs="${sg.dataset.k}"]`).value = sg.dataset.sug; R.querySelector('.mc-sug').hidden = true; return true; }
+    if (t.closest('.mc-save')) { if (K.done(partFrom)) all(); else paintRight(); return true; }
+    if (t.closest('.mc-cancel')) { K.cancel(); all(); return true; }
+    const c = other(); if (!c) return false;
+    if (t.closest('.mc-del')) { if (!delArmed) { delArmed = true; paintRight(); setTimeout(() => { if (delArmed) { delArmed = false; if (other()) paintRight(); } }, 4000); } else { K.remove(c.id); all(); } return true; }
+    if (t.closest('.mc-copy')) { if (navigator.clipboard) navigator.clipboard.writeText([`${K.nameOf(c)} (${c.use})`, ...compFacts(c).map(([k, v, s]) => `${k}: ${v}${s ? ` (${s})` : ''}`)].join('\n')); t.closest('.mc-copy').textContent = 'Copied'; return true; }
+    return false;
+  }
+  const compMine = () => (S.mine ? { cpu: myCpu().name, host: S.mine.host || '' } : null);
+  const view2dPane = (key = 'pc', title = 'This PC') => `<section class="pane grow hw-3dpane">
       <div class="pane-head"><h3>${title}</h3><span class="muted-s hw-desk-sub">seen through the side panel · drawn to scale · point at anything</span></div>
       <div class="hw-2d" data-for="${key}"></div>
       <div class="hw-hint">Scroll or + / − to zoom · drag to move when zoomed in · double-click to see all of it</div>
@@ -698,6 +768,11 @@
 
   /* ---- My PC ---- */
   function pcLeft() {
+    if (!C()) return thisLeft();
+    const c = other();
+    return C().grid(compMine()) + (C().data.sel === 'new' ? '' : c ? otherLeft(c) : thisLeft());
+  }
+  function thisLeft() {
     const model = S.mine ? myModel() : null;
     const row = (id, k, n, sub) => `<li data-part="${esc(id)}"><span class="hw-k">${esc(k)}</span><span class="hw-n"><b>${esc(n)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></li>`;
     // parts you added sit with their own kind: a second drive under the drives, a sound card at the end
@@ -741,8 +816,8 @@
   /* ---- My rig: the desk around the PC ---- */
   function rigLeft() {
     const m = S.mine, g = m ? myGpu() : null, ram = m ? myRam() : null;
-    const pcRow = m ? `<li data-tab="pc" class="hw-myrow hw-pcrow" title="Open My PC"><span class="hw-k">Computer</span>
-        <span class="hw-n"><b>${esc(myCpu().name || 'This PC')}</b><small>${esc([g ? g.name : 'built-in graphics', ram.gb ? ram.gb + ' GB memory' : ''].filter(Boolean).join(' · '))}</small></span><span class="chip">My PC ›</span></li>` : '<li class="empty">Reading…</li>';
+    const pcRow = m ? `<li data-tab="pc" class="hw-myrow hw-pcrow" title="Open My Computers"><span class="hw-k">Computer</span>
+        <span class="hw-n"><b>${esc(myCpu().name || 'This PC')}</b><small>${esc([g ? g.name : 'built-in graphics', ram.gb ? ram.gb + ' GB memory' : ''].filter(Boolean).join(' · '))}</small></span><span class="chip">My Computers ›</span></li>` : '<li class="empty">Reading…</li>';
     const rows = [
       pcRow, m ? perRows() : '',
       myPickRow('keyboard', 'Keyboard', 'Choose your keyboard…'), myPickRow('mouse', 'Mouse', 'Choose your mouse…'),
@@ -1054,7 +1129,7 @@
       <span>Memory</span><b>${ram.gb} GB ${esc(ram.type)}</b><span class="hw-sc">${ram.sticks} stick${ram.sticks === 1 ? '' : 's'}${ram.mhz ? ' · ' + ram.mhz + ' MT/s' : ''}</span>
       <span>Storage</span><b>${esc(dk.map((x) => x.label).join(', ') || '—')}</b><span class="hw-sc">${esc(dk.map((x) => gb(x.size)).join(' + '))}</span>
       ${myPcLines().map(([k, v]) => `<span>${esc(k)}</span><b class="hw-nowl">${esc(v)}</b><span></span>`).join('')}
-    </div>${S.pick.case && S.pick.psu ? '' : '<small class="muted-s">Add your case, power supply and cooler in My PC — the advice checks they fit.</small>'}<small class="muted-s">Scores: Ryzen 5 5600X = 100 (processors), RTX 4060 = 100 (graphics).</small>`;
+    </div>${S.pick.case && S.pick.psu ? '' : '<small class="muted-s">Add your case, power supply and cooler in My Computers — the advice checks they fit.</small>'}<small class="muted-s">Scores: Ryzen 5 5600X = 100 (processors), RTX 4060 = 100 (graphics).</small>`;
   }
   function upRight() {
     if (!S.mine || !S.parts.gpu || !S.parts.cpu || !S.parts.ram || !S.parts.storage || !S.parts.board) {
@@ -1103,19 +1178,19 @@
       if (!all) list = `<div class="hw-combo"><small>${S.err[bk] ? esc(S.err[bk]) : 'Getting the list…'}</small></div>`;
       else {
         const words = S.slotQ.trim().toLowerCase().split(/\s+/).filter(Boolean);
-        const l = typedItems(kind, words, S.sub, (x) => (!S.recentOnly || D().recent(bk, x)) && (!S.fitOnly || fits(bk, x)) && (!S.proOnly || PRO.test(x.n + ' ' + (x.chip || '') + ' ' + (x.sock || '') + ' ' + (x.ddr || ''))));
-        const free = bk === 'other' && words.length ? `<li data-free="1"><b>Add “${esc(S.slotQ.trim())}”</b><small>as you typed it</small></li>` : '';
+        const l = typedItems(kind, words, S.sub, (x) => S.tab === 'pc' || (!S.recentOnly || D().recent(bk, x)) && (!S.fitOnly || fits(bk, x)) && (!S.proOnly || PRO.test(x.n + ' ' + (x.chip || '') + ' ' + (x.sock || '') + ' ' + (x.ddr || ''))));
+        const free = (bk === 'other' || S.tab === 'pc') && words.length ? `<li data-free="1"><b>Add “${esc(S.slotQ.trim())}”</b><small>as you typed it</small></li>` : '';
         list = `<div class="hw-combo">${subChips(type)}<input class="hw-q" type="search" placeholder="Search ${esc(label.toLowerCase())} — ${l.length.toLocaleString('en-US')} to choose from" value="${esc(S.slotQ)}" spellcheck="false">
-          <ul class="list hw-opts">${free}${l.slice(0, S.lim).map(([ref, x]) => `<li data-pick="${ref}"><b>${esc(x.n)}</b><small>${esc([specLine(kind, x), '≈ ' + money(D().price(kind, x))].filter(Boolean).join(' · '))}</small></li>`).join('') || (free ? '' : '<li class="empty">Nothing matches</li>')}${moreLi(l.length)}
+          <ul class="list hw-opts">${free}${l.slice(0, S.lim).map(([ref, x]) => `<li data-pick="${ref}"><b>${esc(x.n)}</b><small>${esc([specLine(kind, x), S.tab === 'pc' ? '' : '≈ ' + money(D().price(kind, x))].filter(Boolean).join(' · '))}</small></li>`).join('') || (free ? '' : '<li class="empty">Nothing matches</li>')}${moreLi(l.length)}
 </ul>
-          <div class="hw-slotshop"><button class="chip hw-slook" data-q="${esc(S.slotQ.trim() || (p && !p.free ? p.n : label))}">🛒 What ${esc(myShop().name)} sells${S.slotQ.trim() ? ` for “${esc(S.slotQ.trim())}”` : p && !p.free ? ' for this part' : ''}</button></div>
+          ${S.tab === 'pc' ? '' : `<div class="hw-slotshop"><button class="chip hw-slook" data-q="${esc(S.slotQ.trim() || (p && !p.free ? p.n : label))}">🛒 What ${esc(myShop().name)} sells${S.slotQ.trim() ? ` for “${esc(S.slotQ.trim())}”` : p && !p.free ? ' for this part' : ''}</button></div>`}
           ${S.look && S.look.slot === slot ? lookHtml() : ''}</div>`;
       }
     }
     return `<div class="hw-slot ${open ? 'open' : ''}" data-slot="${slot}">
       <span class="hw-sl">${esc(label)}</span>
       <button class="hw-pick" title="${p ? esc(p.n) : 'Choose'}">${p ? `<b>${esc(p.n)}</b><small>${esc(specLine(kind, p))}</small>` : '<span class="muted-s">Choose…</span>'}</button>
-      <span class="hw-pr">${price ? '≈ ' + money(price) : p && p.free ? 'your own' : ''}</span>
+      <span class="hw-pr">${S.tab === 'pc' ? '' : price ? '≈ ' + money(price) : p && p.free ? 'your own' : ''}</span>
       ${p ? '<button class="del show hw-unpick" title="Remove">×</button>' : ''}
     </div>${list}`;
   }
@@ -1154,6 +1229,7 @@
 
   /* ---------- events ---------- */
   function setTab(t) {
+    if (C()) C().cancel(); delArmed = false;
     S.tab = t; save('twb-hw-tab', t); S.slot = ''; S.fixMsg = '';
     if (viewer) { viewer.dispose(); viewer = null; viewerFor = ''; }
     R.querySelector('.hw-right').innerHTML = '';
@@ -1189,6 +1265,7 @@
       if (t.closest('[data-more]')) { const ul = t.closest('ul'), sc = ul ? ul.scrollTop : 0; S.lim += 80; paintLeft(); paintRight(); const u2 = L.querySelector('.hw-opts'); if (u2) u2.scrollTop = sc; return; }
       const tab = t.closest('[data-tab]'); if (tab) return setTab(tab.dataset.tab);
       if (S.tab === 'drv' && window.TwbDrivers && t.closest('.hw-left') && t.closest('[data-drv], [data-drvview], [data-drvmaker], [data-open], [data-nv], [data-wu], [data-up], [data-locate], [data-run], [data-forget]')) return window.TwbDrivers.click(e);
+      if (compClick(e)) return;
       if (t.closest('.hw-upd')) {
         S.updating = true; paintSrc();
         return api().update().then(() => { S.parts = {}; S.meta = null; }).catch((err) => { S.err.update = String(err.message || err); })
@@ -1240,7 +1317,7 @@
       if (ai && S.mine) return askAi(ai.dataset.ai, aiPrompt(recommendSafe()));
       // dream build
       const slot = t.closest('.hw-slot');
-      if (t.closest('.hw-unpick') && slot) { delete dr[slot.dataset.slot]; save('twb-hw-dream', dr); paintLeft(); return paintRight(); }
+      if (t.closest('.hw-unpick') && slot) { delete dr[slot.dataset.slot]; saveDr(); paintLeft(); return paintRight(); }
       if (t.closest('.hw-pick') && slot && slot.dataset.slot) {
         const s = slot.dataset.slot;
         S.slot = S.slot === s ? '' : s; S.slotQ = ''; S.sub = '';
@@ -1251,16 +1328,16 @@
         return;
       }
       const dox = t.closest('[data-dother]');
-      if (dox && (S.slot === 'dparts' || S.slot === 'dgear')) { const [k, i] = dox.dataset.dother.split(':'); const { _l, ...x } = S.parts[k][+i]; dr[S.slot.slice(1)].push({ ...x, k }); save('twb-hw-dream', dr); S.slot = ''; S.slotQ = ''; paintLeft(); return paintRight(); }
-      if (t.closest('[data-dfree]') && (S.slot === 'dparts' || S.slot === 'dgear') && S.slotQ.trim()) { dr[S.slot.slice(1)].push({ n: S.slotQ.trim().slice(0, 120), k: 'free', free: true }); save('twb-hw-dream', dr); S.slot = ''; S.slotQ = ''; paintLeft(); return paintRight(); }
-      const exd = t.closest('.hw-exdel'); if (exd) { const [w, i] = exd.dataset.ex.split(':'); dr[w].splice(+i, 1); save('twb-hw-dream', dr); paintLeft(); return paintRight(); }
+      if (dox && (S.slot === 'dparts' || S.slot === 'dgear')) { const [k, i] = dox.dataset.dother.split(':'); const { _l, ...x } = S.parts[k][+i]; dr[S.slot.slice(1)].push({ ...x, k }); saveDr(); S.slot = ''; S.slotQ = ''; paintLeft(); return paintRight(); }
+      if (t.closest('[data-dfree]') && (S.slot === 'dparts' || S.slot === 'dgear') && S.slotQ.trim()) { dr[S.slot.slice(1)].push({ n: S.slotQ.trim().slice(0, 120), k: 'free', free: true }); saveDr(); S.slot = ''; S.slotQ = ''; paintLeft(); return paintRight(); }
+      const exd = t.closest('.hw-exdel'); if (exd) { const [w, i] = exd.dataset.ex.split(':'); dr[w].splice(+i, 1); saveDr(); paintLeft(); return paintRight(); }
       const pick = t.closest('[data-pick]');
       if (pick && S.slot) {
-        dr[S.slot] = itemOf(kindOf(S.slot), pick.dataset.pick); save('twb-hw-dream', dr);
+        dr[S.slot] = itemOf(kindOf(S.slot), pick.dataset.pick); saveDr();
         S.slot = ''; S.slotQ = ''; paintLeft(); return paintRight();
       }
-      if (t.closest('[data-free]') && S.slot && S.slotQ.trim()) { dr[S.slot] = { n: S.slotQ.trim().slice(0, 120), free: true }; save('twb-hw-dream', dr); S.slot = ''; S.slotQ = ''; paintLeft(); return paintRight(); }
-      if (t.closest('.hw-dclear')) { SLOTS.forEach(([s]) => delete dr[s]); dr.parts = []; dr.gear = []; save('twb-hw-dream', dr); paintLeft(); return paintRight(); }
+      if (t.closest('[data-free]') && S.slot && S.slotQ.trim()) { dr[S.slot] = { n: S.slotQ.trim().slice(0, 120), free: true }; saveDr(); S.slot = ''; S.slotQ = ''; paintLeft(); return paintRight(); }
+      if (t.closest('.hw-dclear')) { SLOTS.forEach(([s]) => delete dr[s]); dr.parts = []; dr.gear = []; saveDr(); paintLeft(); return paintRight(); }
     });
     L.addEventListener('input', (e) => {
       if (e.target.classList.contains('hw-shopurl')) { S.shopQ = e.target.value; S.shopLim = 8; S.shopFocus = true; clearTimeout(S.shopT); S.shopT = setTimeout(shopResults, 160); return; }
@@ -1276,7 +1353,7 @@
       if (t.classList.contains('hw-pro')) { S.proOnly = t.checked; S.lim = 80; return paintLeft(); }
       if (t.classList.contains('hw-recent')) { S.recentOnly = t.checked; save('twb-hw-recent2', S.recentOnly); return paintLeft(); }
       if (t.classList.contains('hw-fit')) { S.fitOnly = t.checked; save('twb-hw-fit', S.fitOnly); return paintLeft(); }
-      if (t.classList.contains('hw-exq')) { const [w, i] = t.dataset.ex.split(':'); if (dr[w][+i]) dr[w][+i].q2 = +t.value; save('twb-hw-dream', dr); paintLeft(); return paintRight(); }
+      if (t.classList.contains('hw-exq')) { const [w, i] = t.dataset.ex.split(':'); if (dr[w][+i]) dr[w][+i].q2 = +t.value; saveDr(); paintLeft(); return paintRight(); }
       if (t.classList.contains('hw-ramq')) { const x = S.pick.ramSets[+t.dataset.i]; if (x) x.kits = +t.value; save('twb-hw-mypick', S.pick); paintLeft(); return paintRight(); }
       if (t.classList.contains('hw-fanq')) { S.pick.fanQ[t.dataset.pos] = +t.value; save('twb-hw-mypick', S.pick); paintLeft(); return paintRight(); }
     });
@@ -1296,6 +1373,7 @@
 
     R.addEventListener('click', (e) => {
       const t = e.target;
+      if (compClick(e)) return;
       if (S.tab === 'drv' && window.TwbDrivers) { window.TwbDrivers.click(e); return; }
       if (t.closest('[data-more]')) { const ul = t.closest('ul'), sc = ul ? ul.scrollTop : 0; S.lim += 80; paintLeft(); paintRight(); const u2 = R.querySelector('.hw-opts'); if (u2) u2.scrollTop = sc; return; }
       if (t.closest('.hw-reset') && viewer) return viewer.reset();
@@ -1328,6 +1406,14 @@
       const dai = t.closest('.hw-dai');
       if (dai) return askAi(dai.dataset.ai, `I am planning this PC build:\n${buildText()}\nDoes everything fit and work together? What would you change for better value or speed? Today’s typical prices please.`);
     });
+    R.addEventListener('input', (e) => {
+      const t = e.target, f = C() && C().F; if (!f) return;
+      if (t.dataset.fi) f[t.dataset.fi] = t.value;
+      if (t.dataset.fs) { f.spec[t.dataset.fs] = t.value; compSuggest(t); }
+      const er = R.querySelector('.mc-err'); if (er && !er.hidden) { er.hidden = true; f.err = ''; }
+    });
+    R.addEventListener('keydown', (e) => { if (!e.target.classList.contains('mc-in')) return; e.stopPropagation(); if (e.key === 'Enter') R.querySelector('.mc-save').click(); if (e.key === 'Escape') R.querySelector('.mc-cancel').click(); });
+    L.addEventListener('keydown', (e) => { if (e.target.dataset && e.target.dataset.comp && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.target.click(); } });
     R.addEventListener('change', (e) => {
       const t = e.target;
       if (t.classList.contains('hw-dk')) { deskSet(t.dataset.dk, t.type === 'checkbox' ? t.checked : t.value); paintLeft(); paintRight(); }

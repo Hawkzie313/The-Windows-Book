@@ -161,6 +161,13 @@
       updates: () => call('games_updates'), update: (plat, id) => call('games_update_game', { plat, id }), notesList: () => call('games_notes_list'), sugTag: (tag) => call('sug_tag', { tag }), sugApp: (appid, name) => call('sug_app', { appid, name }), notes: (plat, id) => call('games_notes', { plat, id }),
       platFolders: () => call('games_plat_folders'), platFolderAdd: (plat) => call('games_plat_folder_add', { plat }), platFolderRemove: (plat, path) => call('games_plat_folder_remove', { plat, path })
     },
+    torrent: {
+      state: () => call('tor_state'), look: (src) => call('tor_look', { src }), lookStop: () => call('tor_look_stop'), add: (h, files, dir, paused) => call('tor_add', { h, files, dir, paused: !!paused }),
+      arrived: () => call('tor_arrived'), run: (h, on) => call('tor_run', { h, on: !!on }), remove: (h, files) => call('tor_remove', { h, files: !!files }), files: (h) => call('tor_files', { h }),
+      choose: (h, files) => call('tor_choose', { h, files }), open: (h, file) => call('tor_open', { h, file: file == null ? null : file }), magnet: (h) => call('tor_magnet', { h }),
+      set: (p) => call('tor_set', { p }), pick: (what) => call('tor_pick', { what }), free: (dir) => call('tor_free', { dir }), links: (on) => call('tor_links', { on: on == null ? null : !!on }),
+      onDone: on('tor:done'), onArrived: on('tor:arrived'), onCount: on('tor:count')
+    },
     remote: {
       state: () => call('rm_state'), hostSet: (p) => call('rm_host_set', { p }), newCode: () => call('rm_new_code'),
       untrust: (id) => call('rm_untrust', { id }), forget: (id) => call('rm_forget', { id }), kick: () => call('rm_kick'),
@@ -231,7 +238,7 @@
       onStatus: on('ocr:status'), onLines: on('ocr:lines'), onRegion: on('ocr:region')
     },
     clicker: {
-      get: () => call('clk_get'), set: (p) => call('clk_set', { p }), start: (t) => call('clk_start', { t }), stop: () => call('clk_stop'),
+      get: () => call('clk_get'), set: (p) => call('clk_set', { p }), start: (t) => call('clk_start', { t }), config: (t) => call('clk_config', { t }), stop: () => call('clk_stop'),
       record: () => call('clk_record'), stopRecord: () => call('clk_stop_record'), play: (m) => call('clk_play', { m }), pick: () => call('clk_pick'),
       onStatus: on('clk:status'), onRecorded: on('clk:recorded')
     },

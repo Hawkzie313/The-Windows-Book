@@ -13,12 +13,13 @@ const MENUS = [
   { name: 'Handy Tools', intro: 'Converters and everyday computing helpers.', ...window.MenuFour },
   { name: 'My files',   intro: 'Your folders and drives, in tabs — copy, move, search and preview.', ...window.MenuFiles },
   { name: 'Software',   intro: 'The book’s own programs: recorder, video editor, coding, photo edit, PDF, Writy and Mathy.', ...window.MenuSoftware },
-  { name: 'Hardware',   intro: 'Your PC in 3D, the best upgrade for your money, and your dream build.', ...window.MenuHW },
+  { name: 'Hardware',   intro: 'Your computers and their parts, the best upgrade for your money, and your dream build.', ...window.MenuHW },
   { name: 'AI',         intro: 'ChatGPT, Copilot, Claude, Gemini and Grok — chat, pictures, music and video.', ...window.MenuAI },
   { name: 'Handy Links', intro: 'Links to the official sites of software — and your own links.', ...window.MenuSeven },
   { name: 'Settings',   intro: 'General PC and Windows settings.', ...window.SettingsPage },
   { name: 'Advanced',   intro: 'Debloat, optimise and clean Windows.', ...window.MenuEight },
   { name: 'Rainmeter',  intro: 'Clocks, meters, music, weather and more on your desktop, one element at a time.', ...window.MenuRain },
+  { name: 'Torrent',    intro: 'Download torrents and magnet links, right in the book.', ...window.MenuTorrent },
   { name: 'Remote',     intro: 'Control another PC, or play your games from the couch.', ...window.MenuRemote },
   { name: 'Notifications', intro: 'Messages and patch notes.', ...window.MenuNine },
   { name: 'About',      intro: 'The app, the maker and updates.', ...window.MenuTen }
@@ -27,7 +28,7 @@ const MENUS = [
 // the chapters' order is this list: every chapter's number follows its place, and other code finds a chapter by its name
 const PAGES = MENUS;
 
-const ROMAN = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII','XIII','XIV','XV','XVI','XVII'];
+const ROMAN = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII','XIII','XIV','XV','XVI','XVII','XVIII'];
 
 /* ---------- page content builders ---------- */
 function leftPageHTML(i) {
@@ -64,7 +65,7 @@ let current = -1;   // which menu is open (-1 = book closed)
 
 // each chapter's own colour: a hue, blended with the theme's colour in themes.css
 const HUE = { 'Main': 250, 'PC Monitor': 160, 'Gaming': 25, 'Gaming Tools': 300, 'Keybinds': 75, 'Handy Tools': 200, 'My files': 95, 'Software': 340,
-    'Hardware': 130, 'AI': 275, 'Handy Links': 220, 'Settings': 50, 'Advanced': 0, 'Rainmeter': 205, 'Remote': 180, 'Notifications': 110, 'About': 315 };
+    'Hardware': 130, 'AI': 275, 'Handy Links': 220, 'Settings': 50, 'Advanced': 0, 'Rainmeter': 205, 'Torrent': 145, 'Remote': 180, 'Notifications': 110, 'About': 315 };
 
 /* ---------- build menu ---------- */
 MENUS.forEach((m, i) => {
@@ -564,7 +565,7 @@ function localStorageSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
 /* ---------- "TEST VERSION" label in the title bar ---------- */
 (async () => {
   try {
-    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.8.2' };
+    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.9.0' };
     if (/test|beta|alpha/i.test(i.version)) {
       const b = document.createElement('span'); b.className = 'tb-test'; b.textContent = 'Test version ' + i.version; b.title = 'This is a test build — please report anything strange';
       document.querySelector('.tb-left').appendChild(b);

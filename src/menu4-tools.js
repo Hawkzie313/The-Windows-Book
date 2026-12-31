@@ -173,7 +173,15 @@
   if (!Array.isArray(ck.timer.points)) ck.timer.points = [];
   let profiles = load('twb-clk-profiles', {});
   let clkSet = { hotkey: 'F7', guard: true }, clkSt = { state: 'idle', count: 0 };
-  const keep = () => save('twb-clk', ck);
+  // every change goes to the clicker itself too: it follows while it clicks, and the hotkey starts with what you see
+  let sent = '', sendT = 0;
+  const push = () => {
+    const a = window.hawkzy && window.hawkzy.clicker, t = JSON.stringify(ck.timer);
+    if (!a || !a.config || t === sent) return;
+    a.config(ck.timer).then(() => { sent = t; if (clkErr) { clkErr = false; msg(''); } }).catch((e) => { if (clkSt.state !== 'idle') { clkErr = true; msg(String(e.message || e), true); } });
+  };
+  let clkErr = false;
+  const keep = () => { save('twb-clk', ck); clearTimeout(sendT); sendT = setTimeout(push, 40); };
   const hist = [];                                   // the real clicks per second, last minute (the graph)
   const PRESETS = [
     ['Idle game', 'Fast clicks where the cursor is', '⚡', { kind: 'single', rate: 20, unit: 'cps', where: 'cursor', jitter: 0, spread: 0, hold: 0, stop: 'never' }],
@@ -350,7 +358,7 @@
       a.set({ tab: 'timer' }).catch(() => {});
       a.onStatus((s) => { clkSt = s; if (s.hotkey) clkSet.hotkey = s.hotkey; if (s.error) msg(s.error, true); if (L.isConnected) paintClk(); });
     } else msg('Only available in the Windows app', true);
-    paintClk(); paintGraph();
+    paintClk(); paintGraph(); sent = ''; push();
     clearInterval(clkTick);
     clkTick = setInterval(() => {
       if (!L.isConnected || !L.querySelector('.clk-graph') && !R.querySelector('.clk-graph')) { clearInterval(clkTick); return; }
@@ -362,6 +370,7 @@
     const segOn = (sel, k) => { L.querySelector(sel).onclick = (e) => { const b = e.target.closest('[data-v]'); if (b) set(k, b.dataset.v); }; };
     segOn('.clk-kind', 'kind'); segOn('.clk-where', 'where'); segOn('.clk-stop', 'stop');
     L.querySelector('.clk-mouse').onclick = (e) => { const b = e.target.closest('[data-v]'); if (b) set('button', b.dataset.v); };
+    L.querySelector('.clk-rate').oninput = (e) => { const v = +e.target.value; if (v >= 0.1 && v <= 100000) set('rate', v); };
     L.querySelector('.clk-rate').onchange = (e) => set('rate', Math.max(0.1, Math.min(100000, +e.target.value || 10)));
     L.querySelector('.clk-unit').onchange = (e) => { const c = cpsOf(ck.timer); ck.timer.unit = e.target.value; ck.timer.rate = e.target.value === 'ms' ? Math.round(1000 / c) : +c.toFixed(2); keep(); paintClk(); };
     L.querySelector('.clk-rs').oninput = (e) => { const c = rsTo(+e.target.value); ck.timer.rate = ck.timer.unit === 'ms' ? Math.round(1000 / c) : c; if (ck.timer.kind === 'hold') ck.timer.kind = 'single'; keep(); paintClk(); };

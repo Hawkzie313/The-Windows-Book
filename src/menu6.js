@@ -975,6 +975,14 @@
     const l = FG() ? FG().list() : [];
     return l.filter((g) => (fgShow === 'all' || g.kind === fgShow) && (!fgStore || (g.store || 'Other') === fgStore));
   }
+  const stIco = (store, cls) => (window.TwbStores ? window.TwbStores.icon(store, cls) : '');
+  // the game's own box cover; without one, its picture whole on a soft copy of itself, so every card has the same shape
+  function fgCover(g) {
+    const pic = g.thumb || g.img;
+    return g.cover ? `<img class="gm-fgcov" data-id="${esc(g.id)}" src="${esc(g.cover)}" alt="" loading="lazy" draggable="false">`
+      : pic ? `<img class="gm-fgsoft" src="${esc(pic)}" alt="" loading="lazy" draggable="false"><img class="gm-fgwide" src="${esc(pic)}" alt="" loading="lazy" draggable="false"><span class="gm-fgname">${esc(g.title)}</span>`
+        : `<div class="gm-ph"><svg class="gm-emb"><use href="#emblem"/></svg><span>${esc(g.title)}</span></div>`;
+  }
   function renderFreeLeft() {
     const all = FG() ? FG().list() : [], l = fgList(), st = FG() ? FG().state() : {};
     const keep = all.filter((g) => g.kind === 'keep'), worth = keep.reduce((a, g) => a + (parseFloat(String(g.worth).replace(/[^\d.]/g, '')) || 0), 0);
@@ -983,14 +991,14 @@
       <div class="stat"><label>Yours to keep</label><b>${keep.length}</b></div>
       <div class="stat"><label>Worth together</label><b>${worth ? '$' + Math.round(worth).toLocaleString() : '—'}</b></div>`);
     L.querySelector('.gm-note').innerHTML = `<span class="seg gm-fgseg">${[['all', 'All'], ['keep', 'Free to keep'], ['timed', 'Free to play']].map(([k, n]) => `<button class="chip ${fgShow === k ? 'on' : ''}" data-fgshow="${k}">${n}</button>`).join('')}</span>
-      <span class="gm-fgstores">${(() => { const ss = fgStores(all); if (fgStore && !ss.some(([x]) => x === fgStore)) fgStore = ''; return [['', 'Every store', all.length], ...ss.map(([x, n]) => [x, x, n])].map(([k, n, c]) => `<button class="chip ${fgStore === k ? 'on' : ''}" data-fgstore="${esc(k)}">${esc(n)} <i>${c}</i></button>`).join(''); })()}</span>`;
+      <span class="gm-fgstores">${(() => { const ss = fgStores(all); if (fgStore && !ss.some(([x]) => x === fgStore)) fgStore = ''; return [['', 'Every store', all.length], ...ss.map(([x, n]) => [x, x, n])].map(([k, n, c]) => `<button class="chip ${fgStore === k ? 'on' : ''}" data-fgstore="${esc(k)}">${k ? stIco(k) : ''}${esc(n)} <i>${c}</i></button>`).join(''); })()}</span>`;
     const grid = L.querySelector('.gm-grid');
     if (!l.length) { grid.innerHTML = `<p class="muted-s gm-fgempty">${st.busy ? 'Looking for free games…' : st.err ? 'Could not reach the free games list (' + esc(st.err) + ')' : 'No free games of this kind right now — the book checks every 30 minutes.'}</p>`; return; }
     if (!fgSel || !l.some((g) => g.id === fgSel)) fgSel = l[0].id;
     morph(grid, l.map((g) => `<button class="gm-box gm-fg ${g.id === fgSel ? 'on' : ''}" data-fg="${esc(g.id)}" title="${esc(g.title)}">
-        <div class="gm-cover">${g.thumb || g.img ? `<img src="${esc(g.thumb || g.img)}" alt="" loading="lazy" draggable="false">` : `<div class="gm-ph"><svg class="gm-emb"><use href="#emblem"/></svg><span>${esc(g.title)}</span></div>`}
+        <div class="gm-cover">${fgCover(g)}${stIco(g.store, 'gm-fgst')}
           ${fgNewIds && fgNewIds.has(g.id) ? '<i class="gm-fgnew">New</i>' : ''}<i class="gm-fgkind ${g.kind}">${g.kind === 'timed' ? 'Free to play' : 'Free to keep'}</i></div>
-        <b>${esc(g.title)}</b><small>${esc(g.store)}${g.worth && g.worth !== 'N/A' ? ' · <s>' + esc(g.worth) + '</s>' : ''}</small></button>`).join(''));
+        <b>${esc(g.title)}</b><small>${stIco(g.store)}${esc(g.store)}${g.worth && g.worth !== 'N/A' ? ' · <s>' + esc(g.worth) + '</s>' : ''}</small></button>`).join(''));
   }
   // genre, features, reviews and 4 screenshots (from the same game on Steam)
   function fgInfoHtml(g) {
@@ -1033,11 +1041,11 @@
     const t = fgWhen(g.end);
     box.innerHTML = `<section class="pane grow gm-fgpane"><div class="pane-head"><h3>${esc(g.title)}</h3><i class="gm-fgkind ${g.kind}">${g.kind === 'timed' ? 'Free to play' : 'Free to keep'}</i></div>
       <div class="pane-body">
-        ${g.img ? `<img class="gm-fgimg" src="${esc(g.img)}" alt="" draggable="false">` : ''}
-        <dl class="gm-fgdl"><dt>Where</dt><dd>${esc(g.plats || g.store)}</dd>
+        <div class="gm-fghero">${g.img ? `<img class="gm-fgback" src="${esc(g.img)}" alt="" draggable="false">` : ''}<div class="gm-cover">${fgCover(g)}</div>
+        <dl class="gm-fgdl"><dt>Where</dt><dd class="gm-fgwhere">${stIco(g.store)}${esc(g.store)}${g.plats && g.plats.replace(/^PC,\s*/, '') !== g.store ? `<small>${esc(g.plats)}</small>` : ''}</dd>
           <dt>Normal price</dt><dd>${g.worth && g.worth !== 'N/A' ? `<s>${esc(g.worth)}</s> → <b class="gold">Free</b>` : '<b class="gold">Free</b>'}</dd>
           <dt>Until</dt><dd>${t ? new Date(t).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' · ' + fgLeft(g) : 'No end date given'}</dd>
-          ${g.users ? `<dt>Claimed</dt><dd>${g.users.toLocaleString()} people</dd>` : ''}</dl>
+          ${g.users ? `<dt>Claimed</dt><dd>${g.users.toLocaleString()} people</dd>` : ''}</dl></div>
         ${fgInfoHtml(g)}
         <p class="gm-fgdesc">${esc(g.desc)}</p>
         ${(() => { const h = FG().howTo ? FG().howTo(g) : { text: '' }; const txt = h.text || g.how; return txt ? `<h4 class="ws-sub">How to get it</h4><p class="gm-fghow">${esc(txt).replace(/\n/g, '<br>')}</p>${h.app ? `<p class="muted-s gm-fgapp">✓ ${esc(h.app)} is on this PC</p>` : ''}` : ''; })()}
@@ -1207,6 +1215,8 @@
       if (window.TwbEvents.find('sale:' + x.id)) { calSave(x, box); renderRight(); }
     });
     if (unsubFree) unsubFree();
+    // a cover that is gone from the disk: show the game's own picture instead
+    [L, R].forEach((p) => p.addEventListener('error', (e) => { const im = e.target; if (!im.classList || !im.classList.contains('gm-fgcov')) return; const g = FG() && FG().list().find((x) => x.id === im.dataset.id); if (g && g.cover) { g.cover = ''; if (panel === 'free') { renderLeft(); renderRight(); } } }, true));
     unsubFree = FG() ? FG().on(() => {
       if (!L || !L.isConnected) return;
       if (panel === 'free') {

@@ -108,13 +108,26 @@ pub(crate) fn epic_titles() -> std::sync::Arc<HashMap<String, String>> {
 
 fn enc(s: &str) -> String { url::form_urlencoded::byte_serialize(s.as_bytes()).collect() }
 
-/// the Steam store: a game of exactly that name → its tall library picture
+/// a Steam game's tall library picture: the plain address, and the one newer games have (Steam's own store list names it)
+async fn steam_tall(id: &str) -> Vec<String> {
+    let mut out = vec![format!("https://cdn.cloudflare.steamstatic.com/steam/apps/{id}/library_600x900.jpg")];
+    let q = format!(r#"{{"ids":[{{"appid":{id}}}],"context":{{"language":"english","country_code":"US"}},"data_request":{{"include_assets":true}}}}"#);
+    if let Ok(v) = util::get_json(&format!("https://api.steampowered.com/IStoreBrowseService/GetItems/v1?input_json={}", enc(&q)), 400_000).await {
+        let a = &v["response"]["store_items"][0]["assets"];
+        if let (Some(f), Some(n)) = (a["asset_url_format"].as_str(), a["library_capsule"].as_str()) {
+            let u = f.replace("${FILENAME}", n);
+            if !u.contains("..") { out.push(format!("https://shared.akamai.steamstatic.com/store_item_assets/{}", u.trim_start_matches('/'))); }
+        }
+    }
+    out
+}
+
+/// the Steam store: a game of exactly that name → its Steam number
 async fn steam_store(name: &str) -> Option<String> {
     let v = util::get_json(&format!("https://store.steampowered.com/api/storesearch/?term={}&l=english&cc=US", enc(name)), 400_000).await.ok()?;
     let want = norm(name);
     let it = v["items"].as_array()?.iter().find(|i| norm(i["name"].as_str().unwrap_or("")) == want)?;
-    let id = it["id"].as_u64()?;
-    Some(format!("https://cdn.cloudflare.steamstatic.com/steam/apps/{id}/library_600x900.jpg"))
+    it["id"].as_u64().map(|x| x.to_string())
 }
 
 /// Wikipedia: the game's page → the picture in its info box (the box art)
@@ -151,10 +164,12 @@ async fn download(u: &str) -> Option<(Vec<u8>, &'static str)> {
 }
 
 /// look up the covers the page lacks (in the background, one run at a time); tells the page when new ones arrived
+/// (a second list that comes while one is being looked up waits its turn)
 pub fn fill(names: Vec<(String, String)>) {
+    static NEXT: Lazy<Mutex<Vec<(String, String)>>> = Lazy::new(|| Mutex::new(Vec::new()));
     {
         let Ok(mut b) = BUSY.lock() else { return };
-        if *b { return; }
+        if *b { if let Ok(mut n) = NEXT.lock() { if n.len() < 400 { n.extend(names); } } return; }
         *b = true;
     }
     tauri::async_runtime::spawn(async move {
@@ -165,7 +180,7 @@ pub fn fill(names: Vec<(String, String)>) {
             names.into_iter().filter(|(_, n)| {
                 let k = key(n);
                 !norm(n).is_empty() && seen.insert(k.clone()) && file_of(&k).is_none() && m.get(&k).is_none_or(|t| now.saturating_sub(*t) > RETRY_MS)
-            }).take(60).collect()
+            }).take(120).collect()
         };
         let epic = if need.is_empty() { HashMap::new() } else { tauri::async_runtime::spawn_blocking(epic_catalog).await.unwrap_or_default() };
         let mut got = 0;
@@ -174,7 +189,9 @@ pub fn fill(names: Vec<(String, String)>) {
             let mut urls = vec![];
             if let Some(u) = epic.get(&norm(&name)) { urls.push(u.clone()); }
             if plat != "epic" || urls.is_empty() {
-                if let Some(u) = steam_store(&name).await { urls.push(u); }
+                let mut id = steam_store(&name).await.unwrap_or_default();
+                if id.is_empty() && plat == "free" { id = crate::freegames::steam_search(&name).await; }   // giveaways: also "X: Complete Edition"
+                if !id.is_empty() { urls.extend(steam_tall(&id).await); }
             }
             let mut saved = false;
             for u in urls.iter() {
@@ -193,6 +210,8 @@ pub fn fill(names: Vec<(String, String)>) {
         if let Ok(m) = MISSES.lock() { let _ = util::write_atomic(&util::data_file("cover-misses.json"), json!(*m).to_string().as_bytes()); }
         if let Ok(mut b) = BUSY.lock() { *b = false; }
         if got > 0 { util::emit("games:covers", got); }
+        let more = NEXT.lock().map(|mut n| std::mem::take(&mut *n)).unwrap_or_default();
+        if !more.is_empty() { fill(more); }
     });
 }
 

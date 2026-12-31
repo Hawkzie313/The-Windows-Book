@@ -2,6 +2,17 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 0.9.0 — A Torrent chapter, My Computers, better free-game covers and an autoclicker that listens
+
+*2026-12-31*
+
+- Torrent (new chapter, between Rainmeter and Remote): paste a magnet link, open a .torrent file or drop one on the book, choose the files and the folder, and it downloads. No ads and no other program. See the speed, the time left and every file; pause, limit the speed, or remove it with its files to the Recycle Bin
+- Torrent settings: what happens when a download is finished (stop at once is the standard), keep the PC awake, let others reach this PC (off until you turn it on) and open magnet links from your browser with the book
+- Hardware › My Computers (was My PC): this PC and up to nine more in a grid, each a desktop, laptop, mini or gaming computer, and what it is for: main, gaming, workstation, server, AI, media center or backup. Give its brand and model or its specs, choose its exact parts, and see it drawn
+- Free games: tall box covers that line up like the rest of Gaming, and the sign of the store each game is on
+- Autoclicker: a new speed counts at once, also while it is clicking, and F7 uses what the page shows
+- Settings › Profiles: the profiles are in a grid again
+
 ## 0.8.2 — Pages that open at once, new 3D icons, a book that spins shut, and motherboard and power supply checks
 
 *2026-12-21*

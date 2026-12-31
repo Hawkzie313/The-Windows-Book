@@ -57,6 +57,7 @@ mod ps;
 mod rates;
 mod recorder;
 mod remote;
+mod torrent;
 mod desk;
 mod rain;
 mod shell;
@@ -376,6 +377,22 @@ pub fn run() {
         tools::clk_get,
         tools::clk_set,
         tools::clk_start,
+        torrent::tor_state,
+        torrent::tor_look,
+        torrent::tor_look_stop,
+        torrent::tor_add,
+        torrent::tor_arrived,
+        torrent::tor_run,
+        torrent::tor_remove,
+        torrent::tor_files,
+        torrent::tor_choose,
+        torrent::tor_open,
+        torrent::tor_magnet,
+        torrent::tor_set,
+        torrent::tor_pick,
+        torrent::tor_free,
+        torrent::tor_links,
+        tools::clk_config,
         tools::clk_stop,
         tools::clk_record,
         tools::clk_stop_record,
@@ -412,7 +429,7 @@ pub fn run() {
 
     let app = tauri::Builder::default()
         // starting the app again (desktop icon, Start menu) just brings the running book forward
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| shell::show_book(app)))
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| { torrent::arrived(args.into_iter().skip(1)); shell::show_book(app) }))
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -454,6 +471,7 @@ pub fn run() {
             tools::setup(app.handle());
             capture::start_awake_keeper();
             remote::setup();
+            torrent::setup();
             ai::setup();
             frames::setup();
             Ok(())
@@ -470,7 +488,7 @@ pub fn run() {
                 api.prevent_exit();
             }
         }
-        RunEvent::Exit => { desk::shutdown(); rain::shutdown(); stress::shutdown(); recorder::shutdown(); remote::shutdown(); tools::shutdown(); games::flush(); }
+        RunEvent::Exit => { desk::shutdown(); rain::shutdown(); stress::shutdown(); recorder::shutdown(); remote::shutdown(); torrent::shutdown(); tools::shutdown(); games::flush(); }
         _ => {}
     });
 }

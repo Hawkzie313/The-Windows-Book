@@ -103,6 +103,13 @@ const I = {
     monitor((g, w, h) => { blueScreen(g, w, h); for (const [r, a] of [[11, 1], [21, .85], [31, .7]]) { g.beginPath(); g.arc(30, 48, r, -1.45, -.12); g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = 6; g.lineCap = 'round'; g.stroke(); } g.beginPath(); g.arc(30, 48, 5, 0, 7); g.fillStyle = '#fff'; g.fill(); }, { w: 8.4, h: 5.4, x: -.8, y: 1.3 });
     B(2.7, 5, .5, .4, black, 3.6, -1.6, 1.5); B(2.72, 5.02, .3, .4, steel, 3.6, -1.6, 1.42); pic(2.35, 4.6, (g, w, h) => { wash(g, w, h, '#3ff0c8', '#0f9f8c', '#0a5a78'); rr(g, 34, 6, 32, 8, 4, '#041016'); for (let i = 0; i < 6; i++) rr(g, 13 + (i % 3) * 27, 118 + Math.floor(i / 3) * 29, 20, 20, 5, 'rgba(255,255,255,.85)'); }, 3.6, -1.6, 1.76);
   }],
+  // a horseshoe magnet pulling a glowing arrow down into a tray
+  torrent: [() => {
+    const m = P('#e8263a', { roughness: .16, clearcoat: 1 }); U([[-3, 4.1, 0], [-3, 1.6, 0], [-2.1, -.55, 0], [0, -1.4, 0], [2.1, -.55, 0], [3, 1.6, 0], [3, 4.1, 0]].map(([x, y, z]) => [x, 3.1 - y, z]), 1.08, m);
+    for (const s of [-1, 1]) Y(1.12, 1.12, 1.5, .16, chrome, s * 3, -1.55, 0);
+    X('M19 4H29V22H37L24 37L11 22H19z', 1.1, .16, EM('#35e08a', 1.15), 0, -.55, .1, .62);
+    B(9.6, 1.1, 4.2, .32, P('#243a5e', { roughness: .25, clearcoat: 1 }), 0, -4.35, 0); B(7.6, .16, .1, .04, EM('#58d8ff', 1.4), 0, -4.3, 2.14);
+  }],
   notifications: [() => {
     turned([[0, 3.9], [.75, 3.75], [1.7, 3], [2.25, 1.6], [2.45, -.4], [2.95, -1.7], [3.85, -2.55], [3.95, -2.9], [3.6, -3.05], [0, -3.05]], MT('#ffbe32', { roughness: .16 })); O(3.75, .2, gold, 0, -2.75, 0, Math.PI / 2); S(1, brass, 0, -3.5, 0); O(.62, .22, gold, 0, 4.25, 0);
     S(1.5, P('#f0302f', { roughness: .15, clearcoat: 1 }), 2.5, 3, 1.9, 1, 1, .55); B(.38, 1.15, .2, .1, white, 2.5, 3.2, 2.75); S(.22, white, 2.5, 2.25, 2.68);

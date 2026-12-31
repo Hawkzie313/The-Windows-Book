@@ -653,6 +653,7 @@ mod input {
         if !v.is_empty() { unsafe { SendInput(v, std::mem::size_of::<INPUT>() as i32); } }
     }
     fn send_one(button: i64, down: bool) {
+        if cfg!(test) { return; }   // tests only count: no real clicks on this PC
         let mut v = vec![];
         btn(button, down, &mut v);
         send(&v);
@@ -693,9 +694,19 @@ mod input {
         fn f(&mut self) -> f64 { self.0 ^= self.0 << 13; self.0 ^= self.0 >> 7; self.0 ^= self.0 << 17; (self.0 >> 11) as f64 / (1u64 << 53) as f64 }
         fn pm(&mut self, r: i32) -> i32 { if r <= 0 { 0 } else { (self.f() * (2 * r + 1) as f64).floor() as i32 - r } }
     }
-    pub fn clicker(c: ClickCfg) {
-        let multi = c.multi.clamp(0, 3);
-        let interval = c.interval.max(1.0);
+    /// the settings the running clicker works with: a change on the page (speed, button, spots…) reaches it at once
+    static LIVE: Lazy<Mutex<ClickCfg>> = Lazy::new(|| Mutex::new(ClickCfg::default()));
+    static LIVE_V: AtomicU64 = AtomicU64::new(0);
+    pub fn click_live(c: ClickCfg) {
+        if let Ok(mut l) = LIVE.lock() { *l = c; LIVE_V.fetch_add(1, Ordering::SeqCst); }
+    }
+    /// hold the button a moment, like a real finger: a press and release in the same instant is ignored by many games
+    fn hold_of(c: &ClickCfg) -> f64 {
+        if c.hold > 0.0 { c.hold.clamp(1.0, 5000.0) } else { (c.interval.max(1.0) * 0.4 / c.multi.clamp(1, 3) as f64).clamp(0.6, 15.0) }
+    }
+    pub fn clicker(mut c: ClickCfg) {
+        click_live(c.clone());
+        let mut ver = LIVE_V.load(Ordering::SeqCst);
         spawn(1, move || {
             fast_thread();
             let timer = Timer::new();
@@ -704,12 +715,25 @@ mod input {
             timer.until(&sw, c.delay_ms.clamp(0, 60_000) as f64);
             let t0 = sw.elapsed().as_secs_f64() * 1000.0;
             let (mut next, mut last_check, mut blocked, mut spot, mut down) = (t0, -1000i64, false, 0usize, false);
-            // hold the button a moment, like a real finger: a press and release in the same instant is ignored by many games
-            let hold = if c.hold > 0.0 { c.hold.clamp(1.0, 5000.0) } else { (interval * 0.4 / multi.max(1) as f64).clamp(0.6, 15.0) };
-            let at = |rng: &mut Rng, spot: usize| -> Option<(i32, i32)> {
+            let mut fired = t0;   // when the last click went out
+            let at = |c: &ClickCfg, rng: &mut Rng, spot: usize| -> Option<(i32, i32)> {
                 c.points.get(spot % c.points.len().max(1)).map(|&(x, y)| (x + rng.pm(c.spread), y + rng.pm(c.spread)))
             };
             while RUN.load(Ordering::Relaxed) {
+                if LIVE_V.load(Ordering::Relaxed) != ver {
+                    let old = c.button;
+                    if let Ok(l) = LIVE.lock() { c = l.clone(); ver = LIVE_V.load(Ordering::SeqCst); }
+                    if down && (c.multi != 0 || c.button != old) { send_one(old, false); down = false; }
+                    // the new speed counts from the last click, so a long wait does not have to run out first
+                    if fired > t0 { next = fired + c.interval.max(1.0); }
+                }
+                let (multi, interval, hold) = (c.multi.clamp(0, 3), c.interval.max(1.0), hold_of(&c));
+                if sw.elapsed().as_secs_f64() * 1000.0 < next - 0.05 {
+                    // wait for the next click in short steps: Stop and new settings are heard at once, even at one click a minute
+                    let cur = sw.elapsed().as_secs_f64() * 1000.0;
+                    timer.until(&sw, next.min(cur + 25.0));
+                    if !(c.max_ms > 0 && cur - t0 >= c.max_ms as f64) { continue; }
+                }
                 let now = (sw.elapsed().as_secs_f64() * 1000.0 - t0) as i64;
                 if c.max_ms > 0 && now >= c.max_ms { break; }
                 if now - last_check >= 250 { blocked = game_in_front(); last_check = now; }
@@ -721,14 +745,15 @@ mod input {
                 if multi == 0 {
                     // hold down: press once, keep it pressed until stopped, a game comes in front or the time is up
                     if !down {
-                        if let Some((x, y)) = at(&mut rng, 0) { unsafe { let _ = SetCursorPos(x, y); } }
+                        if let Some((x, y)) = at(&c, &mut rng, 0) { unsafe { let _ = SetCursorPos(x, y); } }
                         send_one(c.button, true); down = true; CLICKS.fetch_add(1, Ordering::Relaxed); COUNT.store(1, Ordering::Relaxed);
                     }
                     std::thread::sleep(Duration::from_millis(20));
                     continue;
                 }
-                if let Some((x, y)) = at(&mut rng, spot) { unsafe { let _ = SetCursorPos(x, y); } }
+                if let Some((x, y)) = at(&c, &mut rng, spot) { unsafe { let _ = SetCursorPos(x, y); } }
                 spot = spot.wrapping_add(1);
+                fired = sw.elapsed().as_secs_f64() * 1000.0;
                 for m in 0..multi {
                     if !RUN.load(Ordering::Relaxed) { break; }
                     send_one(c.button, true);
@@ -742,7 +767,6 @@ mod input {
                 next += interval * (1.0 + c.jitter * (rng.f() * 2.0 - 1.0));
                 let cur = sw.elapsed().as_secs_f64() * 1000.0;
                 if cur - next > interval * 4.0 + 20.0 { next = cur; } // fell far behind (PC busy): carry on from now
-                timer.until(&sw, next);
             }
             if down { send_one(c.button, false); }
             slow_thread();
@@ -911,6 +935,13 @@ fn click_start(t: Value) -> Result<Value, String> {
     input::clicker(c);
     if let Ok(mut c) = CLK.lock() { c.last_timer = Some(t); c.mode = "clicking".into(); c.rate = 0.0; }
     send_clk(); poll_clk();
+    Ok(json!({ "ok": true }))
+}
+/// the page changed a setting: the running clicker follows at once, and the hotkey starts with what you see
+fn click_config(t: Value) -> Result<Value, String> {
+    let c = check_timer(&t)?;
+    if input::STATE.load(Ordering::SeqCst) == 1 { input::click_live(c); }
+    if let Ok(mut k) = CLK.lock() { k.last_timer = Some(t); }
     Ok(json!({ "ok": true }))
 }
 fn click_stop() -> Value {
@@ -1123,6 +1154,11 @@ pub fn clk_set(app: AppHandle, p: Value) -> Result<Value, String> {
     Ok(json!({ "settings": out }))
 }
 #[tauri::command]
+pub fn clk_config(t: Value) -> Result<Value, String> {
+    if !t.is_object() { return Err("Invalid".into()); }
+    click_config(t)
+}
+#[tauri::command]
 pub fn clk_start(t: Value) -> Result<Value, String> {
     if !t.is_object() { return Err("Invalid".into()); }
     click_start(t)
@@ -1204,5 +1240,29 @@ mod tests {
         println!("ocr: {} candidates in {:?}", c.len(), t.elapsed());
         println!("best: {:?}", best_lines(c).into_iter().take(5).collect::<Vec<_>>());
         assert!(grab(0, 0, 800, 300, 200.0, 2600, &mut last).unwrap().is_none() || true);
+    }
+}
+
+#[cfg(test)]
+mod clicker_tests {
+    use super::*;
+    /// the speed on the page is the speed of the clicks, also when it changes while clicking
+    #[test]
+    fn speed_follows_the_page() {
+        let t = |rate: &str, unit: &str| json!({ "kind": "single", "button": "left", "unit": unit, "rate": rate, "where": "cursor", "stop": "never" });
+        let clicks = |ms: u64| { let a = input::CLICKS.load(Ordering::SeqCst); std::thread::sleep(std::time::Duration::from_millis(ms)); (input::CLICKS.load(Ordering::SeqCst) - a) as f64 * 1000.0 / ms as f64 };
+        input::clicker(check_timer(&t("5", "cps")).unwrap());
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        let mut got = vec![(5.0, clicks(2000))];
+        for (rate, unit, want) in [("20", "cps", 20.0), ("100", "cps", 100.0), ("2", "cps", 2.0), ("50", "ms", 20.0)] {
+            input::click_live(check_timer(&t(rate, unit)).unwrap());
+            std::thread::sleep(std::time::Duration::from_millis(60));
+            got.push((want, clicks(2000)));
+        }
+        input::stop();
+        let after = clicks(300);
+        println!("asked and got, clicks a second: {got:?}, after Stop {after}");
+        for (want, is) in got { assert!((is - want).abs() <= want * 0.1 + 0.6, "asked {want}, got {is}"); }
+        assert_eq!(after, 0.0);
     }
 }
