@@ -62,9 +62,9 @@ One button at the foot of the side menu switches between them. Switch back whene
 
 ### 🎬 See it move
 
-[![The Windows Book trailer (click to watch the full video)](docs/trailer-preview.webp)](docs/trailer.mp4)
+[![The Windows Book trailer (click to watch the full video)](docs/trailer-preview.webp)](https://cdn.jsdelivr.net/gh/Hawkzie313/The-Windows-Book@main/docs/trailer.mp4)
 
-[**Watch the full trailer with sound (1:09)**](docs/trailer.mp4)
+[**Watch the full trailer with sound (1:09)**](https://cdn.jsdelivr.net/gh/Hawkzie313/The-Windows-Book@main/docs/trailer.mp4)
 
 [**⬇ Get the latest version**](https://github.com/Hawkzie313/The-Windows-Book/releases/latest)
 
