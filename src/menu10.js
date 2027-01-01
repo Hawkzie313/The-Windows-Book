@@ -15,6 +15,17 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.9.1', date: '2027-01-01', title: 'My rig with three setups, a torrent queue with seeds and peers, and upgrades that start inside the PC', items: [
+      'My rig: every computer from My Computers counts in. Three setups in a grid, each with its own name, desk, screens and gear; choose where each computer stands, and the drawing shows the towers, laptops and mini PCs that are there. Press Computers to see them all side by side',
+      'Recommended upgrade: the main parts inside the PC always come first — processor, graphics card, memory, motherboard, power supply, fans, cooler and case — then storage, and only then things outside the PC. A new list goes through every main part: upgrade it, fine as it is, or save for it',
+      'Torrent: every torrent has its number in the queue, and a green check when it is finished. Three download at the same time and the rest wait for their turn (change it in Torrent settings); move one up or down with the small arrows',
+      'Torrent: a sign on each one shows what it does: downloading, seeding, waiting, paused or stopped. The bar goes from dark red over yellow to green as it fills',
+      'Torrent: sort the list by number, name, size, seeded longest, active longest, progress, shared most or newest',
+      'Torrent › Seeds and peers (new): who you are connected to, their program, how much they have and how fast each one is. Also how long a torrent has been active and seeded',
+      'Torrent settings: UPnP port mapping (before: Let others reach this PC), now with your own port number and a line that tells whether your router really opened it',
+      'Fixed: Share it on a finished torrent keeps sharing until you pause it, also when downloads stop at once',
+      'Fixed: the book finds your router more reliably, so an opened port no longer closes now and then'
+    ] },
     { v: '0.9.0', date: '2026-12-31', title: 'A Torrent chapter, My Computers, better free-game covers and an autoclicker that listens', items: [
       'Torrent (new chapter, between Rainmeter and Remote): paste a magnet link, open a .torrent file or drop one on the book, choose the files and the folder, and it downloads. No ads and no other program. See the speed, the time left and every file; pause, limit the speed, or remove it with its files to the Recycle Bin',
       'Torrent settings: what happens when a download is finished (stop at once is the standard), keep the PC awake, let others reach this PC (off until you turn it on) and open magnet links from your browser with the book',
@@ -844,7 +855,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII'];
   const api = () => (window.hawkzy && window.hawkzy.about) || {
-    info: async () => ({ version: '0.9.0', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
+    info: async () => ({ version: '0.9.1', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
     installUpdate: async () => ({ error: 'dev' }),
     security: async () => null,
     checkUpdate: async () => ({ state: 'preview' }), open: async () => {}

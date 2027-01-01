@@ -150,7 +150,7 @@ impl TorrentStorage for Store {
 
 /* ---------- settings and the list (torrents.json) ---------- */
 fn default_dir() -> PathBuf { dirs::download_dir().unwrap_or_else(|| dirs::home_dir().unwrap_or_default().join("Downloads")) }
-fn def_cfg() -> Value { json!({ "dir": default_dir().display().to_string(), "down": 0, "up": 0, "after": "stop", "port": false, "ask": true, "awake": true }) }
+fn def_cfg() -> Value { json!({ "dir": default_dir().display().to_string(), "down": 0, "up": 0, "after": "stop", "max": 3, "port": false, "portno": 0, "ask": true, "awake": true }) }
 struct Kept { cfg: Value, items: Map<String, Value>, dirty: bool }
 static KEPT: Lazy<Mutex<Kept>> = Lazy::new(|| {
     let v = std::fs::read_to_string(util::data_file("torrents.json")).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).unwrap_or(Value::Null);
@@ -168,6 +168,47 @@ fn save() {
 }
 fn patch(h: &str, f: impl FnOnce(&mut Value)) { if let Ok(mut k) = KEPT.lock() { if let Some(i) = k.items.get_mut(h) { f(i); k.dirty = true; } } }
 fn run_wanted(i: &Value) -> bool { i["run"].as_bool() == Some(true) }
+fn finished(i: &Value) -> bool { i["doneAt"].as_u64().is_some() }
+
+/* ---------- the queue: who downloads now, who waits ---------- */
+/// everything that is not finished gets its number, 1, 2, 3… (a new one comes last); returns them in that order
+fn renumber(items: &mut Map<String, Value>) -> Vec<String> {
+    let mut l: Vec<(u64, u64, String)> = items.iter().filter(|(_, i)| !finished(i)).map(|(h, i)| (i["pos"].as_u64().filter(|p| *p > 0).unwrap_or(u64::MAX), i["added"].as_u64().unwrap_or(0), h.clone())).collect();
+    l.sort();
+    for i in items.values_mut() { if finished(i) && !i["pos"].is_null() { i["pos"] = Value::Null; } }
+    for (n, (_, _, h)) in l.iter().enumerate() { if items[h]["pos"].as_u64() != Some(n as u64 + 1) { items[h]["pos"] = json!(n + 1); } }
+    l.into_iter().map(|x| x.2).collect()
+}
+/// whose turn it is: the first `max` of them (0 = all). One that gets nothing for a while (stuck) does not hold up the rest
+fn turn(order: &[(String, bool)], max: u64) -> HashSet<String> {
+    let mut left = if max == 0 { u64::MAX } else { max };
+    order.iter().filter(|(_, stuck)| *stuck || { let ok = left > 0; left = left.saturating_sub(1); ok }).map(|(h, _)| h.clone()).collect()
+}
+/// what each download had when it last got something
+static MOVED: Lazy<Mutex<HashMap<String, (u64, Instant)>>> = Lazy::new(|| Mutex::new(HashMap::new()));
+const STUCK: Duration = Duration::from_secs(60);
+fn turns() -> (Vec<String>, HashSet<String>) {
+    let Ok(mut k) = KEPT.lock() else { return Default::default() };
+    let max = k.cfg["max"].as_u64().unwrap_or(3);
+    let l: Vec<String> = renumber(&mut k.items).into_iter().filter(|h| run_wanted(&k.items[h]) && k.items[h]["state"].as_str() != Some("error")).collect();
+    drop(k);
+    let m = MOVED.lock().map(|m| m.clone()).unwrap_or_default();
+    let now = turn(&l.iter().map(|h| (h.clone(), m.get(h).is_some_and(|x| x.1.elapsed() > STUCK))).collect::<Vec<_>>(), max);
+    (l, now)
+}
+/// start the ones whose turn it is, let the others wait; returns the ones that could not start, and why
+async fn schedule(s: &Arc<Session>) -> Vec<(String, String)> {
+    let (order, now) = turns();
+    let mut bad = vec![];
+    for h in order {
+        let Some(t) = find(s, &h) else { continue };
+        if matches!(t.stats().state, TorrentStatsState::Error) { continue; }
+        if now.contains(&h) && t.is_paused() {
+            if let Err(e) = s.unpause(&t).await { if t.is_paused() { patch(&h, |i| i["run"] = json!(false)); bad.push((h, say(&e))); } }
+        } else if !now.contains(&h) && !t.is_paused() { let _ = s.pause(&t).await; }
+    }
+    bad
+}
 
 /* ---------- the engine ---------- */
 static ENGINE: Lazy<tokio::sync::Mutex<Option<Arc<Session>>>> = Lazy::new(|| tokio::sync::Mutex::new(None));
@@ -187,11 +228,12 @@ async fn engine() -> Result<Arc<Session>, String> {
     let dir = util::data_dir().join("torrent");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let port = c["port"].as_bool() == Some(true);
-    let opts = SessionOptions {
+    let no = c["portno"].as_u64().unwrap_or(0) as u16;
+    let opts = |no: u16| SessionOptions {
         dht: Some(DhtSessionConfig { bootstrap_addrs: None, port: None, persistence: Some(dht::DhtPersistenceConfig { dump_interval: Some(Duration::from_secs(300)), config_filename: Some(dir.join("dht.json")) }) }),
         fastresume: true,
-        persistence: Some(SessionPersistenceConfig::Json { folder: Some(dir) }),
-        listen: port.then(|| ListenerOptions { mode: ListenerMode::TcpOnly, enable_upnp_port_forwarding: true, ..Default::default() }),
+        persistence: Some(SessionPersistenceConfig::Json { folder: Some(dir.clone()) }),
+        listen: port.then(|| ListenerOptions { mode: ListenerMode::TcpOnly, enable_upnp_port_forwarding: true, listen_addr: (std::net::Ipv6Addr::UNSPECIFIED, no).into(), ..Default::default() }),
         disable_local_service_discovery: !port,
         default_storage_factory: Some(StoreFactory.boxed()),
         concurrent_init_limit: Some(2),
@@ -199,15 +241,104 @@ async fn engine() -> Result<Arc<Session>, String> {
         client_name_and_version: Some(format!("The Windows Book {}", env!("CARGO_PKG_VERSION"))),
         ..Default::default()
     };
-    let s = Session::new_with_opts(default_dir(), opts).await.map_err(|e| format!("The torrent engine did not start: {}", say(&e)))?;
+    let mut r = Session::new_with_opts(default_dir(), opts(no)).await;
+    // another program has that port: take a free one
+    if r.is_err() && port && no != 0 { r = Session::new_with_opts(default_dir(), opts(0)).await; }
+    let s = r.map_err(|e| format!("The torrent engine did not start: {}", say(&e)))?;
     *g = Some(s.clone());
+    port_watch(port.then(|| s.listen_addr().map(|a| a.port())).flatten());
     drop(g);
     watch();
     Ok(s)
 }
 async fn stop_engine() {
     let s = ENGINE.lock().await.take();
-    if let Some(s) = s { s.stop().await; }
+    if let Some(s) = s { port_watch(None); s.stop().await; }
+}
+
+/* ---------- UPnP: did the router really open the port? ---------- */
+const WANIP: &str = "urn:schemas-upnp-org:service:WANIPConnection:1";
+static PORT: Lazy<Mutex<Value>> = Lazy::new(|| Mutex::new(json!({ "state": "off" })));
+static PORT_RUN: AtomicU64 = AtomicU64::new(0);
+fn control_urls(d: &librqbit_upnp::Device, base: &url::Url, out: &mut Vec<url::Url>) {
+    out.extend(d.service_list.services.iter().filter(|s| s.service_type == WANIP).filter_map(|s| base.join(&s.control_url).ok()));
+    for x in &d.device_list.devices { control_urls(x, base, out); }
+}
+/// every router on the home network that answers to UPnP: its name and where to ask it
+async fn routers(wait: Duration) -> Vec<(String, url::Url)> {
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    // one question can get lost on the way (Wi-Fi, more than one network card), so it is asked a few times
+    let ask = |after: u64, what: &'static str| { let tx = tx.clone(); async move { tokio::time::sleep(Duration::from_millis(after)).await; let _ = librqbit_upnp::discover_once(&tx, what, wait, None).await; } };
+    let (wan, igd) = (librqbit_upnp::SSDP_SEARCH_WAN_IPCONNECTION_ST, "urn:schemas-upnp-org:device:InternetGatewayDevice:1");
+    tokio::join!(ask(0, wan), ask(300, igd), ask(700, wan), ask(1200, igd), ask(1800, wan), ask(2500, wan));
+    drop(tx);
+    let mut seen: Vec<url::Url> = vec![];
+    let mut out: Vec<(String, url::Url)> = vec![];
+    while let Some(r) = rx.recv().await {
+        if seen.contains(&r.location) { continue; }
+        seen.push(r.location.clone());
+        let Ok(Ok(d)) = tokio::time::timeout(Duration::from_secs(5), librqbit_upnp::discover_services(r.location.clone())).await else { continue };
+        for x in &d.devices { let mut u = vec![]; control_urls(x, &r.location, &mut u); for u in u { if !out.iter().any(|o| o.1 == u) { out.push((x.name().to_string(), u)); } } }
+    }
+    out
+}
+async fn ask_router(u: &url::Url, act: &str, args: &str) -> Option<String> {
+    let body = format!("<?xml version=\"1.0\"?><s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body><u:{act} xmlns:u=\"{WANIP}\">{args}</u:{act}></s:Body></s:Envelope>");
+    let c = reqwest::Client::builder().timeout(Duration::from_secs(6)).build().ok()?;
+    let r = c.post(u.as_str()).header("Content-Type", "text/xml").header("SOAPAction", format!("\"{WANIP}#{act}\"")).body(body).send().await.ok()?;
+    if !r.status().is_success() { return None; }
+    r.text().await.ok()
+}
+fn between(t: &str, tag: &str) -> Option<String> { let a = t.find(&format!("<{tag}>"))? + tag.len() + 2; Some(t[a..].split('<').next()?.trim().to_string()) }
+/// an address of the provider's own network: a port in the home router does not reach the internet then
+fn shared_line(ip: &str) -> bool { ip.parse::<std::net::Ipv4Addr>().is_ok_and(|a| a.is_private() || (a.octets()[0] == 100 && (64..128).contains(&a.octets()[1]))) }
+/// this PC's own address on the way to that router
+fn my_ip(u: &url::Url) -> Option<String> {
+    let s = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    s.connect((u.host_str()?, u.port_or_known_default().unwrap_or(80))).ok()?;
+    Some(s.local_addr().ok()?.ip().to_string())
+}
+/// does the router send this port to this PC? (only asks)
+async fn mapped(u: &url::Url, port: u16, me: &str) -> bool {
+    let args = format!("<NewRemoteHost></NewRemoteHost><NewExternalPort>{port}</NewExternalPort><NewProtocol>TCP</NewProtocol>");
+    ask_router(u, "GetSpecificPortMappingEntry", &args).await.and_then(|t| between(&t, "NewInternalClient")).is_some_and(|ip| ip == me)
+}
+/// open the port for two minutes: it closes by itself when the book stops asking
+async fn open_port(u: &url::Url, port: u16, me: &str) {
+    let args = format!("<NewRemoteHost></NewRemoteHost><NewExternalPort>{port}</NewExternalPort><NewProtocol>TCP</NewProtocol><NewInternalPort>{port}</NewInternalPort><NewInternalClient>{me}</NewInternalClient><NewEnabled>1</NewEnabled><NewPortMappingDescription>The Windows Book</NewPortMappingDescription><NewLeaseDuration>120</NewLeaseDuration>");
+    let _ = ask_router(u, "AddPortMapping", &args).await;
+}
+async fn port_state(l: &[(String, url::Url)], port: u16) -> Value {
+    if l.is_empty() { return json!({ "state": "norouter", "port": port }); }
+    for (name, u) in l {
+        let Some(me) = my_ip(u) else { continue };
+        open_port(u, port, &me).await;
+        if mapped(u, port, &me).await {
+            let shared = ask_router(u, "GetExternalIPAddress", "").await.and_then(|t| between(&t, "NewExternalIPAddress")).is_some_and(|ip| shared_line(&ip));
+            return json!({ "state": if shared { "shared" } else { "open" }, "port": port, "router": name });
+        }
+    }
+    json!({ "state": "refused", "port": port, "router": l[0].0 })
+}
+/// keep the page's line about the port true while the engine runs (None = no port)
+fn port_watch(port: Option<u16>) {
+    let mine = PORT_RUN.fetch_add(1, Ordering::SeqCst) + 1;
+    let put = |v: Value| if let Ok(mut p) = PORT.lock() { *p = v; };
+    let Some(port) = port else { return put(json!({ "state": "off" })) };
+    put(json!({ "state": "ask", "port": port }));
+    tauri::async_runtime::spawn(async move {
+        let (mut wait, mut known) = (1, vec![]);
+        loop {
+            tokio::time::sleep(Duration::from_secs(wait)).await;
+            if PORT_RUN.load(Ordering::SeqCst) != mine { return; }
+            if known.is_empty() { known = routers(Duration::from_secs(4)).await; }
+            if PORT_RUN.load(Ordering::SeqCst) != mine { return; }
+            let v = port_state(&known, port).await;
+            if PORT_RUN.load(Ordering::SeqCst) != mine { return; }
+            wait = if matches!(v["state"].as_str(), Some("open" | "shared")) { 45 } else { known.clear(); 25 };   // well before the two minutes are over
+            if let Ok(mut p) = PORT.lock() { *p = v; }
+        }
+    });
 }
 fn find(s: &Session, h: &str) -> Option<Handle> { s.with_torrents(|it| { for (_, t) in it { if t.info_hash().as_string() == h { return Some(t.clone()); } } None }) }
 
@@ -227,10 +358,10 @@ fn live_state(t: &Handle, old: &Value) -> Value {
     let st = t.stats();
     let mut v = old.clone();
     let total = if st.total_bytes > 0 { st.total_bytes } else { old["size"].as_u64().unwrap_or(0) };
-    let (mut down, mut up, mut peers, mut seen) = (0u64, 0u64, 0u32, 0u32);
+    let (mut down, mut up, mut peers, mut seen, mut seeds) = (0u64, 0u64, 0u32, 0u32, 0u32);
     if let Some(l) = &st.live {
         down = l.download_speed.as_bytes(); up = l.upload_speed.as_bytes();
-        peers = l.snapshot.peer_stats.live; seen = l.snapshot.peer_stats.seen;
+        peers = l.snapshot.peer_stats.live; seen = l.snapshot.peer_stats.seen; seeds = l.snapshot.peer_stats.live_seeders;
     }
     let state = match st.state {
         TorrentStatsState::Initializing { .. } => "check",
@@ -243,7 +374,7 @@ fn live_state(t: &Handle, old: &Value) -> Value {
     v["state"] = json!(state);
     if state != "error" && total > 0 { v["size"] = json!(total); }
     if state == "check" { v["checked"] = json!(st.progress_bytes); } else if state != "error" { v["have"] = json!(st.progress_bytes); }
-    v["down"] = json!(if st.finished { 0 } else { down }); v["up"] = json!(up); v["peers"] = json!(peers); v["seen"] = json!(seen);
+    v["down"] = json!(if st.finished { 0 } else { down }); v["up"] = json!(up); v["peers"] = json!(peers); v["seen"] = json!(seen); v["seeds"] = json!(seeds);
     v["eta"] = if state == "down" && down > 1024 { json!(total.saturating_sub(st.progress_bytes) / down) } else { Value::Null };
     v["err"] = json!(if state == "error" { say(&anyhow::anyhow!(st.error.clone().unwrap_or_default())) } else { String::new() });
     v["sess"] = json!(st.uploaded_bytes);
@@ -254,10 +385,13 @@ fn watch() {
     tauri::async_runtime::spawn(async move {
         let mut ticks = 0u32;
         let mut awake = Instant::now() - Duration::from_secs(60);
+        let mut last = Instant::now();
         loop {
             tokio::time::sleep(Duration::from_secs(1)).await;
             let Some(s) = ENGINE.lock().await.clone() else { break };
             ticks += 1;
+            // (a PC that slept does not count as time spent sharing)
+            let gone = last.elapsed().as_millis().min(5000) as u64; last = Instant::now();
             let list: Vec<Handle> = s.with_torrents(|it| it.map(|(_, t)| t.clone()).collect());
             let c = cfg();
             let mut busy = false; let mut loading = 0;
@@ -269,21 +403,29 @@ fn watch() {
                 // what was shared in all: the engine counts from each start
                 let (was, now) = (old["sess"].as_u64().unwrap_or(0), v["sess"].as_u64().unwrap_or(0));
                 v["shared"] = json!(old["shared"].as_u64().unwrap_or(0) + if now >= was { now - was } else { now });
+                if v["state"] == "pause" && run_wanted(&old) && !finished(&old) { v["state"] = json!("queue"); }
                 let state = v["state"].as_str().unwrap_or("").to_string();
-                busy |= matches!(state.as_str(), "check" | "down" | "seed"); loading += u32::from(state == "down");
+                if matches!(state.as_str(), "down" | "seed") { v["active"] = json!(old["active"].as_u64().unwrap_or(0) + gone); }
+                if state == "seed" { v["seeded"] = json!(old["seeded"].as_u64().unwrap_or(0) + gone); }
+                if let Ok(mut m) = MOVED.lock() {
+                    let have = v["have"].as_u64().unwrap_or(0);
+                    if state != "down" { m.remove(&h); } else if m.get(&h).is_none_or(|x| x.0 != have) { m.insert(h.clone(), (have, Instant::now())); }
+                }
+                busy |= matches!(state.as_str(), "check" | "down" | "seed" | "queue"); loading += u32::from(state == "down");
                 if matches!(state.as_str(), "seed" | "done") {
                     if v["doneAt"].as_u64().is_none() { v["doneAt"] = json!(util::now_ms()); done.push((h.clone(), t.clone(), v["name"].as_str().unwrap_or("").to_string())); }
                     if state == "seed" {
                         let full = v["shared"].as_u64().unwrap_or(0) >= v["size"].as_u64().unwrap_or(0);
-                        if match c["after"].as_str() { Some("keep") => false, Some("ratio") => full, _ => true } { v["run"] = json!(false); stop.push(t.clone()); }
+                        if v["share"].as_bool() != Some(true) && match c["after"].as_str() { Some("keep") => false, Some("ratio") => full, _ => true } { v["run"] = json!(false); stop.push(t.clone()); }
                     }
                 } else if state == "down" && v["doneAt"].as_u64().is_some() { v["doneAt"] = Value::Null; }   // more files were chosen
                 if let Ok(mut k) = KEPT.lock() {
-                    // a button may have changed "run" meanwhile
-                    if let Some(i) = k.items.get_mut(&h) { if i["run"] != old["run"] { v["run"] = i["run"].clone(); } if *i != v { *i = v; k.dirty = true; } }
+                    // a button may have changed these meanwhile
+                    if let Some(i) = k.items.get_mut(&h) { for f in ["run", "share", "pos", "files"] { if i[f] != old[f] { v[f] = i[f].clone(); } } if *i != v { *i = v; k.dirty = true; } }
                 }
             }
             for t in stop { let _ = s.pause(&t).await; }
+            schedule(&s).await;
             for (h, t, name) in done {
                 let paths = chosen_paths(&t);
                 tauri::async_runtime::spawn_blocking(move || mark_web(&paths));
@@ -316,9 +458,9 @@ fn watch() {
 fn rest() {
     if let Ok(mut k) = KEPT.lock() {
         for (_, i) in k.items.iter_mut() {
-            for f in ["down", "up", "peers", "seen", "sess"] { i[f] = json!(0); }
+            for f in ["down", "up", "peers", "seen", "seeds", "sess"] { i[f] = json!(0); }
             i["eta"] = Value::Null;
-            if matches!(i["state"].as_str(), Some("down" | "check")) { i["state"] = json!("pause"); }
+            if matches!(i["state"].as_str(), Some("down" | "check" | "queue")) { i["state"] = json!(if finished(i) { "done" } else if run_wanted(i) { "queue" } else { "pause" }); }
             if i["state"].as_str() == Some("seed") { i["state"] = json!("done"); }
         }
     }
@@ -432,6 +574,8 @@ async fn add(h: &str, files: Option<Vec<usize>>, dir: Option<String>, paused: bo
     if let Ok(mut k) = KEPT.lock() {
         k.items.insert(h.to_string(), json!({ "h": h, "name": name, "size": size, "have": 0, "dir": out.display().to_string(), "files": count, "added": util::now_ms(), "run": !paused, "state": "check", "shared": 0, "sess": 0 }));
     }
+    // (not its turn yet: it is checked now and waits in the queue)
+    let paused = paused || !turns().1.contains(h);
     let r = s.add_torrent(AddTorrent::from_bytes(bytes), Some(AddTorrentOptions { paused, only_files: files, overwrite: true, output_folder: Some(out.to_string_lossy().to_string()), initial_peers: (!peers.is_empty()).then_some(peers), ..Default::default() })).await;
     if let Err(e) = r {
         if let Ok(mut k) = KEPT.lock() { k.items.remove(h); }
@@ -514,9 +658,9 @@ pub fn shutdown() {
 /* ---------- commands ---------- */
 #[tauri::command]
 pub fn tor_state() -> Value {
-    let (c, mut items) = KEPT.lock().map(|k| (k.cfg.clone(), k.items.values().cloned().collect::<Vec<_>>())).unwrap_or_default();
+    let (c, mut items) = KEPT.lock().map(|mut k| { renumber(&mut k.items); (k.cfg.clone(), k.items.values().cloned().collect::<Vec<_>>()) }).unwrap_or_default();
     items.sort_by_key(|i| std::cmp::Reverse(i["added"].as_u64().unwrap_or(0)));
-    json!({ "cfg": c, "items": items, "on": ENGINE.try_lock().map(|e| e.is_some()).unwrap_or(true), "free": free_on(Path::new(c["dir"].as_str().unwrap_or(""))) })
+    json!({ "cfg": c, "items": items, "port": PORT.lock().map(|p| p.clone()).unwrap_or(Value::Null), "on": ENGINE.try_lock().map(|e| e.is_some()).unwrap_or(true), "free": free_on(Path::new(c["dir"].as_str().unwrap_or(""))) })
 }
 #[tauri::command]
 pub async fn tor_look(src: String) -> Result<Value, String> { look(src).await }
@@ -529,18 +673,55 @@ pub fn tor_arrived() -> Vec<String> { ARRIVED.lock().map(|mut a| std::mem::take(
 
 #[tauri::command]
 pub async fn tor_run(h: String, on: bool) -> Result<bool, String> {
-    let hs: Vec<String> = if h == "all" { KEPT.lock().map(|k| k.items.iter().filter(|(_, i)| run_wanted(i) != on && (!on || i["state"].as_str() != Some("done"))).map(|(h, _)| h.clone()).collect()).unwrap_or_default() } else { vec![h] };
+    let hs: Vec<String> = if h == "all" { KEPT.lock().map(|k| k.items.iter().filter(|(_, i)| run_wanted(i) != on && (!on || !finished(i))).map(|(h, _)| h.clone()).collect()).unwrap_or_default() } else { vec![h] };
     if hs.is_empty() { return Ok(true); }
     let s = engine().await?;
     for h in hs {
         let t = find(&s, &h).ok_or("The book lost this torrent — remove it and add its link again")?;
-        patch(&h, |i| i["run"] = json!(on));
-        // (already so = fine)
-        let r = if on { if t.is_paused() || matches!(t.stats().state, TorrentStatsState::Error) { s.unpause(&t).await } else { Ok(()) } } else if t.is_paused() { Ok(()) } else { s.pause(&t).await };
-        if let Err(e) = r { if on { return Err(say(&e)); } }
+        let err = matches!(t.stats().state, TorrentStatsState::Error);
+        let mut share = false;
+        patch(&h, |i| { i["run"] = json!(on); share = on && finished(i); i["share"] = json!(share); if on && err { i["state"] = json!("queue"); } });
+        if on {
+            // a finished one is shared at once, an unfinished one starts when it is its turn
+            if err || share && t.is_paused() { s.unpause(&t).await.map_err(|e| say(&e))?; }
+        } else if !t.is_paused() { let _ = s.pause(&t).await; }
+    }
+    let bad = schedule(&s).await;
+    save();
+    match bad.into_iter().next() { Some((_, e)) if on => Err(e), _ => Ok(true) }
+}
+/// another place in the queue: "up", "down", "top" or "bottom"
+#[tauri::command]
+pub async fn tor_queue(h: String, to: String) -> Result<bool, String> {
+    if let Ok(mut k) = KEPT.lock() {
+        let mut l = renumber(&mut k.items);
+        let at = l.iter().position(|x| *x == h).ok_or("It is not in the queue")?;
+        let x = l.remove(at);
+        let n = match to.as_str() { "up" => at.saturating_sub(1), "down" => (at + 1).min(l.len()), "top" => 0, _ => l.len() };
+        l.insert(n, x);
+        for (n, h) in l.iter().enumerate() { k.items[h]["pos"] = json!(n + 1); }
     }
     save();
+    let s = ENGINE.lock().await.clone();
+    if let Some(s) = s { schedule(&s).await; }
     Ok(true)
+}
+fn peers_of(t: &Handle) -> Vec<Value> {
+    let Some(l) = t.live() else { return vec![] };
+    let total = t.with_metadata(|m| m.lengths().total_pieces()).unwrap_or(0).max(1);
+    l.per_peer_stats_snapshot(Default::default()).peers.into_iter().map(|(a, p)| {
+        let (ip, port) = a.parse::<std::net::SocketAddr>().map(|s| (s.ip().to_canonical().to_string(), s.port())).unwrap_or((a.clone(), 0));
+        json!({ "a": a, "ip": ip, "port": port, "name": p.client_name.unwrap_or_default().chars().filter(|c| !c.is_control()).take(60).collect::<String>(), "seed": p.seeder, "has": (p.pieces as f64 / total as f64).min(1.0),
+            "down": p.counters.fetched_bytes, "up": p.counters.uploaded_bytes, "came": p.counters.incoming_connections > 0, "wants": p.interested })
+    }).collect()
+}
+/// who this torrent is connected to now: the ones with all of it (seeds) and the others
+#[tauri::command]
+pub async fn tor_peers(h: String) -> Result<Value, String> {
+    let s = ENGINE.lock().await.clone();
+    let Some(t) = s.and_then(|s| find(&s, &h)) else { return Ok(json!({ "list": [] })) };
+    let st = t.stats().live.map(|l| l.snapshot.peer_stats);
+    Ok(json!({ "list": peers_of(&t), "trying": st.as_ref().map(|s| s.connecting + s.queued).unwrap_or(0), "gone": st.as_ref().map(|s| s.dead).unwrap_or(0), "seen": st.map(|s| s.seen).unwrap_or(0) }))
 }
 /// off the list; with `files` its files go to the Recycle Bin
 #[tauri::command]
@@ -555,6 +736,8 @@ pub async fn tor_remove(h: String, files: bool) -> Result<bool, String> {
     }
     if let Ok(mut k) = KEPT.lock() { k.items.remove(&h); }
     if let Ok(mut d) = DIRS.lock() { d.remove(&h); }
+    if let Ok(mut m) = MOVED.lock() { m.remove(&h); }
+    schedule(&s).await;
     save();
     paths.retain(|p| p.is_file());
     if !paths.is_empty() {
@@ -628,13 +811,18 @@ pub async fn tor_set(p: Value) -> Result<Value, String> {
         if let Some(d) = p["dir"].as_str() { c["dir"] = json!(d.trim()); }
         for f in ["down", "up"] { if let Some(v) = p[f].as_f64().filter(|v| v.is_finite() && (0.0..=4_000_000.0).contains(v)) { c[f] = json!(v.round() as u64); } }
         if let Some(a) = p["after"].as_str().filter(|a| ["stop", "ratio", "keep"].contains(a)) { c["after"] = json!(a); }
+        if let Some(v) = p["max"].as_u64().filter(|v| *v <= 50) { c["max"] = json!(v); }
+        if let Some(v) = p["portno"].as_u64().filter(|v| *v == 0 || (1024..=65535).contains(v)) { c["portno"] = json!(v); }
         for f in ["port", "ask", "awake"] { if let Some(b) = p[f].as_bool() { c[f] = json!(b); } }
     }
     save();
     let c = cfg();
-    if before["port"] != c["port"] {
-        // the open port belongs to the engine's start
-        if ENGINE.lock().await.is_some() { stop_engine().await; engine().await?; }
+    let on = c["port"].as_bool() == Some(true);
+    if before["port"] != c["port"] || on && before["portno"] != c["portno"] {
+        // the open port belongs to the engine's start; switched on, it starts now, so you see whether the router opens it
+        let was = ENGINE.lock().await.is_some();
+        if was { stop_engine().await; }
+        if was || on { engine().await?; }
     } else if let Some(s) = ENGINE.lock().await.as_ref() { s.ratelimits.set_download_bps(kbs(&c["down"])); s.ratelimits.set_upload_bps(kbs(&c["up"])); }
     Ok(c)
 }
@@ -671,6 +859,32 @@ mod tests {
         assert_eq!(safe_rel(Path::new(r"..\..\Windows\x.dll")), PathBuf::from(r"_\_\Windows\x.dll"));
         assert_eq!(safe_rel(Path::new(r"C:\Windows\x.dll")), PathBuf::from(r"C_\Windows\x.dll"));
         let long = safe_part(&format!("{}.mkv", "x".repeat(300))); assert!(long.len() < 190 && long.ends_with(".mkv"));
+    }
+    #[test]
+    fn the_queue() {
+        let mut m = Map::new();
+        for (h, added, pos, done) in [("old", 1, 0, true), ("a", 5, 0, false), ("b", 3, 0, false), ("c", 9, 1, false)] { m.insert(h.into(), json!({ "added": added, "pos": pos, "doneAt": if done { json!(7) } else { Value::Null } })); }
+        assert_eq!(renumber(&mut m), ["c", "b", "a"]);
+        assert_eq!((m["c"]["pos"].as_u64(), m["a"]["pos"].as_u64(), m["old"]["pos"].is_null()), (Some(1), Some(3), true));
+        let q = |l: &[(&str, bool)], max| { let mut v: Vec<String> = turn(&l.iter().map(|x| (x.0.to_string(), x.1)).collect::<Vec<_>>(), max).into_iter().collect(); v.sort(); v.join("") };
+        assert_eq!(q(&[("a", false), ("b", false), ("c", false)], 2), "ab");
+        assert_eq!(q(&[("a", true), ("b", false), ("c", false), ("d", false)], 2), "abc", "a stuck one holds nobody up");
+        assert_eq!(q(&[("a", false), ("b", false)], 0), "ab");
+    }
+    #[test]
+    fn router_answers() {
+        assert_eq!(between("<a><NewExternalIPAddress>100.70.1.2</NewExternalIPAddress></a>", "NewExternalIPAddress").as_deref(), Some("100.70.1.2"));
+        assert!(shared_line("100.70.1.2") && shared_line("10.0.0.4") && !shared_line("84.20.1.1") && !shared_line(""));
+    }
+    /// only asks who is there (changes nothing in the router): cargo test -- --ignored who_is_the_router --nocapture
+    #[test]
+    #[ignore]
+    fn who_is_the_router() {
+        let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+        for _ in 0..4 {
+            let l = rt.block_on(routers(Duration::from_secs(4)));
+            println!("{} router(s), this PC's address known: {}, a port nobody opened is open: {}", l.len(), l.first().and_then(|r| my_ip(&r.1)).is_some(), l.first().is_some_and(|r| rt.block_on(mapped(&r.1, 50999, &my_ip(&r.1).unwrap_or_default()))));
+        }
     }
     #[test]
     fn sources() {
@@ -723,10 +937,15 @@ mod tests {
             tokio::time::timeout(Duration::from_secs(20), sh.wait_until_completed()).await.expect("the made-up files were not recognised").unwrap();
             let addr = std::net::SocketAddr::from(([127, 0, 0, 1], seed.listen_addr().unwrap().port()));
             // the second one: into b\Pack
-            let get = Session::new_with_opts(b.clone(), quiet()).await.unwrap();
+            let get = Session::new_with_opts(b.clone(), SessionOptions { ratelimits: LimitsConfig { upload_bps: None, download_bps: NonZeroU32::new(3_000_000) }, ..quiet() }).await.unwrap();
             DIRS.lock().unwrap().insert(h.clone(), b.join("Pack"));
             let gh = get.add_torrent(AddTorrent::from_bytes(bytes), Some(AddTorrentOptions { overwrite: true, output_folder: Some(b.join("Pack").to_string_lossy().to_string()), initial_peers: Some(vec![addr]), ..Default::default() })).await.unwrap().into_handle().unwrap();
             let t0 = Instant::now();
+            // while it runs the list of connections shows the other one: it has everything, and we get data from it
+            let mut met = vec![];
+            while t0.elapsed() < Duration::from_secs(20) { met = peers_of(&gh); if met.iter().any(|p| p["seed"] == true && p["down"].as_u64() > Some(0)) { break; } tokio::time::sleep(Duration::from_millis(50)).await; }
+            println!("{met:?}");
+            assert!(met.len() == 1 && met[0]["seed"] == true && met[0]["has"] == 1.0 && met[0]["ip"] == "127.0.0.1", "{met:?}");
             tokio::time::timeout(Duration::from_secs(40), gh.wait_until_completed()).await.expect("did not finish").unwrap();
             println!("6.5 MB in {:?}", t0.elapsed());
             let v = live_state(&gh, &json!({}));

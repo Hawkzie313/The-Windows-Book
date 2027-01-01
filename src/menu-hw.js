@@ -129,14 +129,25 @@
   const moreLi = (n) => (n > S.lim ? `<li class="hw-more" data-more="1">▾ Show ${Math.min(80, n - S.lim)} more <small>(${S.lim.toLocaleString('en-US')} of ${n.toLocaleString('en-US')} shown)</small></li>` : '');
   const itemOf = (kind, ref) => { const r = String(ref); const x = r.startsWith('g:') ? GENERIC[kind.split(':')[1]][+r.slice(2)] : S.parts[kind.split(':')[0]][+r]; const { _l, ...o } = x; return o; };
   const subChips = (type) => SUBS[type] ? `<div class="seg hw-subs"><button class="chip ${!S.sub ? 'on' : ''}" data-sub="">All</button>${SUBS[type].list.map(([n]) => n).sort().map((n) => `<button class="chip ${S.sub === n ? 'on' : ''}" data-sub="${n}">${n}</button>`).join('')}</div>` : '';
-  const locked = () => !!(S.tab === 'rig' ? S.pick.rigLocked : S.pick.locked);
-  const getPick = (k) => { const v = k.startsWith('monitor:') ? S.pick.monitors[+k.slice(8)] : k.startsWith('ramset:') ? S.pick.ramSets[+k.slice(7)] : k === 'other' || k === 'gear' ? null : S.pick[k]; return v && !v.none ? v : null; };
+  /* My rig has up to three setups (desks). The first is where this PC stands and keeps its gear with the parts of this PC;
+     the other two are kept apart. Every computer of My Computers stands at one of them (c.rig; the first when nothing is chosen). */
+  const RIG_KEYS = /^(monitor:|gear$|keyboard$|mouse$|desk$|chair$|headset$|speaker$|webcam$)/;
+  const RIGS = (() => { const r = load('twb-hw-rigs', {}) || {}; return { sel: [0, 1, 2].includes(r.sel) ? r.sel : 0, view: r.view === 'all' ? 'all' : 'desk', names: [0, 1, 2].map((i) => String((r.names || [])[i] || '')),
+    sets: [null, 1, 2].map((i) => { if (!i) return null; const x = (r.sets || [])[i]; return x ? { ...x, monitors: Array.isArray(x.monitors) ? x.monitors : [], gear: Array.isArray(x.gear) ? x.gear : [] } : null; }) }; })();
+  const rigAt = (i) => (i ? RIGS.sets[i] || { monitors: [], gear: [] } : S.pick);
+  const RP = () => { if (!RIGS.sel) return S.pick; return RIGS.sets[RIGS.sel] || (RIGS.sets[RIGS.sel] = { monitors: [], gear: [] }); };
+  const saveRigs = () => save('twb-hw-rigs', RIGS);
+  const saveRig = () => { save('twb-hw-mypick', S.pick); saveRigs(); };
+  const seenMon = () => (RIGS.sel ? [] : (S.mine && S.mine.monitors) || []);        // the screens Windows sees are at the first one
+  const holder = (k) => (S.tab === 'rig' && RIG_KEYS.test(k) ? RP() : S.pick);
+  const locked = () => !!(S.tab === 'rig' ? RP().rigLocked : S.pick.locked);
+  const getPick = (k) => { const v = k.startsWith('monitor:') ? holder(k).monitors[+k.slice(8)] : k.startsWith('ramset:') ? S.pick.ramSets[+k.slice(7)] : k === 'other' || k === 'gear' ? null : holder(k)[k]; return v && !v.none ? v : null; };
   function setPick(k, v) {
-    if (k.startsWith('monitor:')) { const i = +k.slice(8); if (v) S.pick.monitors[i] = v; else S.pick.monitors.splice(i, 1); }
+    if (k.startsWith('monitor:')) { const i = +k.slice(8); if (v) holder(k).monitors[i] = v; else holder(k).monitors.splice(i, 1); }
     else if (k.startsWith('ramset:')) { const i = +k.slice(7); if (v) S.pick.ramSets[i] = { ...v, kits: (S.pick.ramSets[i] && S.pick.ramSets[i].kits) || 1 }; else S.pick.ramSets.splice(i, 1); }
-    else if (k === 'other' || k === 'gear') { if (v) S.pick[k].push(v); }
-    else if (v) S.pick[k] = v; else delete S.pick[k];
-    save('twb-hw-mypick', S.pick);
+    else if (k === 'other' || k === 'gear') { if (v) holder(k)[k].push(v); }
+    else if (v) holder(k)[k] = v; else delete holder(k)[k];
+    saveRig();
   }
   let L = null, R = null, viewer = null, viewerFor = '', hw3d = null;
 
@@ -315,7 +326,7 @@
         const total = price + d.price('board', board) + d.price('ram', ramKit);
         cand.push({ cat: 'platform', title: `${p.n.replace(/^(AMD|Intel) /, '')} + motherboard + ${ramKit.cap} GB DDR5`, example: `${p.n} · ${board.n} · ${ramKit.n}`, price: total,
           gain: need.cpu * Math.log2(sc / cur.cpuS) + (ram.ddr < 5 ? need.ram * 0.3 : 0) + (ram.gb < ramKit.cap ? need.ram * Math.log2(ramKit.cap / Math.max(4, ram.gb)) : 0),
-          pct: Math.round((sc / cur.cpuS - 1) * 100), why: `A new base for years: ${p.c} cores, DDR5 memory and a ${board.chip} board`,
+          pct: Math.round((sc / cur.cpuS - 1) * 100), why: `A new base for years: ${p.c} cores, DDR5 memory and a ${String(board.chip || '').replace(/^(AMD|Intel) /, '')} board`,
           parts: [[p.n, d.price('cpu', p)], [board.n, d.price('board', board)], [ramKit.n, d.price('ram', ramKit)]], extra: 'Windows usually keeps working after a board change — have your Microsoft account ready' });
       });
     }
@@ -350,11 +361,39 @@
         }
       }
     }
-    // pick: the set of upgrades (one of each kind) with the most gain inside the budget; cheaper wins a tie
+    // the other main parts: power supply, fans, cooler, motherboard, case
+    const PK = S.pick, one = (kind, ok, good) => (S.parts[kind] || []).filter((x) => ok(x) && d.recent(kind, x)).sort((a, b) => Math.abs(d.price(kind, a) - good) - Math.abs(d.price(kind, b) - good))[0];
+    const wattNow = d.psuFor(cur.gpuS), oldPsu = PK.psu && +PK.psu.w;
+    if (oldPsu && oldPsu < wattNow) {
+      const p = (S.parts.psu || []).filter((x) => x.w >= wattNow && x.w <= wattNow + 150 && /gold/i.test(x.eff || '')).sort((a, b) => d.price('psu', a) - d.price('psu', b))[0];
+      if (p) cand.push({ cat: 'psu', title: `${p.w} W power supply`, example: p.n, price: d.price('psu', p), gain: 0.3, why: `Yours gives ${oldPsu} W; your graphics card wants about ${wattNow} W for the whole PC`, extra: 'Too little power makes a PC restart in the middle of a game' });
+    }
+    const fanN = (pos) => { const f = FANS.find((x) => x[1] === pos); return PK.fanQ[pos] != null ? +PK.fanQ[pos] : f[3]; }, fanKnown = ['front', 'rear', 'top'].some((x) => PK.fanQ[x] != null);
+    const inN = fanN('front'), outN = fanN('rear') + fanN('top'), wantF = Math.max(0, 2 - inN) + (outN ? 0 : 1);
+    if (fanKnown && wantF) {
+      const size = Number((PK.case && PK.case.fan) || 0) === 140 ? 140 : 120, p = one('fan', (x) => x.size === size && (x.q || 1) === 1, 15) || { n: `${size} mm PWM case fan` };
+      cand.push({ cat: 'fan', title: `${wantF > 1 ? wantF + '× ' : ''}${size} mm case fan${wantF > 1 ? 's' : ''}`, example: p.n, price: 15 * wantF, gain: 0.06, why: inN < 2 ? `You have ${inN || 'no'} fan${inN === 1 ? '' : 's'} blowing in — two keep the graphics card and processor cooler, so they hold their speed` : 'Nothing blows the warm air out — one fan at the back does', extra: 'Front fans blow in, the rear fan blows out' });
+    }
+    const hot = S.mine && S.mine.cpuTemp >= 80, tdp = +cpu.tdp || 0, cl = PK.cooler, weak = cl && !cl.water && cl.h && cl.h < 130 && tdp >= 105;
+    if (hot || weak) {
+      const room = PK.case && +PK.case.coolMax, p = one('cooler', (x) => !x.water && x.h >= 140 && (!room || x.h <= room) && (!x.socks || !x.socks.length || !cur.sock || x.socks.map(sockKey).includes(cur.sock)), 45);
+      if (p) cand.push({ cat: 'cooler', title: 'A bigger CPU cooler', example: p.n, price: d.price('cooler', p), gain: 0.12, why: hot ? `The processor is at ${Math.round(S.mine.cpuTemp)} °C — a better cooler lets it keep its top speed` : `Yours is ${cl.h} mm tall; a ${tdp} W processor does better with a big one`, extra: room ? `${p.h} mm tall — fits your case (room for ${room} mm)` : 'Check how tall a cooler your case takes' });
+    }
+    const chip = String((S.mine && S.mine.board && S.mine.board.model) || '');
+    if (/\b(A320|A520|A620|H[3-8]10)/i.test(chip) && cpu.cores >= 8 && cur.sock) {
+      const ddr = 'DDR' + (ram.ddr || 4), p = one('board', (x) => sockKey(x.sock) === cur.sock && x.ddr === ddr && /^(ATX|Micro ATX)$/.test(x.ff) && /\b[BXZ]\d{3}/.test(x.chip || ''), 140);
+      if (p) cand.push({ cat: 'board', title: `${p.chip} motherboard`, example: p.n, price: d.price('board', p), gain: 0.05, why: `Yours is a budget board; ${cpu.cores} cores run steadier with stronger power parts`, extra: `Same socket (${p.sock}) and ${ddr}, so your processor and memory move over` });
+    }
+    const myLen = g && !g.integrated ? g.len : 0;
+    if (PK.case && +PK.case.gpuMax && +PK.case.gpuMax < Math.max(290, myLen)) {
+      const p = one('case', (x) => +x.gpuMax >= 350 && /mid tower/i.test(x.ff || ''), 90);
+      if (p) cand.push({ cat: 'case', idea: +PK.case.gpuMax >= Math.max(260, myLen), title: 'A roomier case', example: p.n, price: d.price('case', p), gain: 0.03, why: `Yours takes graphics cards up to ${PK.case.gpuMax} mm — many fast cards are longer`, extra: `Room for ${p.gpuMax} mm` });
+    }
+    // pick: first the main parts, then what is left goes to storage — the set of upgrades (one of each kind) with the most gain inside the budget; cheaper wins a tie
     cand.forEach((c) => (c.value = c.gain / c.price));
-    const kinds = (c) => c.cat === 'platform' ? ['platform', 'cpu', 'ram', 'ram2'] : c.cat === 'ram' ? ['ram', 'ram2'] : c.cat === 'ram2' ? ['ram2', 'ram'] : [c.cat];
+    const kinds = (c) => c.cat === 'platform' ? ['platform', 'cpu', 'board', 'ram', 'ram2'] : c.cat === 'gpu' && c.parts ? ['gpu', 'psu'] : c.cat === 'ram' ? ['ram', 'ram2'] : c.cat === 'ram2' ? ['ram2', 'ram'] : [c.cat];
     const groups = {};
-    cand.filter((c) => c.price <= B).forEach((c) => (groups[c.cat] = groups[c.cat] || []).push(c));
+    cand.filter((c) => c.price <= B && c.cat !== 'ssd' && !c.idea).forEach((c) => (groups[c.cat] = groups[c.cat] || []).push(c));
     const lists = Object.values(groups).map((l) => {
       // keep the strongest few and the best value few of each kind
       const top = [...l].sort((a, b) => b.gain - a.gain).slice(0, 5), val = [...l].sort((a, b) => b.value - a.value).slice(0, 5);
@@ -373,11 +412,30 @@
         set.pop(); k.forEach((x) => used.delete(x));
       }
     })(0, [], new Set(), 0, 0);
-    const picks = best.set.sort((a, b) => b.gain - a.gain);
+    const drive = cand.filter((c) => c.cat === 'ssd' && c.price <= B - best.price).sort((a, b) => b.gain - a.gain)[0];
+    if (drive) { best.set.push(drive); best.price += drive.price; }
+    const picks = best.set.sort(mainFirst);
     const left = B - best.price;
     // the single biggest jump the budget allows
     const biggest = cand.filter((c) => c.price <= B).sort((a, b) => b.gain - a.gain)[0];
-    return { cur, cpu, g, ram, picks, biggest, left, all: cand, tips: freeTips(cpu, ram, g, disks) };
+    const main = mainParts({ cpu, g, ram, disks, cur, need, picks, cand, wattNow, oldPsu, inN, outN, fanKnown, hot });
+    return { cur, cpu, g, ram, main, picks, biggest, left, all: cand, tips: freeTips(cpu, ram, g, disks) };
+  }
+  /* what is inside the PC always comes first, in this order; drives after it, then everything outside */
+  const MAIN = [['cpu', 'Processor', ['cpu', 'platform']], ['gpu', 'Graphics card', ['gpu']], ['ram', 'Memory', ['ram', 'ram2', 'platform']], ['board', 'Motherboard', ['board', 'platform']], ['psu', 'Power supply', ['psu']], ['fan', 'Case fans', ['fan']], ['cooler', 'CPU cooler', ['cooler']], ['case', 'Case', ['case']], ['ssd', 'Storage', ['ssd']]];
+  const mainAt = (c) => { const i = MAIN.findIndex((m) => m[2].includes(c.cat)); return i < 0 ? 99 : i; };
+  const mainFirst = (a, b) => mainAt(a) - mainAt(b) || b.gain - a.gain;
+  // every main part in a line: an upgrade for this budget, fine as it is, worth saving for, or not told yet
+  function mainParts(x) {
+    const PK = S.pick, d = D(), has = { cpu: x.cpu.name, gpu: x.g ? x.g.name : 'Built-in graphics', ram: x.ram.gb ? `${x.ram.gb} GB ${x.ram.type} · ${many(x.ram.sticks, 'stick')}` : '', board: S.mine && S.mine.board && S.mine.board.model, psu: PK.psu && PK.psu.n, fan: x.fanKnown ? `${x.inN} blowing in, ${x.outN} blowing out` : '', cooler: PK.cooler && PK.cooler.n, case: PK.case && PK.case.n, ssd: x.disks.map((y) => `${gb(y.size)} ${y.label}`).join(' + ') };
+    const fine = { cpu: x.cur.cpuS < 105 && x.need.cpu >= 0.4 ? 'No faster one fits your motherboard: a new one means a new board and memory too' : 'Fast enough for this use', gpu: x.need.gpu < 0.2 ? 'Hardly matters for this use' : 'Among the fast ones already', ram: x.ram.gb && x.ram.gb < x.need.ramGb * 0.95 ? `${x.need.ramGb} GB would be better for this use` : `Enough for this use (${x.need.ramGb} GB wanted)`, board: 'Fits your processor — no speed to win here', psu: x.oldPsu ? `Enough: about ${x.wattNow} W is wanted` : '', fan: 'Air goes in and out', cooler: x.hot ? '' : S.mine && S.mine.cpuTemp ? `Processor at ${Math.round(S.mine.cpuTemp)} °C now` : 'No sign of trouble', case: 'Your parts fit', ssd: 'Fast, with room left' };
+    return MAIN.map(([k, name, cats]) => {
+      const pick = x.picks.find((c) => cats.includes(c.cat)) || (k === 'psu' && x.picks.filter((c) => c.cat === 'gpu' && c.parts).map((c) => ({ title: `${c.parts[1][0]}, together with the graphics card` }))[0]), later = pick || (k === 'gpu' && x.need.gpu < 0.2) ? null : x.cand.filter((c) => cats.includes(c.cat) && c.cat !== 'platform').sort((a, b) => a.price - b.price)[0];
+      if (pick) return { k, name, has: has[k], st: 'up', txt: pick.title };
+      if (!has[k]) return { k, name, has: '', st: 'ask', txt: 'Choose yours in My Computers, then the book can judge it' };
+      if (later) return { k, name, has: has[k], st: 'save', txt: later.price > +S.budget ? `Next step: ${later.title}, from ≈ ${money(later.price)}` : `Could be better (${later.title}), but the money does more elsewhere` };
+      return { k, name, has: has[k], st: 'ok', txt: fine[k] };
+    });
   }
   function freeTips(cpu, ram, g, disks) {
     const t = [];
@@ -393,7 +451,7 @@
   }
   const USE_TXT = { gaming: 'gaming', office: 'office work', coding: 'coding', designing: 'design work', multitasker: 'multitasking', server: 'a server', ai: 'running AI on my PC' };
   function personalNote(r) {
-    const u = S.use, top = r.picks[0];
+    const u = S.use, top = [...r.picks].sort((a, b) => b.gain - a.gain)[0];
     const gName = r.g ? r.g.name.replace(/NVIDIA |AMD |Intel\(R\) |GeForce |Radeon /g, '') : 'built-in graphics';
     const lines = {
       gaming: r.cur.gpuS >= 230 ? `Your ${gName} is already one of the fastest cards there is — for games, the processor and memory are where more speed comes from now.`
@@ -406,7 +464,7 @@
       server: 'A server wants lots of memory, reliable storage and many cores; graphics don’t matter (and save power).',
       ai: `Running AI on your own PC (chat models, image generation) is all about video memory: it decides which models fit at all. ${r.g && r.g.vram ? `Your ${gName} has ${Math.round(r.g.vram / 1024)} GB — ` + (r.g.vram >= 16000 ? 'enough for mid-size models.' : r.g.vram >= 11000 ? 'fine for small models and image generation.' : 'tight for most models.') : ''} NVIDIA cards work with the most AI tools.`
     }[u];
-    const buy = top ? ` With ${money(S.budget)}, start with ${top.cat === 'platform' ? 'a new processor, motherboard and memory' : top.title}${top.pct > 0 ? ` (about ${top.pct}% faster where it counts)` : ''}.`
+    const buy = top ? ` With ${money(S.budget)}, the biggest step is ${top.cat === 'platform' ? 'a new processor, motherboard and memory' : top.title}${top.pct > 0 ? ` (about ${top.pct}% faster where it counts)` : ''}.`
       : ` ${money(S.budget)} doesn’t buy a bigger part yet — the small buys and free tips below still help${r.biggest ? `, and saving up for ${r.biggest.title} gives the most` : ''}.`;
     return lines + buy;
   }
@@ -429,6 +487,7 @@
       + `memory ${r.ram.gb} GB ${r.ram.type} in ${r.ram.sticks} stick(s) at ${r.ram.mhz || '?'} MT/s; motherboard ${(S.mine && S.mine.board && S.mine.board.model) || 'unknown'}; storage ${disks || 'unknown'}`
       + `${S.pick.psu ? `; power supply ${S.pick.psu.n}` : ''}${S.pick.cooler ? `; CPU cooler ${S.pick.cooler.n}` : ''}${more ? '; ' + more : ''}. `
       + 'Count all of these parts in: check that what you suggest fits my case, motherboard, power supply and cooler. '
+      + 'Put the main parts inside the PC first, in this order: processor, graphics card, memory, motherboard, power supply, fans, coolers, case; only after them storage, then peripherals and accessories outside the PC. '
       + 'What should I upgrade to get the biggest gain for the least money? Name specific parts that fit my PC, today’s typical prices, and a short reason for each.';
   }
 
@@ -649,7 +708,7 @@
     const err = Object.values(S.err).find(Boolean) || (m && m.err) || '';
     const acts = !S.mine ? '' : S.tab === 'pc' && C() && C().data.sel !== 'this' ? '' : S.tab === 'pc'
       ? `<button class="gold-btn sm hw-lock" data-which="pc">${S.pick.locked ? 'Unlock' : 'Lock PC'}</button>`
-      : S.tab === 'rig' ? `<button class="gold-btn sm hw-lock" data-which="rig">${S.pick.rigLocked ? 'Unlock' : 'Lock rig'}</button>` : '';
+      : S.tab === 'rig' ? `<button class="gold-btn sm hw-lock" data-which="rig">${RP().rigLocked ? 'Unlock' : 'Lock rig'}</button>` : '';
     el.innerHTML = `${acts ? `<span class="hw-acts">${acts}</span>` : ''}<span class="hw-srcinfo"><span>${busy ? (S.meta ? 'Reading the parts list…' : 'Downloading the parts database (once a month, ~16 MB)…') : when ? `Parts database from ${esc(when)}${m.stale ? ' (the monthly update failed — using the saved copy)' : ''}` : 'Parts database: not downloaded yet'}
       ${err ? `<b class="bad"> · ${esc(err)}</b>` : ''}</span>
       <span>Parts: <a href="https://github.com/buildcores/buildcores-open-db" target="_blank">BuildCores OpenDB</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a>
@@ -808,47 +867,118 @@
   }
   // a part you added yourself (in My PC: "other", in My rig: "gear")
   function addedRow(o, i, list, part) {
-    const lk = list === 'gear' ? S.pick.rigLocked : S.pick.locked;
+    const lk = list === 'gear' ? RP().rigLocked : S.pick.locked;
     return `<li data-part="${esc(part)}" class="hw-myrow"><span class="hw-k">${esc(KIND_NAME[o.k] || o.t || 'Other')}</span>
       <span class="hw-n"><b>${esc(o.n)}</b><small>${esc(o.free ? 'Added by you' : specShort(o.k, o))}</small></span>
       ${lk ? '' : `<button class="del show hw-ox" data-list="${list}" data-i="${i}" title="Remove">×</button>`}</li>`;
   }
   /* ---- My rig: the desk around the PC ---- */
   function rigLeft() {
-    const m = S.mine, g = m ? myGpu() : null, ram = m ? myRam() : null;
-    const pcRow = m ? `<li data-tab="pc" class="hw-myrow hw-pcrow" title="Open My Computers"><span class="hw-k">Computer</span>
-        <span class="hw-n"><b>${esc(myCpu().name || 'This PC')}</b><small>${esc([g ? g.name : 'built-in graphics', ram.gb ? ram.gb + ' GB memory' : ''].filter(Boolean).join(' · '))}</small></span><span class="chip">My Computers ›</span></li>` : '<li class="empty">Reading…</li>';
+    const m = S.mine;
+    const pcs = rigComps(RIGS.sel), pcRow = m || RIGS.sel ? pcs.map((x) => `<li class="hw-myrow hw-pcrow" data-opencomp="${esc(x.id)}" title="Open it in My Computers">${C() ? C().art(x.c.type, 'sm') : ''}
+        <span class="hw-n"><b>${esc(x.name)}</b><small>${esc([x.cpu, x.gpu, x.ram].filter(Boolean).join(' · ') || `${x.c.use} · ${x.c.type}`)}</small></span>${whereSel(x)}</li>`).join('') || '<li class="empty">No computer here yet — press All computers above to move one to this setup</li>' : '<li class="empty">Reading…</li>';
     const rows = [
       pcRow, m ? perRows() : '',
       myPickRow('keyboard', 'Keyboard', 'Choose your keyboard…'), myPickRow('mouse', 'Mouse', 'Choose your mouse…'),
       myPickRow('desk', 'Desk', 'Choose your desk — gaming, office, L-shaped, standing…'), myPickRow('chair', 'Chair', 'Choose your chair — gaming, office, ergonomic, recliner…'),
       myPickRow('headset', 'Headset', 'Choose your headset…'), myPickRow('speaker', 'Speakers', 'Choose your speakers…'), myPickRow('webcam', 'Webcam', 'Choose your webcam…'),
-      S.pick.gear.map((o, i) => addedRow(o, i, 'gear', 'gear-' + i)).join(''),
+      RP().gear.map((o, i) => addedRow(o, i, 'gear', 'gear-' + i)).join(''),
       myPickRow('gear', 'Add more', '+ Add more — microphone, mouse pad, lights, console…')
     ].join('');
-    return `<section class="pane grow"><div class="pane-head"><h3>My rig</h3><span class="muted-s">${S.pick.rigLocked ? 'locked' : 'everything at your desk'}</span></div>
+    return rigGrid() + `<section class="pane grow"><div class="pane-head">${S.rigName != null ? `<input class="mc-in hw-rigname" maxlength="40" value="${esc(S.rigName)}" placeholder="${RIG_DEF[RIGS.sel]}" aria-label="Name of this setup" spellcheck="false"><button class="chip hw-rigok">Save</button>`
+      : `<h3>${esc(rigName(RIGS.sel))}</h3><span class="hw-righ"><button class="chip hw-rigren">Rename</button>${RIGS.sel && rigUsed(RIGS.sel) ? `<button class="chip hw-rigclr ${S.rigArm ? 'armed' : ''}">${S.rigArm ? 'Empty this setup?' : 'Empty it'}</button>` : ''}</span>`}</div>
         <div class="pane-body"><ul class="list hw-plist">${rows}</ul></div></section>`;
+  }
+  /* ---- the setups, and every computer with the place it stands ---- */
+  const RIG_DEF = ['Main desk', 'Second setup', 'Third setup'];
+  const rigName = (i) => RIGS.names[i] || RIG_DEF[i];
+  // every computer of My Computers, in one shape: this PC (read from Windows) first
+  function allComps() {
+    const K = C(), out = [];
+    if (S.mine) { const g = myGpu(), r = myRam(), dk = myDisks(), c = K ? K.me(compMine()) : { type: 'Desktop', use: 'Main PC' };
+      out.push({ id: 'this', c, rig: 0, name: K ? K.nameOf(c) : 'This PC', cpu: myCpu().name, gpu: g ? g.name.replace(/NVIDIA |AMD (?=Radeon)|Intel\(R\) /g, '') : 'Built-in graphics', ram: r.gb ? `${r.gb} GB ${r.type}`.trim() : '', disk: dk.length ? gb(dk.reduce((a, x) => a + (x.size || 0), 0)) : '', worth: thisWorth() }); }
+    if (K) K.data.list.forEach((c) => { const p = c.parts, P = (k, s) => (p[s || k] && !p[s || k].free ? D().price(k, p[s || k]) || 0 : 0);
+      out.push({ id: c.id, c, rig: [0, 1, 2].includes(c.rig) ? c.rig : 0, name: K.nameOf(c), cpu: p.cpu ? p.cpu.n : '', gpu: p.gpu ? p.gpu.n : '', ram: p.ram ? p.ram.n : '', disk: [p.storage, p.storage2].filter(Boolean).map((x) => x.n).join(' + '),
+        worth: ['case', 'cpu', 'gpu', 'ram', 'board', 'cooler', 'psu'].reduce((a, k) => a + P(k), P('storage') + P('storage', 'storage2')) + p.parts.reduce((a, o) => a + extraPrice(o), 0) }); });
+    return out;
+  }
+  const rigComps = (i) => allComps().filter((x) => x.rig === i);
+  function thisWorth() {
+    const d = D(), cpu = myCpu(), g = myGpu(), ram = myRam(), key = g && d.gpuKey(g.name), card = key && (S.parts.gpu || []).find((p) => d.gpuKey(p.chip) === key);
+    return (cpu.db ? d.price('cpu', cpu.db) || 0 : 0) + (card && !g.integrated ? d.price('gpu', card) || 0 : 0)
+      + (S.pick.ramSets.length ? S.pick.ramSets.reduce((a, x) => a + (d.price('ram', x) || 0) * (x.kits || 1), 0) : ram.gb ? d.price('ram', { ddr: 'DDR' + (ram.ddr || 4), cap: ram.gb, q: ram.sticks || 1, gb: ram.gb / (ram.sticks || 1), spd: ram.mhz }) || 0 : 0)
+      + ['case', 'psu', 'cooler'].reduce((a, k) => a + (S.pick[k] ? d.price(k, S.pick[k]) || 0 : 0), 0)
+      + S.pick.other.reduce((a, o) => a + (o.free ? 0 : d.price(o.k, o) || 0), 0);
+  }
+  const gearWorth = (r) => [...r.monitors.filter((x) => x && !x.none).map((x) => ['monitor', x]), ...RIG_ONE.filter(([id]) => r[id]).map(([id]) => [pickKind(id), r[id]]), ...r.gear.map((o) => [o.k === 'free' ? 'other' : o.k, o])].reduce((a, [k, p]) => a + (D().price(k, p) || 0), 0);
+  const screensAt = (i) => (i ? rigAt(i).monitors.filter((x) => x && !x.none).length : Math.max(((S.mine && S.mine.monitors) || []).length, S.pick.monitors.filter((x) => x && !x.none).length));
+  const gearAt = (i) => { const r = rigAt(i); return RIG_ONE.filter(([id]) => r[id]).length + r.gear.length; };
+  const rigUsed = (i) => !i || !!RIGS.names[i] || screensAt(i) + gearAt(i) > 0 || rigComps(i).length > 0;
+  const many = (n, a, b) => `${n} ${n === 1 ? a : b || a + 's'}`;
+  // where a computer stands: this PC is always at the first setup (Windows reads the screens there)
+  const whereSel = (x) => (x.id === 'this' ? `<span class="muted-s hw-where" title="The screens Windows sees are at this one">${esc(rigName(0))}</span>`
+    : `<select class="hw-where" data-comp-rig="${esc(x.id)}" title="Where it stands" aria-label="Where ${esc(x.name)} stands">${[0, 1, 2].map((i) => `<option value="${i}" ${x.rig === i ? 'selected' : ''}>${esc(rigName(i))}</option>`).join('')}</select>`);
+  // a small desk with what stands on it
+  function miniDesk(i) {
+    const n = Math.min(3, screensAt(i)), pcs = rigComps(i), tower = pcs.some((x) => x.c.type === 'Desktop' || x.c.type === 'Gaming'), lap = pcs.some((x) => x.c.type === 'Laptop'), w = n > 2 ? 24 : 30, x0 = 56 - (n * (w + 3) - 3) / 2;
+    return `<svg class="mc-art sm hw-minid" viewBox="0 0 120 100" aria-hidden="true">${[...Array(n)].map((_, k) => `<rect x="${x0 + k * (w + 3)}" y="${n > 2 ? 30 : 26}" width="${w}" height="${n > 2 ? 17 : 21}" rx="2" class="g"/>`).join('')}${n ? '<path d="M56 47v10M46 57h20" class="l"/>' : ''}
+      ${lap ? '<path d="M8 40h20v14H8z" class="g"/><path d="M5 56h26" class="l"/>' : ''}<rect x="4" y="58" width="${tower ? 94 : 112}" height="6" rx="2" class="b"/><path d="M12 64v28M${tower ? 90 : 108} 64v28" class="l"/>${tower ? '<rect x="100" y="54" width="18" height="38" rx="2" class="b"/><circle cx="109" cy="64" r="3" class="f"/>' : ''}</svg>`;
+  }
+  function rigGrid() {
+    const all = allComps(), K = C(), sc = [0, 1, 2].reduce((a, i) => a + screensAt(i), 0), worth = all.reduce((a, x) => a + x.worth, 0) + [0, 1, 2].reduce((a, i) => a + gearWorth(rigAt(i)), 0);
+    return `<section class="pane mc-pane hw-rigs"><div class="pane-head"><h3>My rig</h3><span class="muted-s">${all.length} of ${K ? K.MAX : 10} computers</span></div><div class="pane-body">
+      <div class="hw-rstat"><button class="stat ${RIGS.view === 'all' ? 'on' : ''}" data-rigview="all" title="See all your computers side by side"><label>Computers</label><b>${all.length}</b></button><div class="stat"><label>Screens</label><b>${sc}</b></div><div class="stat"><label>Worth, new</label><b>${worth ? '≈ ' + money(worth) : '—'}</b></div></div>
+      <div class="pf-list mc-list hw-riggrid">${[0, 1, 2].map((i) => { const used = rigUsed(i), pcs = all.filter((x) => x.rig === i), on = RIGS.sel === i && RIGS.view === 'desk';
+        return used ? `<div class="pf-card mc-card ${on ? 'on' : ''}" data-rig="${i}" role="button" tabindex="0" title="${esc(pcs.map((x) => x.name).join(', ') || rigName(i))}">${miniDesk(i)}<div class="pf-name"><b>${esc(rigName(i))}</b><small class="mc-use">${many(pcs.length, 'computer')} · ${many(screensAt(i), 'screen')}</small><small class="mc-sub">${esc(pcs.map((x) => x.name).join(', ') || (gearAt(i) ? many(gearAt(i), 'thing') + ' at the desk' : 'Nothing here yet'))}</small></div></div>`
+          : `<button class="pf-card pf-add mc-add ${on ? 'on' : ''}" data-rig="${i}"><span class="pf-plus">+</span><div class="pf-name"><b>${RIG_DEF[i]}</b><small>${on ? 'Choose its gear below' : 'Another desk, or work'}</small></div></button>`; }).join('')}</div></div></section>`;
+  }
+  /** the right page: all computers side by side */
+  function rigAll() {
+    const all = allComps(), sum = all.reduce((a, x) => a + x.worth, 0);
+    return `<section class="pane grow"><div class="pane-head"><h3>All computers</h3><span class="muted-s">${sum ? `together ≈ ${money(sum)} new` : ''}</span></div><div class="pane-body hw-rall">
+      ${[0, 1, 2].map((i) => { const l = all.filter((x) => x.rig === i); return l.length ? `<h4 class="ws-sub">${esc(rigName(i))} <small>${many(l.length, 'computer')}</small></h4>${l.map((x) => `<article class="hw-rc">${C() ? C().art(x.c.type) : ''}<div class="hw-rcb"><div class="hw-rch"><b title="${esc(x.name)}">${esc(x.name)}</b><span class="tor-tag">${esc(x.c.use)}</span></div>
+          <dl>${[['Processor', x.cpu], ['Graphics', x.gpu], ['Memory', x.ram], ['Storage', x.disk]].map(([k, v]) => `<div><dt>${k}</dt><dd title="${esc(v)}">${esc(v || '—')}</dd></div>`).join('')}</dl>
+          <div class="hw-rcf"><span class="muted-s">${esc([x.c.brand, x.c.model].filter(Boolean).join(' ') || x.c.type)}${x.worth ? ` · ≈ ${money(x.worth)}` : ''}</span>${whereSel(x)}<button class="chip" data-opencomp="${esc(x.id)}">Parts ›</button></div></div></article>`).join('')}` : ''; }).join('')}
+      ${all.length < (C() ? C().MAX : 10) ? '<div class="tor-btns hw-rcadd"><button class="gold-btn sm" data-opencomp="new">Add a computer</button></div>' : ''}</div></section>`;
+  }
+  /** clicks in My rig, on either page; true when it was one of them */
+  function rigClick(e) {
+    if (S.tab !== 'rig') return false;
+    const t = e.target, again = () => { S.my = ''; paintLeft(); paintSrc(); paintRight(); };
+    if (t.closest('select, .hw-rigname')) return true;
+    const v = t.closest('[data-rigview]'); if (v) { RIGS.view = RIGS.view === 'all' ? 'desk' : 'all'; saveRigs(); again(); return true; }
+    const r = t.closest('[data-rig]'); if (r) { RIGS.sel = +r.dataset.rig; RIGS.view = 'desk'; S.rigName = null; S.rigArm = S.deskEdit = false; S.fixMsg = ''; saveRigs(); again(); return true; }
+    if (t.closest('.hw-rigren')) { S.rigName = RIGS.names[RIGS.sel]; paintLeft(); const i = L.querySelector('.hw-rigname'); i.focus({ preventScroll: true }); i.select(); return true; }
+    if (t.closest('.hw-rigok')) { RIGS.names[RIGS.sel] = (L.querySelector('.hw-rigname').value || '').trim(); S.rigName = null; saveRigs(); again(); return true; }
+    if (t.closest('.hw-rigclr')) {
+      if (!S.rigArm) { S.rigArm = true; paintLeft(); setTimeout(() => { if (S.rigArm) { S.rigArm = false; if (S.tab === 'rig') paintLeft(); } }, 4000); return true; }
+      S.rigArm = false; const i = RIGS.sel; RIGS.sets[i] = null; RIGS.names[i] = ''; if (C()) { C().data.list.forEach((c) => { if (c.rig === i) c.rig = 0; }); C().save(); } RIGS.sel = 0; saveRigs(); again(); return true;
+    }
+    const o = t.closest('[data-opencomp]');
+    if (o && C()) { const id = o.dataset.opencomp; setTab('pc'); if (id === 'new') { C().open('new', compMine()); need('cpu', 'gpu'); } else { C().data.sel = id; C().save(); } paint(); return true; }
+    return false;
   }
   const RIG_ONE = [['keyboard', 'Keyboard'], ['mouse', 'Mouse'], ['desk', 'Desk'], ['chair', 'Chair'], ['headset', 'Headset'], ['speaker', 'Speakers'], ['webcam', 'Webcam']];
   function rigItems() {
     const out = [];
-    S.pick.monitors.forEach((x, i) => { if (x && !x.none) out.push([`Monitor ${i + 1}`, 'monitor', x]); });
-    RIG_ONE.forEach(([id, label]) => { if (S.pick[id]) out.push([label, pickKind(id), S.pick[id]]); });
-    S.pick.gear.forEach((o) => out.push([KIND_NAME[o.k] || o.t || 'Other', o.k === 'free' ? 'other' : o.k, o]));
+    RP().monitors.forEach((x, i) => { if (x && !x.none) out.push([`Monitor ${i + 1}`, 'monitor', x]); });
+    RIG_ONE.forEach(([id, label]) => { if (RP()[id]) out.push([label, pickKind(id), RP()[id]]); });
+    RP().gear.forEach((o) => out.push([KIND_NAME[o.k] || o.t || 'Other', o.k === 'free' ? 'other' : o.k, o]));
     return out;
   }
   function rigRight() {
-    const it = rigItems(), d = D(), sum = it.reduce((a, [, k, p]) => a + (d.price(k, p) || 0), 0);
+    if (RIGS.view === 'all') return rigAll();
+    const it = rigItems(), d = D(), pcSum = rigComps(RIGS.sel).reduce((a, x) => a + x.worth, 0), sum = it.reduce((a, [, k, p]) => a + (d.price(k, p) || 0), 0) + pcSum;
     const checks = S.lastChecks = rigChecks();
-    const lk = S.pick.rigLocked;
-    return `<section class="pane grow hw-desk"><div class="pane-head"><h3 class="hw-desk-h">Your desk</h3><span class="muted-s hw-desk-sub">drawn to scale · point at anything</span>
-        ${lk ? '' : `<button class="chip hw-dkbuild ${S.deskEdit ? 'on' : ''}">${S.pick.desk && S.pick.desk.custom ? 'Change my desk' : 'Build my own desk'}</button>`}</div>
+    const lk = RP().rigLocked;
+    return `<section class="pane grow hw-desk"><div class="pane-head"><h3 class="hw-desk-h">${esc(rigName(RIGS.sel))}</h3><span class="muted-s hw-desk-sub">drawn to scale · point at anything</span>
+        ${lk ? '' : `<button class="chip hw-dkbuild ${S.deskEdit ? 'on' : ''}">${RP().desk && RP().desk.custom ? 'Change my desk' : 'Build my own desk'}</button>`}</div>
       ${S.deskEdit && !lk ? deskEditor() : ''}
       <div class="hw-deskview">${rigSvg()}</div>
       <div class="pane-body hw-deskbody">
         <ul class="hw-checks hw-rchecks">${checks.map(([k, t, a], i) => `<li class="${k}"><i>${k === 'ok' ? '✓' : k === 'warn' ? '!' : '•'}</i><span>${esc(t)}${a && window.hawkzy ? ` <button class="chip hw-fix" data-i="${i}">${esc(a.txt)}</button>` : ''}</span></li>`).join('')}</ul>
         ${S.fixMsg ? `<div class="hw-fixmsg">${esc(S.fixMsg)}${S.fixKeep ? ' <button class="gold-btn sm hw-keep">Keep</button><button class="chip hw-undo">Undo</button>' : ''}</div>` : ''}
-        <div class="hw-rfoot"><span>${it.length ? `Your rig is worth about <b>${money(sum)}</b> new` : 'Choose your gear on the left'}</span>
+        <div class="hw-rfoot"><span>${sum ? `This setup is worth about <b>${money(sum)}</b> new` : 'Choose your gear on the left'}</span>
           ${it.length ? `<span class="seg"><button class="chip hw-rcopy">Copy the list</button>${[['chatgpt', 'ChatGPT'], ['claude', 'Claude'], ['copilot', 'Copilot'], ['grok', 'Grok']].map(([k, nm]) => `<button class="chip hw-rai" data-ai="${k}" title="Ask ${nm} how to make your rig better">Ask ${nm}</button>`).join('')}</span>` : ''}</div>
       </div></section>`;
   }
@@ -863,7 +993,7 @@
     return `<svg class="dk dk-top" viewBox="-6 -6 ${W + 12} ${Math.max(dep, c.d + 46) + 12}" preserveAspectRatio="xMidYMid meet">${out.join('')}</svg>`;
   }
   function deskEditor() {
-    const c = { ...DK_DEF, ...((S.pick.desk && S.pick.desk.custom) || {}) };
+    const c = { ...DK_DEF, ...((RP().desk && RP().desk.custom) || {}) };
     const num = (k, lab, min, max, dis) => `<label class="${dis ? 'off' : ''}">${lab}<span><input type="number" class="hw-dk" data-dk="${k}" value="${c[k]}" min="${min}" max="${max}" step="1" ${dis ? 'disabled' : ''}> cm</span></label>`;
     const shape = c.left && c.right ? 'u' : c.left ? 'l' : c.right ? 'r' : 's';
     return `<div class="hw-deskedit">
@@ -877,12 +1007,12 @@
       <div class="hw-dkbtns"><small class="muted-s">Seen from above, you sit at the circle. A wing is measured from the back edge of the main top.</small><button class="gold-btn sm hw-dkdone">Done</button></div></div>`;
   }
   function deskSet(k, v) {
-    const c = { ...DK_DEF, ...((S.pick.desk && S.pick.desk.custom) || {}) };
+    const c = { ...DK_DEF, ...((RP().desk && RP().desk.custom) || {}) };
     if (k === 'shape') { c.left = v === 'l' || v === 'u'; c.right = v === 'r' || v === 'u'; }
     else if (typeof v === 'boolean') c[k] = v;
     else { const lim = { w: [60, 400], d: [40, 150], lw: [30, 300], ld: [30, 150], rw: [30, 300], rd: [30, 150], h: [50, 130] }[k]; const n = Math.round(+v); if (!lim || !isFinite(n)) return; c[k] = Math.min(lim[1], Math.max(lim[0], n)); }
-    S.pick.desk = { n: dkName(c), t: 'Desk', sub: c.left || c.right ? 'L-shaped' : c.standing ? 'Standing' : 'Custom', custom: c, p: (S.pick.desk && S.pick.desk.custom && S.pick.desk.p) || 0, free: true };
-    save('twb-hw-mypick', S.pick);
+    RP().desk = { n: dkName(c), t: 'Desk', sub: c.left || c.right ? 'L-shaped' : c.standing ? 'Standing' : 'Custom', custom: c, p: (RP().desk && RP().desk.custom && RP().desk.p) || 0, free: true };
+    saveRig();
   }
 
   /* your screens as Windows' display settings see them (what they can do, and what they run at now) */
@@ -900,8 +1030,8 @@
   }
   // every screen: from the parts database when you chose (or the book matched) its model, else what Windows says
   function rigScreens() {
-    const seen = (S.mine && S.mine.monitors) || [];
-    const n = Math.max(seen.length, S.pick.monitors.length), out = [];
+    const seen = seenMon();
+    const n = Math.max(seen.length, RP().monitors.length), out = [];
     for (let i = 0; i < n; i++) {
       const p = getPick('monitor:' + i), w = seen[i];
       if (!p && !w) continue;
@@ -930,7 +1060,7 @@
     return { w: w || DESK_W[sub] || 140, h: 75, type: sub, standing: sub === 'Standing', right: sub === 'L-shaped' ? 60 : 0, left: 0, guess: !w };
   }
   function rigChecks() {
-    const out = [], sc = rigScreens(), ds = deskSize(S.pick.desk);
+    const out = [], sc = rigScreens(), ds = deskSize(RP().desk);
     for (const s of sc) {
       const ws = winScreen(s), label = sc.length > 1 ? `Monitor ${s.i + 1}` : 'Your monitor';
       if (ws && ws.modes && ws.modes.length) {
@@ -946,21 +1076,21 @@
     if (sc.length) {
       const px = sc.reduce((a, s) => a + s.res[0] * s.res[1], 0);
       out.push(['tip', `${(px / 1e6).toFixed(1)} million pixels in all — ${(px / 2073600).toFixed(1)}× one Full HD screen`]);
-      const wide = sc.reduce((a, s) => a + s.cmW, 0) + 3 * (sc.length - 1) + (S.pick.speaker ? 28 : 0);
+      const wide = sc.reduce((a, s) => a + s.cmW, 0) + 3 * (sc.length - 1) + (RP().speaker ? 28 : 0);
       const fits = wide <= ds.w - 10;
-      out.push([fits ? 'ok' : 'warn', `The screens${S.pick.speaker ? ' and speakers' : ''} take ${Math.round(wide)} cm of the ${ds.w} cm desk${ds.guess ? ' (its width guessed from the type)' : ''}${fits ? '' : ' — tight: a monitor arm or a wider desk helps'}`]);
+      out.push([fits ? 'ok' : 'warn', `The screens${RP().speaker ? ' and speakers' : ''} take ${Math.round(wide)} cm of the ${ds.w} cm desk${ds.guess ? ' (its width guessed from the type)' : ''}${fits ? '' : ' — tight: a monitor arm or a wider desk helps'}`]);
     }
     const TIPS = { Recliner: 'Recliners lean back — raise the screens a little and pull the keyboard onto a lap tray, so your neck stays straight',
       Gaming: 'Gaming chair: use the lower-back cushion and set the height so your elbows rest at desk level',
       Ergonomic: 'Set the seat so your feet are flat and your eyes are level with the top of the screen', Office: 'Set the seat so your feet are flat and your eyes are level with the top of the screen' };
-    const ch = S.pick.chair ? subOf(S.pick.chair) : '';
+    const ch = RP().chair ? subOf(RP().chair) : '';
     if (TIPS[ch]) out.push(['tip', TIPS[ch]]);
     if (ds.standing) out.push(['tip', 'Standing desk: switch between sitting and standing every 30–60 minutes, keyboard at elbow height']);
     return out;
   }
   /* the desk from the front, in centimetres: screens at their real size, your gear, the chair you sit on */
   function rigSvg() {
-    const ds = deskSize(S.pick.desk), dw = ds.w, top = ds.h || 75, stand = ds.standing, retL = ds.left, retR = ds.right;
+    const ds = deskSize(RP().desk), dw = ds.w, top = ds.h || 75, stand = ds.standing, retL = ds.left, retR = ds.right;
     let sc = rigScreens();
     const pri = sc.find((x) => x.primary) || sc[0], rest = sc.filter((x) => x !== pri);
     if (pri) { rest.splice(Math.floor(rest.length / 2), 0, pri); sc = rest; }
@@ -968,27 +1098,28 @@
     const maxH = Math.max(40, ...sc.map((x) => x.cmH));
     const cs = S.pick.case, dim = cs && Array.isArray(cs.dim) ? cs.dim.map(Number).filter(Boolean).sort((a, b) => b - a) : null;
     const th = dim ? dim[0] / 10 : 47, tw = dim ? dim[2] / 10 : 23;
-    const towerX = dw + (retR ? 26 : 10), X0 = retL ? -42 : -18;
-    const W = Math.max(towerX + tw + 12, dw + 30), H = top + 13 + maxH + 18, B = 16;
+    const here = rigComps(RIGS.sel), towers = here.filter((x) => x.c.type === 'Desktop' || x.c.type === 'Gaming').map((x) => { const c = x.id === 'this' ? cs : x.c.parts.case, m = c && Array.isArray(c.dim) ? c.dim.map(Number).filter(Boolean).sort((a, b) => b - a) : null; return { name: x.name, h: x.id === 'this' ? th : m && m.length > 2 ? m[0] / 10 : 47, w: x.id === 'this' ? tw : m && m.length > 2 ? m[2] / 10 : 23 }; });
+    const towerX = dw + (retR ? 26 : 10), X0 = retL ? -42 : -18, towW = towers.reduce((a, t) => a + t.w + 5, 0);
+    const W = Math.max(towerX + towW + 7, dw + 30), H = top + 13 + maxH + 18, B = 16;
     const Y = (y) => (H - y).toFixed(1);
     const out = [], labels = [];
     const t = (s) => `<title>${esc(s)}</title>`;
     const rect = (x, y, w, h, cls, rx, title) => `<rect x="${x.toFixed(1)}" y="${Y(y + h)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="${rx || 0}" class="${cls}">${title ? t(title) : ''}</rect>`;
-    const has = (id) => !!S.pick[id];
+    const has = (id) => !!RP()[id];
     // floor and the desk
     out.push(`<line x1="${X0 + 4}" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" class="dk-floor"/>`);
-    const deskName = S.pick.desk ? S.pick.desk.n : 'Your desk — choose it on the left';
+    const deskName = RP().desk ? RP().desk.n : 'Your desk — choose it on the left';
     if (retR) out.push(`<polygon class="dk-desk dk-ret" points="${dw - 64},${Y(top)} ${dw},${Y(top)} ${dw + 20},${Y(top - 7)} ${dw - 44},${Y(top - 7)}">${t(deskName + ' (right wing)')}</polygon>`, rect(dw + 16, 0, 4, top - 7, 'dk-leg'));
     if (retL) out.push(`<polygon class="dk-desk dk-ret" points="64,${Y(top)} 0,${Y(top)} -20,${Y(top - 7)} 44,${Y(top - 7)}">${t(deskName + ' (left wing)')}</polygon>`, rect(-20, 0, 4, top - 7, 'dk-leg'));
-    out.push(rect(0, top - 3, dw, 3, 'dk-desk' + (S.pick.desk ? '' : ' ghost'), 1, deskName));
+    out.push(rect(0, top - 3, dw, 3, 'dk-desk' + (RP().desk ? '' : ' ghost'), 1, deskName));
     if (stand) out.push(rect(8, 0, 6, top - 3, 'dk-leg'), rect(dw - 14, 0, 6, top - 3, 'dk-leg'), rect(2, 0, 18, 2, 'dk-leg'), rect(dw - 20, 0, 18, 2, 'dk-leg'), rect(9, 28, 4, 1, 'dk-glow'), rect(dw - 13, 28, 4, 1, 'dk-glow'));
     else out.push(rect(3, 0, 4, top - 3, 'dk-leg'), rect(dw - 7, 0, 4, top - 3, 'dk-leg'));
     // the PC beside the desk
-    const pcName = (cs && cs.n) || 'Your PC';
-    out.push(rect(towerX, 1, tw, th, 'dk-tower', 1.5, pcName), rect(towerX + tw - 3, 6, 1.2, th - 10, 'dk-glow'), rect(towerX + 3, th - 4, 4, 1.2, 'dk-glow'));
+    let tx = towerX;
+    for (const c of towers) { out.push(rect(tx, 1, c.w, c.h, 'dk-tower', 1.5, c.name), rect(tx + c.w - 3, 6, 1.2, c.h - 10, 'dk-glow'), rect(tx + 3, c.h - 4, 4, 1.2, 'dk-glow')); tx += c.w + 5; }
     // speakers either side of the screens
     let x = dw / 2 - total / 2;
-    if (has('speaker')) [x - 16, x + total + 4].forEach((sx) => out.push(rect(sx, top, 12, 19, 'dk-gear', 1.5, S.pick.speaker.n), `<circle cx="${(sx + 6).toFixed(1)}" cy="${Y(top + 6)}" r="3.6" class="dk-cone"/><circle cx="${(sx + 6).toFixed(1)}" cy="${Y(top + 14)}" r="1.8" class="dk-cone"/>`));
+    if (has('speaker')) [x - 16, x + total + 4].forEach((sx) => out.push(rect(sx, top, 12, 19, 'dk-gear', 1.5, RP().speaker.n), `<circle cx="${(sx + 6).toFixed(1)}" cy="${Y(top + 6)}" r="3.6" class="dk-cone"/><circle cx="${(sx + 6).toFixed(1)}" cy="${Y(top + 14)}" r="1.8" class="dk-cone"/>`));
     // the screens: real width and height from their size and shape
     for (const s of sc) {
       const sy = top + 13, w = s.cmW, h = s.cmH;
@@ -998,21 +1129,27 @@
       else out.push(rect(x, sy, w, h, 'dk-screen', 1.2, tip));
       const short = s.name.replace(/\s*\d{2}(\.\d)?["″].*$/, '').split(/\s+/).slice(0, 3).join(' ');
       labels.push(`<text x="${(x + w / 2).toFixed(1)}" y="${Y(sy + h - 5)}" class="dk-t1">${esc(short)}</text><text x="${(x + w / 2).toFixed(1)}" y="${Y(sy + h - 9)}" class="dk-t2">${s.inch}″ · ${s.res.join('×')}${s.maxHz ? ' · ' + s.maxHz + ' Hz' : ''}</text>`);
-      if (s === pri && has('webcam')) out.push(rect(x + w / 2 - 4.5, sy + h, 9, 3, 'dk-gear', 1.2, S.pick.webcam.n), `<circle cx="${(x + w / 2).toFixed(1)}" cy="${Y(sy + h + 1.5)}" r="1" class="dk-lens"/>`);
+      if (s === pri && has('webcam')) out.push(rect(x + w / 2 - 4.5, sy + h, 9, 3, 'dk-gear', 1.2, RP().webcam.n), `<circle cx="${(x + w / 2).toFixed(1)}" cy="${Y(sy + h + 1.5)}" r="1" class="dk-lens"/>`);
       x += w + gap;
     }
-    if (!sc.length) out.push(rect(dw / 2 - 30, top + 13, 60, 34, 'dk-screen ghost', 1.2, 'Your monitor'));
+    // laptops and small computers stand on the desk: a laptop alone in the middle, else at the ends
+    const laps = here.filter((x) => x.c.type === 'Laptop'), minis = here.filter((x) => x.c.type === 'Mini');
+    const lapScreen = !sc.length && laps.length > 0;
+    laps.forEach((c, i) => { const w = 35, lx = lapScreen && !i ? dw / 2 - w / 2 : (i + (lapScreen ? 1 : 0)) % 2 ? dw - w - 4 - 9 * Math.floor(i / 2) : 4 + 9 * Math.floor(i / 2), up = lapScreen && !i ? 0 : 0;
+      out.push(rect(lx, top + 1.6 + up, w, 22, 'dk-screen', 1, c.name), rect(lx - 1.5, top, w + 3, 1.8, 'dk-gear', 0.8, c.name)); labels.push(`<text x="${(lx + w / 2).toFixed(1)}" y="${Y(top + 12)}" class="dk-t2">${esc(c.name.slice(0, 20))}</text>`); });
+    minis.forEach((c, i) => out.push(rect(dw - 24, top + i * 5.4, 18, 5, 'dk-tower', 1, c.name), rect(dw - 9.5, top + i * 5.4 + 2, 1.4, 1.2, 'dk-glow')));
+    if (!sc.length && !lapScreen) out.push(rect(dw / 2 - 30, top + 13, 60, 34, 'dk-screen ghost', 1.2, 'Your monitor'));
     // keyboard and mouse at the front edge
-    const kb = S.pick.keyboard, kbW = !kb ? 44 : /60%|\b60\b|compact|mini/i.test(kb.size || kb.n) ? 30 : /65|75/.test(kb.size || '') ? 33 : /tkl|tenkeyless|80/i.test(kb.size || kb.n) ? 36 : 44;
+    const kb = RP().keyboard, kbW = !kb ? 44 : /60%|\b60\b|compact|mini/i.test(kb.size || kb.n) ? 30 : /65|75/.test(kb.size || '') ? 33 : /tkl|tenkeyless|80/i.test(kb.size || kb.n) ? 36 : 44;
     const kx = dw / 2 - kbW / 2 - 5;
-    const pad = S.pick.gear.find((o) => o.t === 'Mouse pad');
+    const pad = RP().gear.find((o) => o.t === 'Mouse pad');
     if (pad) out.push(rect(kx - 4, top, Math.min(dw - kx, kbW + 24), 0.6, 'dk-pad', 0.3, pad.n));
     out.push(rect(kx, top, kbW, 2.6, 'dk-gear' + (kb ? '' : ' ghost'), 0.8, kb ? kb.n : 'Keyboard — choose it on the left'));
-    out.push(`<ellipse cx="${(kx + kbW + 9).toFixed(1)}" cy="${Y(top + 1.8)}" rx="3.4" ry="1.8" class="dk-gear${S.pick.mouse ? '' : ' ghost'}">${t(S.pick.mouse ? S.pick.mouse.n : 'Mouse — choose it on the left')}</ellipse>`);
+    out.push(`<ellipse cx="${(kx + kbW + 9).toFixed(1)}" cy="${Y(top + 1.8)}" rx="3.4" ry="1.8" class="dk-gear${RP().mouse ? '' : ' ghost'}">${t(RP().mouse ? RP().mouse.n : 'Mouse — choose it on the left')}</ellipse>`);
     // a headset on a hook at the side of the desk
-    if (has('headset')) out.push(`<g class="dk-gear dk-hs">${t(S.pick.headset.n)}<path d="M-4,${Y(top - 8)} A7,8 0 0 1 10,${Y(top - 8)}" class="dk-band"/><rect x="-6" y="${Y(top - 6)}" width="5" height="8" rx="2"/><rect x="7" y="${Y(top - 6)}" width="5" height="8" rx="2"/></g>`);
+    if (has('headset')) out.push(`<g class="dk-gear dk-hs">${t(RP().headset.n)}<path d="M-4,${Y(top - 8)} A7,8 0 0 1 10,${Y(top - 8)}" class="dk-band"/><rect x="-6" y="${Y(top - 6)}" width="5" height="8" rx="2"/><rect x="7" y="${Y(top - 6)}" width="5" height="8" rx="2"/></g>`);
     // the chair, in front of it all
-    const chair = S.pick.chair, ct = chair ? subOf(chair) : 'Gaming', cx = dw / 2, cls = 'dk-chair' + (chair ? '' : ' ghost'), ctitle = chair ? chair.n : 'Chair — choose it on the left';
+    const chair = RP().chair, ct = chair ? subOf(chair) : 'Gaming', cx = dw / 2, cls = 'dk-chair' + (chair ? '' : ' ghost'), ctitle = chair ? chair.n : 'Chair — choose it on the left';
     const base = `<line x1="${cx - 26}" x2="${cx + 26}" y1="${Y(3)}" y2="${Y(3)}" class="dk-base"/><rect x="${cx - 2.5}" y="${Y(42)}" width="5" height="39" class="dk-base"/>`;
     if (ct === 'Recliner') out.push(`<g class="${cls}">${t(ctitle)}<rect x="${cx - 36}" y="${Y(112)}" width="72" height="72" rx="14"/><rect x="${cx - 40}" y="${Y(60)}" width="16" height="38" rx="6"/><rect x="${cx + 24}" y="${Y(60)}" width="16" height="38" rx="6"/><rect x="${cx - 26}" y="${Y(48)}" width="52" height="26" rx="6"/><rect x="${cx - 32}" y="${Y(22)}" width="6" height="20"/><rect x="${cx + 26}" y="${Y(22)}" width="6" height="20"/></g>`);
     else if (ct === 'Gaming') out.push(`<g class="${cls}">${t(ctitle)}${base}<path d="M${cx - 24},${Y(52)} L${cx - 27},${Y(108)} Q${cx - 26},${Y(132)} ${cx - 12},${Y(134)} L${cx + 12},${Y(134)} Q${cx + 26},${Y(132)} ${cx + 27},${Y(108)} L${cx + 24},${Y(52)} Z"/><rect x="${cx - 10}" y="${Y(126)}" width="20" height="7" rx="3" class="dk-pillow"/><rect x="${cx - 28}" y="${Y(53)}" width="56" height="10" rx="4"/><rect x="${cx - 33}" y="${Y(66)}" width="7" height="14" rx="2"/><rect x="${cx + 26}" y="${Y(66)}" width="7" height="14" rx="2"/></g>`);
@@ -1027,17 +1164,16 @@
       <g transform="translate(0 ${B / 2})">${out.join('')}</g></svg>`;
   }
   const rigText = () => {
-    const c = myCpu(), g = myGpu();
-    return [`Computer: ${c.name || 'PC'}${g ? ', ' + g.name : ''}`, ...rigItems().map(([label, k, p]) => { const pr = D().price(k, p); return `${label}: ${p.n}${pr ? ` (≈ ${money(pr)})` : ''}`; })].join('\n');
+    return [...rigComps(RIGS.sel).map((x) => `Computer (${x.c.use}, ${x.c.type}): ${[x.name, x.cpu, x.gpu, x.ram].filter(Boolean).join(', ')}`), ...rigItems().map(([label, k, p]) => { const pr = D().price(k, p); return `${label}: ${p.n}${pr ? ` (≈ ${money(pr)})` : ''}`; })].join('\n');
   };
   // screens Windows sees (with their exact model when the database has it), plus any you add
   function perRows() {
-    const seen = (S.mine && S.mine.monitors) || [];
-    const n = Math.max(seen.length, S.pick.monitors.length);
+    const seen = seenMon();
+    const n = Math.max(seen.length, RP().monitors.length);
     const out = [];
     for (let i = 0; i < n; i++) {
       const w = seen[i], key = 'monitor:' + i;
-      if (S.pick.monitors[i] == null && w && S.parts.monitor) { const hit = matchMonitor(w.name); if (hit) S.pick.monitors[i] = { ...hit, auto: true }; }
+      if (RP().monitors[i] == null && w && S.parts.monitor) { const hit = matchMonitor(w.name); if (hit) RP().monitors[i] = { ...hit, auto: true }; }
       const mode = w && w.mode ? `${w.mode.w}×${w.mode.h} at ${w.mode.hz} Hz now${w.mode.primary ? ' · main screen' : ''}` : '';
       const label = n > 1 ? `Monitor ${i + 1}` : 'Monitor';
       if (locked() && !getPick(key)) { if (w) out.push(`<li class="hw-myrow"><span class="hw-k">${label}</span><span class="hw-n"><b>${esc(w.name)}</b><small>${esc(mode)}</small></span></li>`); continue; }
@@ -1102,7 +1238,7 @@
   }
 
   /* ---- Recommended upgrade ---- */
-  const ACC_GROUPS = [['inside', 'Inside the PC'], ['desk', 'On the desk'], ['audio', 'Headset and microphone'], ['small', 'Cables, care and the small stuff']];
+  const ACC_GROUPS = [['inside', 'Small things inside the PC'], ['desk', '2 · Outside the PC: on the desk'], ['audio', 'Headset and microphone'], ['small', 'Cables, care and the small stuff']];
   const accGroup = (n) => /headset|microphone|\bmic\b|pop filter|boom arm/i.test(n) ? 'audio'
     : /cable|tie|duster|air\b|alcohol|swab|cloth|surge|power strip/i.test(n) ? 'small'
     : /case fan|thermal|ssd(?!.*(external|backup|project|model))|nvme|memory|wi-?fi card|cooler/i.test(n) && !/external/i.test(n) ? 'inside' : 'desk';
@@ -1141,12 +1277,13 @@
         ${c.parts ? `<small>${c.parts.map(([n, p]) => `${esc(n)} ≈ ${money(p)}`).join('<br>')}</small>` : `<small class="muted-s">e.g. ${esc(c.example)}</small>`}${c.extra ? `<small class="hw-x">${esc(c.extra)}</small>` : ''}</span>
         <span class="hw-rp"><b>≈ ${money(c.price)}</b>${c.pct > 0 ? `<small>+${c.pct}%</small>` : ''}<a href="${esc(priceLink(c.example.split(' · ')[0]))}" target="_blank" class="chip">Prices ↗</a></span></li>`;
     const spent = r.picks.reduce((a, c) => a + c.price, 0);
-    const others = r.all.filter((c) => !r.picks.includes(c) && c.price <= S.budget).sort((a, b) => b.value - a.value).slice(0, 3);
+    const others = r.all.filter((c) => !r.picks.includes(c) && c.price <= S.budget).sort((a, b) => b.value - a.value).slice(0, 3).sort(mainFirst);
     return `<section class="pane grow"><div class="pane-head"><h3>For ${esc(USE_TXT[S.use])} · ${money(S.budget)}</h3><span class="muted-s">${r.picks.length ? `≈ ${money(spent)} of ${money(S.budget)}` : ''}</span></div>
       <div class="pane-body">
         <div class="hw-note"><b>A tip for you</b><p>${esc(personalNote(r))}</p></div>
-        ${r.picks.length ? `<h4 class="ws-sub">Inside the PC — best value for your budget</h4><ul class="hw-recs">${r.picks.map(item).join('')}</ul>` : ''}
-        ${others.length ? `<h4 class="ws-sub">Also worth a look</h4><ul class="hw-recs alt">${others.map(item).join('')}</ul>` : ''}
+        <h4 class="ws-sub">1 · Inside the PC first</h4>${r.picks.length ? `<ul class="hw-recs">${r.picks.map(item).join('')}</ul>` : `<p class="muted-s hw-nopick">${money(S.budget)} does not buy a better main part yet.</p>`}
+        <h4 class="ws-sub">Your main parts, one by one</h4><ul class="hw-main">${r.main.map((m) => `<li class="m-${m.st}"><i title="${{ up: 'Upgrade', ok: 'Fine', save: 'Later', ask: 'Not told yet' }[m.st]}">${{ up: '▲', ok: '✓', save: '…', ask: '?' }[m.st]}</i><span class="hw-mk">${m.name}</span><span class="hw-mn"><b title="${esc(m.has || '')}">${esc(m.has || 'Not told yet')}</b><small>${m.st === 'up' ? 'Upgrade: ' : ''}${esc(m.txt)}</small></span></li>`).join('')}</ul>
+        ${others.length ? `<h4 class="ws-sub">Also worth a look, inside the PC</h4><ul class="hw-recs alt">${others.map(item).join('')}</ul>` : ''}
         ${(() => {
           // the small buys in order: inside the PC first, then the things on the desk, then headset and microphone, cables and the like last
           const acc = D().accessories(S.use).filter((a) => a[1] <= S.budget);
@@ -1230,7 +1367,7 @@
   /* ---------- events ---------- */
   function setTab(t) {
     if (C()) C().cancel(); delArmed = false;
-    S.tab = t; save('twb-hw-tab', t); S.slot = ''; S.fixMsg = '';
+    S.tab = t; save('twb-hw-tab', t); S.slot = ''; S.fixMsg = ''; S.rigName = null; S.rigArm = false;
     if (viewer) { viewer.dispose(); viewer = null; viewerFor = ''; }
     R.querySelector('.hw-right').innerHTML = '';
     needFor(); paint();
@@ -1240,7 +1377,7 @@
     if (S.tab === 'pc') need('gpu', 'cpu');
     if (S.tab === 'rig') need('gpu', 'cpu', 'monitor');
     if (S.tab === 'drv') need('monitor');
-    if (S.tab === 'up') need('gpu', 'cpu', 'ram', 'storage', 'board', 'psu');
+    if (S.tab === 'up') need('gpu', 'cpu', 'ram', 'storage', 'board', 'psu', 'fan', 'cooler', 'case');
   }
   function say(t) { S.msg = t; }
 
@@ -1265,7 +1402,7 @@
       if (t.closest('[data-more]')) { const ul = t.closest('ul'), sc = ul ? ul.scrollTop : 0; S.lim += 80; paintLeft(); paintRight(); const u2 = L.querySelector('.hw-opts'); if (u2) u2.scrollTop = sc; return; }
       const tab = t.closest('[data-tab]'); if (tab) return setTab(tab.dataset.tab);
       if (S.tab === 'drv' && window.TwbDrivers && t.closest('.hw-left') && t.closest('[data-drv], [data-drvview], [data-drvmaker], [data-open], [data-nv], [data-wu], [data-up], [data-locate], [data-run], [data-forget]')) return window.TwbDrivers.click(e);
-      if (compClick(e)) return;
+      if (compClick(e) || rigClick(e)) return;
       if (t.closest('.hw-upd')) {
         S.updating = true; paintSrc();
         return api().update().then(() => { S.parts = {}; S.meta = null; }).catch((err) => { S.err.update = String(err.message || err); })
@@ -1281,14 +1418,14 @@
       if (mx) {
         const k = mx.dataset.k;
         // a screen Windows sees: forget the model only (and don't match it again)
-        if (k.startsWith('monitor:') && ((S.mine && S.mine.monitors) || [])[+k.slice(8)]) { S.pick.monitors[+k.slice(8)] = { none: true }; save('twb-hw-mypick', S.pick); }
+        if (k.startsWith('monitor:') && seenMon()[+k.slice(8)]) { S.pick.monitors[+k.slice(8)] = { none: true }; save('twb-hw-mypick', S.pick); }
         else setPick(k, null);
         paintLeft(); return paintRight();
       }
       const ox = t.closest('.hw-ox');
-      if (ox) { S.pick[ox.dataset.list === 'gear' ? 'gear' : 'other'].splice(+ox.dataset.i, 1); save('twb-hw-mypick', S.pick); paintLeft(); return paintRight(); }
+      if (ox) { (ox.dataset.list === 'gear' ? RP().gear : S.pick.other).splice(+ox.dataset.i, 1); saveRig(); paintLeft(); return paintRight(); }
       const lock = t.closest('.hw-lock');
-      if (lock) { const f = lock.dataset.which === 'rig' ? 'rigLocked' : 'locked'; S.pick[f] = !S.pick[f]; save('twb-hw-mypick', S.pick); S.my = ''; S.slot = ''; paintLeft(); paintSrc(); return paintRight(); }
+      if (lock) { const f = lock.dataset.which === 'rig' ? 'rigLocked' : 'locked'; const o = f === 'rigLocked' ? RP() : S.pick; o[f] = !o[f]; saveRig(); S.my = ''; S.slot = ''; paintLeft(); paintSrc(); return paintRight(); }
       const sb = t.closest('[data-sub]');
       if (sb && (S.my || S.slot)) { S.sub = sb.dataset.sub; paintLeft(); const q = L.querySelector('.hw-myq, .hw-q'); if (q) q.focus({ preventScroll: true }); return showCombo(); }
       const myp = t.closest('[data-mypick]');
@@ -1340,13 +1477,16 @@
       if (t.closest('.hw-dclear')) { SLOTS.forEach(([s]) => delete dr[s]); dr.parts = []; dr.gear = []; saveDr(); paintLeft(); return paintRight(); }
     });
     L.addEventListener('input', (e) => {
+      if (e.target.classList.contains('hw-rigname')) { S.rigName = e.target.value; return; }
       if (e.target.classList.contains('hw-shopurl')) { S.shopQ = e.target.value; S.shopLim = 8; S.shopFocus = true; clearTimeout(S.shopT); S.shopT = setTimeout(shopResults, 160); return; }
       if (e.target.classList.contains('hw-q')) { S.slotQ = e.target.value; S.lim = 80; return paintLeft(); }
       // the results open under the box: keep them in sight (the add row is often the last in the list)
       if (e.target.classList.contains('hw-myq')) { S.myQ = e.target.value; S.lim = 80; paintLeft(); return showCombo(); }
     });
+    const move = (e) => { const t = e.target; if (!t.dataset.compRig || !C()) return false; const c = C().get(t.dataset.compRig); if (c) { c.rig = +t.value; C().save(); } paintLeft(); paintRight(); return true; };
     L.addEventListener('change', (e) => {
       const t = e.target;
+      if (move(e)) return;
       if (t.classList.contains('hw-shopsel')) { const o = t.selectedOptions[0]; save('twb-hw-shop', { name: o.textContent, tpl: t.value }); return paint(); }
       if (t.classList.contains('hw-use')) { S.use = t.value; save('twb-hw-use', S.use); return paint(); }
       if (t.classList.contains('hw-budget')) { S.budget = +t.value; save('twb-hw-budget', S.budget); return paint(); }
@@ -1360,6 +1500,7 @@
     // typing ← → in a search box must not turn the page
     L.addEventListener('keydown', (e) => {
       if (!e.target.matches('input')) return;
+      if (e.target.classList.contains('hw-rigname')) { e.stopPropagation(); if (e.key === 'Enter') L.querySelector('.hw-rigok').click(); if (e.key === 'Escape') { S.rigName = null; paintLeft(); } return; }
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') e.stopPropagation();
       if (e.key === 'Enter' && e.target.classList.contains('hw-q')) { const f = L.querySelector('.hw-opts [data-pick]') || L.querySelector('.hw-opts [data-dother]') || L.querySelector('.hw-opts [data-free]') || L.querySelector('.hw-opts [data-dfree]'); if (f) f.click(); }
       if (e.key === 'Enter' && e.target.classList.contains('hw-shopurl')) { L.querySelector('.hw-shopset').click(); return; }
@@ -1373,7 +1514,7 @@
 
     R.addEventListener('click', (e) => {
       const t = e.target;
-      if (compClick(e)) return;
+      if (compClick(e) || rigClick(e)) return;
       if (S.tab === 'drv' && window.TwbDrivers) { window.TwbDrivers.click(e); return; }
       if (t.closest('[data-more]')) { const ul = t.closest('ul'), sc = ul ? ul.scrollTop : 0; S.lim += 80; paintLeft(); paintRight(); const u2 = R.querySelector('.hw-opts'); if (u2) u2.scrollTop = sc; return; }
       if (t.closest('.hw-reset') && viewer) return viewer.reset();
@@ -1382,7 +1523,7 @@
       const go = t.closest('.hw-go');
       if (go) { const i = (window.HawkzyMenus || []).findIndex((m) => m.name === go.dataset.go); if (i >= 0) window.HawkzyGo(i); return; }
       if (t.closest('.hw-copy')) { navigator.clipboard && navigator.clipboard.writeText(buildText()); t.closest('.hw-copy').textContent = 'Copied'; return; }
-      if (t.closest('.hw-dkbuild')) { S.deskEdit = !S.deskEdit; if (S.deskEdit && !(S.pick.desk && S.pick.desk.custom)) { deskSet('w', (deskSize(S.pick.desk).w)); paintLeft(); } return paintRight(); }
+      if (t.closest('.hw-dkbuild')) { S.deskEdit = !S.deskEdit; if (S.deskEdit && !(RP().desk && RP().desk.custom)) { deskSet('w', (deskSize(RP().desk).w)); paintLeft(); } return paintRight(); }
       if (t.closest('.hw-dkdone')) { S.deskEdit = false; return paintRight(); }
       const shp = t.closest('[data-shape]'); if (shp) { deskSet('shape', shp.dataset.shape); paintLeft(); return paintRight(); }
       if (t.closest('.hw-rcopy')) { navigator.clipboard && navigator.clipboard.writeText(rigText()); t.closest('.hw-rcopy').textContent = 'Copied'; return; }
@@ -1413,9 +1554,10 @@
       const er = R.querySelector('.mc-err'); if (er && !er.hidden) { er.hidden = true; f.err = ''; }
     });
     R.addEventListener('keydown', (e) => { if (!e.target.classList.contains('mc-in')) return; e.stopPropagation(); if (e.key === 'Enter') R.querySelector('.mc-save').click(); if (e.key === 'Escape') R.querySelector('.mc-cancel').click(); });
-    L.addEventListener('keydown', (e) => { if (e.target.dataset && e.target.dataset.comp && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.target.click(); } });
+    L.addEventListener('keydown', (e) => { if (e.target.dataset && (e.target.dataset.comp || e.target.dataset.rig && e.target.matches('div')) && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.target.click(); } });
     R.addEventListener('change', (e) => {
       const t = e.target;
+      if (move(e)) return;
       if (t.classList.contains('hw-dk')) { deskSet(t.dataset.dk, t.type === 'checkbox' ? t.checked : t.value); paintLeft(); paintRight(); }
     });
     paint(); needFor();

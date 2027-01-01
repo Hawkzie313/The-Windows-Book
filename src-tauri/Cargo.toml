@@ -1,6 +1,6 @@
 [package]
 name = "the-windows-book"
-version = "0.9.0"
+version = "0.9.1"
 description = "The Windows Book - your PC, bound in gold"
 authors = ["Hawkzy"]
 edition = "2021"
@@ -60,7 +60,9 @@ flate2 = "1"
 # Hardware chapter: the parts database comes as one .tar.gz a month
 tar = "0.4"
 # Torrent chapter: the BitTorrent engine (Apache-2.0), part of the book itself
-librqbit = { version = "9.1", default-features = false, features = ["rust-tls"] }
+# (our copy of 9.1.0: it also tells who has the whole torrent, see its CHANGES file)
+librqbit = { path = "vendor/librqbit", default-features = false, features = ["rust-tls"] }
+librqbit-upnp = { version = "9.1", default-features = false }
 anyhow = "1"
 # couch gaming: a virtual Xbox controller on the host (needs the free ViGEmBus driver)
 vigem-client = "0.1"

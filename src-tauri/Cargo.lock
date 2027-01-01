@@ -2843,8 +2843,6 @@ dependencies = [
 [[package]]
 name = "librqbit"
 version = "9.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4e35a06e481e854f69141928d067406397b3ad7a47bfdc095bc31325f44f5d13"
 dependencies = [
  "anyhow",
  "arc-swap",
@@ -5826,7 +5824,7 @@ dependencies = [
 
 [[package]]
 name = "the-windows-book"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "aes",
  "anyhow",
@@ -5838,6 +5836,7 @@ dependencies = [
  "flate2",
  "image",
  "librqbit",
+ "librqbit-upnp",
  "minisign-verify",
  "nvml-wrapper",
  "once_cell",

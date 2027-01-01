@@ -384,6 +384,8 @@ pub fn run() {
         torrent::tor_arrived,
         torrent::tor_run,
         torrent::tor_remove,
+        torrent::tor_queue,
+        torrent::tor_peers,
         torrent::tor_files,
         torrent::tor_choose,
         torrent::tor_open,

@@ -102,5 +102,5 @@
         <div class="tor-btns"><button class="gold-btn sm" data-edit="${esc(c.id)}">Edit</button><button class="chip mc-copy">Copy the specs</button><button class="chip mc-del ${armed ? 'armed' : ''}">${armed ? 'Remove it for good?' : 'Remove'}</button></div></div></section>`;
   }
 
-  window.TwbComputers = { MAX, USES, TYPES, SPECS, data: D, get, save, me, grid, form, open, done, cancel, remove, view, nameOf, get F() { return F; } };
+  window.TwbComputers = { MAX, USES, TYPES, SPECS, data: D, get, save, me, grid, form, open, done, cancel, remove, view, nameOf, art, get F() { return F; } };
 })();
