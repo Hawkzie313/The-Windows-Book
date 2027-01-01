@@ -434,19 +434,19 @@
       ${rainHtml()}
       <p class="tool-note">The first part is for the whole PC; the rest belongs to the profile you are using, “${esc(p.name)}”.</p>`;
   }
-  /* ---------- Rainmeter (its own chapter): when its elements are on the desktop ---------- */
+  /* ---------- Rainmeter (Software › Rainmeter): when its elements are on the desktop ---------- */
   let rn = null;
   function rainHtml() {
     if (!rn) return '';
     const opt = (v, n, cur) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${esc(n)}</option>`;
-    if (!rn.have) return `<div class="aps-sec"><h4>Rainmeter <small class="muted-s">· for the whole PC</small></h4><p class="tool-note">Rainmeter isn’t on this PC yet: get it in the Rainmeter chapter.</p></div>`;
+    if (!rn.have) return `<div class="aps-sec"><h4>Rainmeter <small class="muted-s">· for the whole PC</small></h4><p class="tool-note">Rainmeter isn’t on this PC yet: get it under Software › Rainmeter.</p></div>`;
     return `<div class="aps-sec"><h4>Rainmeter <small class="muted-s">· for the whole PC</small></h4>
         <label class="tg-row"><span><b>Rainmeter is on</b><small>The book starts and stops Rainmeter with your elements on it.</small></span>${sw('st-rnpower', !!rn.power)}</label>
         <div class="tg-row"><span><b>When the elements are on the desktop</b><small>Only in desktop mode: Rainmeter starts when the book becomes your desktop and closes in app mode, so it uses nothing then. Always: it keeps running, also when the book is closed, until you switch it off.</small></span>
           <select class="st-rnmode" ${rn.power ? '' : 'disabled'}>${opt('desk', 'Only in desktop mode', rn.mode)}${opt('always', 'Always, until I switch it off', rn.mode)}</select></div>
         <label class="tg-row"><span><b>Rainmeter starts with Windows</b><small>${rn.mode === 'always' ? 'Your elements are there from the moment you sign in, also before the book starts.' : 'Only for “Always”: in desktop mode the book starts Rainmeter itself.'}</small></span>${sw('st-rnboot', !!rn.boot, !rn.power || rn.mode !== 'always')}</label>
-        <div class="tg-row"><span><b>While the book is open in desktop mode</b><small>Elements under the open book wait until you put it away, so the book stays easy to read.</small></span>
-          <select class="st-rnbook" ${rn.power ? '' : 'disabled'}>${opt('smart', 'Hide only the ones under the book', rn.book)}${opt('all', 'Show them all', rn.book)}${opt('away', 'Hide them all', rn.book)}</select></div>
+        <div class="tg-row"><span><b>While the book is open in desktop mode</b><small>The book lies in front, and every element shows again when you put it away. Elements you set to always on top stay on top. In app mode they are on your normal desktop.</small></span>
+          <select class="st-rnbook" ${rn.power ? '' : 'disabled'}>${opt('behind', 'Behind the book', rn.book)}${opt('beside', 'Show the ones beside the book', rn.book)}${opt('all', 'Always in front of the book', rn.book)}</select></div>
       </div>`;
   }
   async function rnSet(o) {

@@ -1,4 +1,4 @@
-//! Rainmeter (its own chapter): the book writes the chosen elements as Rainmeter skins and runs Rainmeter
+//! Rainmeter (a tab in Software): the book writes the chosen elements as Rainmeter skins and runs Rainmeter
 //! (rainmeter.net, free, GPL). Every element has a folder of its own, TheWindowsBook\w01 … w60, so
 //! Rainmeter knows them all from the start and one can be switched on without reloading the others.
 //! Packs (.rmskin) from VisualSkins or from a file go into Rainmeter's own Skins folder; one element of a pack can
@@ -19,9 +19,12 @@ const ROOT: &str = "TheWindowsBook";
 const SLOTS: usize = 60;
 const FILE: &str = "rainmeter.json";
 
+/// desktop mode, the book open: behind it · only the ones beside it stay in sight · always in front
+const BOOK: [&str; 3] = ["behind", "beside", "all"];
 static ST: Lazy<Mutex<Value>> = Lazy::new(|| {
-    let mut s = json!({ "power": false, "mode": "desk", "book": "smart", "items": [] });
+    let mut s = json!({ "power": false, "mode": "desk", "book": "behind", "items": [] });
     if let Some(Value::Object(m)) = std::fs::read_to_string(util::data_file(FILE)).ok().and_then(|x| serde_json::from_str(&x).ok()) { for (k, v) in m { s[k] = v; } }
+    if !BOOK.contains(&s["book"].as_str().unwrap_or("")) { s["book"] = json!("behind"); }   // (0.9.2 and older had other words)
     Mutex::new(s)
 });
 static SYNC: Mutex<()> = Mutex::new(());
@@ -148,6 +151,7 @@ pub fn sync() -> Result<(), String> {
         if fresh { bang(&rm, "!RefreshApp"); std::thread::sleep(Duration::from_millis(900)); }
         bang(&rm, &b);
     }
+    crate::desk::settle();
     Ok(())
 }
 pub fn changed() { std::thread::spawn(|| { let _ = sync(); }); }
@@ -215,7 +219,7 @@ pub async fn rn_set(power: Option<bool>, mode: Option<String>, boot: Option<bool
         was_on = s["power"].as_bool() == Some(true);
         if let Some(p) = power { s["power"] = json!(p); }
         if let Some(m) = mode.filter(|m| m == "desk" || m == "always") { s["mode"] = json!(m); }
-        if let Some(b) = book.filter(|b| ["smart", "all", "away"].contains(&b.as_str())) { s["book"] = json!(b); }
+        if let Some(b) = book.filter(|b| BOOK.contains(&b.as_str())) { s["book"] = json!(b); }
         save(&s);
     }
     if let Some(b) = boot {
@@ -272,6 +276,7 @@ pub async fn rn_put(item: Value, ini: String, pos: Option<(f64, f64)>) -> Result
                 bang(&rm, &if !on { format!("[!DeactivateConfig {}]", q(&sec)) } else if active { format!("[!Refresh {}]", q(&sec)) } else { format!("[!ActivateConfig {} {}]", q(&sec), q(&format!("{id}.ini"))) });
             } else if on { drop(s); sync()?; }
         } else { prof_set(&ini_f, &sec, "Active", Some(if on && want(&s) { "1" } else { "0" })); }
+        crate::desk::settle();
         Ok(json!({ "id": id, "live": want(&state()) && on }))
     }).await.map_err(|e| e.to_string())??;
     Ok(r)
@@ -459,6 +464,7 @@ pub async fn rn_pack_on(config: String, file: Option<String>, win: Option<Value>
             prof_set(&ini, &c, "Active", Some(&i.to_string()));
             if s["power"].as_bool() == Some(true) && want(&s) { drop(s); sync()?; } else { return Err("Saved. It shows when Rainmeter is on (the switch at the top)".to_string()); }
         } else { prof_set(&ini, &c, "Active", Some("0")); }
+        crate::desk::settle();
         Ok(())
     }).await.map_err(|e| e.to_string())?
 }

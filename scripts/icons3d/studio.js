@@ -60,6 +60,19 @@ export const p2 = (g, d, f, k = 1, x = 0, y = 0) => { g.save(); g.translate(x, y
 
 /* ---------- the photograph ---------- */
 const cam = new T.PerspectiveCamera(22, 1, 1, 200);
+/* a film of the same model: the camera stays where it took the photograph, with room around it for what moves */
+export const PAD = 1.25;
+export function film([make, v], setT, n, cell, each) {
+  const o = { a: .2, b: -.36, c: 0, ...(v || {}) }, eye = new T.Vector3(); setT(0); shoot([make, v]); eye.copy(cam.position);
+  cam.fov = 2 * Math.atan(Math.tan(11 * Math.PI / 180) * PAD) * 180 / Math.PI; cam.updateProjectionMatrix(); cam.position.copy(eye);
+  for (let i = 0; i < n; i++) {
+    setT(i / n); const root = into(new T.Group(), make); root.rotation.set(o.a, o.b, o.c); scene.add(root); root.updateMatrixWorld(true); cam.updateMatrixWorld(true); R.setClearColor(0, 0); R.render(scene, cam);
+    let cur = R.domElement; for (let k = SIZE / 2; k >= 256; k /= 2) { const from = cur; cur = cv(k, k, (g) => { g.imageSmoothingQuality = 'high'; g.drawImage(from, 0, 0, k, k); }); }
+    each(i, cv(cell, cell, (g) => { g.imageSmoothingQuality = 'high'; g.shadowColor = 'rgba(0,0,0,.38)'; g.shadowBlur = cell / PAD * .03; g.shadowOffsetY = cell / PAD * .014; g.drawImage(cur, 0, 0, cell, cell); }));
+    scene.remove(root); root.traverse((m) => { if (!m.isMesh) return; m.geometry.dispose(); for (const k of ['map', 'emissiveMap']) if (m.material[k]) m.material[k].dispose(); });
+  }
+  setT(0); cam.fov = 22; cam.updateProjectionMatrix();
+}
 export function shoot([make, v]) {
   const o = { a: .2, b: -.36, c: 0, ...(v || {}) }, root = into(new T.Group(), make);       // tipped towards you, turned a little
   root.rotation.set(o.a, o.b, o.c); scene.add(root); root.updateMatrixWorld(true);

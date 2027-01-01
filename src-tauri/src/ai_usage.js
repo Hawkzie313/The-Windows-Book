@@ -9,6 +9,7 @@
     const n = Date.now(); if (n - last < 1500) return; last = n;
     const t = document.title;
     document.title = MARK + n;
+    if (window.__twbLimits) setTimeout(window.__twbLimits, 15000);      // (your limit moves a little after each message)
     setTimeout(() => { if (document.title.indexOf(MARK) === 0) document.title = t; }, 80);
   };
   const editBox = (el) => el && el.closest && (el.closest('textarea') || el.closest('[contenteditable="true"],[contenteditable=""]'));

@@ -1,5 +1,5 @@
 /* =========================================================
-   Chapter: Rainmeter (rain.rs runs Rainmeter, rain-kit.js draws)
+   Software › Rainmeter (rain.rs runs Rainmeter, rain-kit.js draws)
    Left:  Elements: choose one at a time, in any look  ·  My desktop: where
           they stand, switched on or off  ·  Packs: VisualSkins and your own
           .rmskin files, one element of a pack at a time.
@@ -15,7 +15,7 @@
   const toast = (t, ic) => { if (window.TwbSoft && window.TwbSoft.toast) window.TwbSoft.toast(t, ic || '✓'); };
   const FALLBACK_FONTS = ['Arial', 'Arial Black', 'Bahnschrift', 'Candara', 'Cascadia Mono', 'Comic Sans MS', 'Consolas', 'Constantia', 'Corbel', 'Franklin Gothic Medium', 'Gabriola', 'Georgia', 'Impact', 'Ink Free', 'Lucida Console', 'Palatino Linotype', 'Segoe Print', 'Segoe Script', 'Segoe UI', 'Segoe UI Light', 'Segoe UI Semibold', 'Sylfaen', 'Trebuchet MS'];
   const WIN0 = { z: -2, lock: 0, click: 0, snap: 1, keep: 1, hover: 0, alpha: 255, fade: 250 };
-  const DEMO = { have: true, running: false, power: false, mode: 'desk', book: 'smart', boot: false, items: [], env: { threads: 16, drives: ['C:', 'D:'], vram: 8e9 }, screens: [{ x: 0, y: 0, w: 2560, h: 1440, wx: 0, wy: 0, ww: 2560, wh: 1392, main: true, k: 1 }] };
+  const DEMO = { have: true, running: false, power: false, mode: 'desk', book: 'behind', boot: false, items: [], env: { threads: 16, drives: ['C:', 'D:'], vram: 8e9 }, screens: [{ x: 0, y: 0, w: 2560, h: 1440, wx: 0, wy: 0, ww: 2560, wh: 1392, main: true, k: 1 }] };
   const SHOP = [['clock', 'Clocks'], ['weather', 'Weather'], ['visualizer', 'Music waves'], ['music', 'Music'], ['system', 'PC meters'], ['launcher', 'Launchers'], ['calendar', 'Calendars'], ['minimal', 'Minimal'], ['themes', 'Whole themes'], ['anime', 'Anime'], ['steampunk', 'Steampunk'], ['note', 'Notes'], ['search', 'Search'], ['volume', 'Volume'], ['effects', 'Effects']];
 
   let L = null, R = null, st = null, fonts = null, tab = load('twb-rn-tab', 'el'), cat = load('twb-rn-cat', 'time'), gLook = load('twb-rn-look', 'clean');
@@ -34,14 +34,13 @@
 
   /* ---------- left: header and tabs ---------- */
   function left() {
-    return `<div class="planner rn">
-      <div class="pl-head"><span class="chap-num">Chapter XIV</span><h2 class="chap-title small">Rainmeter</h2></div>
+    return `<div class="only-rain rn rn-l">
       <div class="rn-top"></div>
       <div class="tool-tabs gt-tabs rn-tabs">${[['el', '✦', 'Elements'], ['me', '▣', 'My desktop'], ['pk', '⬇', 'Packs']].map(([k, i, t]) => `<button class="tool-tab ${tab === k ? 'on' : ''}" data-tab="${k}"><span>${i}</span> ${t}</button>`).join('')}</div>
       <section class="pane grow rn-list"><div class="pane-body"></div></section>
     </div>`;
   }
-  function right() { return '<div class="planner rn rn-r"></div>'; }
+  function right() { return '<div class="only-rain rn rn-r"></div>'; }
 
   function drawTop() {
     const el = L && L.querySelector('.rn-top'); if (!el || !st) return;
@@ -80,7 +79,7 @@
     const sc = st.screens && st.screens.length ? st.screens : DEMO.screens, x0 = Math.min(...sc.map((s) => s.x)), y0 = Math.min(...sc.map((s) => s.y)), W = Math.max(...sc.map((s) => s.x + s.w)) - x0, H = Math.max(...sc.map((s) => s.y + s.h)) - y0, k = 100 / W;
     const box = (it) => { if (!it.on || it.x == null || !it.w) return ''; const e = K().E[it.kind]; return `<i class="rn-box ${cur && cur.id === it.id ? 'on' : ''}" data-box="${it.id}" title="${esc(it.name || (e && e.name) || '')}: drag it"></i>`; };
     return `<div class="rn-map" data-k="${k}" data-x0="${x0}" data-y0="${y0}" style="aspect-ratio:${W}/${H}">${sc.map((s) => `<span class="rn-scr ${s.main ? 'main' : ''}" style="left:${((s.x - x0) * k).toFixed(3)}%;top:${((s.y - y0) / H * 100).toFixed(3)}%;width:${(s.w * k).toFixed(3)}%;height:${(s.h / H * 100).toFixed(3)}%"></span>`).join('')}${(st.items || []).map(box).join('')}</div>
-      <p class="muted-s rn-mapnote">Drag an element on the little screen, or on your real desktop.${st.desk && st.book !== 'all' ? ' While the book is open in desktop mode, the elements under it wait until you put the book away.' : ''}</p>`;
+      <p class="muted-s rn-mapnote">Drag an element on the little screen, or on your real desktop.${st.desk && st.book !== 'all' ? ' While the book is open in desktop mode, they lie behind it: put the book away to see them.' : ''}</p>`;
   }
   // the map's percentages: x by the width, y by the height
   function fixMap() {
@@ -178,7 +177,7 @@
     saving = true; const r = K().ini(cur, env()), it = { kind: cur.kind, look: cur.look, o: cur.o, win: cur.win, on: cur.on, id: cur.id, name: cur.name, w: r.w, h: r.h };
     try { const a = await api().put(it, r.ini, pos || null); cur.id = a.id; cur.w = r.w; cur.h = r.h; note = null; if (!a.live && cur.on && !pos) note = null; }
     catch (e) { note = ['bad', msg(e)]; }
-    saving = false; await refresh(); drawTop(); drawList(); if (tab === 'me') fixMap();
+    saving = false; cover(); await refresh(); drawTop(); drawList(); if (tab === 'me') fixMap();
   }
   function changed(redraw) {
     dirty += 1; if (redraw) drawRight(); else paintPrev();
@@ -209,7 +208,7 @@
     const w = d.do; if (!w) return;
     if (w === 'install') { packBusy = 'install'; note = ['', 'Installing Rainmeter… Windows may ask for permission']; drawTop(); try { note = ['good', await api().install()]; } catch (x) { note = ['bad', msg(x)]; } packBusy = ''; await refresh(); drawTop(); return drawRight(); }
     if (w === 'manage') return api() && api().manage().catch((x) => toast(msg(x), '⚠'));
-    if (w === 'put') { cur.on = true; const pos = center(); await put(pos); if (!note) { toast(st.power ? (st.mode === 'always' || st.desk ? `${K().E[cur.kind].name} is on your desktop, beside the shut book${st.desk && !(window.TwbMini && window.TwbMini.on()) ? '. Close the book to see it' : ''}` : 'Saved: it shows in desktop mode') : 'Saved. Switch Rainmeter on (top of the left page) to see it'); } return drawRight(); }
+    if (w === 'put') { cur.on = true; const pos = center(); await put(pos); if (!note) { toast(st.power ? (st.mode === 'always' || st.desk ? `${K().E[cur.kind].name} is on your desktop${st.desk && !(window.TwbMini && window.TwbMini.on()) ? ', behind the book. Put the book away (–) to see it' : ''}` : 'Saved: it shows in desktop mode') : 'Saved. Switch Rainmeter on (top of the left page) to see it'); } return drawRight(); }
     if (w === 'copy') { const c = item(cur); delete c.id; cur = c; await put(center()); return drawRight(); }
     if (w === 'del') { if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = 'Sure?'; setTimeout(() => { if (b.isConnected) { b.classList.remove('armed'); b.textContent = 'Delete'; } }, 3000); return; } try { await api().del(cur.id); } catch (x) { note = ['bad', msg(x)]; } cur = null; await refresh(); drawList(); fixMap(); return drawRight(); }
     if (w === 'center') { const [x, y] = center(true); await api().move(cur.id, x, y).catch(() => {}); await refresh(); return drawList(); }
@@ -266,32 +265,41 @@
     const lp = L.querySelector('.rn'), rp = R.querySelector('.rn-r');
     [lp, rp].forEach((x) => { x.addEventListener('click', click); x.addEventListener('change', change); x.addEventListener('input', input); });
     lp.addEventListener('pointerdown', drag);
+  }
+  // the tab is opened or left: nothing is read while another tool is open
+  function shown(on) {
+    clearInterval(shown.t); if (!on || !L) return;
     (async () => {
       await refresh(); drawTop(); drawList(); fixMap(); drawRight();
       if (tab === 'pk') { loadPacks().then(drawList); loadShop(); }
       if (!fonts && api()) { try { fonts = await api().fonts(); if (cur) drawRight(); } catch {} }
     })();
     // positions change when an element is dragged on the real desktop
-    clearInterval(mount.t); mount.t = setInterval(async () => { if (!L || !L.isConnected) return clearInterval(mount.t); if (document.hidden || tab !== 'me') return; await refresh(); const m = L.querySelector('.rn-map'); if (m && !m.querySelector('.drag')) fixMap(); }, 2500);
+    shown.t = setInterval(async () => { if (!L || !L.isConnected) return clearInterval(shown.t); if (document.hidden || tab !== 'me') return; await refresh(); const m = L.querySelector('.rn-map'); if (m && !m.querySelector('.drag')) fixMap(); }, 2500);
   }
 
-  /* ---------- the book open in desktop mode: the elements under it wait ---------- */
+  /* ---------- desktop mode: the open book lies in front of the elements, the book put away lies behind them ----------
+     desk.rs does it with the windows themselves, so packs and brand-new elements go along at once.
+     'beside' leaves the ones next to the book in sight, and only those the book covers fade away */
   let hidden = new Set();
+  let inFront = 'behind';                             // the setting as it was last read: the book does not wait for it
   async function cover() {
     const a = api(); if (!a) return;
-    const D = window.TwbDesk, on = D && D.on(), away = D && D.away();
+    const D = window.TwbDesk, is = () => !!(D && D.on() && !D.away()), front = () => window.hawkzy.desk.front(is() && inFront === 'behind').catch(() => {});
+    front();
     let s; try { s = await a.state(); } catch { return; }
-    if (!s.power || s.book === 'all' || !on || away) { if (hidden.size) { await a.hide([], [...hidden]); hidden.clear(); } return; }
-    const M = window.TwbMini, bk = document.getElementById('book'), z = (r) => ({ l: r.left + window.screenX, t: r.top + window.screenY, r: r.right + window.screenX, b: r.bottom + window.screenY });
+    if (s.book !== inFront) { inFront = s.book; front(); }
+    if (!s.power || s.book !== 'beside' || !is()) { if (hidden.size) { await a.hide([], [...hidden]); hidden.clear(); } return; }
+    const bk = document.getElementById('book'), z = (r) => ({ l: r.left + window.screenX, t: r.top + window.screenY, r: r.right + window.screenX, b: r.bottom + window.screenY });
     // what the book really covers: its open pages (or its shut cover, or the small one) and the menu
-    const boxes = [M && M.on() ? M.box() : (bk.classList.contains('closed') ? document.getElementById('cover') : bk).getBoundingClientRect(), document.getElementById('sidebar').getBoundingClientRect()].filter((r) => r.width > 0).map(z);
-    const want = new Set(s.items.filter((it) => it.on && (s.book === 'away' || (it.x != null && it.w && boxes.some((b) => it.x < b.r && it.x + it.w > b.l && it.y < b.b && it.y + it.h > b.t)))).map((it) => it.id));
+    const boxes = [(bk.classList.contains('closed') ? document.getElementById('cover') : bk).getBoundingClientRect(), document.getElementById('sidebar').getBoundingClientRect()].filter((r) => r.width > 0).map(z);
+    const want = new Set(s.items.filter((it) => it.on && it.x != null && it.w && boxes.some((b) => it.x < b.r && it.x + it.w > b.l && it.y < b.b && it.y + it.h > b.t)).map((it) => it.id));
     const hide = [...want].filter((x) => !hidden.has(x)), show = [...hidden].filter((x) => !want.has(x));
     if (hide.length || show.length) { await a.hide(hide, show); hidden = want; }
   }
-  for (const ev of ['twb-desk', 'twb-mini', 'twb-book']) document.addEventListener(ev, () => { clearTimeout(cover.t); cover.t = setTimeout(cover, 700); });
+  for (const ev of ['twb-desk', 'twb-mini', 'twb-book']) document.addEventListener(ev, () => { clearTimeout(cover.t); cover.t = setTimeout(cover, 700); if (ev !== 'twb-book') cover(); });
   window.addEventListener('resize', () => { clearTimeout(cover.t); cover.t = setTimeout(cover, 900); });
 
-  window.MenuRain = { left, right, mount };
+  (window.SoftTools = window.SoftTools || {}).rain = { left, right, mount, shown };
   window.TwbRain = { cover };
 })();

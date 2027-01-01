@@ -234,7 +234,8 @@ unsafe extern "system" fn low(h: HWND, m: u32, wp: WPARAM, lp: LPARAM, _: usize,
         if m == WM_WINDOWPOSCHANGING && lp.0 != 0 && !unsafe { IsIconic(h) }.as_bool() {
             let p = unsafe { &mut *(lp.0 as *mut WINDOWPOS) };
             if let Ok(a) = AREA.try_lock() { (p.x, p.y, p.cx, p.cy) = (a.left, a.top, a.right - a.left, a.bottom - a.top); }
-            if !RAISE.load(Ordering::Relaxed) { p.hwndInsertAfter = HWND_BOTTOM; p.flags &= !SWP_NOZORDER; }
+            // open, it lies in front of Rainmeter's elements: a click must not send it under them again
+            if !RAISE.load(Ordering::Relaxed) && !LIFT.load(Ordering::Relaxed) { if FRONT.load(Ordering::Relaxed) && !SINK.load(Ordering::Relaxed) { p.flags |= SWP_NOZORDER; } else { p.hwndInsertAfter = HWND_BOTTOM; p.flags &= !SWP_NOZORDER; } }
         }
         if m == WM_SYSCOMMAND && matches!((wp.0 & 0xFFF0) as u32, SC_MINIMIZE | SC_MAXIMIZE | SC_MOVE | SC_SIZE) { return LRESULT(0); }
     }
@@ -292,6 +293,7 @@ fn clear_screen() {
 /// the window as it was, and the taskbar back
 pub fn leave(app: &tauri::AppHandle) {
     if !ON.swap(false, Ordering::SeqCst) { return; }
+    FRONT.store(false, Ordering::SeqCst);
     bar_back();
     start_back();
     if let Some(h) = main_hwnd() {
@@ -306,7 +308,42 @@ pub fn leave(app: &tauri::AppHandle) {
     util::emit("desk:state", false);
     crate::rain::changed();
 }
-/* ---------- Rainmeter's elements lie on the desktop, and the book is the desktop: they always lie above it ---------- */
+/* ---------- Rainmeter's elements and the book: put away, the book lies under them like a desktop; open, it lies in front of them ---------- */
+static FRONT: AtomicBool = AtomicBool::new(false);
+static SINK: AtomicBool = AtomicBool::new(false);
+static LIFT: AtomicBool = AtomicBool::new(false);
+static STACK: Mutex<()> = Mutex::new(());
+/// the book goes under every window
+fn sink(book: HWND) {
+    SINK.store(true, Ordering::SeqCst);
+    unsafe { let _ = SetWindowPos(book, Some(HWND_BOTTOM), 0, 0, 0, 0, SWP_NOACTIVATE); }
+    SINK.store(false, Ordering::SeqCst);
+}
+/// every element in its place: under the open book (not the ones you set to “always on top”), or above it
+fn stack(book: HWND) {
+    let _g = STACK.lock();
+    if !FRONT.load(Ordering::SeqCst) { return skins_above(book); }
+    skins_down();
+    // Rainmeter keeps its windows where they are, so the book itself moves: to just above the highest of them, still under every program
+    let top = |h: HWND| unsafe { GetWindowLongW(h, GWL_EXSTYLE) } as u32 & WS_EX_TOPMOST.0 != 0;
+    let Some((h, _)) = skins(book).into_iter().find(|(h, under)| !under && !top(*h)) else { return };
+    let over = unsafe { GetWindow(h, GW_HWNDPREV) }.ok().filter(|p| *p != book && !top(*p)).unwrap_or(HWND_TOP);
+    LIFT.store(true, Ordering::SeqCst);
+    unsafe { let _ = SetWindowPos(book, Some(over), 0, 0, 0, 0, SWP_NOACTIVATE); }
+    LIFT.store(false, Ordering::SeqCst);
+}
+/// the page says whether the book is open in front of the elements
+#[tauri::command]
+pub async fn desk_front(on: bool) {
+    let was = FRONT.swap(on, Ordering::SeqCst);
+    if self::on() { if was != on { let _ = tauri::async_runtime::spawn_blocking(|| stack(hwnd(WIN.load(Ordering::SeqCst)))).await; } settle(); }
+}
+/// an element has just been put on the desktop: it takes its place at once, not at the next look
+pub fn settle() {
+    static BUSY: AtomicBool = AtomicBool::new(false);
+    if !on() || BUSY.swap(true, Ordering::SeqCst) { return; }
+    std::thread::spawn(|| { for _ in 0..40 { if !on() { break; } stack(hwnd(WIN.load(Ordering::SeqCst))); nap(30); } BUSY.store(false, Ordering::SeqCst); });
+}
 static UP: Mutex<Vec<isize>> = Mutex::new(vec![]);                        // the ones lifted together with the book (Windows + D)
 /// (element, does it lie under the book?) from the front to the back
 fn skins(book: HWND) -> Vec<(HWND, bool)> {
@@ -326,7 +363,7 @@ fn skins_above(book: HWND) {
             if !top { if let Ok(mut u) = UP.lock() { if !u.contains(&(h.0 as isize)) { u.push(h.0 as isize); } } }
             unsafe { let _ = SetWindowPos(*h, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS); }
         }
-    } else if l.iter().any(|(_, under)| *under) { unsafe { let _ = SetWindowPos(book, Some(HWND_BOTTOM), 0, 0, 0, 0, SWP_NOACTIVATE); } }
+    } else if l.iter().any(|(_, under)| *under) { sink(book); }
 }
 /// a few times a second, in desktop mode only: is the taskbar still away, the book still on the screen, and which programs are open?
 fn watch() {
@@ -350,10 +387,10 @@ fn watch() {
                     let _ = SetWindowPos(h, Some(HWND_NOTOPMOST), 0, 0, 0, 0, SWP_NOACTIVATE);
                     RAISE.store(false, Ordering::SeqCst);
                     skins_down();
-                    let _ = SetWindowPos(h, Some(HWND_BOTTOM), 0, 0, 0, 0, SWP_NOACTIVATE);
+                    sink(h);
                 }
             }
-            skins_above(h);
+            stack(h);
             if n % 12 == 0 {                                                // another screen size or scale
                 let m = screens(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST)).0;
                 let new = AREA.lock().map(|mut a| { let c = *a != m && m.right > m.left; if c { *a = m; } c }).unwrap_or(false);

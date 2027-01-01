@@ -56,6 +56,103 @@ pub fn ai_usage_reset(id: String) -> Value {
     if let Ok(b) = serde_json::to_vec(&Value::Object(all.clone())) { let _ = util::write_atomic(&util::data_file(USAGE_FILE), &b); }
     Value::Object(all)
 }
+/* ---------- your own limits: what the site itself says about your account ---------- */
+const LIMITS_JS: &str = include_str!("ai_limits.js");
+const LIMITS_MARK: &str = "\u{2063}twb-lim\u{2063}";
+const LIMITS_FILE: &str = "ai-limits.json";
+fn limits_read() -> serde_json::Map<String, Value> {
+    std::fs::read(util::data_file(LIMITS_FILE)).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).and_then(|v| v.as_object().cloned()).unwrap_or_default()
+}
+fn limits_write(all: serde_json::Map<String, Value>) { if let Ok(b) = serde_json::to_vec(&Value::Object(all)) { let _ = util::write_atomic(&util::data_file(LIMITS_FILE), &b); } }
+fn limits_set(app: &AppHandle, id: &str, l: Vec<Value>) {
+    if l.is_empty() { return; }
+    { let _g = USAGE_LOCK.lock().unwrap(); let mut all = limits_read(); all.insert(id.into(), json!({ "t": util::now_ms(), "l": l })); limits_write(all); }
+    let _ = app.emit_to("main", "ai:usage", json!({ "id": id }));
+}
+fn limits_drop(id: &str) { let _g = USAGE_LOCK.lock().unwrap(); let mut all = limits_read(); if all.remove(id).is_some() { limits_write(all); } }
+/// is this an answer about your limits? (host and path only)
+fn limits_url(id: &str, u: &url::Url) -> bool {
+    let (h, p) = (u.host_str().unwrap_or(""), u.path());
+    u.scheme() == "https" && match id {
+        "claude" => h == "claude.ai" && p.starts_with("/api/organizations/") && p.ends_with("/usage") && p.matches('/').count() == 4,
+        "chatgpt" => h == "chatgpt.com" && p.starts_with("/backend-") && p.ends_with("/conversation/init"),
+        "grok" => h == "grok.com" && p == "/rest/rate-limits",
+        "perplexity" => h == "www.perplexity.ai" && p == "/rest/rate-limit/all",
+        _ => false,
+    }
+}
+/// the numbers in such an answer: n name · p percent used · left, max · at when it starts again (ms). Nothing else is kept.
+fn limits_from(id: &str, v: &Value) -> Vec<Value> {
+    let now = util::now_ms() as i64;
+    let at = |x: &Value| x.as_str().and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok()).map(|d| d.timestamp_millis()).filter(|t| (now - 86_400_000..now + 100 * 86_400_000).contains(t));
+    let num = |x: &Value| x.as_f64().filter(|n| n.is_finite() && *n >= 0.0 && *n < 1e7).map(|n| n.round() as i64);
+    let mut out = vec![];
+    match id {
+        "claude" => for (k, n) in [("five_hour", "5 hours"), ("seven_day", "This week"), ("seven_day_opus", "Opus, this week"), ("seven_day_sonnet", "Sonnet, this week")] {
+            if let Some(p) = v[k]["utilization"].as_f64().filter(|p| p.is_finite()) { out.push(json!({ "n": n, "p": p.clamp(0.0, 100.0).round(), "at": at(&v[k]["resets_at"]) })); }
+        },
+        "chatgpt" => {
+            // a model stands here once its messages are used up
+            for m in v["model_limits"].as_array().into_iter().flatten().take(3) { if let Some(t) = at(&m["resets_after"]).filter(|t| *t > now) { out.push(json!({ "n": "Messages", "p": 100, "at": t })); break; } }
+            for f in v["limits_progress"].as_array().into_iter().flatten().take(8) {
+                let n = match f["feature_name"].as_str().unwrap_or("") { "deep_research" => "Deep research".to_string(), "image_gen" => "Pictures".into(), "file_upload" => "Files".into(), "odyssey" | "agent" => "Agent".into(), "reason" => "Thinking".into(), "paste_text_to_file" | "" => continue, o => o.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_').take(24).collect::<String>().replace('_', " ") };
+                if let Some(l) = num(&f["remaining"]) { out.push(json!({ "n": n, "left": l, "at": at(&f["reset_after"]) })); }
+            }
+        }
+        "grok" => {
+            let secs = v["windowSizeSeconds"].as_i64().filter(|s| (60..=40 * 86_400).contains(s));
+            let n = match secs { Some(s) if s >= 2 * 86_400 => format!("{} days", (s + 43_200) / 86_400), Some(s) => format!("{} h", ((s + 1800) / 3600).max(1)), None => "Messages".into() };
+            let wait = v["waitTimeSeconds"].as_i64().filter(|s| (1..=40 * 86_400).contains(s)).map(|s| now + s * 1000);
+            for (o, tail) in [(v, ""), (&v["lowEffortRateLimits"], ", fast"), (&v["highEffortRateLimits"], ", expert")] {
+                if let Some(l) = num(&o["remainingQueries"]) { out.push(json!({ "n": format!("{n}{tail}"), "left": l, "max": num(&o["totalQueries"]).filter(|m| *m >= l && *m > 0), "at": wait })); }
+            }
+        }
+        "perplexity" => for (k, n) in [("remaining_pro", "Pro searches"), ("remaining_research", "Research"), ("remaining_labs", "Labs")] { if let Some(l) = num(&v[k]) { out.push(json!({ "n": n, "left": l })); } },
+        _ => {}
+    }
+    out
+}
+/// the site asks for your limits itself (or ai_limits.js does): read that answer as it comes in
+fn limits_watch(v: &tauri::Webview, app: &AppHandle, id: &str) {
+    if !matches!(id, "claude" | "chatgpt" | "grok" | "perplexity") { return; }
+    let (app, id) = (app.clone(), id.to_string());
+    let _ = v.with_webview(move |pv| unsafe {
+        use webview2_com::{take_pwstr, Microsoft::Web::WebView2::Win32::*, WebResourceResponseReceivedEventHandler, WebResourceResponseViewGetContentCompletedHandler};
+        use wcore::Interface;
+        let Ok(core) = pv.controller().CoreWebView2().and_then(|c| c.cast::<ICoreWebView2_2>()) else { return };
+        let mut tok = 0i64;
+        let _ = core.add_WebResourceResponseReceived(&WebResourceResponseReceivedEventHandler::create(Box::new(move |_, a| {
+            let Some(a) = a else { return Ok(()) };
+            let mut s = wcore::PWSTR::null();
+            a.Request()?.Uri(&mut s)?;
+            let u = take_pwstr(s);
+            if !url::Url::parse(&u).is_ok_and(|u| limits_url(&id, &u)) { return Ok(()); }
+            let r = a.Response()?;
+            let mut code = 0; r.StatusCode(&mut code)?;
+            if code != 200 { return Ok(()); }
+            let (app, id) = (app.clone(), id.clone());
+            r.GetContent(&WebResourceResponseViewGetContentCompletedHandler::create(Box::new(move |_, st| {
+                let Some(st) = st else { return Ok(()) };
+                let (mut all, mut b) = (Vec::new(), [0u8; 8192]);
+                while all.len() < 400_000 { let mut n = 0u32; if st.Read(b.as_mut_ptr() as *mut _, b.len() as u32, Some(&mut n)).is_err() || n == 0 { break; } all.extend_from_slice(&b[..n as usize]); }
+                if let Ok(v) = serde_json::from_slice::<Value>(&all) { limits_set(&app, &id, limits_from(&id, &v)); }
+                Ok(())
+            })))
+        })), &mut tok);
+    });
+}
+#[tauri::command]
+pub fn ai_limits() -> Value { let _g = USAGE_LOCK.lock().unwrap(); Value::Object(limits_read()) }
+/// ask again now; page: open the site's own page about your limits
+#[tauri::command]
+pub async fn ai_limits_ask(app: AppHandle, id: String, page: Option<bool>) -> Result<(), String> {
+    let v = app.get_webview(&format!("{VIEW}{id}")).ok_or("Open the AI first")?;
+    match (page == Some(true), id.as_str()) {
+        (true, "gemini") => v.navigate("https://gemini.google.com/usage".parse().unwrap()),
+        (true, "claude") => v.navigate("https://claude.ai/settings/usage".parse().unwrap()),
+        _ => v.eval("window.__twbLimits && window.__twbLimits()"),
+    }.map_err(|e| e.to_string())
+}
 static THEMED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 /// ask the site for its dark look (the book's colours are made from it)
 fn prefer_dark(v: &tauri::Webview) {
@@ -493,6 +590,7 @@ pub async fn ai_signout(app: AppHandle, id: String) -> Result<Value, String> {
             if v.delete_cookie(c).is_ok() { n += 1; }
         }
     }
+    limits_drop(&s.id);
     // reload whatever shows this AI so it notices
     if let Ok(home) = s.home.parse::<url::Url>() {
         if let Some(x) = app.get_webview(&format!("{VIEW}{}", s.id)) { let _ = x.navigate(home.clone()); }
@@ -524,6 +622,7 @@ pub async fn ai_forget(app: AppHandle) -> Value {
 }
 fn wipe() -> bool {
     let d = profile_dir();
+    let _ = std::fs::remove_file(util::data_file(LIMITS_FILE));
     let ok = !d.exists() || std::fs::remove_dir_all(&d).is_ok();
     if ok { let _ = std::fs::remove_file(forget_marker()); }
     ok
@@ -610,12 +709,15 @@ pub async fn ai_view(app: AppHandle, id: String, x: f64, y: f64, w: f64, h: f64,
                 .on_new_window(move |u, f| popup(&a1, u, f))
                 .on_download(move |_, e| on_download(&a2, e))
                 .on_page_load(move |_, p| if matches!(p.event(), tauri::webview::PageLoadEvent::Finished) { emit_main(&a3); })
-                .on_document_title_changed(move |_, t| if t.starts_with(USAGE_MARK) { usage_add(&a4, &sid); })
+                .on_document_title_changed(move |_, t| if t.starts_with(USAGE_MARK) { usage_add(&a4, &sid); }
+                    else if let Some(n) = t.strip_prefix(LIMITS_MARK).filter(|_| sid == "gemini") { limits_set(&a4, &sid, n.split(',').take(2).filter_map(|x| x.parse::<u8>().ok()).filter(|p| *p <= 100).zip(["5 hours", "This week"]).map(|(p, n)| json!({ "n": n, "p": p })).collect()); })
                 .initialization_script(USAGE_JS);
+            let b = if local { b } else { b.initialization_script(LIMITS_JS) };
             let b = if want { b.initialization_script(THEME_JS) } else { b };
             let v = main.add_child(b, pos, size).map_err(|e| e.to_string())?;
             let _ = v.set_auto_resize(false);
             if want { prefer_dark(&v); }
+            limits_watch(&v, &app, &s.id);
             v
         }
     };
@@ -663,6 +765,22 @@ pub fn setup() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn own_limits() {
+        let soon = (chrono::Utc::now() + chrono::Duration::hours(3)).to_rfc3339();
+        let c = limits_from("claude", &json!({ "five_hour": { "utilization": 42.4, "resets_at": soon }, "seven_day": { "utilization": 7, "resets_at": null }, "seven_day_opus": null, "email": "a@b.c" }));
+        assert_eq!(c.len(), 2); assert_eq!(c[0]["p"], 42.0); assert!(c[0]["at"].as_i64().is_some()); assert!(!json!(c).to_string().contains("a@b.c"));
+        let g = limits_from("grok", &json!({ "windowSizeSeconds": 7200, "remainingQueries": 24, "totalQueries": 25 }));
+        assert_eq!((g[0]["left"].as_i64(), g[0]["max"].as_i64(), g[0]["n"].as_str()), (Some(24), Some(25), Some("2 h")));
+        let t = limits_from("chatgpt", &json!({ "limits_progress": [{ "feature_name": "deep_research", "remaining": 20, "reset_after": soon }] }));
+        assert_eq!((t[0]["n"].as_str(), t[0]["left"].as_i64()), (Some("Deep research"), Some(20)));
+        assert_eq!(limits_from("perplexity", &json!({ "remaining_pro": 3, "remaining_research": -1 })).len(), 1);
+        assert!(limits_from("claude", &json!("x")).is_empty() && limits_from("chatgpt", &Value::Null).is_empty());
+        let u = |s: &str| s.parse::<url::Url>().unwrap();
+        assert!(limits_url("claude", &u("https://claude.ai/api/organizations/abc/usage")) && !limits_url("claude", &u("https://claude.ai/api/organizations/abc/chat_conversations/x/usage")));
+        assert!(limits_url("chatgpt", &u("https://chatgpt.com/backend-api/conversation/init")) && !limits_url("chatgpt", &u("https://chatgpt.com/backend-api/conversation")));
+        assert!(!limits_url("grok", &u("https://evil.com/rest/rate-limits")) && !limits_url("gemini", &u("https://gemini.google.com/usage")));
+    }
     #[test]
     fn files_and_links() {
         assert!(in_folder("../x.png").is_none());

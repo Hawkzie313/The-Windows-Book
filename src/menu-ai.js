@@ -70,7 +70,7 @@
   /* ---------- demo data in a browser ---------- */
   const demo = (() => {
     const now = Date.now();
-    let st = { open: [], folder: 'C:\\Users\\you\\Downloads\\The Windows Book AI', signedIn: true, signed: { chatgpt: true },
+    let st = { open: [], folder: 'C:\\Users\\you\\Downloads\\The Windows Book AI', signedIn: true, signed: { chatgpt: true, claude: true, grok: true },
       files: [{ name: 'Lo-fi rain beat.mp3', bytes: 1153434, time: now - 6e5, kind: 'audio', opens: true },
         { name: 'castle at dusk.png', bytes: 2411724, time: now - 36e5 * 5, kind: 'image', opens: true }] };
     const j = () => JSON.parse(JSON.stringify(st));
@@ -82,6 +82,7 @@
       localSet: async (name, url, exe, id = 'local') => { st[id] = url || exe ? { name: name || 'Local AI', url, exe } : {}; return st[id]; }, localPick: async () => 'C:\\Program Files\\LM Studio\\LM Studio.exe', localRun: async () => {},
       forget: async () => { st.signedIn = false; st.signed = {}; return { done: true }; }, onChanged: () => {},
       signout: async (id) => { st.signed = { ...st.signed, [id]: false }; return { signed: st.signed }; },
+      limits: async () => ({ claude: { t: now - 12e4, l: [{ n: '5 hours', p: 38, at: now + 84e5 }, { n: 'This week', p: 74, at: now + 2.2e8 }] }, grok: { t: now, l: [{ n: '2 h', left: 24, max: 25 }] }, chatgpt: { t: now, l: [{ n: 'Deep research', left: 20, at: now + 9e8 }] } }), limitsAsk: async () => {},
       usage: async () => ({ chatgpt: [now - 4 * 36e5, now - 3 * 36e5, now - 2 * 36e5, now - 36e5, now - 6e5, now - 3e5, now - 1e5], claude: [now - 2 * 36e5, now - 9e5] }),
       usageReset: async () => ({})
     };
@@ -143,7 +144,7 @@
     const icon = (s) => {
       const add = s.local && !localSet(s.id), [rgb, what, free, paid] = TILE[s.id];
       const lim = add || s.local ? null : limitOf(s.id), n = lim ? usedOf(s.id, lim) : 0;
-      const tip = add ? 'Add a local AI of your choice' : `${nameOf(s)}: ${what}\nFree: ${free} · Paid: ${paid}${lim ? `\nUsed: ${n} of about ${lim[0]} messages in ${lim[1]} h` : ''}${signedTo(s.id) ? '\nSigned in' : ''}`;
+      const tip = add ? 'Add a local AI of your choice' : `${nameOf(s)}: ${what}\nFree: ${free} · Paid: ${paid}${ownOf(s.id) ? `\nYour limits: ${ownOf(s.id).l.slice(0, 3).map((x) => `${x.n} ${ownSaid(x)}`).join(' · ')}` : lim ? `\nUsed: ${n} of about ${lim[0]} messages in ${lim[1]} h` : ''}${signedTo(s.id) ? '\nSigned in' : ''}`;
       return `<button class="ai-rb ${s.id === pick && !add ? 'showing' : ''} ${add ? 'ai-new' : ''} ${(s.id === exp && !editLocal) || (editLocal && editLocal.id === s.id) ? 'on' : ''}" data-ai="${s.id}" style="--ac:${rgb}" title="${esc(tip)}">
         ${add ? '<span class="ai-mono">+</span>' : logo(s)}<b class="ai-tn">${esc(add ? (s.id === 'local2' ? 'Add another' : 'Add yours') : nameOf(s))}</b></button>`;
     };
@@ -168,16 +169,33 @@
     fo.hidden = !fold;
   }
   /* ---------- how close you are to each AI's limit ----------
-     The sites never tell how much is left, so the book counts the messages you send on them (the app core sees each send)
-     and compares that with the free plan's usual limit — a guide you can change to your own plan's numbers. */
+     Signed in on Claude, ChatGPT, Grok, Perplexity or Gemini: what the site itself says about your account (ai.rs reads it).
+     Otherwise the book counts the messages you send (the app core sees each send) against the free plan's usual limit —
+     a guide you can change to your own plan's numbers. */
   const LIMITS = { chatgpt: [10, 5], copilot: [50, 24], claude: [15, 5], gemini: [50, 24], grok: [15, 2], perplexity: [5, 24], deepseek: [50, 24], qwen: [50, 24] };   // [messages, hours]
-  let usage = {}, limEdit = '';
+  let usage = {}, mine = {}, limEdit = '';
+  const OWN = ['claude', 'chatgpt', 'grok', 'perplexity', 'gemini'];
+  // your account's own numbers: n name, p percent used or left (of max), at when it starts again
+  const ownOf = (id) => {
+    const m = mine[id]; if (!m || !signedTo(id) || Date.now() - m.t > 7 * 864e5) return null;
+    const l = (m.l || []).map((x) => { const over = x.at && x.at < Date.now(); return over ? { ...x, p: x.p != null ? 0 : null, left: x.max || null, at: 0 } : x; }).map((x) => ({ ...x, p: x.p != null ? x.p : x.max ? Math.round(100 - 100 * x.left / x.max) : null })).filter((x) => x.p != null || x.left != null);
+    return l.length ? { t: m.t, l } : null;
+  };
+  const ownSaid = (x) => (x.p != null && x.left == null ? `${x.p}% used` : x.max ? `${x.left} of ${x.max} left` : `${x.left} left`);
   const myLimits = () => { try { return JSON.parse(localStorage.getItem('twb-ai-limits') || '{}') || {}; } catch { return {}; } };
   const limitOf = (id) => { const m = myLimits()[id]; return m && m[0] > 0 && m[1] > 0 ? [+m[0], +m[1], true] : LIMITS[id] ? [...LIMITS[id], false] : null; };
-  async function loadUsage() { try { usage = (await api().usage()) || {}; } catch { usage = {}; } if (L && L.isConnected && !editLocal) renderCards(); }
+  async function loadUsage() { try { usage = (await api().usage()) || {}; } catch { usage = {}; } try { mine = (await api().limits()) || {}; } catch { mine = {}; } if (L && L.isConnected && !editLocal) renderCards(); }
   const hm = (ms) => { const m = Math.max(1, Math.ceil(ms / 60000)); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60 ? (m % 60) + ' min' : ''}`.trim() : `${m} min`; };
   const usedOf = (id, lim) => (usage[id] || []).filter((t) => Date.now() - t < lim[1] * 36e5).length;
   function meterOf(s) {
+    const own0 = ownOf(s.id), main = own0 && (own0.l.find((x) => x.p != null) || (s.id === 'chatgpt' ? null : own0.l[0]));
+    if (main && limEdit !== s.id) {
+      const C = 2 * Math.PI * 22, p = main.p, lvl = p == null ? (main.left ? 'ok' : 'red') : p >= 90 ? 'red' : p >= 70 ? 'amber' : 'ok';
+      return `<div class="ai-meter own ${lvl}" data-id="${s.id}" title="Your own account’s limits, as ${esc(s.name)} gives them. Read ${new Date(own0.t).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}. Click to read them again.">
+        <svg viewBox="0 0 54 54"><circle cx="27" cy="27" r="22" class="ai-mt"/><circle cx="27" cy="27" r="22" class="ai-mv" style="stroke-dasharray:${((p == null ? (main.left ? 100 : 0) : p) / 100 * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 27 27)"/></svg>
+        <span class="ai-mn"><b>${p == null ? main.left : p}</b><small>${p == null ? 'left' : '%'}</small></span>
+        <span class="ai-ml">${own0.l.slice(0, 4).map((x) => `<span><b>${esc(x.n)}</b><small>${ownSaid(x)}${x.at ? ` · new in ${hm(x.at - Date.now())}` : ''}</small></span>`).join('')}<i>your account</i></span></div>`;
+    }
     const lim = limitOf(s.id); if (!lim) return '';
     const [max, hrs, own] = lim, win = hrs * 36e5, now = Date.now();
     const sent = (usage[s.id] || []).filter((t) => now - t < win).sort((a, b) => a - b);
@@ -186,11 +204,12 @@
     if (limEdit === s.id) return `<div class="ai-meter edit" data-id="${s.id}"><b>Your limit</b>
       <label><input class="ai-lim-n" type="number" min="1" max="9999" value="${max}"> messages</label>
       <label>every <input class="ai-lim-h" type="number" min="1" max="720" value="${hrs}"> h</label>
-      <span><button class="chip ai-lim-save">Save</button><button class="chip ai-lim-def" title="The free plan's usual limit">Usual</button><button class="chip ai-lim-zero" title="Start counting from zero">Reset count</button></span></div>`;
-    return `<div class="ai-meter ${lvl}" data-id="${s.id}" title="Messages you sent on ${esc(s.name)} in the book in the last ${hrs} h. The sites don't show what's left, so this is a guide: ${own ? 'your own limit' : 'the free plan’s usual limit'}. Click to change it.">
+      <span><button class="chip ai-lim-save">Save</button><button class="chip ai-lim-def" title="The free plan's usual limit">Usual</button><button class="chip ai-lim-zero" title="Start counting from zero">Reset count</button></span>${s.id === 'gemini' && signedTo('gemini') ? '<button class="chip ai-lim-read" title="Opens Gemini’s own usage page on the right and reads your numbers there">Read mine from Gemini</button>' : ''}</div>`;
+    const extra = own0 ? own0.l.filter((x) => x !== main).slice(0, 3).map((x) => `<small>${esc(x.n)}: ${ownSaid(x)}</small>`).join('') : '';
+    return `<div class="ai-meter ${lvl}" data-id="${s.id}" title="Messages you sent on ${esc(s.name)} in the book in the last ${hrs} h. ${signedTo(s.id) ? (OWN.includes(s.id) ? 'Your account’s own limit has not come in yet' : `${esc(s.name)} doesn’t tell what’s left`) : OWN.includes(s.id) ? 'Sign in to see your own limit here' : `${esc(s.name)} doesn’t tell what’s left`}, so this is a guide: ${own ? 'your own limit' : 'the free plan’s usual limit'}. Click to change it.">
       <svg viewBox="0 0 54 54"><circle cx="27" cy="27" r="22" class="ai-mt"/><circle cx="27" cy="27" r="22" class="ai-mv" style="stroke-dasharray:${(pct * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 27 27)"/></svg>
       <span class="ai-mn"><b>${n}</b><small>/ ${max}</small></span>
-      <span class="ai-ml"><b>${n >= max ? 'Limit reached' : `${max - n} left`}</b><small>in ${hrs} h${free && n ? ` · 1 back in ${free}` : ''}</small><i>${own ? 'your limit' : 'usual free limit'} ✎</i></span></div>`;
+      <span class="ai-ml"><b>${n >= max ? 'Limit reached' : `${max - n} left`}</b><small>in ${hrs} h${free && n ? ` · 1 back in ${free}` : ''}</small>${extra}<i>${own ? 'your limit' : 'usual free limit'} ✎</i></span></div>`;
   }
   function cardOf(s) {
     return `<div class="ai-card ${s.id === pick ? 'open' : ''}" data-id="${s.id}" tabindex="0" title="Show ${esc(s.name)} on the right page">
@@ -361,8 +380,10 @@
       if (mt) {
         e.stopPropagation();
         const id = mt.dataset.id;
+        if (mt.classList.contains('own')) { if (id !== pick) { choose(id); renderCards(); return sync(); } return a.limitsAsk(id, id === 'gemini').catch(() => {}); }
         if (!mt.classList.contains('edit')) { limEdit = id; return renderCards(); }
         if (!b) return;
+        if (b.classList.contains('ai-lim-read')) { limEdit = ''; if (id !== pick) { choose(id); sync(); } renderCards(); return setTimeout(() => a.limitsAsk(id, true).catch(() => {}), id === pick ? 0 : 1500); }
         const all = myLimits();
         if (b.classList.contains('ai-lim-save')) { const n = Math.round(+mt.querySelector('.ai-lim-n').value), h = Math.round(+mt.querySelector('.ai-lim-h').value); if (n > 0 && h > 0) all[id] = [n, h]; }
         if (b.classList.contains('ai-lim-def')) delete all[id];

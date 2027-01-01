@@ -41,17 +41,16 @@ Everything you type stays on your own PC. There are no accounts, no ads and no t
 | V | **Keybinds** | Every shortcut key on your PC: what's taken, what it does, what's free, plus your games' keybinds |
 | VI | **Handy Tools** | Unit, currency, data and download-time converters, calculator, timers, OCR screen translator and autoclicker |
 | VII | **My files** | The book's own file explorer: tabs, your folders and drives, search, previews, copy/move/delete with the Recycle Bin, properties, and mounting ISO files |
-| VIII | **Software** | The book's own programs: screen recorder, video cutter, a code editor, photo editor, screenshots with history and a keybind, a PDF reader that fills in forms, Word (.docx) and Excel (.xlsx) |
+| VIII | **Software** | The book's own programs: screen recorder, video cutter, a code editor, photo editor, screenshots with history and a keybind, a PDF reader that fills in forms, Word (.docx) and Excel (.xlsx), and **Rainmeter**: widgets for your desktop, made and placed from the book |
 | IX | **Hardware** | My Computers (this PC and up to nine more, with their parts and what each is for), the drivers every part needs with update alerts, your whole rig with up to three setups, the best upgrade for your use and budget (inside the PC first), and a dream-build planner that checks every part fits, from an online parts database that updates itself |
 | X | **AI** | ChatGPT, Copilot, Claude, Gemini and Grok inside the book for chat, pictures, music and video — plus a sixth: your own local AI (Open WebUI, LM Studio, Jan, ComfyUI…) |
 | XI | **Handy Links** | Links to the official sites of useful software, and your own links with notes |
 | XII | **Settings** | The Windows settings you actually use, changed right from the book |
 | XIII | **Advanced** | Debloat, optimise and clean Windows, with a restore-point button first and every switch reversible |
-| XIV | **Rainmeter** | Widgets for your desktop, made and placed from the book |
-| XV | **Torrent** | A torrent downloader without ads: magnet links and .torrent files, choose the files, a queue, seeds and peers, start and stop for each one, limits for speed and for how many run at once, sorting, UPnP port mapping |
-| XVI | **Remote** | Control another PC on your network or play your games from the couch, with pairing codes and encryption |
-| XVII | **Notifications** | Messages, updates for your installed apps and their patch notes, and **Remote chat**: write and send files between your own paired PCs |
-| XVIII | **About** | Version, one-click updates, security check and changelog |
+| XIV | **Torrent** | A torrent downloader without ads: magnet links and .torrent files, choose the files, a queue, seeds and peers, start and stop for each one, limits for speed and for how many run at once, sorting, UPnP port mapping |
+| XV | **Remote** | Control another PC on your network or play your games from the couch, with pairing codes and encryption |
+| XVI | **Notifications** | Messages, updates for your installed apps and their patch notes, and **Remote chat**: write and send files between your own paired PCs |
+| XVII | **About** | Version, one-click updates, security check and changelog |
 
 ## Highlights
 
@@ -82,12 +81,13 @@ Get-FileHash "The Windows Book_x.x.x_x64-setup.exe" -Algorithm SHA256
 - The book only goes online for exchange rates, weather, Steam, GOG, winget and GitHub patch notes, website logos, the monthly PC parts database, free games (GamerPower), driver checks (Windows Update and NVIDIA), update checks, and the torrents you add yourself.
 - No network ports are opened unless you turn it on yourself. With **Remote** on, only PCs you've paired with a one-time code can connect. **Remote chat** uses the same encrypted connection, straight from PC to PC; the conversation is kept only on the PCs that are in it. **Torrent** only connects outwards, unless you switch on *UPnP port mapping*.
 - With torrents, the others who share the same file can see your IP address. That is how torrents work in every program. Only download what you have the right to.
+- In the **AI** chapter you sign in on the AI's own site. The book reads your account's limits there (only the numbers: how much is used or left, and when it starts again) and keeps them on your PC. It never looks at your chats.
 - The **Advanced** chapter changes real Windows settings, so create a restore point first (there's a button for it).
 - The optional **Autoclicker** and **OCR translator** only run when you start them. Using automation in online games can break their rules, so you choose where you use it.
 
 ## Status
 
-The latest version is **0.9.2** (see [CHANGELOG.md](CHANGELOG.md) for everything that changed). **0.6.0** was the first public version. The book is still young, so things may change, and feedback and bug reports are very welcome in [Issues](https://github.com/Hawkzie313/The-Windows-Book/issues).
+The latest version is **0.9.3** (see [CHANGELOG.md](CHANGELOG.md) for everything that changed). **0.6.0** was the first public version. The book is still young, so things may change, and feedback and bug reports are very welcome in [Issues](https://github.com/Hawkzie313/The-Windows-Book/issues).
 
 ## Credits
 

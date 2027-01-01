@@ -1,6 +1,6 @@
 [package]
 name = "the-windows-book"
-version = "0.9.2"
+version = "0.9.3"
 description = "The Windows Book - your PC, bound in gold"
 authors = ["Hawkzy"]
 edition = "2021"
@@ -21,6 +21,8 @@ sha2 = "0.11.3"
 tauri = { version = "2", features = ["tray-icon", "image-ico", "image-png", "unstable"] }
 tauri-plugin-single-instance = "2"
 webview2-com = "0.39"
+# the same `windows` webview2-com uses: what a site answers comes in as its IStream (ai.rs)
+win62 = { package = "windows", version = "0.62", features = ["Win32_System_Com"] }
 wcore = { package = "windows-core", version = "0.62" }
 # the same windows-core the `windows` crate uses: its #[implement] macro (audiosrc.rs) names it
 windows-core = "0.101"

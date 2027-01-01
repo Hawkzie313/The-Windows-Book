@@ -151,20 +151,22 @@ impl TorrentStorage for Store {
 /* ---------- settings and the list (torrents.json) ---------- */
 fn default_dir() -> PathBuf { dirs::download_dir().unwrap_or_else(|| dirs::home_dir().unwrap_or_default().join("Downloads")) }
 fn def_cfg() -> Value { json!({ "dir": default_dir().display().to_string(), "down": 0, "up": 0, "after": "stop", "max": 3, "maxup": 0, "total": 0, "downU": "KB", "upU": "KB", "port": false, "portno": 0, "ask": true, "awake": true }) }
-struct Kept { cfg: Value, items: Map<String, Value>, dirty: bool }
+/// gone: what torrents you took off the list had downloaded and shared (they still count in the totals)
+struct Kept { cfg: Value, items: Map<String, Value>, gone: (u64, u64), dirty: bool }
 static KEPT: Lazy<Mutex<Kept>> = Lazy::new(|| {
     let v = std::fs::read_to_string(util::data_file("torrents.json")).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).unwrap_or(Value::Null);
     let mut cfg = def_cfg();
     if let (Some(c), Some(o)) = (cfg.as_object_mut(), v["cfg"].as_object()) { for (k, x) in o { if c.contains_key(k) { c.insert(k.clone(), x.clone()); } } }
     let items = v["items"].as_object().cloned().unwrap_or_default();
     if let Ok(mut d) = DIRS.lock() { for (h, i) in &items { if let Some(p) = i["dir"].as_str() { d.insert(h.clone(), PathBuf::from(p)); } } }
-    Mutex::new(Kept { cfg, items, dirty: false })
+    let n = |k: &str| v["gone"][k].as_u64().unwrap_or(0);
+    Mutex::new(Kept { cfg, items, gone: (n("down"), n("up")), dirty: false })
 });
 fn cfg() -> Value { KEPT.lock().map(|k| k.cfg.clone()).unwrap_or_else(|_| def_cfg()) }
 fn save() {
     let Ok(mut k) = KEPT.lock() else { return };
     k.dirty = false;
-    let _ = util::write_atomic(&util::data_file("torrents.json"), json!({ "cfg": k.cfg, "items": k.items }).to_string().as_bytes());
+    let _ = util::write_atomic(&util::data_file("torrents.json"), json!({ "cfg": k.cfg, "items": k.items, "gone": { "down": k.gone.0, "up": k.gone.1 } }).to_string().as_bytes());
 }
 fn patch(h: &str, f: impl FnOnce(&mut Value)) { if let Ok(mut k) = KEPT.lock() { if let Some(i) = k.items.get_mut(h) { f(i); k.dirty = true; } } }
 fn run_wanted(i: &Value) -> bool { i["run"].as_bool() == Some(true) }
@@ -673,9 +675,9 @@ pub fn shutdown() {
 /* ---------- commands ---------- */
 #[tauri::command]
 pub fn tor_state() -> Value {
-    let (c, mut items) = KEPT.lock().map(|mut k| { renumber(&mut k.items); (k.cfg.clone(), k.items.values().cloned().collect::<Vec<_>>()) }).unwrap_or_default();
+    let (c, mut items, gone) = KEPT.lock().map(|mut k| { renumber(&mut k.items); (k.cfg.clone(), k.items.values().cloned().collect::<Vec<_>>(), k.gone) }).unwrap_or_default();
     items.sort_by_key(|i| std::cmp::Reverse(i["added"].as_u64().unwrap_or(0)));
-    json!({ "cfg": c, "items": items, "port": PORT.lock().map(|p| p.clone()).unwrap_or(Value::Null), "on": ENGINE.try_lock().map(|e| e.is_some()).unwrap_or(true), "free": free_on(Path::new(c["dir"].as_str().unwrap_or(""))) })
+    json!({ "cfg": c, "items": items, "gone": { "down": gone.0, "up": gone.1 }, "port": PORT.lock().map(|p| p.clone()).unwrap_or(Value::Null), "on": ENGINE.try_lock().map(|e| e.is_some()).unwrap_or(true), "free": free_on(Path::new(c["dir"].as_str().unwrap_or(""))) })
 }
 #[tauri::command]
 pub async fn tor_look(src: String) -> Result<Value, String> { look(src).await }
@@ -756,7 +758,7 @@ pub async fn tor_remove(h: String, files: bool) -> Result<bool, String> {
         let id = t.id(); drop(t);
         s.delete(id.into(), false).await.map_err(|e| say(&e))?;
     }
-    if let Ok(mut k) = KEPT.lock() { k.items.remove(&h); }
+    if let Ok(mut k) = KEPT.lock() { if let Some(i) = k.items.remove(&h) { let n = |f: &str| i[f].as_u64().unwrap_or(0); k.gone = (k.gone.0 + n("have"), k.gone.1 + n("shared")); } }
     if let Ok(mut d) = DIRS.lock() { d.remove(&h); }
     if let Ok(mut m) = MOVED.lock() { m.remove(&h); }
     schedule(&s).await;

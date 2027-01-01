@@ -33,7 +33,7 @@
     const cb = {}; let links = false;
     setInterval(() => items.forEach((i) => { if (i.state === 'down') { i.down = 18e6 + Math.random() * 8e6; i.have = Math.min(i.size, i.have + i.down); i.eta = (i.size - i.have) / i.down; if (i.have >= i.size) { i.state = 'done'; i.run = false; i.doneAt = Date.now(); i.down = 0; if (cb.done) cb.done({ h: i.h, name: i.name }); } } }), 1000);
     return {
-      state: async () => ({ cfg: { ...cfg }, items: items.map((i) => ({ ...i })), on: true, port: { state: cfg.port ? 'open' : 'off', port: 51413, router: 'Home router' }, free: 412 * GB }),
+      state: async () => ({ cfg: { ...cfg }, items: items.map((i) => ({ ...i })), on: true, gone: { down: 21 * GB, up: 17.4 * GB }, port: { state: cfg.port ? 'open' : 'off', port: 51413, router: 'Home router' }, free: 412 * GB }),
       look: async (src) => { await new Promise((r) => setTimeout(r, 1200)); if (!/^magnet:|^https?:|\.torrent$|^[0-9a-f]{40}$/i.test(src.trim())) throw new Error('That is not a magnet link or a .torrent'); return { h: 'n' + Date.now(), name: 'Aurora Linux 42 Server', size: files.reduce((a, f) => a + f[1], 0), peers: 21, have: false, files: files.map(([n, s], i) => ({ i, n, s, p: false })), dir: cfg.dir, free: 412 * GB }; },
       lookStop: async () => {}, add: async (h) => { items.unshift({ ...items[0], h, name: 'Aurora Linux 42 Server', have: 0, added: Date.now(), state: 'down', run: true }); return { h }; },
       arrived: async () => [], run: async (h, on, stop) => { items.forEach((i) => { if (h !== 'all' && i.h !== h) return; if (!on && !i.run && !stop) return; i.run = on; i.off = on ? '' : stop ? 'stop' : 'pause'; i.state = on ? (i.doneAt ? 'seed' : 'down') : i.doneAt ? 'done' : 'pause'; if (!on) i.down = i.up = i.peers = 0; }); let n = 0; items.filter((i) => !i.doneAt).sort((a, b) => (a.pos || 1e9) - (b.pos || 1e9)).forEach((i) => { i.pos = i.off === 'stop' ? null : ++n; }); return true; },
@@ -97,7 +97,10 @@
     return how(i) === 'stop' ? 'Stopped · start it to put it back in the queue' : 'Paused';
   }
   const bar = (i) => (i.state === 'check' && i.size ? Math.min(100, (i.checked || 0) / i.size * 100) : pct(i));
+  const tint = (i) => (i.state === 'check' ? '' : heat(pct(i)));
+  const barHtml = (i) => `<i style="width:${bar(i)}%;${tint(i) ? `background-color:${tint(i)}` : ''}"></i>`;   // (drawn at its real length, so it never runs up from nothing)
   const fill = (b, i) => { b.style.width = bar(i) + '%'; b.style.backgroundColor = i.state === 'check' ? '' : heat(pct(i)); };
+  const ratioOf = (up, down) => (down > 0 ? (up / down).toFixed(2) : '—');
   const SORTS = { num: ['Number', byNum], name: ['Name', (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })], size: ['Size', (a, b) => b.size - a.size], seeded: ['Seeded longest', (a, b) => (b.seeded || 0) - (a.seeded || 0)],
     active: ['Active longest', (a, b) => (b.active || 0) - (a.active || 0)], pct: ['Progress', (a, b) => pct(b) - pct(a)], ratio: ['Shared most', (a, b) => (b.shared || 0) - (a.shared || 0)], added: ['Newest', (a, b) => b.added - a.added] };
   const IC = { stop: '<svg viewBox="0 0 16 16"><rect x="3.500" y="3.500" width="9" height="9" rx="1.200"/></svg>', play: '<svg viewBox="0 0 16 16"><path d="M4.500 2.800v10.400L13 8z"/></svg>', pause: '<svg viewBox="0 0 16 16"><path d="M4 3h3v10H4zM9 3h3v10H9z"/></svg>', folder: '<svg viewBox="0 0 16 16"><path d="M1.500 3.500h4.700l1.500 1.700h6.800v8.300h-13z"/></svg>' };
@@ -106,7 +109,9 @@
     if (!L || !L.isConnected) return;
     const n = { all: st.items.length, down: 0, done: 0, pause: 0 }; st.items.forEach((i) => { n[kind(i)]++; });
     const sum = st.items.reduce((a, i) => [a[0] + (i.down || 0), a[1] + (i.up || 0)], [0, 0]);
-    L.querySelector('.tor-sum').innerHTML = `<div class="stat"><label>Download</label><b class="${sum[0] > 1024 ? 'live' : ''}">${speed(sum[0])}</b></div><div class="stat"><label>Upload</label><b>${speed(sum[1])}</b></div><div class="stat"><label>Free on the drive</label><b>${st.free == null ? '—' : size(st.free)}</b></div>`;
+    const gone = st.gone || {}, all = st.items.reduce((a, i) => [a[0] + (i.have || 0), a[1] + (i.shared || 0)], [gone.down || 0, gone.up || 0]);
+    L.querySelector('.tor-sum').innerHTML = `<div class="stat"><label>Download</label><b class="${sum[0] > 1024 ? 'live' : ''}">${speed(sum[0])}</b></div><div class="stat"><label>Upload</label><b>${speed(sum[1])}</b></div><div class="stat"><label>Free on the drive</label><b>${st.free == null ? '—' : size(st.free)}</b></div>
+      <div class="stat" title="Everything the book has downloaded, also torrents you took off the list"><label>Total downloaded</label><b>${size(all[0])}</b></div><div class="stat" title="Everything you have shared, also torrents you took off the list"><label>Total uploaded</label><b>${size(all[1])}</b></div><div class="stat" title="Uploaded for every part downloaded: 1.00 means you gave back as much as you took"><label>Average ratio</label><b class="${all[0] && all[1] >= all[0] ? 'live' : ''}">${ratioOf(all[1], all[0])}</b></div>`;
     const list = inOrder(st.items.filter((i) => show === 'all' || kind(i) === show));
     const wait = st.items.filter((i) => !fin(i) && i.pos).length, move = sort.k === 'num' && wait > 1;
     const s = JSON.stringify([show, sel, tab, n, armed, sort, move, list.map((i) => [i.h, i.name, i.state, i.run, i.pos, i.off]), st.items.map((i) => [runs(i), canStop(i)])]);
@@ -117,14 +122,19 @@
       L.querySelector('.tor-all').innerHTML = st.items.length ? `<button class="chip" data-all="1" title="Start everything: unfinished ones download, finished ones seed" ${st.items.every(runs) ? 'disabled' : ''}>${IC.play}Start all</button><button class="chip" data-all="0" title="Stop everything" ${st.items.some(canStop) ? '' : 'disabled'}>${IC.stop}Stop all</button>` : '';
       const dn = L.querySelector('.tor-dirn'); dn.innerHTML = `<svg viewBox="0 0 16 16"><path d="${sort.up ? 'M8 3l4.500 5h-3v5h-3V8h-3z' : 'M8 13l4.500-5h-3V3h-3v5h-3z'}"/></svg>`; dn.title = sort.up ? 'In this order — click to turn it around' : 'Turned around — click to turn it back';
       const top = box.scrollTop, kb = document.activeElement && box.contains(document.activeElement) && (document.activeElement.closest('.tor-row') || {}).dataset, kq = kb && document.activeElement.dataset.q;
-      box.innerHTML = list.map((i) => { const run = runs(i); return `<div class="tor-row k-${i.state} ${i.h === sel && tab === 'one' ? 'on' : ''}" data-h="${esc(i.h)}" tabindex="0">
+      // a row whose signs and buttons are the same stays as it is: nothing blinks or starts again
+      const had = new Map([...box.querySelectorAll('.tor-row')].map((e) => [e.dataset.h, e])), rows = list.map((i) => { const run = runs(i), h = `
           <div class="tor-num">${fin(i) ? '<span class="tor-ok" title="Finished"><svg viewBox="0 0 16 16"><path d="M4 8.400l2.800 2.800L12.200 5"/></svg></span>'
             : `${move && i.pos > 1 ? `<button class="tor-mv" data-q="up" title="Earlier in the queue" aria-label="Move ${esc(i.name)} up">▲</button>` : '<i></i>'}<b title="${i.pos ? `Number ${i.pos} in the queue` : 'Not in the queue'}">${i.pos || '–'}</b>${move && i.pos && i.pos < wait ? `<button class="tor-mv" data-q="down" title="Later in the queue" aria-label="Move ${esc(i.name)} down">▼</button>` : '<i></i>'}`}</div>
           <div class="tor-r1"><b title="${esc(i.name)}">${esc(i.name)}</b>${stateTag(i)}<span class="tor-pct"></span></div>
-          <div class="tor-bar"><i></i></div>
+          <div class="tor-bar"></div>
           <div class="tor-r2"><span class="tor-line"></span><span class="tor-size"></span></div>
-          <div class="tor-act"><button class="tor-ic ${run ? '' : 'go'}" data-run="${run ? 0 : 1}" title="${run ? 'Pause' : startT(i)}" aria-label="${run ? 'Pause' : 'Start'} ${esc(i.name)}">${run ? IC.pause : IC.play}</button><button class="tor-ic" data-stop title="Stop" aria-label="Stop ${esc(i.name)}" ${canStop(i) ? '' : 'disabled'}>${IC.stop}</button><button class="tor-ic" data-open title="Open its folder" aria-label="Open the folder of ${esc(i.name)}">${IC.folder}</button></div></div>`; }).join('')
-        || `<div class="tor-empty"><p>${st.items.length ? 'None of this kind.' : 'Nothing here yet. Paste a magnet link above, drop a .torrent file on the book, or press Ctrl+V anywhere on this page.'}</p></div>`;
+          <div class="tor-act"><button class="tor-ic ${run ? '' : 'go'}" data-run="${run ? 0 : 1}" title="${run ? 'Pause' : startT(i)}" aria-label="${run ? 'Pause' : 'Start'} ${esc(i.name)}">${run ? IC.pause : IC.play}</button><button class="tor-ic" data-stop title="Stop" aria-label="Stop ${esc(i.name)}" ${canStop(i) ? '' : 'disabled'}>${IC.stop}</button><button class="tor-ic" data-open title="Open its folder" aria-label="Open the folder of ${esc(i.name)}">${IC.folder}</button></div>`;
+        const el = had.get(i.h) || Object.assign(document.createElement('div'), { tabIndex: 0 }); el.dataset.h = i.h; el.className = `tor-row k-${i.state} ${i.h === sel && tab === 'one' ? 'on' : ''}`;
+        if (el._h !== h) { const old = el.querySelector('.tor-bar'); el.innerHTML = h; el._h = h; const b = el.querySelector('.tor-bar'); if (old) b.replaceWith(old); else b.innerHTML = barHtml(i); }
+        return el; });
+      if (rows.length) { rows.forEach((e, n) => { if (box.children[n] !== e) box.insertBefore(e, box.children[n] || null); }); while (box.children.length > rows.length) box.lastChild.remove(); [...box.childNodes].forEach((x) => { if (x.nodeType !== 1) x.remove(); }); }
+      else box.innerHTML = `<div class="tor-empty"><p>${st.items.length ? 'None of this kind.' : 'Nothing here yet. Paste a magnet link above, drop a .torrent file on the book, or press Ctrl+V anywhere on this page.'}</p></div>`;
       box.scrollTop = top;
       if (kb && kb.h) { const r = box.querySelector(`[data-h="${CSS.escape(kb.h)}"]`); if (r) ((kq && r.querySelector(`[data-q="${kq}"]`)) || r).focus({ preventScroll: true }); }
     }
@@ -210,7 +220,7 @@
     const run = runs(i), top = (box.querySelector('.pane-body') || {}).scrollTop || 0;
     box.innerHTML = `<section class="pane grow"><div class="pane-head"><h3 title="${esc(i.name)}">${esc(i.name)}</h3>${stateTag(i)}</div>
       <div class="pane-body">
-        <div class="tor-bigt"></div><div class="tor-bar tor-big k-${i.state}"><i></i></div>
+        <div class="tor-bigt"></div><div class="tor-bar tor-big k-${i.state}">${barHtml(i)}</div>
         <dl class="tor-dl"></dl>
         <div class="tor-btns"><button class="gold-btn sm" data-run="${run ? 0 : 1}" title="${run ? 'Pause' : startT(i)}">${run ? 'Pause' : i.state === 'error' ? 'Try again' : fin(i) ? 'Seed' : 'Start'}</button><button class="chip" data-stop ${canStop(i) ? '' : 'disabled'}>Stop</button><button class="chip" data-open>Open folder</button><button class="chip" data-copy>Copy link</button>
           ${!fin(i) && i.pos > 1 ? '<button class="chip" data-q="top" title="Number 1 in the queue">First in the queue</button>' : ''}<button class="chip ${armed === 'list' ? 'armed' : ''}" data-rm="list">${armed === 'list' ? 'Take it off the list?' : 'Remove'}</button><button class="chip ${armed === 'files' ? 'armed' : ''}" data-rm="files" title="Its files go to the Recycle Bin">${armed === 'files' ? 'Files to the Recycle Bin?' : 'Remove with files'}</button></div>

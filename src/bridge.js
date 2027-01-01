@@ -129,7 +129,7 @@
     close:    () => fire('win_close'),
     tray:     () => fire('win_tray'),
     start:    (x, y) => call('win_start', { x, y }).catch(() => {}),
-    desk: { set: (on, x, y) => call('desk_set', { on: !!on, x, y }), wins: () => call('desk_wins'), win: (id, what) => call('desk_win', { id, what }), panel: (what) => call('desk_panel', { what }),
+    desk: { set: (on, x, y) => call('desk_set', { on: !!on, x, y }), wins: () => call('desk_wins'), win: (id, what) => call('desk_win', { id, what }), panel: (what) => call('desk_panel', { what }), front: (on) => call('desk_front', { on: !!on }),
       icons: (paths) => call('ws_icons', { paths }), onState: on('desk:state'), onWins: on('desk:wins') },
     sys:      () => call('sys'),
     sysSmart: () => call('sys_smart'),
@@ -188,7 +188,7 @@
       localSet: (name, url, exe, id) => call('ai_local_set', { name, url, exe, id: id || 'local' }), localPick: () => call('ai_local_pick'), localFind: () => call('ai_local_find'), localRun: (id) => call('ai_local_run', { id: id || 'local' }), localLogo: (clear, id) => call('ai_local_logo', { clear: !!clear, id: id || 'local' }),
       view: (id, p, go) => call('ai_view', { id, x: p.x, y: p.y, w: p.w, h: p.h, go: go || null, themed: localStorage.getItem('twb-ai-theme') !== '0' }),
       move: (p) => call('ai_view_move', { x: p.x, y: p.y, w: p.w, h: p.h }), hide: (leave) => call('ai_view_hide', { leave: !!leave }),
-      usage: () => call('ai_usage'), usageReset: (id) => call('ai_usage_reset', { id }), onUsage: on('ai:usage'),
+      usage: () => call('ai_usage'), usageReset: (id) => call('ai_usage_reset', { id }), onUsage: on('ai:usage'), limits: () => call('ai_limits'), limitsAsk: (id, page) => call('ai_limits_ask', { id, page: !!page }),
       onChanged: on('ai:changed')
     },
     router: {

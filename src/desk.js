@@ -80,7 +80,7 @@
   const min = $('btnMin');
   function sync() {
     small.title = on ? 'Start: open the Windows Start menu' : ''; root.classList.toggle('desk', on); btn.classList.toggle('on', on); dk.hidden = !on;
-    btn.title = on ? 'App mode: the book as a window, and the taskbar back' : 'Desktop mode: the book becomes your desktop and the taskbar disappears';
+    btn.title = on ? 'Desktop mode\nClick to switch to app mode' : 'App mode\nClick to switch to desktop mode';
     min.title = !on ? 'Minimize' : away ? 'Open the book' : 'Put the book away: only the small shut book stays';
     $('btnClose').title = on ? 'Back to app mode and close' : 'Close';
     document.dispatchEvent(new CustomEvent('twb-desk', { detail: { on, away } }));

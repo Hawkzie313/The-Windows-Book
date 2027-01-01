@@ -5824,7 +5824,7 @@ dependencies = [
 
 [[package]]
 name = "the-windows-book"
-version = "0.9.2"
+version = "0.9.3"
 dependencies = [
  "aes",
  "anyhow",
@@ -5864,6 +5864,7 @@ dependencies = [
  "vigem-client",
  "webview2-com",
  "windows 0.101.0",
+ "windows 0.62.2",
  "windows-core 0.101.0",
  "windows-core 0.62.2",
  "winreg 0.55.0",

@@ -2,6 +2,19 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 0.9.3 — Your own AI limits, Rainmeter in Software, steady torrent bars, and icons that move
+
+*2027-01-01*
+
+- AI: signed in on Claude, ChatGPT, Grok, Perplexity or Gemini? Then the book shows your own account’s limits, as the site itself gives them: how much is used or left and when it starts again. For Gemini, click the meter and choose Read mine from Gemini. ChatGPT only tells what is left of some things, like Deep research, and when your messages are used up. Where a site tells nothing, the book still counts your messages. Only the numbers are kept, on your PC
+- Rainmeter is now a tab in the Software chapter
+- Rainmeter in desktop mode: the open book lies in front of your elements, and they all show when you put the book away. In app mode they are on your normal desktop as always. Under ⚙ › Background & startup you can choose to see the ones beside the book, or to keep them all in front
+- Torrent: the bars no longer start over when you click, select or sort something
+- Torrent: total downloaded, total uploaded and your average ratio, also counting torrents you remove from the list
+- Icons move when the mouse is on them: in the chapter menu, Settings, tabs, folders and the buttons under the menu. Each one moves like the real thing: the gears turn tooth by tooth, the bell swings with its clapper, the dice roll, the folder opens, the padlock springs open and the rocket takes off. ⚙ › Look › Animations turns it off
+- The chapter sign sits right under the title, just as close with every theme and every font
+- The button for desktop mode and app mode says which one you are in, and that a click switches
+
 ## 0.9.2 — Remote chat between your own PCs, start and stop for every torrent, and bigger headlines
 
 *2027-01-01*

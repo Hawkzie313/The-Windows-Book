@@ -16,7 +16,7 @@
 .menu li .num { position: relative; border: 0 !important; background: none !important; box-shadow: none !important; width: 40px; height: 40px; border-radius: 0; color: var(--gold); }
 .menu li .num .ci { display: none; width: 78%; height: 78%; overflow: visible; color: var(--ci-col, var(--gold)); }
 .menu li .num .ci-art { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 2px 3px rgba(0,0,0,.45)); transition: transform .25s cubic-bezier(.3,1.6,.5,1); }
-.menu li:hover .num .ci-art { transform: scale(1.1) rotate(-3deg); }
+.menu li:hover .num .ci-art { transform: scale(1.1); }
 .menu li.active .num .ci-art { transform: scale(1.08); filter: drop-shadow(0 2px 3px rgba(0,0,0,.45)) drop-shadow(0 0 7px rgba(var(--gold-rgb),.6)); }
 :root.calm .menu li .num .ci-art { transition: none; }
 /* ⚙ Look › Coloured chapter icons off: plain line icons in the theme's colour */
