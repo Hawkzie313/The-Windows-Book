@@ -163,10 +163,16 @@
     },
     torrent: {
       state: () => call('tor_state'), look: (src) => call('tor_look', { src }), lookStop: () => call('tor_look_stop'), add: (h, files, dir, paused) => call('tor_add', { h, files, dir, paused: !!paused }),
-      arrived: () => call('tor_arrived'), run: (h, on) => call('tor_run', { h, on: !!on }), remove: (h, files) => call('tor_remove', { h, files: !!files }), files: (h) => call('tor_files', { h }), queue: (h, to) => call('tor_queue', { h, to }), peers: (h) => call('tor_peers', { h }),
+      arrived: () => call('tor_arrived'), run: (h, on, stop) => call('tor_run', { h, on: !!on, stop: !!stop }), remove: (h, files) => call('tor_remove', { h, files: !!files }), files: (h) => call('tor_files', { h }), queue: (h, to) => call('tor_queue', { h, to }), peers: (h) => call('tor_peers', { h }),
       choose: (h, files) => call('tor_choose', { h, files }), open: (h, file) => call('tor_open', { h, file: file == null ? null : file }), magnet: (h) => call('tor_magnet', { h }),
       set: (p) => call('tor_set', { p }), pick: (what) => call('tor_pick', { what }), free: (dir) => call('tor_free', { dir }), links: (on) => call('tor_links', { on: on == null ? null : !!on }),
       onDone: on('tor:done'), onArrived: on('tor:arrived'), onCount: on('tor:count')
+    },
+    chat: {
+      state: () => call('chat_state'), list: (g) => call('chat_list', { g }), here: (talk) => call('chat_here', { talk: !!talk }), make: (name, ids) => call('chat_make', { name, ids }), leave: (g) => call('chat_leave', { g }),
+      send: (g, text, files) => call('chat_send', { g, text, files }), get: (g, id) => call('chat_get', { g, id }), stop: (id) => call('chat_stop', { id }), open: (g, id, folder) => call('chat_open', { g, id, folder: !!folder }),
+      pick: () => call('chat_pick'), paste: (data) => call('chat_paste', { data }),
+      onState: on('chat:state'), onMsg: on('chat:msg'), onNew: on('chat:new'), onGot: on('chat:got'), onFile: on('chat:file'), onDrop: on('chat:drop')
     },
     remote: {
       state: () => call('rm_state'), hostSet: (p) => call('rm_host_set', { p }), newCode: () => call('rm_new_code'),

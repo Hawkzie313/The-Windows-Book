@@ -10,6 +10,7 @@
 //! - Couch gaming is the same connection: the client asks for the host's game list, presses Play,
 //!   the host starts the game and streams it; a controller on the client becomes a virtual
 //!   Xbox controller on the host (needs the free ViGEmBus driver there).
+//! - Remote chat (chat.rs) keeps a connection of its own between paired PCs (mode "chat").
 
 use crate::{capture, games, tools, util};
 use chacha20poly1305::aead::{Aead, KeyInit};
@@ -34,7 +35,7 @@ const SPAKE_ID: &[u8] = b"the-windows-book/remote/1";
 const VIEW: &str = "twb-view";
 
 // message types inside the encrypted connection
-const T_CTL: u8 = 1; // JSON, both ways
+pub(crate) const T_CTL: u8 = 1; // JSON, both ways
 const T_VIDEO: u8 = 2; // host → client: [flags][H.264 access unit]
 const T_AUDIO: u8 = 3; // host → client: s16le stereo
 const T_INPUT: u8 = 4; // client → host: JSON list of events
@@ -51,6 +52,7 @@ struct Store {
     enabled: bool,
     desk: bool,
     games: bool,
+    chat: bool,
     trusted: Vec<Trusted>,
     known: Vec<Known>,
     fw_done: bool,
@@ -64,6 +66,7 @@ fn load() -> Store {
         enabled: v["enabled"].as_bool().unwrap_or(false),
         desk: v["desk"].as_bool().unwrap_or(true),
         games: v["games"].as_bool().unwrap_or(true),
+        chat: v["chat"].as_bool().unwrap_or(true),
         fw_done: v["fwDone"].as_bool().unwrap_or(false),
         trusted: v["trusted"].as_array().cloned().unwrap_or_default().iter().map(|t| Trusted { id: s(t, "id"), name: s(t, "name"), token: tools::decrypt_key(&s(t, "token")), added: t["added"].as_u64().unwrap_or(0) }).filter(|t| !t.token.is_empty()).collect(),
         known: v["known"].as_array().cloned().unwrap_or_default().iter().map(|k| Known {
@@ -76,24 +79,24 @@ fn load() -> Store {
 }
 fn save(st: &Store) {
     let v = json!({
-        "me": st.me, "enabled": st.enabled, "desk": st.desk, "games": st.games, "fwDone": st.fw_done,
+        "me": st.me, "enabled": st.enabled, "desk": st.desk, "games": st.games, "chat": st.chat, "fwDone": st.fw_done,
         "trusted": st.trusted.iter().map(|t| json!({ "id": t.id, "name": t.name, "token": tools::encrypt_key(&t.token), "added": t.added })).collect::<Vec<_>>(),
         "known": st.known.iter().map(|k| json!({ "id": k.id, "name": k.name, "ip": k.ip, "port": k.port, "token": tools::encrypt_key(&k.token), "mac": k.mac, "desk": k.desk, "games": k.games, "last": k.last })).collect::<Vec<_>>(),
     });
     let _ = util::write_atomic(&util::data_file("remote.json"), v.to_string().as_bytes());
 }
 
-fn rand_bytes(n: usize) -> Vec<u8> {
+pub(crate) fn rand_bytes(n: usize) -> Vec<u8> {
     let mut b = vec![0u8; n];
     let _ = crate::videocut::getrandom(&mut b);
     b
 }
-fn hex(b: &[u8]) -> String { b.iter().map(|x| format!("{x:02x}")).collect() }
+pub(crate) fn hex(b: &[u8]) -> String { b.iter().map(|x| format!("{x:02x}")).collect() }
 fn pc_name() -> String {
     std::env::var("COMPUTERNAME").unwrap_or_else(|_| "PC".into()).chars().filter(|c| !c.is_control()).take(40).collect()
 }
-fn clean(s: &str, n: usize) -> String { s.chars().filter(|c| !c.is_control()).take(n).collect() }
-fn is_id(s: &str) -> bool { s.len() == 32 && s.chars().all(|c| c.is_ascii_hexdigit()) }
+pub(crate) fn clean(s: &str, n: usize) -> String { s.chars().filter(|c| !c.is_control()).take(n).collect() }
+pub(crate) fn is_id(s: &str) -> bool { s.len() == 32 && s.chars().all(|c| c.is_ascii_hexdigit()) }
 
 /* =================== host state =================== */
 struct HostRun {
@@ -120,7 +123,7 @@ fn write_plain(s: &mut TcpStream, b: &[u8]) -> std::io::Result<()> {
     s.write_all(&(b.len() as u32).to_le_bytes())?;
     s.write_all(b)
 }
-fn read_plain(s: &mut TcpStream, max: usize) -> std::io::Result<Vec<u8>> {
+pub(crate) fn read_plain(s: &mut TcpStream, max: usize) -> std::io::Result<Vec<u8>> {
     let mut l = [0u8; 4];
     s.read_exact(&mut l)?;
     let n = u32::from_le_bytes(l) as usize;
@@ -129,9 +132,9 @@ fn read_plain(s: &mut TcpStream, max: usize) -> std::io::Result<Vec<u8>> {
     s.read_exact(&mut b)?;
     Ok(b)
 }
-struct Seal { c: ChaCha20Poly1305, n: u64 }
+pub(crate) struct Seal { c: ChaCha20Poly1305, n: u64 }
 impl Seal {
-    fn new(key: &[u8], dir: &[u8]) -> Seal {
+    pub(crate) fn new(key: &[u8], dir: &[u8]) -> Seal {
         let mut h = Sha256::new();
         h.update(key);
         h.update(dir);
@@ -151,7 +154,7 @@ impl Seal {
         let n = self.nonce();
         self.c.encrypt(&n, pt.as_slice()).unwrap_or_default()
     }
-    fn open(&mut self, ct: &[u8]) -> Option<(u8, Vec<u8>)> {
+    pub(crate) fn open(&mut self, ct: &[u8]) -> Option<(u8, Vec<u8>)> {
         let n = self.nonce();
         let mut pt = self.c.decrypt(&n, ct).ok()?;
         if pt.is_empty() { return None; }
@@ -159,11 +162,11 @@ impl Seal {
         Some((t, pt))
     }
 }
-const MAX_MSG: usize = 16 << 20;
+pub(crate) const MAX_MSG: usize = 16 << 20;
 
 /// one side of the encrypted connection: a writer thread with a small queue, so a slow network
 /// drops video frames (until the next key frame) instead of piling up delay
-struct Link {
+pub(crate) struct Link {
     tx: SyncSender<(u8, Vec<u8>)>,
     alive: Arc<AtomicBool>,
     need_key: AtomicBool,
@@ -171,7 +174,7 @@ struct Link {
     sent: AtomicU64,
 }
 impl Link {
-    fn start(sock: TcpStream, mut w: Seal) -> Arc<Link> {
+    pub(crate) fn start(sock: TcpStream, mut w: Seal) -> Arc<Link> {
         let (tx, rx): (SyncSender<(u8, Vec<u8>)>, Receiver<(u8, Vec<u8>)>) = sync_channel(48);
         let alive = Arc::new(AtomicBool::new(true));
         let mut ws = sock.try_clone().expect("socket");
@@ -186,8 +189,11 @@ impl Link {
         }).ok();
         Arc::new(Link { tx, alive, need_key: AtomicBool::new(false), sock, sent: AtomicU64::new(0) })
     }
-    fn ctl(&self, v: Value) -> bool { self.tx.send((T_CTL, v.to_string().into_bytes())).is_ok() }
-    fn send(&self, t: u8, b: Vec<u8>) -> bool { self.tx.send((t, b)).is_ok() }
+    pub(crate) fn is_alive(&self) -> bool { self.alive.load(Ordering::SeqCst) }
+    /// only when there is room right now
+    pub(crate) fn nudge(&self, v: Value) { let _ = self.tx.try_send((T_CTL, v.to_string().into_bytes())); }
+    pub(crate) fn ctl(&self, v: Value) -> bool { self.tx.send((T_CTL, v.to_string().into_bytes())).is_ok() }
+    pub(crate) fn send(&self, t: u8, b: Vec<u8>) -> bool { self.tx.send((t, b)).is_ok() }
     fn video(&self, f: capture::Frame) -> bool {
         if !self.alive.load(Ordering::SeqCst) { return false; }
         if self.need_key.load(Ordering::SeqCst) && !f.key { return true; }
@@ -203,13 +209,17 @@ impl Link {
     fn audio(&self, b: Vec<u8>) -> bool {
         match self.tx.try_send((T_AUDIO, b)) { Err(TrySendError::Disconnected(_)) => false, _ => true }
     }
-    fn close(&self) {
+    pub(crate) fn close(&self) {
         self.alive.store(false, Ordering::SeqCst);
         let _ = self.sock.shutdown(Shutdown::Both);
     }
 }
 
 /* =================== host =================== */
+/// test builds only: another port, on this PC alone (so a test never opens anything to the network)
+fn test_port() -> Option<u16> { if cfg!(debug_assertions) { std::env::var("TWB_RM_PORT").ok()?.parse().ok() } else { None } }
+fn my_port() -> u16 { test_port().unwrap_or(PORT) }
+fn listen_on() -> (&'static str, u16) { if test_port().is_some() { ("127.0.0.1", my_port()) } else { ("0.0.0.0", PORT) } }
 fn host_start() {
     let mut h = HOST.lock().unwrap();
     if h.is_some() { return; }
@@ -219,6 +229,7 @@ fn host_start() {
     // answer "who is there?" on the home network
     let s1 = stop.clone();
     std::thread::Builder::new().name("twb-rm-disco".into()).spawn(move || {
+        if test_port().is_some() { return; }
         let Ok(sock) = UdpSocket::bind(("0.0.0.0", DISCO_PORT)) else { return };
         let _ = sock.set_read_timeout(Some(Duration::from_millis(500)));
         let mut buf = [0u8; 64];
@@ -233,7 +244,7 @@ fn host_start() {
     // take connections
     let s2 = stop.clone();
     std::thread::Builder::new().name("twb-rm-listen".into()).spawn(move || {
-        let Ok(l) = TcpListener::bind(("0.0.0.0", PORT)) else {
+        let Ok(l) = TcpListener::bind(listen_on()) else {
             emit_main("rm:host", json!({ "error": "Port 47821 is in use by another program" }));
             return;
         };
@@ -249,7 +260,7 @@ fn host_stop() {
     if let Some(h) = h {
         h.stop.store(true, Ordering::SeqCst);
         if let Some(k) = h.kick { k.store(true, Ordering::SeqCst); }
-        let _ = TcpStream::connect_timeout(&SocketAddr::from(([127, 0, 0, 1], PORT)), Duration::from_millis(300)); // wake the listener
+        let _ = TcpStream::connect_timeout(&SocketAddr::from(([127, 0, 0, 1], my_port())), Duration::from_millis(300)); // wake the listener
     }
 }
 
@@ -261,10 +272,18 @@ fn host_conn(mut s: TcpStream) -> Result<(), String> {
     let cid = hello["id"].as_str().unwrap_or("").to_string();
     let cname = clean(hello["name"].as_str().unwrap_or("PC"), 40);
     let mode = hello["mode"].as_str().unwrap_or("").to_string();
-    let deny = |s: &mut TcpStream, why: &str| { let _ = write_plain(s, format!("DENIED:{why}").as_bytes()); };
-    if !is_id(&cid) || !["desk", "games", "list"].contains(&mode.as_str()) { deny(&mut s, "bad"); return Err("bad hello".into()); }
-    let (allow_desk, allow_games) = STORE.lock().map(|s| (s.desk, s.games)).unwrap_or((false, false));
-    if (mode == "desk" && !allow_desk) || (mode != "desk" && !allow_games) {
+    // (what the other one still sends is read first: closing with unread bytes makes Windows throw the answer away)
+    let deny = |s: &mut TcpStream, why: &str| {
+        let _ = write_plain(s, format!("DENIED:{why}").as_bytes());
+        let _ = s.shutdown(Shutdown::Write);
+        let _ = s.set_read_timeout(Some(Duration::from_millis(500)));
+        let (mut b, t) = ([0u8; 1024], Instant::now());
+        while t.elapsed() < Duration::from_secs(2) && matches!(std::io::Read::read(s, &mut b), Ok(n) if n > 0) {}
+    };
+    if !is_id(&cid) || !["desk", "games", "list", "chat"].contains(&mode.as_str()) { deny(&mut s, "bad"); return Err("bad hello".into()); }
+    let (allow_desk, allow_games, allow_chat) = STORE.lock().map(|s| (s.desk, s.games, s.chat)).unwrap_or((false, false, false));
+    if mode == "chat" && !allow_chat { deny(&mut s, "Remote chat is off on that PC"); return Ok(()); }
+    if (mode == "desk" && !allow_desk) || (["games", "list"].contains(&mode.as_str()) && !allow_games) {
         deny(&mut s, if mode == "desk" { "This PC doesn't allow remote control" } else { "This PC doesn't allow game streaming" });
         return Ok(());
     }
@@ -315,6 +334,7 @@ fn host_conn(mut s: TcpStream) -> Result<(), String> {
     write_plain(&mut s, &w.seal(T_CTL, welcome.to_string().as_bytes())).map_err(|e| e.to_string())?;
     let _ = s.set_read_timeout(None);
 
+    if mode == "chat" { crate::chat::incoming(s, r, w, cid, cname); return Ok(()); }
     if mode == "list" {
         // just the game list, then goodbye
         let _ = s.set_read_timeout(Some(Duration::from_secs(10)));
@@ -747,7 +767,7 @@ fn dial(ip: &str, port: u16, mode: &str, code: Option<&str>, token: Option<&str>
     let pw = token.or(code).ok_or("No code")?;
     write_plain(&mut s, json!({ "v": 1, "id": me, "name": pc_name(), "mode": mode, "auth": if token.is_some() { "token" } else { "code" } }).to_string().as_bytes()).map_err(|e| e.to_string())?;
     let (sp, mine) = spake2::Spake2::<spake2::Ed25519Group>::start_symmetric(&spake2::Password::new(pw.as_bytes()), &spake2::Identity::new(SPAKE_ID));
-    write_plain(&mut s, &mine).map_err(|e| e.to_string())?;
+    let _ = write_plain(&mut s, &mine);   // (refused already? then the answer below says why)
     let theirs = read_plain(&mut s, 256).map_err(|_| "The other PC closed the connection")?;
     if let Some(why) = theirs.strip_prefix(b"DENIED:") { return Err(String::from_utf8_lossy(why).to_string()); }
     let key = sp.finish(&theirs).map_err(|_| "Pairing failed")?;
@@ -789,6 +809,48 @@ fn dial_known(id: &str, mode: &str) -> Result<(TcpStream, Seal, Seal, Value, Kno
         Err(e) => Err(e),
     }
 }
+/* ---------- for the chat ---------- */
+pub(crate) fn who() -> (String, String) { 
+    // (its number is made once: it is saved before another PC learns it)
+    let me = STORE.lock().map(|s| { if !util::data_file("remote.json").exists() { save(&s); } s.me.clone() }).unwrap_or_default();
+    (me, pc_name())
+}
+pub(crate) fn chat_on() -> bool { STORE.lock().map(|s| s.chat).unwrap_or(false) }
+/// the PCs this one can call
+pub(crate) fn chat_known() -> Vec<String> { STORE.lock().map(|s| s.known.iter().map(|k| k.id.clone()).collect()).unwrap_or_default() }
+/// every paired PC, whichever of the two typed the code: id, name, can this one call it
+pub(crate) fn chat_pcs() -> Vec<(String, String, bool)> {
+    let Ok(s) = STORE.lock() else { return vec![] };
+    let mut l: Vec<(String, String, bool)> = s.known.iter().map(|k| (k.id.clone(), k.name.clone(), true)).collect();
+    for t in &s.trusted { if !l.iter().any(|x| x.0 == t.id) { l.push((t.id.clone(), t.name.clone(), false)); } }
+    l
+}
+/// call a paired PC for the chat; `search` also looks for its new address when the old one does not answer
+pub(crate) fn chat_dial(id: &str, search: bool) -> Result<(TcpStream, Seal, Seal, String), String> {
+    let k = STORE.lock().ok().and_then(|s| s.known.iter().find(|k| k.id == id).cloned()).ok_or("Not paired")?;
+    let r = match dial(&k.ip, k.port, "chat", None, Some(&k.token)) {
+        Err(e) if search && e.starts_with("Can't reach") && test_port().is_none() => match scan(1000).iter().find(|f| f["id"] == id) {
+            Some(f) => {
+                let ip = f["ip"].as_str().unwrap_or("").to_string();
+                let r = dial(&ip, k.port, "chat", None, Some(&k.token));
+                if r.is_ok() { if let Ok(mut st) = STORE.lock() { if let Some(x) = st.known.iter_mut().find(|x| x.id == id) { x.ip = ip; } save(&st); } }
+                r
+            }
+            None => Err(e),
+        },
+        r => r,
+    };
+    match r {
+        // (the one that answers has to be the one you paired: its token says so, and so does its number)
+        Ok((_, _, _, wel)) if wel["id"] != id => Err("Another PC answered at that address".into()),
+        Ok((s, r, w, wel)) => Ok((s, r, w, clean(wel["name"].as_str().unwrap_or(&k.name), 40))),
+        Err(e) if e.starts_with("Can't reach") => Err("off".into()),
+        // (an older book may also just hang up)
+        Err(e) if e == "bad" || e.starts_with("The other PC closed") => Err("No answer for the chat: that PC needs The Windows Book 0.9.2 or newer".into()),
+        Err(e) if e == "forgotten" => Err("That PC has forgotten this one — pair again in Remote".into()),
+        Err(e) => Err(e),
+    }
+}
 fn remember(wel: &Value, ip: &str, port: u16, token: Option<&str>) -> Option<Known> {
     let id = wel["id"].as_str().filter(|i| is_id(i))?.to_string();
     let mut st = STORE.lock().ok()?;
@@ -803,6 +865,8 @@ fn remember(wel: &Value, ip: &str, port: u16, token: Option<&str>) -> Option<Kno
     st.known.insert(0, k.clone());
     st.known.truncate(20);
     save(&st);
+    drop(st);
+    crate::chat::again(&id);
     Some(k)
 }
 
@@ -897,7 +961,7 @@ fn state_json() -> Value {
     json!({
         "me": { "name": pc_name(), "ips": ips },
         "host": {
-            "enabled": st.enabled, "desk": st.desk, "games": st.games, "running": h.is_some(),
+            "enabled": st.enabled, "desk": st.desk, "games": st.games, "chat": st.chat, "running": h.is_some(),
             "code": h.as_ref().map(|h| h.code.clone()).unwrap_or_default(),
             "session": h.as_ref().and_then(|h| h.session.clone()).map(|s| json!({ "name": s.name, "mode": s.mode, "since": s.since, "ip": s.ip })),
             "trusted": st.trusted.iter().map(|t| json!({ "id": t.id, "name": t.name, "added": t.added })).collect::<Vec<_>>(),
@@ -927,14 +991,16 @@ pub async fn rm_host_set(p: Value) -> Value {
             let Ok(mut st) = STORE.lock() else { return json!({}) };
             if let Some(b) = p["desk"].as_bool() { st.desk = b; }
             if let Some(b) = p["games"].as_bool() { st.games = b; }
+            if let Some(b) = p["chat"].as_bool() { st.chat = b; }
             if let Some(b) = p["enabled"].as_bool() { st.enabled = b; }
             let first = st.enabled && !st.fw_done;
             if first { st.fw_done = true; }
             save(&st);
             (st.enabled, first)
         };
-        if on { host_start(); } else { host_stop(); }
-        if first_fw { firewall_rule(); }
+        if on { host_start(); } else { host_stop(); crate::chat::close(false); }
+        if p["chat"] == false { crate::chat::close(true); }
+        if first_fw && test_port().is_none() { firewall_rule(); }
         state_json()
     }).await.unwrap_or(json!({}))
 }
@@ -954,11 +1020,13 @@ pub fn rm_new_code() -> Value {
 #[tauri::command]
 pub fn rm_untrust(id: String) -> Value {
     if let Ok(mut st) = STORE.lock() { st.trusted.retain(|t| t.id != id); save(&st); }
+    crate::chat::drop_peer(&id);
     state_json()
 }
 #[tauri::command]
 pub fn rm_forget(id: String) -> Value {
     if let Ok(mut st) = STORE.lock() { st.known.retain(|t| t.id != id); save(&st); }
+    crate::chat::drop_peer(&id);
     state_json()
 }
 #[tauri::command]

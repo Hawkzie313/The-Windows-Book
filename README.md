@@ -48,9 +48,9 @@ Everything you type stays on your own PC. There are no accounts, no ads and no t
 | XII | **Settings** | The Windows settings you actually use, changed right from the book |
 | XIII | **Advanced** | Debloat, optimise and clean Windows, with a restore-point button first and every switch reversible |
 | XIV | **Rainmeter** | Widgets for your desktop, made and placed from the book |
-| XV | **Torrent** | A torrent downloader without ads: magnet links and .torrent files, choose the files, a queue, seeds and peers, speed limits, sorting, UPnP port mapping |
+| XV | **Torrent** | A torrent downloader without ads: magnet links and .torrent files, choose the files, a queue, seeds and peers, start and stop for each one, limits for speed and for how many run at once, sorting, UPnP port mapping |
 | XVI | **Remote** | Control another PC on your network or play your games from the couch, with pairing codes and encryption |
-| XVII | **Notifications** | Messages, updates for your installed apps and their patch notes, with mark as read |
+| XVII | **Notifications** | Messages, updates for your installed apps and their patch notes, and **Remote chat**: write and send files between your own paired PCs |
 | XVIII | **About** | Version, one-click updates, security check and changelog |
 
 ## Highlights
@@ -80,14 +80,14 @@ Get-FileHash "The Windows Book_x.x.x_x64-setup.exe" -Algorithm SHA256
 
 - Everything is saved only on your PC, with no accounts and no telemetry.
 - The book only goes online for exchange rates, weather, Steam, GOG, winget and GitHub patch notes, website logos, the monthly PC parts database, free games (GamerPower), driver checks (Windows Update and NVIDIA), update checks, and the torrents you add yourself.
-- No network ports are opened unless you turn it on yourself. With **Remote** on, only PCs you've paired with a one-time code can connect. **Torrent** only connects outwards, unless you switch on *UPnP port mapping*.
+- No network ports are opened unless you turn it on yourself. With **Remote** on, only PCs you've paired with a one-time code can connect. **Remote chat** uses the same encrypted connection, straight from PC to PC; the conversation is kept only on the PCs that are in it. **Torrent** only connects outwards, unless you switch on *UPnP port mapping*.
 - With torrents, the others who share the same file can see your IP address. That is how torrents work in every program. Only download what you have the right to.
 - The **Advanced** chapter changes real Windows settings, so create a restore point first (there's a button for it).
 - The optional **Autoclicker** and **OCR translator** only run when you start them. Using automation in online games can break their rules, so you choose where you use it.
 
 ## Status
 
-The latest version is **0.9.1** (see [CHANGELOG.md](CHANGELOG.md) for everything that changed). **0.6.0** was the first public version. The book is still young, so things may change, and feedback and bug reports are very welcome in [Issues](https://github.com/Hawkzie313/The-Windows-Book/issues).
+The latest version is **0.9.2** (see [CHANGELOG.md](CHANGELOG.md) for everything that changed). **0.6.0** was the first public version. The book is still young, so things may change, and feedback and bug reports are very welcome in [Issues](https://github.com/Hawkzie313/The-Windows-Book/issues).
 
 ## Credits
 

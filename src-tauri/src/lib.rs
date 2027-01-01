@@ -56,6 +56,7 @@ mod notify;
 mod ps;
 mod rates;
 mod recorder;
+mod chat;
 mod remote;
 mod torrent;
 mod desk;
@@ -121,7 +122,7 @@ fn trusted(invoke: &Invoke<Wry>) -> bool {
         InvokeBody::Json(v) => serde_json::to_string(v).map(|s| s.len()).unwrap_or(usize::MAX),
         InvokeBody::Raw(b) => b.len(),
     };
-    own_page && size <= if cmd == "backup_export" { MAX_BACKUP_ARG } else { MAX_ARG } && !too_fast(invoke.message.command())
+    own_page && size <= if cmd == "backup_export" || cmd == "chat_paste" { MAX_BACKUP_ARG } else { MAX_ARG } && !too_fast(invoke.message.command())
 }
 
 /// twbimg://steam/<appid> → that game's cover from Steam's own library cache (nothing else)
@@ -275,6 +276,17 @@ pub fn run() {
         games::games_extra, gameprof::prof_get, gameprof::prof_open,
         onedrive::od_state, onedrive::od_favs, onedrive::od_phone, photos::photos_folders, photos::photos_scan, photos::photos_stop, photos::photos_go, photos::photos_logs, photos::photos_undo,
         games::games_open_folder,
+        chat::chat_state,
+        chat::chat_list,
+        chat::chat_here,
+        chat::chat_make,
+        chat::chat_leave,
+        chat::chat_send,
+        chat::chat_get,
+        chat::chat_stop,
+        chat::chat_open,
+        chat::chat_pick,
+        chat::chat_paste,
         remote::rm_state,
         remote::rm_host_set,
         remote::rm_new_code,
@@ -473,6 +485,7 @@ pub fn run() {
             tools::setup(app.handle());
             capture::start_awake_keeper();
             remote::setup();
+            chat::setup();
             torrent::setup();
             ai::setup();
             frames::setup();
@@ -490,7 +503,7 @@ pub fn run() {
                 api.prevent_exit();
             }
         }
-        RunEvent::Exit => { desk::shutdown(); rain::shutdown(); stress::shutdown(); recorder::shutdown(); remote::shutdown(); torrent::shutdown(); tools::shutdown(); games::flush(); }
+        RunEvent::Exit => { desk::shutdown(); rain::shutdown(); stress::shutdown(); recorder::shutdown(); chat::shutdown(); remote::shutdown(); torrent::shutdown(); tools::shutdown(); games::flush(); }
         _ => {}
     });
 }

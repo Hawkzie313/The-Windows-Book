@@ -15,7 +15,7 @@
   /** how long something ran: 2 d 4 h, 3 h 12 min, 45 s */
   const lasted = (ms) => { const s = Math.floor((ms || 0) / 1000); if (!s) return '—'; const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? `${d} d ${h} h` : h ? `${h} h ${m} min` : m ? `${m} min` : `${s} s`; };
   /** the bar's colour: dark red → red → yellow → green as it fills */
-  const RAMP = [[0, 96, 10, 18], [30, 222, 44, 42], [62, 242, 196, 48], [100, 46, 184, 98]];
+  const RAMP = [[0, 138, 0, 20], [28, 255, 28, 38], [60, 255, 212, 0], [100, 16, 222, 96]];
   function heat(p) { p = Math.max(0, Math.min(100, p)); const i = Math.max(1, RAMP.findIndex((r) => p <= r[0])), a = RAMP[i - 1], b = RAMP[i], t = (p - a[0]) / (b[0] - a[0]); return `rgb(${[1, 2, 3].map((k) => Math.round(a[k] + (b[k] - a[k]) * t)).join(',')})`; }
   const pctT = (p) => (p >= 100 ? '100%' : p >= 99.95 ? '99.9%' : p.toFixed(1) + '%');
 
@@ -23,7 +23,7 @@
   const demo = (() => {
     const GB = 1073741824, now = Date.now();
     const files = [['Aurora Linux 42/aurora-42-desktop.iso', 3.1 * GB], ['Aurora Linux 42/SHA256SUMS', 412], ['Aurora Linux 42/readme.txt', 2300]];
-    const cfg = { dir: 'C:\\Users\\You\\Downloads', down: 0, up: 0, after: 'stop', max: 3, port: false, portno: 0, ask: true, awake: true };
+    const cfg = { dir: 'C:\\Users\\You\\Downloads', down: 0, up: 0, after: 'stop', max: 3, maxup: 0, total: 0, downU: 'KB', upU: 'KB', port: false, portno: 0, ask: true, awake: true };
     const items = [
       { h: 'a1', name: 'Aurora Linux 42', size: 3.1 * GB, have: 1.2 * GB, dir: cfg.dir + '\\Aurora Linux 42', files: 3, added: now - 6e5, run: true, state: 'down', down: 21e6, up: 4e5, peers: 38, seeds: 31, seen: 214, shared: 3e7, pos: 1, active: 54e4, seeded: 0 },
       { h: 'a2', name: 'Open Movie Collection', size: 5.4 * GB, have: 5.4 * GB, dir: cfg.dir + '\\Open Movie Collection', files: 12, added: now - 9e7, run: false, state: 'done', down: 0, up: 0, peers: 0, seen: 0, shared: 2.1 * GB, doneAt: now - 8e7, active: 2.1e7, seeded: 1.7e7 },
@@ -36,7 +36,7 @@
       state: async () => ({ cfg: { ...cfg }, items: items.map((i) => ({ ...i })), on: true, port: { state: cfg.port ? 'open' : 'off', port: 51413, router: 'Home router' }, free: 412 * GB }),
       look: async (src) => { await new Promise((r) => setTimeout(r, 1200)); if (!/^magnet:|^https?:|\.torrent$|^[0-9a-f]{40}$/i.test(src.trim())) throw new Error('That is not a magnet link or a .torrent'); return { h: 'n' + Date.now(), name: 'Aurora Linux 42 Server', size: files.reduce((a, f) => a + f[1], 0), peers: 21, have: false, files: files.map(([n, s], i) => ({ i, n, s, p: false })), dir: cfg.dir, free: 412 * GB }; },
       lookStop: async () => {}, add: async (h) => { items.unshift({ ...items[0], h, name: 'Aurora Linux 42 Server', have: 0, added: Date.now(), state: 'down', run: true }); return { h }; },
-      arrived: async () => [], run: async (h, on) => { items.forEach((i) => { if ((h === 'all' || i.h === h) && i.state !== 'done') { i.state = on ? 'down' : 'pause'; i.run = on; if (!on) i.down = i.peers = 0; } }); return true; },
+      arrived: async () => [], run: async (h, on, stop) => { items.forEach((i) => { if (h !== 'all' && i.h !== h) return; if (!on && !i.run && !stop) return; i.run = on; i.off = on ? '' : stop ? 'stop' : 'pause'; i.state = on ? (i.doneAt ? 'seed' : 'down') : i.doneAt ? 'done' : 'pause'; if (!on) i.down = i.up = i.peers = 0; }); let n = 0; items.filter((i) => !i.doneAt).sort((a, b) => (a.pos || 1e9) - (b.pos || 1e9)).forEach((i) => { i.pos = i.off === 'stop' ? null : ++n; }); return true; },
       remove: async (h) => { items.splice(items.findIndex((i) => i.h === h), 1); return true; },
       files: async (h) => { const it = items.find((i) => i.h === h) || items[0]; return { dir: it.dir, trackers: ['tracker.example.org'], files: files.map(([n, s], i) => ({ i, n: n.split('/').pop(), s, have: s * pct(it) / 100, on: true, p: false })) }; },
       queue: async (h, to) => { const q = items.filter((i) => !i.doneAt).sort((a, b) => a.pos - b.pos), at = q.findIndex((i) => i.h === h), x = q.splice(at, 1)[0]; q.splice(to === 'top' ? 0 : to === 'up' ? Math.max(0, at - 1) : at + 1, 0, x); q.forEach((i, n) => { i.pos = n + 1; }); return true; },
@@ -71,12 +71,18 @@
   function right() { return '<div class="planner tor"><div class="tor-right"></div></div>'; }
 
   // what each one is doing, as a sign with a word
-  const LABEL = { down: 'Downloading', seed: 'Seeding', done: 'Stopped', pause: 'Paused', check: 'Checking', error: 'Error', queue: 'Waiting' };
+  const LABEL = { down: 'Downloading', seed: 'Seeding', done: 'Stopped', stop: 'Stopped', pause: 'Paused', check: 'Checking', error: 'Error', queue: 'Waiting' };
   const SIGN = { down: '<path d="M8 2.500v8M4.500 7.500L8 11l3.500-3.500M3.500 13.500h9"/>', seed: '<path d="M8 11V3M4.500 6.500L8 3l3.500 3.500M3.500 13.500h9"/>', done: '<rect x="4" y="4" width="8" height="8" rx="1.500" class="f"/>', pause: '<path d="M5.500 3.500v9M10.500 3.500v9"/>',
     check: '<path d="M13 8a5 5 0 1 1-1.600-3.700M13 2.500v2.500h-2.500"/>', error: '<path d="M8 3v6M8 12.200v.3"/>', queue: '<circle cx="8" cy="8" r="5.500"/><path d="M8 5v3.300l2.200 1.400"/>' };
-  const stateTag = (i) => `<span class="tor-st s-${i.state}"><svg viewBox="0 0 16 16" aria-hidden="true">${SIGN[i.state] || ''}</svg>${LABEL[i.state] || ''}</span>`;
-  const kind = (i) => (['done', 'seed'].includes(i.state) ? 'done' : ['down', 'check', 'queue'].includes(i.state) ? 'down' : 'pause');
+  SIGN.stop = SIGN.done;
   const fin = (i) => !!i.doneAt || ['done', 'seed'].includes(i.state);
+  // paused and stopped are two things: a paused one keeps its place in the queue, a stopped one gives it up
+  const how = (i) => (i.state === 'pause' && i.off === 'stop' ? 'stop' : i.state === 'done' && i.off === 'pause' ? 'pause' : i.state);
+  const stateTag = (i) => `<span class="tor-st s-${how(i)}"><svg viewBox="0 0 16 16" aria-hidden="true">${SIGN[how(i)] || ''}</svg>${LABEL[how(i)] || ''}</span>`;
+  const kind = (i) => (fin(i) ? 'done' : ['down', 'check', 'queue'].includes(i.state) ? 'down' : 'pause');
+  const runs = (i) => ['down', 'check', 'queue', 'seed'].includes(i.state);
+  const canStop = (i) => runs(i) || how(i) === 'pause' || i.state === 'error';
+  const startT = (i) => (fin(i) ? 'Seed it: let others download it from you' : i.state === 'error' ? 'Try again' : 'Start');
   // the number in the queue: the ones still to finish first, then the finished ones, the newest on top
   const byNum = (a, b) => (fin(a) ? 1 : 0) - (fin(b) ? 1 : 0) || (fin(a) ? (b.doneAt || 0) - (a.doneAt || 0) : (a.pos || 1e9) - (b.pos || 1e9));
   const inOrder = (l) => { const s = SORTS[sort.k] || SORTS.num; return [...l].sort((a, b) => (sort.up ? 1 : -1) * s[1](a, b) || byNum(a, b)); };
@@ -84,16 +90,17 @@
     if (i.state === 'error') return i.err || 'Something went wrong';
     if (i.state === 'check') return i.size && i.checked ? `Checking what is on the disk · ${pctT(Math.min(100, i.checked / i.size * 100))}` : 'Getting ready…';
     if (i.state === 'down') return i.down > 1024 ? `${speed(i.down)}${i.eta != null ? ` · ${time(i.eta)} left` : ''} · ${i.peers} ${i.peers === 1 ? 'person' : 'people'}` : i.peers ? `Connected to ${i.peers} — waiting for the first pieces…` : 'Looking for people who share it…';
+    if (i.state === 'queue' && fin(i)) return st.on === false ? 'Starting in a moment…' : 'Waiting for its turn to seed';
     if (i.state === 'queue') return st.on === false ? 'Starting in a moment…' : `Waiting for its turn · number ${i.pos || ''} in the queue`;
     if (i.state === 'seed') return `Seeding ${speed(i.up || 0)} · ${i.peers} ${i.peers === 1 ? 'person' : 'people'}`;
     if (i.state === 'done') return `Finished${i.doneAt ? ' ' + new Date(i.doneAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}`;
-    return 'Paused';
+    return how(i) === 'stop' ? 'Stopped · start it to put it back in the queue' : 'Paused';
   }
   const bar = (i) => (i.state === 'check' && i.size ? Math.min(100, (i.checked || 0) / i.size * 100) : pct(i));
   const fill = (b, i) => { b.style.width = bar(i) + '%'; b.style.backgroundColor = i.state === 'check' ? '' : heat(pct(i)); };
   const SORTS = { num: ['Number', byNum], name: ['Name', (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })], size: ['Size', (a, b) => b.size - a.size], seeded: ['Seeded longest', (a, b) => (b.seeded || 0) - (a.seeded || 0)],
     active: ['Active longest', (a, b) => (b.active || 0) - (a.active || 0)], pct: ['Progress', (a, b) => pct(b) - pct(a)], ratio: ['Shared most', (a, b) => (b.shared || 0) - (a.shared || 0)], added: ['Newest', (a, b) => b.added - a.added] };
-  const IC = { play: '<svg viewBox="0 0 16 16"><path d="M4.500 2.800v10.400L13 8z"/></svg>', pause: '<svg viewBox="0 0 16 16"><path d="M4 3h3v10H4zM9 3h3v10H9z"/></svg>', folder: '<svg viewBox="0 0 16 16"><path d="M1.500 3.500h4.700l1.500 1.700h6.800v8.300h-13z"/></svg>' };
+  const IC = { stop: '<svg viewBox="0 0 16 16"><rect x="3.500" y="3.500" width="9" height="9" rx="1.200"/></svg>', play: '<svg viewBox="0 0 16 16"><path d="M4.500 2.800v10.400L13 8z"/></svg>', pause: '<svg viewBox="0 0 16 16"><path d="M4 3h3v10H4zM9 3h3v10H9z"/></svg>', folder: '<svg viewBox="0 0 16 16"><path d="M1.500 3.500h4.700l1.500 1.700h6.800v8.300h-13z"/></svg>' };
   let sig = '';
   function paintList() {
     if (!L || !L.isConnected) return;
@@ -101,22 +108,22 @@
     const sum = st.items.reduce((a, i) => [a[0] + (i.down || 0), a[1] + (i.up || 0)], [0, 0]);
     L.querySelector('.tor-sum').innerHTML = `<div class="stat"><label>Download</label><b class="${sum[0] > 1024 ? 'live' : ''}">${speed(sum[0])}</b></div><div class="stat"><label>Upload</label><b>${speed(sum[1])}</b></div><div class="stat"><label>Free on the drive</label><b>${st.free == null ? '—' : size(st.free)}</b></div>`;
     const list = inOrder(st.items.filter((i) => show === 'all' || kind(i) === show));
-    const wait = st.items.filter((i) => !fin(i)).length, move = sort.k === 'num' && wait > 1;
-    const s = JSON.stringify([show, sel, tab, n, armed, sort, move, list.map((i) => [i.h, i.name, i.state, i.run, i.pos])]);
+    const wait = st.items.filter((i) => !fin(i) && i.pos).length, move = sort.k === 'num' && wait > 1;
+    const s = JSON.stringify([show, sel, tab, n, armed, sort, move, list.map((i) => [i.h, i.name, i.state, i.run, i.pos, i.off]), st.items.map((i) => [runs(i), canStop(i)])]);
     const box = L.querySelector('.tor-list');
     if (s !== sig) {
       sig = s;
       L.querySelector('.tor-filt').innerHTML = [['all', 'All'], ['down', 'Downloading'], ['done', 'Finished'], ['pause', 'Paused']].map(([k, t]) => `<button class="chip ${show === k ? 'on' : ''}" data-show="${k}">${t} <i>${n[k]}</i></button>`).join('');
-      L.querySelector('.tor-all').innerHTML = st.items.length > 1 ? `${n.down ? '<button class="chip" data-all="0">Pause all</button>' : ''}${n.pause ? '<button class="chip" data-all="1">Start all</button>' : ''}` : '';
+      L.querySelector('.tor-all').innerHTML = st.items.length ? `<button class="chip" data-all="1" title="Start everything: unfinished ones download, finished ones seed" ${st.items.every(runs) ? 'disabled' : ''}>${IC.play}Start all</button><button class="chip" data-all="0" title="Stop everything" ${st.items.some(canStop) ? '' : 'disabled'}>${IC.stop}Stop all</button>` : '';
       const dn = L.querySelector('.tor-dirn'); dn.innerHTML = `<svg viewBox="0 0 16 16"><path d="${sort.up ? 'M8 3l4.500 5h-3v5h-3V8h-3z' : 'M8 13l4.500-5h-3V3h-3v5h-3z'}"/></svg>`; dn.title = sort.up ? 'In this order — click to turn it around' : 'Turned around — click to turn it back';
       const top = box.scrollTop, kb = document.activeElement && box.contains(document.activeElement) && (document.activeElement.closest('.tor-row') || {}).dataset, kq = kb && document.activeElement.dataset.q;
-      box.innerHTML = list.map((i) => { const run = kind(i) === 'down' || i.state === 'seed'; return `<div class="tor-row k-${i.state} ${i.h === sel && tab === 'one' ? 'on' : ''}" data-h="${esc(i.h)}" tabindex="0">
+      box.innerHTML = list.map((i) => { const run = runs(i); return `<div class="tor-row k-${i.state} ${i.h === sel && tab === 'one' ? 'on' : ''}" data-h="${esc(i.h)}" tabindex="0">
           <div class="tor-num">${fin(i) ? '<span class="tor-ok" title="Finished"><svg viewBox="0 0 16 16"><path d="M4 8.400l2.800 2.800L12.200 5"/></svg></span>'
-            : `${move && i.pos > 1 ? `<button class="tor-mv" data-q="up" title="Earlier in the queue" aria-label="Move ${esc(i.name)} up">▲</button>` : '<i></i>'}<b title="Number ${i.pos || ''} in the queue">${i.pos || '–'}</b>${move && i.pos < wait ? `<button class="tor-mv" data-q="down" title="Later in the queue" aria-label="Move ${esc(i.name)} down">▼</button>` : '<i></i>'}`}</div>
+            : `${move && i.pos > 1 ? `<button class="tor-mv" data-q="up" title="Earlier in the queue" aria-label="Move ${esc(i.name)} up">▲</button>` : '<i></i>'}<b title="${i.pos ? `Number ${i.pos} in the queue` : 'Not in the queue'}">${i.pos || '–'}</b>${move && i.pos && i.pos < wait ? `<button class="tor-mv" data-q="down" title="Later in the queue" aria-label="Move ${esc(i.name)} down">▼</button>` : '<i></i>'}`}</div>
           <div class="tor-r1"><b title="${esc(i.name)}">${esc(i.name)}</b>${stateTag(i)}<span class="tor-pct"></span></div>
           <div class="tor-bar"><i></i></div>
           <div class="tor-r2"><span class="tor-line"></span><span class="tor-size"></span></div>
-          <div class="tor-act">${i.state === 'done' ? '' : `<button class="tor-ic" data-run="${run ? 0 : 1}" title="${run ? 'Pause' : 'Start'}">${run ? IC.pause : IC.play}</button>`}<button class="tor-ic" data-open title="Open its folder">${IC.folder}</button></div></div>`; }).join('')
+          <div class="tor-act"><button class="tor-ic ${run ? '' : 'go'}" data-run="${run ? 0 : 1}" title="${run ? 'Pause' : startT(i)}" aria-label="${run ? 'Pause' : 'Start'} ${esc(i.name)}">${run ? IC.pause : IC.play}</button><button class="tor-ic" data-stop title="Stop" aria-label="Stop ${esc(i.name)}" ${canStop(i) ? '' : 'disabled'}>${IC.stop}</button><button class="tor-ic" data-open title="Open its folder" aria-label="Open the folder of ${esc(i.name)}">${IC.folder}</button></div></div>`; }).join('')
         || `<div class="tor-empty"><p>${st.items.length ? 'None of this kind.' : 'Nothing here yet. Paste a magnet link above, drop a .torrent file on the book, or press Ctrl+V anywhere on this page.'}</p></div>`;
       box.scrollTop = top;
       if (kb && kb.h) { const r = box.querySelector(`[data-h="${CSS.escape(kb.h)}"]`); if (r) ((kq && r.querySelector(`[data-q="${kq}"]`)) || r).focus({ preventScroll: true }); }
@@ -124,7 +131,7 @@
     list.forEach((i) => {
       const el = box.querySelector(`[data-h="${CSS.escape(i.h)}"]`); if (!el) return;
       const set = (c, t) => { const x = el.querySelector(c); if (x.textContent !== t) x.textContent = t; };
-      set('.tor-pct', pctT(bar(i))); set('.tor-line', line(i)); set('.tor-size', i.state === 'done' || i.state === 'seed' ? size(i.size) : `${size(i.have)} of ${size(i.size)}`);
+      set('.tor-pct', pctT(bar(i))); set('.tor-line', line(i)); set('.tor-size', fin(i) ? size(i.size) : `${size(i.have)} of ${size(i.size)}`);
       fill(el.querySelector('.tor-bar i'), i);
     });
   }
@@ -197,15 +204,15 @@
     const i = find(sel);
     if (tab === 'set' || !i) return paintSet(force);
     const d = detail && detail.h === sel ? detail : null;
-    const s = JSON.stringify([sel, i.state, i.name, !!d, d && d.err, d && d.files.length, fq, armed, sub, i.pos]);
+    const s = JSON.stringify([sel, i.state, i.name, !!d, d && d.err, d && d.files.length, fq, armed, sub, i.pos, i.off]);
     if (s === rsig && !force) return paintProgress();
     rsig = s;
-    const run = kind(i) === 'down' || i.state === 'seed', top = (box.querySelector('.pane-body') || {}).scrollTop || 0;
+    const run = runs(i), top = (box.querySelector('.pane-body') || {}).scrollTop || 0;
     box.innerHTML = `<section class="pane grow"><div class="pane-head"><h3 title="${esc(i.name)}">${esc(i.name)}</h3>${stateTag(i)}</div>
       <div class="pane-body">
         <div class="tor-bigt"></div><div class="tor-bar tor-big k-${i.state}"><i></i></div>
         <dl class="tor-dl"></dl>
-        <div class="tor-btns">${i.state === 'done' ? `<button class="chip" data-run="1" title="Let others download it from you">Share it</button>` : `<button class="gold-btn sm" data-run="${run ? 0 : 1}">${run ? 'Pause' : i.state === 'error' ? 'Try again' : 'Start'}</button>`}<button class="chip" data-open>Open folder</button><button class="chip" data-copy>Copy link</button>
+        <div class="tor-btns"><button class="gold-btn sm" data-run="${run ? 0 : 1}" title="${run ? 'Pause' : startT(i)}">${run ? 'Pause' : i.state === 'error' ? 'Try again' : fin(i) ? 'Seed' : 'Start'}</button><button class="chip" data-stop ${canStop(i) ? '' : 'disabled'}>Stop</button><button class="chip" data-open>Open folder</button><button class="chip" data-copy>Copy link</button>
           ${!fin(i) && i.pos > 1 ? '<button class="chip" data-q="top" title="Number 1 in the queue">First in the queue</button>' : ''}<button class="chip ${armed === 'list' ? 'armed' : ''}" data-rm="list">${armed === 'list' ? 'Take it off the list?' : 'Remove'}</button><button class="chip ${armed === 'files' ? 'armed' : ''}" data-rm="files" title="Its files go to the Recycle Bin">${armed === 'files' ? 'Files to the Recycle Bin?' : 'Remove with files'}</button></div>
         <div class="tor-subs"><button class="chip ${sub === 'files' ? 'on' : ''}" data-sub="files">Files ${d && d.files.length ? `<i>${d.files.length}</i>` : ''}</button><button class="chip ${sub === 'peers' ? 'on' : ''}" data-sub="peers">Seeds and peers <i class="tor-pn"></i></button>${sub === 'files' && d && d.files.length > 1 ? `<span class="tor-fh">${allBtns}</span>` : ''}</div>
         ${sub === 'peers' ? '<div class="tor-peers"></div>' : d ? d.err ? `<p class="muted-s bad">${esc(d.err)}</p>` : fileList(d.files, new Set(d.files.filter((f) => f.on).map((f) => f.i)), true) : '<p class="muted-s">Reading…</p>'}
@@ -219,20 +226,28 @@
   const portLine = () => { const p = st.port || {}, r = p.router ? ` by ${esc(p.router)}` : ''; return { ask: ['', `Asking your router to open port ${p.port}…`], open: ['ok', `Port ${p.port} is open${r}`], shared: ['bad', `Port ${p.port} is open${r}, but your internet provider shares one address between homes, so others still can’t reach you`],
     norouter: ['bad', `No router answered. Turn on UPnP in your router’s settings (port ${p.port})`], refused: ['bad', `${esc(p.router || 'Your router')} did not open port ${p.port}. Turn on UPnP in its settings`] }[p.state] || ['', 'The port opens when a torrent runs']; };
   const sw = (k, on) => `<label class="sw ${on ? 'on' : ''}"><input type="checkbox" data-set="${k}" ${on ? 'checked' : ''}><i></i></label>`;
+  // a limit is kept in KB/s; you see and type it in the unit you like
+  const UNIT = { KB: ['KB/s', 1], MB: ['MB/s', 1024], Kbit: ['Kbit/s', 1000 / 8 / 1024], Mbit: ['Mbit/s', 1e6 / 8 / 1024] };
+  const unitOf = (k) => UNIT[st.cfg[k + 'U']] || UNIT.KB;
+  const shown = (k) => { const v = +st.cfg[k] || 0; return v ? +(v / unitOf(k)[1]).toFixed(2) : ''; };
   function paintSet(force) {
     const c = st.cfg, s = 'set' + JSON.stringify([c, linksOn, !!find(sel), c.port && st.port]);
     if (s === rsig && !force) return; rsig = s;
     if (!c.dir) return;
-    const box = R.querySelector('.tor-right'), lim = (k) => `<span class="tor-lim"><input type="number" min="0" step="100" data-lim="${k}" value="${c[k] || ''}" placeholder="no limit"><i>KB/s</i></span>`;
+    const box = R.querySelector('.tor-right'), lim = (k) => `<span class="tor-lim"><input type="number" min="0" step="any" data-lim="${k}" value="${shown(k)}" placeholder="no limit" aria-label="${k === 'down' ? 'Download' : 'Upload'} limit"><select data-unit="${k}" aria-label="Unit">${Object.entries(UNIT).map(([u, [t]]) => `<option value="${u}" ${(c[k + 'U'] || 'KB') === u ? 'selected' : ''}>${t}</option>`).join('')}</select></span>`;
+    const inBytes = (k) => (c[k] && /bit/.test(c[k + 'U'] || '') ? ` Now ${speed(c[k] * 1024)}.` : '');
+    const many = (k, t) => `<span class="tor-lim"><input type="number" min="0" max="999" step="1" data-many="${k}" value="${+c[k] || ''}" placeholder="no limit" aria-label="${t}"></span>`;
     box.innerHTML = `<section class="pane grow"><div class="pane-head"><h3>Torrent settings</h3></div><div class="pane-body tor-set">
         <div class="tg-row"><span><b>Download to</b><small title="${esc(c.dir)}">${esc(c.dir)}</small></span><button class="chip" data-dir>Change…</button></div>
         <div class="tg-row"><span><b>Choose the files first</b><small>Off: a new torrent starts at once with all its files.</small></span>${sw('ask', c.ask)}</div>
         <div class="tg-row"><span><b>When a download is finished</b><small>Sharing it for a while keeps torrents alive for others.</small></span><select data-after><option value="stop" ${c.after === 'stop' ? 'selected' : ''}>Stop at once</option><option value="ratio" ${c.after === 'ratio' ? 'selected' : ''}>Share as much as I took</option><option value="keep" ${c.after === 'keep' ? 'selected' : ''}>Keep sharing</option></select></div>
-        <div class="tg-row"><span><b>Download limit</b><small>Leave some of your line for games and video.</small></span>${lim('down')}</div>
-        <div class="tg-row"><span><b>Upload limit</b><small>While downloading you also share the pieces you have.</small></span>${lim('up')}</div>
-        <div class="tg-row"><span><b>Downloads at the same time</b><small>The rest wait in the queue, by their number. One that gets nothing for a minute lets the next one start too.</small></span><select data-max>${[1, 2, 3, 4, 5, 8, 10, 0].map((x) => `<option value="${x}" ${+c.max === x ? 'selected' : ''}>${x || 'All of them'}</option>`).join('')}</select></div>
+        <div class="tg-row"><span><b>Download limit</b><small>Leave some of your line for games and video.${inBytes('down')}</small></span>${lim('down')}</div>
+        <div class="tg-row"><span><b>Upload limit</b><small>While downloading you also share the pieces you have.${inBytes('up')}</small></span>${lim('up')}</div>
+        <div class="tg-row"><span><b>Active torrents in all</b><small>Downloading and seeding together. Downloads go first. Empty: no limit.</small></span>${many('total', 'Active torrents in all')}</div>
+        <div class="tg-row"><span><b>Active downloads</b><small>The rest wait in the queue, by their number. One that gets nothing for a minute lets the next one start too.</small></span>${many('max', 'Active downloads')}</div>
+        <div class="tg-row"><span><b>Active uploads (seeding)</b><small>Finished torrents that are shared at the same time. The rest wait.</small></span>${many('maxup', 'Active uploads')}</div>
         <div class="tg-row"><span><b>UPnP port mapping</b><small>Asks your router to open a port while torrents run, so others can connect to you: more people to download from and share with. The port closes again by itself. Windows’ firewall may ask once. Off: the book only connects outwards.</small>${c.port ? `<small class="tor-port ${portLine()[0]}">${portLine()[1]}</small>` : ''}</span>${sw('port', c.port)}</div>
-        ${c.port ? `<div class="tg-row"><span><b>Port</b><small>Leave it empty for a free one each time, or type your own (1024–65535).</small></span><span class="tor-lim"><input type="number" min="1024" max="65535" data-portno value="${c.portno || ''}" placeholder="automatic"></span></div>` : ''}
+        <div class="tg-row"><span><b>Port to use</b><small>Type your own (1024–65535) and press Enter, or leave it empty for a free one each time.${c.port ? '' : ' It is used when UPnP port mapping is on.'}</small></span><span class="tor-lim"><input type="number" min="1024" max="65535" data-portno value="${c.portno || ''}" placeholder="automatic" aria-label="Port to use"></span></div>
         <div class="tg-row"><span><b>Keep the PC awake while downloading</b><small>The screen may still turn off.</small></span>${sw('awake', c.awake)}</div>
         <div class="tg-row"><span><b>Open magnet links with the book</b><small>Click a magnet link in your browser or open a .torrent file and it lands here. Windows then asks you to choose The Windows Book once.</small></span>${linksOn == null ? '' : sw('links', linksOn)}</div>
         <p class="muted-s tor-note">Others in the same torrent can see your IP address: that is how torrents work, in every program. Only download what you have the right to.</p>
@@ -288,12 +303,14 @@
     L.querySelector('.tor-file').onclick = async () => { try { const p = await api().pick('file'); if (p) lookAt(p); } catch (e) { say(errT(e), true); } };
     L.addEventListener('click', (e) => {
       const f = e.target.closest('[data-show]'); if (f) { show = f.dataset.show; return paintList(); }
-      const a = e.target.closest('[data-all]'); if (a) return act(() => api().run('all', a.dataset.all === '1'));
+      const a = e.target.closest('[data-all]'); if (a) return act(() => api().run('all', a.dataset.all === '1', a.dataset.all === '0'));
       if (e.target.closest('.tor-dirn')) { sort.up = !sort.up; save('twb-tor-sort', sort); return paintList(); }
       const row = e.target.closest('.tor-row'); if (!row) return;
       const mv = e.target.closest('[data-q]'); if (mv) return act(() => api().queue(row.dataset.h, mv.dataset.q));
       const h = row.dataset.h, b = e.target.closest('[data-run]');
       if (b) return act(() => api().run(h, b.dataset.run === '1'));
+      if (e.target.closest('[data-stop]')) return act(() => api().run(h, false, true));
+      if (e.target.closest('.tor-act')) return;   // (beside a button: not a click on the torrent)
       if (e.target.closest('[data-open]')) return act(() => api().open(h));
       if (look && !look.busy) dropLook();
       sel = h; tab = 'one'; detail = null; fq = ''; armed = ''; save('twb-tor-sel', sel); paintList(); paintRight();
@@ -318,6 +335,7 @@
       const sb = t.closest('[data-sub]'); if (sb) { sub = sb.dataset.sub; return paintRight(true); }
       const q1 = t.closest('[data-q]'); if (q1) return act(() => api().queue(sel, q1.dataset.q));
       const run = t.closest('[data-run]'); if (run) return act(() => api().run(sel, run.dataset.run === '1'));
+      if (t.closest('[data-stop]')) return act(() => api().run(sel, false, true));
       if (t.closest('[data-open]')) return act(() => api().open(sel));
       const c = t.closest('[data-copy]');
       if (c) { try { await navigator.clipboard.writeText(await api().magnet(sel)); c.textContent = 'Copied'; setTimeout(() => { c.textContent = 'Copy link'; }, 1500); } catch (x) { say(errT(x), true); } return; }
@@ -335,8 +353,10 @@
       }
       if (t.dataset.set === 'links') { const on = t.checked; return api().links(on).then((v) => { linksOn = !!v; }).catch((x) => say(errT(x), true)).finally(() => paintRight(true)); }
       if (t.dataset.set) return act(() => api().set({ [t.dataset.set]: t.checked }));
-      if (t.dataset.lim) return act(() => api().set({ [t.dataset.lim]: Math.max(0, +t.value || 0) }));
-      if (t.dataset.max != null) return act(() => api().set({ max: +t.value }));
+      if (t.dataset.lim) return act(() => api().set({ [t.dataset.lim]: Math.max(0, +t.value || 0) * unitOf(t.dataset.lim)[1] }));
+      // another unit: the number you typed stays, it only means something else (50 KB/s → 50 Mbit/s)
+      if (t.dataset.unit) { const k = t.dataset.unit, v = Math.max(0, +R.querySelector(`[data-lim="${k}"]`).value || 0); return act(() => api().set({ [k + 'U']: t.value, [k]: v * UNIT[t.value][1] })); }
+      if (t.dataset.many) { const v = Math.round(+t.value || 0); if (v < 0 || v > 999) { t.value = st.cfg[t.dataset.many] || ''; return say('Type a number from 1 to 999, or leave it empty', true); } return act(() => api().set({ [t.dataset.many]: v })); }
       if (t.dataset.portno != null) { const v = Math.round(+t.value || 0); if (v && (v < 1024 || v > 65535)) { t.value = st.cfg.portno || ''; return say('A port is a number from 1024 to 65535', true); } return act(() => api().set({ portno: v })); }
       if (t.dataset.after != null) return act(() => api().set({ after: t.value }));
     });

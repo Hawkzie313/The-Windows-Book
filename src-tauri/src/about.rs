@@ -105,6 +105,8 @@ pub fn app_open(app: AppHandle, what: Value) {
                 .opener()
                 .open_url(format!("https://github.com/{}/releases", c.update_repo), None::<&str>);
         }
+        // ideas, changes and bugs: the book's Issues page
+        Some("issues") if !c.update_repo.is_empty() => open_external_safe(&app, &format!("https://github.com/{}/issues", c.update_repo)),
         _ => {}
     }
 }

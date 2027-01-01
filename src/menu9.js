@@ -6,6 +6,7 @@
    Updates:  patch notes for games & apps, plus "On your PC":
              apps installed / updated / removed and new versions
              of installed apps (winget).
+   Remote chat: between your paired PCs (remotechat.js).
    ========================================================= */
 (function () {
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -161,10 +162,12 @@
   function clearAll(kind) { pref.cleared = { ...(pref.cleared || {}), [kind]: Date.now() }; pref.seen[kind] = Date.now(); if (kind === 'notes') notesSel = ''; savePref(); renderAll(); }
   function markAllRead(kind) { pref.seen[kind] = Date.now(); pref.read = []; savePref(); renderAll(); }
 
+  const chatN = () => (window.TwbChat ? window.TwbChat.unread() : 0);
+
   /* ---------- menu badge + pop-ups (work on every page) ---------- */
   function badge() {
     const li = document.querySelector('#menu li[data-chapter="Notifications"]'); if (!li) return;
-    const n = unseen('msgs') + unseen('updates') + unseen('notes');
+    const n = unseen('msgs') + unseen('updates') + unseen('notes') + chatN();
     let b = li.querySelector('.menu-badge');
     if (!n) { if (b) b.remove(); return; }
     if (!b) { b = document.createElement('span'); b.className = 'menu-badge'; li.appendChild(b); }
@@ -202,6 +205,10 @@
     if (api().onPc) api().onPc((p) => { data.pc = p || {}; if (pref.tab === 'updates') renderAll(); });
   }
   setTimeout(init, 800);
+  if (window.TwbChat) {
+    window.TwbChat.count(() => { badge(); const n = L && L.querySelector('.nt-tabs [data-t="chat"] .nt-n'); if (n) n.textContent = chatN() || ''; });
+    window.TwbChat.open = () => { pref.tab = 'chat'; savePref(); if (L && L.isConnected) renderAll(); else if (window.HawkzyGo) window.HawkzyGo((window.HawkzyMenus || []).findIndex((m) => m.name === 'Notifications')); };
+  }
 
   /* ---------- page HTML ---------- */
   function left() {
@@ -212,9 +219,11 @@
         <button class="tool-tab" data-t="msgs"><span>✉︎</span> Messages <i class="nt-n"></i></button>
         <button class="tool-tab" data-t="updates"><span>⟳</span> Updates <i class="nt-n"></i></button>
         <button class="tool-tab" data-t="notes"><span>☰</span> Patch notes <i class="nt-n"></i></button>
+        <button class="tool-tab" data-t="chat"><span>⇄</span> Remote chat <i class="nt-n"></i></button>
       </div>
       <div class="nt-qrow"><input class="lib-search nt-q" placeholder="Search…"><button class="chip nt-readall" title="Mark everything in this tab as read">✓ Mark all as read</button><button class="chip nt-clearall" title="Clear everything in this tab from the list — new ones still come in">🗑 Clear all</button></div>
-      <section class="pane grow"><div class="pane-body nt-feed"></div></section>
+      <section class="pane grow nt-fpane"><div class="pane-body nt-feed"></div></section>
+      <div class="rc-left" hidden></div>
     </div>`;
   }
   function right() { return `<div class="planner ntf"><div class="nt-right"></div></div>`; }
@@ -287,8 +296,11 @@
     if (!L || !L.querySelector('.nt-feed')) return;
     L.querySelectorAll('.nt-tabs .tool-tab').forEach((b) => {
       b.classList.toggle('on', b.dataset.t === pref.tab);
-      const n = unseen(b.dataset.t); b.querySelector('.nt-n').textContent = n ? n : '';
+      const n = b.dataset.t === 'chat' ? chatN() : unseen(b.dataset.t); b.querySelector('.nt-n').textContent = n ? n : '';
     });
+    const chat = pref.tab === 'chat';
+    L.querySelector('.nt-qrow').hidden = L.querySelector('.nt-fpane').hidden = chat; L.querySelector('.rc-left').hidden = !chat;
+    if (chat) return;
     const ql = q.toLowerCase();
     const feed = L.querySelector('.nt-feed');
     if (pref.tab === 'msgs') {
@@ -308,6 +320,7 @@
   function renderRight() {
     if (!R || !R.querySelector('.nt-right')) return;
     const box = R.querySelector('.nt-right');
+    if (pref.tab === 'chat') { if (window.TwbChat && L) window.TwbChat.show(L.querySelector('.rc-left'), box); return; }
     const sc = box.querySelector('.pane-body') ? box.querySelector('.pane-body').scrollTop : 0;
     if (pref.tab === 'notes') { box.innerHTML = notesRight(); const pb = box.querySelector('.pane-body'); if (pb) pb.scrollTop = sc; return; }
     if (pref.tab === 'msgs') {

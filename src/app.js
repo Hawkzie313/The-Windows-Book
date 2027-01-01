@@ -462,21 +462,13 @@ addEventListener('wheel', (e) => {
   }
 }, { passive: false });
 
-/* ---------- Report: bugs and feedback (still being made — for now it says so) ---------- */
+/* ---------- Report: bugs and feedback go to the book's Issues page on GitHub ---------- */
 (() => {
   const b = $('btnReport'); if (!b) return;
+  // the browser opens GitHub's own page: nothing about you or this PC is sent along
   b.addEventListener('click', () => {
-    const box = $('app') || document.body;
-    let wrap = box.querySelector('.hz-toasts');
-    if (!wrap) { wrap = document.createElement('div'); wrap.className = 'hz-toasts'; box.appendChild(wrap); }
-    wrap.querySelectorAll('.rp-toast').forEach((x) => x.remove());
-    const el = document.createElement('div');
-    el.className = 'hz-toast rp-toast';
-    el.innerHTML = '<span class="rp-ico">' + b.innerHTML + '</span><div><small>Report &amp; feedback</small><b>Work in progress</b><span>Bug reports and feedback come in a later update — thank you!</span></div>';
-    el.onclick = () => el.remove();
-    wrap.appendChild(el);
-    setTimeout(() => el.classList.add('out'), 5000); setTimeout(() => el.remove(), 5600);
-    if (window.HawkzyFx && window.HawkzyFx.chime) window.HawkzyFx.chime();
+    if (window.hawkzy && window.hawkzy.about) window.hawkzy.about.open('issues');
+    else window.open('https://github.com/Hawkzie313/The-Windows-Book/issues', '_blank', 'noopener');
   });
 })();
 
@@ -565,7 +557,7 @@ function localStorageSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
 /* ---------- "TEST VERSION" label in the title bar ---------- */
 (async () => {
   try {
-    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.9.1' };
+    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.9.2' };
     if (/test|beta|alpha/i.test(i.version)) {
       const b = document.createElement('span'); b.className = 'tb-test'; b.textContent = 'Test version ' + i.version; b.title = 'This is a test build — please report anything strange';
       document.querySelector('.tb-left').appendChild(b);
@@ -586,8 +578,16 @@ if (window.hawkzy) {
    balances what is on the other side, so the text is centred on the whole box, not on the space left.
    When the box is narrow it simply gets less room and ends with "…". */
 (() => {
-  const SEL = '.pane-head > h3, .sw-bar > .sw-title';
+  const HEAD = '.pl-head > .chap-title.small', SEL = '.pane-head > h3, .sw-bar > .sw-title, ' + HEAD;
+  // the chapter's own headline: as large as its style says, and only smaller when its theme's letters are too wide for the page
+  const fitHead = (h) => {
+    const room = h.parentElement.clientWidth - 8; if (room < 60) return;
+    h.style.fontSize = ''; const rg = document.createRange(); rg.selectNodeContents(h);
+    h.style.whiteSpace = 'nowrap'; const k = h.offsetWidth ? h.getBoundingClientRect().width / h.offsetWidth : 1, w = rg.getBoundingClientRect().width / (k || 1);
+    if (w > room) h.style.fontSize = Math.floor(parseFloat(getComputedStyle(h).fontSize) * room / w * 10) / 10 + 'px';
+  };
   const balance = (h) => {
+    if (h.isConnected && h.matches(HEAD)) return fitHead(h);
     const head = h.parentElement; if (!head || !h.isConnected || getComputedStyle(h).flexGrow === '0') return;
     const hs = getComputedStyle(head), hr = head.getBoundingClientRect(), r = h.getBoundingClientRect();
     if (!hr.width) return;
@@ -604,7 +604,7 @@ if (window.hawkzy) {
   let todo = new Set(), t = 0;
   const work = () => { t = 0; const l = todo; todo = new Set(); l.forEach((h) => { if (h.isConnected) balance(h); }); };
   const add = (h) => { todo.add(h); if (!t) t = requestAnimationFrame(work); };
-  const ro = new ResizeObserver((es) => es.forEach((e) => { const h = e.target.matches(SEL) ? e.target : e.target.querySelector(':scope > h3, :scope > .sw-title'); if (h) add(h); }));
+  const ro = new ResizeObserver((es) => es.forEach((e) => { const h = e.target.matches(SEL) ? e.target : e.target.querySelector(':scope > h3, :scope > .sw-title, :scope > .chap-title.small'); if (h) add(h); }));
   const seen = new WeakSet();
   const look = (h) => { if (seen.has(h) || h.closest('.leaf, .still')) return; seen.add(h); ro.observe(h.parentElement); [...h.parentElement.children].forEach((k) => { if (k !== h) ro.observe(k); }); add(h); };
   const scan = () => document.querySelectorAll(SEL).forEach(look);

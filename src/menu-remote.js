@@ -19,7 +19,7 @@
 
   /* ---------- demo data in a browser ---------- */
   const demo = (() => {
-    let st = { me: { name: 'MY-PC', ips: ['192.168.1.20'] }, host: { enabled: true, desk: true, games: true, running: true, code: '482913', session: null, trusted: [{ id: 'a', name: 'LIVINGROOM-PC', added: Date.now() - 864e5 * 3 }], vigem: false, enc: 'NVIDIA graphics card' },
+    let st = { me: { name: 'MY-PC', ips: ['192.168.1.20'] }, host: { enabled: true, desk: true, games: true, chat: true, running: true, code: '482913', session: null, trusted: [{ id: 'a', name: 'LIVINGROOM-PC', added: Date.now() - 864e5 * 3 }], vigem: false, enc: 'NVIDIA graphics card' },
       known: [{ id: 'b'.repeat(32), name: 'GAMING-RIG', ip: '192.168.1.30', desk: true, games: true, last: Date.now() - 36e5, wake: true }], client: null };
     const j = () => JSON.parse(JSON.stringify(st));
     return {
@@ -75,6 +75,7 @@
       <div class="sub-h">What connected PCs may do</div>
       ${sw('rm-desk', h.desk, 'Remote control', 'See this screen and use its mouse and keyboard.')}
       ${sw('rm-games', h.games, 'Couch gaming', 'See this PC’s games on their Gaming page, start them and play — with sound and controller.')}
+      ${sw('rm-chat', h.chat !== false, 'Remote chat', 'Write and send files between paired PCs. It is in Notifications › Remote chat; nothing is saved on this PC until you press Download.')}
       <div class="sub-h">Paired PCs <small class="muted-s">(can connect without a code)</small></div>
       <ul class="list rm-trusted">${h.trusted.length ? h.trusted.map((t) => `<li><span class="txt">${esc(t.name)}<small>paired ${when(t.added)}</small></span><button class="chip rm-untrust" data-id="${esc(t.id)}" title="It will need a new code">Remove</button></li>`).join('') : '<li class="empty">No PCs paired yet</li>'}</ul>
       <div class="rm-facts">
@@ -144,6 +145,7 @@
       if (t.classList.contains('rm-on')) st = await a.hostSet({ enabled: t.checked }).catch(() => st);
       else if (t.classList.contains('rm-desk')) st = await a.hostSet({ desk: t.checked }).catch(() => st);
       else if (t.classList.contains('rm-games')) st = await a.hostSet({ games: t.checked }).catch(() => st);
+      else if (t.classList.contains('rm-chat')) st = await a.hostSet({ chat: t.checked }).catch(() => st);
       else return;
       renderHost();
     });

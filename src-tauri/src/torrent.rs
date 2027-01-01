@@ -31,7 +31,7 @@ type Handle = Arc<ManagedTorrent>;
 
 /* ---------- safe names on the disk ---------- */
 /// one part of a path from a torrent, as a name Windows can use (never a drive, never "..")
-fn safe_part(p: &str) -> String {
+pub(crate) fn safe_part(p: &str) -> String {
     let mut s: String = p.chars().map(|c| if "<>:\"/\\|?*".contains(c) || (c as u32) < 32 { '_' } else { c }).collect();
     if s.chars().count() > 180 {
         // keep the ending (.mkv) of a very long name
@@ -150,7 +150,7 @@ impl TorrentStorage for Store {
 
 /* ---------- settings and the list (torrents.json) ---------- */
 fn default_dir() -> PathBuf { dirs::download_dir().unwrap_or_else(|| dirs::home_dir().unwrap_or_default().join("Downloads")) }
-fn def_cfg() -> Value { json!({ "dir": default_dir().display().to_string(), "down": 0, "up": 0, "after": "stop", "max": 3, "port": false, "portno": 0, "ask": true, "awake": true }) }
+fn def_cfg() -> Value { json!({ "dir": default_dir().display().to_string(), "down": 0, "up": 0, "after": "stop", "max": 3, "maxup": 0, "total": 0, "downU": "KB", "upU": "KB", "port": false, "portno": 0, "ask": true, "awake": true }) }
 struct Kept { cfg: Value, items: Map<String, Value>, dirty: bool }
 static KEPT: Lazy<Mutex<Kept>> = Lazy::new(|| {
     let v = std::fs::read_to_string(util::data_file("torrents.json")).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).unwrap_or(Value::Null);
@@ -170,30 +170,43 @@ fn patch(h: &str, f: impl FnOnce(&mut Value)) { if let Ok(mut k) = KEPT.lock() {
 fn run_wanted(i: &Value) -> bool { i["run"].as_bool() == Some(true) }
 fn finished(i: &Value) -> bool { i["doneAt"].as_u64().is_some() }
 
+/// still has a place in the queue (a paused one keeps it, a stopped one gives it up)
+fn queued(i: &Value) -> bool { !finished(i) && i["off"].as_str() != Some("stop") }
+
 /* ---------- the queue: who downloads now, who waits ---------- */
 /// everything that is not finished gets its number, 1, 2, 3… (a new one comes last); returns them in that order
 fn renumber(items: &mut Map<String, Value>) -> Vec<String> {
-    let mut l: Vec<(u64, u64, String)> = items.iter().filter(|(_, i)| !finished(i)).map(|(h, i)| (i["pos"].as_u64().filter(|p| *p > 0).unwrap_or(u64::MAX), i["added"].as_u64().unwrap_or(0), h.clone())).collect();
+    let mut l: Vec<(u64, u64, String)> = items.iter().filter(|(_, i)| queued(i)).map(|(h, i)| (i["pos"].as_u64().filter(|p| *p > 0).unwrap_or(u64::MAX), i["added"].as_u64().unwrap_or(0), h.clone())).collect();
     l.sort();
-    for i in items.values_mut() { if finished(i) && !i["pos"].is_null() { i["pos"] = Value::Null; } }
+    for i in items.values_mut() { if !queued(i) && !i["pos"].is_null() { i["pos"] = Value::Null; } }
     for (n, (_, _, h)) in l.iter().enumerate() { if items[h]["pos"].as_u64() != Some(n as u64 + 1) { items[h]["pos"] = json!(n + 1); } }
     l.into_iter().map(|x| x.2).collect()
 }
-/// whose turn it is: the first `max` of them (0 = all). One that gets nothing for a while (stuck) does not hold up the rest
-fn turn(order: &[(String, bool)], max: u64) -> HashSet<String> {
-    let mut left = if max == 0 { u64::MAX } else { max };
-    order.iter().filter(|(_, stuck)| *stuck || { let ok = left > 0; left = left.saturating_sub(1); ok }).map(|(h, _)| h.clone()).collect()
+/// whose turn it is: the first `down` downloads and the first `up` finished ones that are shared, and no more than `total`
+/// together (0 = no limit). Downloads go first. One that gets nothing for a while (stuck) does not hold up the rest
+fn turn(order: &[(String, bool)], seeds: &[String], down: u64, up: u64, total: u64) -> HashSet<String> {
+    let n = |x: u64| if x == 0 { u64::MAX } else { x };
+    let (mut down, mut up, mut all) = (n(down), n(up), n(total));
+    let mut out = HashSet::new();
+    for (h, stuck) in order { if *stuck { out.insert(h.clone()); } else if down > 0 && all > 0 { out.insert(h.clone()); down -= 1; all -= 1; } }
+    for h in seeds { if up > 0 && all > 0 { out.insert(h.clone()); up -= 1; all -= 1; } }
+    out
 }
 /// what each download had when it last got something
 static MOVED: Lazy<Mutex<HashMap<String, (u64, Instant)>>> = Lazy::new(|| Mutex::new(HashMap::new()));
 const STUCK: Duration = Duration::from_secs(60);
 fn turns() -> (Vec<String>, HashSet<String>) {
     let Ok(mut k) = KEPT.lock() else { return Default::default() };
-    let max = k.cfg["max"].as_u64().unwrap_or(3);
-    let l: Vec<String> = renumber(&mut k.items).into_iter().filter(|h| run_wanted(&k.items[h]) && k.items[h]["state"].as_str() != Some("error")).collect();
+    let (max, maxup, total) = (k.cfg["max"].as_u64().unwrap_or(3), k.cfg["maxup"].as_u64().unwrap_or(0), k.cfg["total"].as_u64().unwrap_or(0));
+    let mut l: Vec<String> = renumber(&mut k.items).into_iter().filter(|h| run_wanted(&k.items[h]) && k.items[h]["state"].as_str() != Some("error")).collect();
+    // the finished ones you share: the one that finished first goes first
+    let mut seeds: Vec<(u64, String)> = k.items.iter().filter(|(_, i)| finished(i) && run_wanted(i) && i["state"].as_str() != Some("error")).map(|(h, i)| (i["doneAt"].as_u64().unwrap_or(0), h.clone())).collect();
+    seeds.sort();
+    let seeds: Vec<String> = seeds.into_iter().map(|x| x.1).collect();
     drop(k);
     let m = MOVED.lock().map(|m| m.clone()).unwrap_or_default();
-    let now = turn(&l.iter().map(|h| (h.clone(), m.get(h).is_some_and(|x| x.1.elapsed() > STUCK))).collect::<Vec<_>>(), max);
+    let now = turn(&l.iter().map(|h| (h.clone(), m.get(h).is_some_and(|x| x.1.elapsed() > STUCK))).collect::<Vec<_>>(), &seeds, max, maxup, total);
+    l.extend(seeds);
     (l, now)
 }
 /// start the ones whose turn it is, let the others wait; returns the ones that could not start, and why
@@ -218,7 +231,7 @@ static LOADING: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new
 /// when the page (or a button on it) last needed the engine
 static USED: AtomicU64 = AtomicU64::new(0);
 fn used() { USED.store(util::now_ms(), Ordering::Relaxed); }
-fn kbs(v: &Value) -> Option<NonZeroU32> { v.as_f64().filter(|x| *x >= 1.0).and_then(|x| NonZeroU32::new((x * 1024.0).min(4e9) as u32)) }
+fn kbs(v: &Value) -> Option<NonZeroU32> { v.as_f64().filter(|x| *x > 0.0).and_then(|x| NonZeroU32::new((x * 1024.0).clamp(1024.0, 4e9) as u32)) }
 
 async fn engine() -> Result<Arc<Session>, String> {
     used();
@@ -403,7 +416,7 @@ fn watch() {
                 // what was shared in all: the engine counts from each start
                 let (was, now) = (old["sess"].as_u64().unwrap_or(0), v["sess"].as_u64().unwrap_or(0));
                 v["shared"] = json!(old["shared"].as_u64().unwrap_or(0) + if now >= was { now - was } else { now });
-                if v["state"] == "pause" && run_wanted(&old) && !finished(&old) { v["state"] = json!("queue"); }
+                if run_wanted(&old) && (v["state"] == "pause" && !finished(&old) || v["state"] == "done" && finished(&old)) { v["state"] = json!("queue"); }
                 let state = v["state"].as_str().unwrap_or("").to_string();
                 if matches!(state.as_str(), "down" | "seed") { v["active"] = json!(old["active"].as_u64().unwrap_or(0) + gone); }
                 if state == "seed" { v["seeded"] = json!(old["seeded"].as_u64().unwrap_or(0) + gone); }
@@ -413,6 +426,8 @@ fn watch() {
                 }
                 busy |= matches!(state.as_str(), "check" | "down" | "seed" | "queue"); loading += u32::from(state == "down");
                 if matches!(state.as_str(), "seed" | "done") {
+                    // finished while it waited for its turn: "stop at once" counts for it too
+                    if state == "done" && v["doneAt"].as_u64().is_none() && c["after"].as_str().unwrap_or("stop") == "stop" && v["share"].as_bool() != Some(true) { v["run"] = json!(false); }
                     if v["doneAt"].as_u64().is_none() { v["doneAt"] = json!(util::now_ms()); done.push((h.clone(), t.clone(), v["name"].as_str().unwrap_or("").to_string())); }
                     if state == "seed" {
                         let full = v["shared"].as_u64().unwrap_or(0) >= v["size"].as_u64().unwrap_or(0);
@@ -421,7 +436,7 @@ fn watch() {
                 } else if state == "down" && v["doneAt"].as_u64().is_some() { v["doneAt"] = Value::Null; }   // more files were chosen
                 if let Ok(mut k) = KEPT.lock() {
                     // a button may have changed these meanwhile
-                    if let Some(i) = k.items.get_mut(&h) { for f in ["run", "share", "pos", "files"] { if i[f] != old[f] { v[f] = i[f].clone(); } } if *i != v { *i = v; k.dirty = true; } }
+                    if let Some(i) = k.items.get_mut(&h) { for f in ["run", "share", "pos", "files", "off"] { if i[f] != old[f] { v[f] = i[f].clone(); } } if *i != v { *i = v; k.dirty = true; } }
                 }
             }
             for t in stop { let _ = s.pause(&t).await; }
@@ -460,8 +475,8 @@ fn rest() {
         for (_, i) in k.items.iter_mut() {
             for f in ["down", "up", "peers", "seen", "seeds", "sess"] { i[f] = json!(0); }
             i["eta"] = Value::Null;
-            if matches!(i["state"].as_str(), Some("down" | "check" | "queue")) { i["state"] = json!(if finished(i) { "done" } else if run_wanted(i) { "queue" } else { "pause" }); }
-            if i["state"].as_str() == Some("seed") { i["state"] = json!("done"); }
+            if matches!(i["state"].as_str(), Some("down" | "check" | "queue")) { i["state"] = json!(if run_wanted(i) { "queue" } else if finished(i) { "done" } else { "pause" }); }
+            if i["state"].as_str() == Some("seed") { i["state"] = json!(if run_wanted(i) { "queue" } else { "done" }); }
         }
     }
 }
@@ -470,7 +485,7 @@ fn chosen_paths(t: &Handle) -> Vec<PathBuf> {
     t.with_metadata(|m| rel_paths(m).into_iter().enumerate().filter(|(i, _)| only.as_ref().is_none_or(|o| o.contains(i))).filter_map(|(_, p)| p.map(|p| dir.join(p))).collect()).unwrap_or_default()
 }
 /// Windows' own mark for files from the internet: SmartScreen then checks a program before it runs
-fn mark_web(paths: &[PathBuf]) {
+pub(crate) fn mark_web(paths: &[PathBuf]) {
     for p in paths.iter().take(5000).filter(|p| p.is_file()) {
         let _ = std::fs::write(format!("{}:Zone.Identifier", p.display()), "[ZoneTransfer]\r\nZoneId=3\r\n");
     }
@@ -482,11 +497,11 @@ static LOOKED: Lazy<Mutex<HashMap<String, Looked>>> = Lazy::new(|| Mutex::new(Ha
 static LOOK: AtomicU64 = AtomicU64::new(0);
 
 /// is this program able to do something (the page shows a sign for them)
-fn is_program(name: &str) -> bool {
+pub(crate) fn is_program(name: &str) -> bool {
     let e = Path::new(name).extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
     ["exe", "msi", "bat", "cmd", "com", "scr", "ps1", "vbs", "js", "jse", "wsf", "hta", "lnk", "pif", "reg", "msix", "appx", "jar"].contains(&e.as_str())
 }
-fn free_on(dir: &Path) -> Option<u64> {
+pub(crate) fn free_on(dir: &Path) -> Option<u64> {
     let mut d = dir;
     while !d.is_dir() { d = d.parent()?; }
     let mut f = 0u64;
@@ -671,19 +686,26 @@ pub async fn tor_add(h: String, files: Option<Vec<usize>>, dir: Option<String>, 
 #[tauri::command]
 pub fn tor_arrived() -> Vec<String> { ARRIVED.lock().map(|mut a| std::mem::take(&mut *a)).unwrap_or_default() }
 
+/// which ones "start all", "pause all" and "stop all" are about (starting a finished one shares it)
+fn all_of(items: &Map<String, Value>, on: bool, stop: bool) -> Vec<String> { items.iter().filter(|(_, i)| if on { !run_wanted(i) } else { run_wanted(i) || stop && queued(i) }).map(|(h, _)| h.clone()).collect() }
+/// start, pause (keeps its number in the queue) or stop (gives it up) — one of them, or "all"
 #[tauri::command]
-pub async fn tor_run(h: String, on: bool) -> Result<bool, String> {
-    let hs: Vec<String> = if h == "all" { KEPT.lock().map(|k| k.items.iter().filter(|(_, i)| run_wanted(i) != on && (!on || !finished(i))).map(|(h, _)| h.clone()).collect()).unwrap_or_default() } else { vec![h] };
+pub async fn tor_run(h: String, on: bool, stop: Option<bool>) -> Result<bool, String> {
+    let stop = !on && stop == Some(true);
+    let every = h == "all";
+    let hs: Vec<String> = if every { KEPT.lock().map(|k| all_of(&k.items, on, stop)).unwrap_or_default() } else { vec![h] };
     if hs.is_empty() { return Ok(true); }
     let s = engine().await?;
     for h in hs {
-        let t = find(&s, &h).ok_or("The book lost this torrent — remove it and add its link again")?;
+        let Some(t) = find(&s, &h) else { if every { continue; } return Err("The book lost this torrent — remove it and add its link again".into()) };
         let err = matches!(t.stats().state, TorrentStatsState::Error);
-        let mut share = false;
-        patch(&h, |i| { i["run"] = json!(on); share = on && finished(i); i["share"] = json!(share); if on && err { i["state"] = json!("queue"); } });
+        patch(&h, |i| {
+            i["run"] = json!(on); i["share"] = json!(on && finished(i)); i["off"] = json!(if on { "" } else if stop { "stop" } else { "pause" });
+            if on && (err || matches!(i["state"].as_str(), Some("done" | "pause"))) { i["state"] = json!("queue"); }
+        });
         if on {
-            // a finished one is shared at once, an unfinished one starts when it is its turn
-            if err || share && t.is_paused() { s.unpause(&t).await.map_err(|e| say(&e))?; }
+            // (the others start, or are shared, when it is their turn: at once when there is room)
+            if err { if let Err(e) = s.unpause(&t).await { if !every { return Err(say(&e)); } } }
         } else if !t.is_paused() { let _ = s.pause(&t).await; }
     }
     let bad = schedule(&s).await;
@@ -809,9 +831,10 @@ pub async fn tor_set(p: Value) -> Result<Value, String> {
     if let Ok(mut k) = KEPT.lock() {
         let c = &mut k.cfg;
         if let Some(d) = p["dir"].as_str() { c["dir"] = json!(d.trim()); }
-        for f in ["down", "up"] { if let Some(v) = p[f].as_f64().filter(|v| v.is_finite() && (0.0..=4_000_000.0).contains(v)) { c[f] = json!(v.round() as u64); } }
+        for f in ["down", "up"] { if let Some(v) = p[f].as_f64().filter(|v| v.is_finite() && (0.0..=4_000_000.0).contains(v)) { c[f] = json!(v); } }
+        for f in ["downU", "upU"] { if let Some(u) = p[f].as_str().filter(|u| ["KB", "MB", "Kbit", "Mbit"].contains(u)) { c[f] = json!(u); } }
         if let Some(a) = p["after"].as_str().filter(|a| ["stop", "ratio", "keep"].contains(a)) { c["after"] = json!(a); }
-        if let Some(v) = p["max"].as_u64().filter(|v| *v <= 50) { c["max"] = json!(v); }
+        for f in ["max", "maxup", "total"] { if let Some(v) = p[f].as_u64().filter(|v| *v <= 999) { c[f] = json!(v); } }
         if let Some(v) = p["portno"].as_u64().filter(|v| *v == 0 || (1024..=65535).contains(v)) { c["portno"] = json!(v); }
         for f in ["port", "ask", "awake"] { if let Some(b) = p[f].as_bool() { c[f] = json!(b); } }
     }
@@ -866,7 +889,21 @@ mod tests {
         for (h, added, pos, done) in [("old", 1, 0, true), ("a", 5, 0, false), ("b", 3, 0, false), ("c", 9, 1, false)] { m.insert(h.into(), json!({ "added": added, "pos": pos, "doneAt": if done { json!(7) } else { Value::Null } })); }
         assert_eq!(renumber(&mut m), ["c", "b", "a"]);
         assert_eq!((m["c"]["pos"].as_u64(), m["a"]["pos"].as_u64(), m["old"]["pos"].is_null()), (Some(1), Some(3), true));
-        let q = |l: &[(&str, bool)], max| { let mut v: Vec<String> = turn(&l.iter().map(|x| (x.0.to_string(), x.1)).collect::<Vec<_>>(), max).into_iter().collect(); v.sort(); v.join("") };
+        // a paused one keeps its number, a stopped one has none and joins at the end when it starts again
+        m["c"]["off"] = json!("pause"); m["b"]["off"] = json!("stop");
+        assert_eq!(renumber(&mut m), ["c", "a"]); assert!(m["b"]["pos"].is_null());
+        m["b"]["off"] = json!(""); assert_eq!(renumber(&mut m), ["c", "a", "b"]);
+        // all at once: starting takes the finished one along (it is shared), stopping also stops the paused one
+        m["a"]["run"] = json!(true); m["c"]["off"] = json!("pause"); m["b"]["off"] = json!("stop");
+        assert_eq!((all_of(&m, true, false), all_of(&m, false, false), all_of(&m, false, true)), (vec!["b".to_string(), "c".into(), "old".into()], vec!["a".to_string()], vec!["a".to_string(), "c".into()]));
+        let w = |l: &[(&str, bool)], s: &[&str], a, b, c| { let mut v: Vec<String> = turn(&l.iter().map(|x| (x.0.to_string(), x.1)).collect::<Vec<_>>(), &s.iter().map(|x| x.to_string()).collect::<Vec<_>>(), a, b, c).into_iter().collect(); v.sort(); v.join("") };
+        let q = |l: &[(&str, bool)], max| w(l, &[], max, 0, 0);
+        let three = [("a", false), ("b", false), ("c", false)];
+        assert_eq!(w(&three, &["x", "y", "z"], 2, 1, 0), "abx");
+        assert_eq!(w(&three, &["x", "y", "z"], 2, 0, 3), "abx", "downloads first, the rest of the total for sharing");
+        assert_eq!(w(&three, &["x", "y"], 0, 0, 0), "abcxy");
+        assert_eq!(w(&three, &["x"], 0, 0, 2), "ab");
+        assert!(kbs(&json!(0)).is_none() && kbs(&json!(0.1)).unwrap().get() == 1024 && kbs(&json!(6103.515625)).unwrap().get() == 6_250_000, "50 Mbit/s is 6.25 million bytes");
         assert_eq!(q(&[("a", false), ("b", false), ("c", false)], 2), "ab");
         assert_eq!(q(&[("a", true), ("b", false), ("c", false), ("d", false)], 2), "abc", "a stuck one holds nobody up");
         assert_eq!(q(&[("a", false), ("b", false)], 0), "ab");

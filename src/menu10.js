@@ -15,6 +15,16 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.9.2', date: '2027-01-01', title: 'Remote chat between your own PCs, start and stop for every torrent, and bigger headlines', items: [
+      'Notifications › Remote chat (new): write, and send pictures or any other file, between the PCs you paired in Remote. Press New chat, choose which PCs are in it and confirm; the chat then shows up on all of them. Nothing is saved on a PC until Download is pressed there, and pictures show a small preview first. Paste a picture or drop files on the conversation to send them',
+      'Remote chat: a PC that was off gets everything when it is back, and each message says who received it. It goes straight from PC to PC, encrypted. Every PC in the chat needs this version, and one of each pair needs “Allow connections” on in Remote. Switch the chat off there if you don’t want it',
+      'Torrent: every torrent has its own start or pause, stop and folder buttons, and Start all and Stop all are at the top. A stopped one shows its start button again, and a finished one can be started to seed',
+      'Torrent settings: how many torrents are active in all, how many download and how many upload at the same time',
+      'Torrent settings: set the download and upload limit in KB/s, MB/s, Kbit/s or Mbit/s, and the port to use is always shown under UPnP port mapping',
+      'Torrent: stronger colours in the bars',
+      'The chapter’s name on the left page is bigger, and the chapter number under it a little smaller',
+      'The light bulb in the side menu opens the book’s Issues page on GitHub, where you can write ideas and report bugs'
+    ] },
     { v: '0.9.1', date: '2027-01-01', title: 'My rig with three setups, a torrent queue with seeds and peers, and upgrades that start inside the PC', items: [
       'My rig: every computer from My Computers counts in. Three setups in a grid, each with its own name, desk, screens and gear; choose where each computer stands, and the drawing shows the towers, laptops and mini PCs that are there. Press Computers to see them all side by side',
       'Recommended upgrade: the main parts inside the PC always come first — processor, graphics card, memory, motherboard, power supply, fans, cooler and case — then storage, and only then things outside the PC. A new list goes through every main part: upgrade it, fine as it is, or save for it',
@@ -855,7 +865,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII'];
   const api = () => (window.hawkzy && window.hawkzy.about) || {
-    info: async () => ({ version: '0.9.1', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
+    info: async () => ({ version: '0.9.2', preview: true, paypal: true, revolut: true, crypto: '0x65b7aBdaE18c97A3c61DdC314d5910f5B8759ACf', cryptoNote: 'Kraken Wallet · Ethereum (ERC-20) network', updateRepo: '', canAutoUpdate: false }),
     installUpdate: async () => ({ error: 'dev' }),
     security: async () => null,
     checkUpdate: async () => ({ state: 'preview' }), open: async () => {}

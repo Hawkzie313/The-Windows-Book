@@ -2,6 +2,19 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 0.9.2 — Remote chat between your own PCs, start and stop for every torrent, and bigger headlines
+
+*2027-01-01*
+
+- Notifications › Remote chat (new): write, and send pictures or any other file, between the PCs you paired in Remote. Press New chat, choose which PCs are in it and confirm; the chat then shows up on all of them. Nothing is saved on a PC until Download is pressed there, and pictures show a small preview first. Paste a picture or drop files on the conversation to send them
+- Remote chat: a PC that was off gets everything when it is back, and each message says who received it. It goes straight from PC to PC, encrypted. Every PC in the chat needs this version, and one of each pair needs “Allow connections” on in Remote. Switch the chat off there if you don’t want it
+- Torrent: every torrent has its own start or pause, stop and folder buttons, and Start all and Stop all are at the top. A stopped one shows its start button again, and a finished one can be started to seed
+- Torrent settings: how many torrents are active in all, how many download and how many upload at the same time
+- Torrent settings: set the download and upload limit in KB/s, MB/s, Kbit/s or Mbit/s, and the port to use is always shown under UPnP port mapping
+- Torrent: stronger colours in the bars
+- The chapter’s name on the left page is bigger, and the chapter number under it a little smaller
+- The light bulb in the side menu opens the book’s Issues page on GitHub, where you can write ideas and report bugs
+
 ## 0.9.1 — My rig with three setups, a torrent queue with seeds and peers, and upgrades that start inside the PC
 
 *2027-01-01*
