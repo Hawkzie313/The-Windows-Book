@@ -2,6 +2,15 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 0.9.8 — The Windows button on the left or in the middle
+
+*2027-01-01*
+
+- Desktop mode: choose where the Windows button stands under ⚙ › Look: on the left beside the book’s name, or in the middle as the first one of your programs. The name stays on the left either way
+- Desktop mode: the Windows key opens Start at the button in the middle too, when you have chosen that
+- Desktop mode: the program icons on the taskbar are in full colour now, also when a program is minimised. A minimised one has a smaller mark under it
+- Desktop mode: with very many open programs, the first ones on the taskbar can always be reached by scrolling
+
 ## 0.9.7 — Fancy frames where you want them
 
 *2027-01-01*

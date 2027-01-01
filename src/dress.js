@@ -26,6 +26,7 @@
     svg.classList.add(c); setTimeout(() => svg.classList.remove(c), soft ? 1500 : 1900);
   };
   btn.addEventListener('pointerenter', () => turn(big)); btn.addEventListener('click', () => turn(big));
+  small.addEventListener('pointerenter', () => turn(small));                // also where it stands among the programs (desk.js)
   tb.addEventListener('pointerenter', () => turn(small)); tb.addEventListener('click', () => turn(small));
   setInterval(() => { if (!document.hidden && document.hasFocus()) { turn(big, true); turn(small, true); } }, 16000);
 

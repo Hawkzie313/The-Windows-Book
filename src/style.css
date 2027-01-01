@@ -5885,7 +5885,7 @@ select.rt-band { cursor: pointer; color-scheme: dark; }
 .dk-bar { flex: 1 1 0; min-width: 0; margin: 0 14px 0 22px; height: 100%; display: flex; align-items: center; gap: 4px; -webkit-app-region: no-drag; } .dk-bar[hidden] { display: none; }
 .dk-wins { flex: 1 1 0; min-width: 0; display: flex; justify-content: center; gap: 3px; overflow-x: auto; scrollbar-width: none; } .dk-wins::-webkit-scrollbar { display: none; }
 .dk-w { all: unset; box-sizing: border-box; cursor: pointer; position: relative; flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px; } .dk-w img { width: 25px; height: 25px; } .dk-w i { font: 600 17px var(--body); color: var(--gold); }
-.dk-w::after { content: ''; position: absolute; bottom: 1px; left: 50%; width: 8px; height: 3px; margin-left: -4px; border-radius: 3px; background: rgba(var(--gold-rgb),.5); } .dk-w.on::after { width: 18px; margin-left: -9px; background: var(--gold); } .dk-w.min { opacity: .6; } .dk-w.min::after { display: none; }
+.dk-w::after { content: ''; position: absolute; bottom: 1px; left: 50%; width: 8px; height: 3px; margin-left: -4px; border-radius: 3px; background: rgba(var(--gold-rgb),.5); } .dk-w.on::after { width: 18px; margin-left: -9px; background: var(--gold); } .dk-w.min::after { width: 5px; margin-left: -2.5px; background: rgba(var(--gold-rgb),.35); }
 .dk-w:hover, .dk-b:hover { background: rgba(var(--violet-rgb),.35); } .dk-w:focus-visible, .dk-b:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
 .dk-b { all: unset; box-sizing: border-box; cursor: pointer; flex: none; height: 38px; padding: 0 9px; border-radius: 9px; display: flex; align-items: center; color: var(--text); } .dk-b svg { width: 21px; height: 21px; fill: none; stroke: var(--gold); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 /* under the gold along the window's edge */
@@ -6220,3 +6220,12 @@ select.rt-band { cursor: pointer; color-scheme: dark; }
 /* ⚙ Look › Where the fancy frames show (0.9.7) */
 .aps-frw { display: grid; } .aps-frw > div { display: grid; grid-template-columns: minmax(0, 1fr) 110px 130px; align-items: center; gap: 10px; padding: 7px 4px; border-bottom: 1px solid rgba(var(--gold-rgb),.14); } .aps-frw > div:last-child { border-bottom: 0; }
 .aps-frw b { font: 600 13px var(--body); color: var(--muted); text-align: center; } .aps-frw [role=cell] { display: grid; justify-items: center; }
+
+/* the Windows button of desktop mode: first among the programs in the middle, or at the book's name (0.9.8) */
+.dk-mid { flex: 1 1 0; min-width: 0; display: flex; justify-content: center; align-items: center; gap: 3px; } .dk-mid > .dk-wins { flex: 0 1 auto; justify-content: flex-start; }
+.dk-b.dk-start { width: 42px; padding: 0; justify-content: center; } .dk-b.dk-start .tb-logo { width: 30px; height: 30px; stroke: none; fill: initial; stroke-width: initial; } .dk-start:hover .tb-logo { filter: drop-shadow(0 0 8px var(--lg-3)); }
+:root.desk.desk-mid .tb-left { cursor: default; }
+:root.desk:is([data-twb-bar="left"], [data-twb-bar="right"]) .dk-mid { flex-direction: column; justify-content: flex-start; width: 100%; min-height: 40px; margin: 6px 0; } :root.desk:is([data-twb-bar="left"], [data-twb-bar="right"]) .dk-mid > .dk-wins { margin: 0; min-height: 0; }
+:root.desk.desk-mid:is([data-twb-bar="left"], [data-twb-bar="right"]) .dk-mid { justify-content: center; } :root.desk.desk-mid:is([data-twb-bar="left"], [data-twb-bar="right"]) .tb-left { display: none; } :root.desk.desk-mid:is([data-twb-bar="left"], [data-twb-bar="right"]) .dk-bar { margin-top: 0; }
+.aps-starts { grid-template-columns: repeat(2, minmax(92px, 190px)); } .aps-bar circle { fill: var(--gold); } .aps-bar path.dim { opacity: .45; } .aps-bar path.line { fill: none; stroke: rgba(var(--gold-rgb),.55); stroke-width: 1.2; }
+:root.desk:is([data-twb-bar="left"], [data-twb-bar="right"]) .dk-w.min::after { width: 3px; height: 5px; margin: -2.5px 0 0; }

@@ -22,7 +22,7 @@ One button at the foot of the side menu switches between them. Switch back whene
 
 ### 🖥️ Desktop mode: the book *is* your desktop
 
-- **Its own taskbar** with your pinned and open programs, small icons, sound, network, keyboard language and clock. Put it at the **top, bottom, left or right**.
+- **Its own taskbar** with your pinned and open programs, small icons, sound, network, keyboard language and clock. Put it at the **top, bottom, left or right**, with the Windows button on the left or in the middle.
 - **One search for everything.** The book's own tools come first, then your programs, Windows settings and files.
 - **All of Windows wears your theme:** Start menu, colours, icons, mouse pointers, sounds and a frame around the window you use. Every part has its own switch.
 - **Widgets on your desktop** with Rainmeter, made and placed from the book.
@@ -118,7 +118,7 @@ Get-FileHash "The Windows Book_x.x.x_x64-setup.exe" -Algorithm SHA256
 
 ## Status
 
-The latest version is **0.9.7**. Everything that changed is in the [CHANGELOG](CHANGELOG.md). The book is young and grows quickly, and updates install with one click after their signature is checked. Ideas and bug reports are very welcome in [Issues](https://github.com/Hawkzie313/The-Windows-Book/issues).
+The latest version is **0.9.8**. Everything that changed is in the [CHANGELOG](CHANGELOG.md). The book is young and grows quickly, and updates install with one click after their signature is checked. Ideas and bug reports are very welcome in [Issues](https://github.com/Hawkzie313/The-Windows-Book/issues).
 
 ## Credits
 

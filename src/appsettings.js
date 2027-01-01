@@ -87,7 +87,8 @@
   };
   if (!hasFont('Choco cooky') && !hasFont('ChocoCooky')) FONTS.choco.title = 'Choco Cooky isn’t installed on this PC, so this uses Segoe Print';
   const sizeOf = (v) => Math.min(200, Math.max(10, Math.round(+v / 5) * 5 || 100));   // Size: 10–200 %
-  const DEF_LOOK = { theme: 'royal', mode: 'dark', font: 'theme', size: 100, text: 100, motion: true, frames: true, icols: true, sound: true, vol: 0.5, nsound: true, nvol: 0.6, asound: true, avol: 0.8, akind: 'bells', bar: 'top' };
+  const STARTS = [['left', 'On the left', '<circle cx="7" cy="7" r="2.200"/><path class="dim" d="M13 5.500h3v3h-3zM17.500 5.500h3v3h-3z"/>'], ['mid', 'In the middle', '<circle cx="11.500" cy="7" r="2.200"/><path class="dim" d="M15 5.500h3v3h-3zM19.500 5.500h3v3h-3z"/>']];
+  const DEF_LOOK = { theme: 'royal', mode: 'dark', font: 'theme', size: 100, text: 100, motion: true, frames: true, icols: true, sound: true, vol: 0.5, nsound: true, nvol: 0.6, asound: true, avol: 0.8, akind: 'bells', bar: 'top', startAt: 'left' };
   const BARS = [['top', 'Top', '<path d="M4 5h24v4H4z"/>'], ['left', 'Left', '<path d="M4 5h4v18H4z"/>'], ['right', 'Right', '<path d="M24 5h4v18h-4z"/>'], ['bottom', 'Bottom', '<path d="M4 19h24v4H4z"/>']];
 
   /* ---------- Text Scale: every font size in the style sheets is multiplied by --ts ----------
@@ -160,6 +161,7 @@
     r.dataset.twbMode = resolvedMode(look);
     r.dataset.twbTheme = look.theme;
     r.dataset.twbBar = BARS.some((b) => b[0] === look.bar) ? look.bar : 'top';     // the taskbar's side in desktop mode
+    r.dataset.twbStart = look.startAt === 'mid' ? 'mid' : 'left';                  // the Windows button there: at the book's name, or first in the middle (desk.js)
     r.classList.toggle('calm', !look.motion);
     r.classList.toggle('twb-noframes', !frameOp(look));          // the theme's fancy frames, or the plain thin outlines
     frLook = look; framesAt();
@@ -376,6 +378,9 @@
       <div class="aps-sec"><h4>Taskbar in desktop mode</h4>
         <div class="aps-bars" role="group" aria-label="Side of the screen">${BARS.map(([k, n, p]) => `<button class="aps-bar ${(L.bar || 'top') === k ? 'on' : ''}" data-bar="${k}" aria-pressed="${(L.bar || 'top') === k}"><svg viewBox="0 0 32 28" aria-hidden="true"><rect x="3" y="4" width="26" height="20" rx="2.500"/>${p}</svg><b>${n}</b></button>`).join('')}</div>
         <p class="tool-note">The side of the screen where the book's taskbar stands. Start and search open beside it, and programs use the rest of the screen.</p></div>
+      <div class="aps-sec"><h4>Windows button in desktop mode</h4>
+        <div class="aps-bars aps-starts" role="group" aria-label="Where the Windows button stands">${STARTS.map(([k, n, p]) => `<button class="aps-bar ${(L.startAt || 'left') === k ? 'on' : ''}" data-startat="${k}" aria-pressed="${(L.startAt || 'left') === k}"><svg viewBox="0 0 32 28" aria-hidden="true"><rect x="3" y="4" width="26" height="20" rx="2.500"/><path class="line" d="M3 10h26"/>${p}</svg><b>${n}</b></button>`).join('')}</div>
+        <p class="tool-note">On the left it stands beside the book's name. In the middle it is the first one of your programs, and the name stays where it is. With the taskbar on the left or right side of the screen, "on the left" means at the top.</p></div>
       <div class="aps-sec"><h4>Font</h4>
         <div class="aps-themes aps-fonts">${Object.entries(FONTS).map(([k, f]) => `
           <button class="aps-theme aps-font ${L.font === k ? 'on' : ''}" data-font="${k}" title="${esc(f.title || f.note)}">
@@ -681,6 +686,7 @@
     if (t.closest('.st-wincache')) { const c = hz().cache; if (!c || c.busy()) return; const p = c.all(); msg('Looking at Windows. You can keep using the book'); if (tab === 'start') paint(); p.then(() => { msg('Everything is up to date'); if (root && tab === 'start') paint(); }); return; }
     const md = t.closest('[data-mode]'); if (md) return setLook('mode', md.dataset.mode);
     const br = t.closest('[data-bar]'); if (br) return setLook('bar', br.dataset.bar);
+    const sa = t.closest('[data-startat]'); if (sa) return setLook('startAt', sa.dataset.startat);
     const fo = t.closest('[data-font]'); if (fo) return setLook('font', fo.dataset.font);
     if (t.closest('.aps-size100')) return setLook('size', 100);
     if (t.closest('.aps-text100')) return setLook('text', 100);

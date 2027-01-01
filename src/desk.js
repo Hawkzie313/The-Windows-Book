@@ -29,20 +29,34 @@
   start.addEventListener('click', () => openStart(start));
   // in desktop mode the small logo in the title bar does the same: it is there when the book is put away too
   const small = document.querySelector('.tb-left');
-  small.addEventListener('click', () => { if (on) openStart(small); });
+  small.addEventListener('click', () => { if (on && !mid()) openStart(small); });
 
   /* ---------- what stands in the title bar in desktop mode ---------- */
   const dk = document.createElement('div');
   dk.className = 'dk-bar'; dk.hidden = true;
   dk.innerHTML = `<button class="dk-b" data-dk="search" title="Search: the book first, then your programs, settings and files"><svg viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6"/><path d="M15 15l5 5"/></svg></button>
     <button class="dk-b" data-dk="tasks" title="All open windows and desktops"><svg viewBox="0 0 24 24"><rect x="3.500" y="6" width="12" height="12" rx="2"/><path d="M18.500 8v8M21 10v4"/></svg></button>
-    <div class="dk-wins" role="toolbar" aria-label="Pinned and open programs"></div>
+    <div class="dk-mid"><button class="dk-b dk-start" title="Start: open the Windows Start menu" aria-label="Start: open the Windows Start menu" hidden></button><div class="dk-wins" role="toolbar" aria-label="Pinned and open programs"></div></div>
     <div class="dk-tray" role="toolbar" aria-label="Small icons of running programs"></div>
     <button class="dk-b dk-lang" data-dk="lang" title="Language of the keyboard: click for the next one" hidden></button>
     <button class="dk-b" data-dk="quick" title="Network, sound, Bluetooth and battery\nTurn the wheel here: louder and softer"><svg viewBox="0 0 24 24"><path d="M3.500 9.500a12 12 0 0 1 17 0M6.500 12.800a7.800 7.800 0 0 1 11 0M9.500 16a3.600 3.600 0 0 1 5 0"/><circle cx="12" cy="18.800" r=".8" fill="currentColor"/></svg><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></svg></button>
     <button class="dk-b dk-time" data-dk="news" title="Messages and the calendar"><b></b><small></small></button>
     <button class="dk-b dk-show" data-dk="show" title="Show the desktop, and everything back"></button>`;
   bar.insertBefore(dk, bar.querySelector('.tb-controls'));
+  /* ---------- the Windows button: at the book's name, or the first one of the programs in the middle (⚙ › Look) ---------- */
+  const logo = small.querySelector('.tb-logo'), midB = dk.querySelector('.dk-start');
+  function mid() { return on && root.dataset.twbStart === 'mid'; }
+  midB.addEventListener('click', () => openStart(midB));
+  // the Windows key opens Start at the button as well
+  let homeT = 0;
+  const home = () => { clearTimeout(homeT); if (on && D) homeT = setTimeout(() => { if (on) D.set(true, ...spot(mid() ? midB : start)).catch(() => {}); }, 600); };
+  function seat() {
+    const m = mid(), was = !midB.hidden; midB.hidden = !m; root.classList.toggle('desk-mid', m);
+    if (m && logo.parentNode !== midB) midB.append(logo); else if (!m && logo.parentNode !== small) small.prepend(logo);
+    small.title = on && !m ? 'Start: open the Windows Start menu' : '';
+    return m !== was;
+  }
+  new MutationObserver(() => { if (seat() || mid()) home(); }).observe(root, { attributes: true, attributeFilter: ['data-twb-start', 'data-twb-bar'] });
   const clock = () => {
     const n = new Date();
     dk.querySelector('.dk-time b').textContent = n.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -132,7 +146,7 @@
 
   /* ---------- switching ---------- */
   function sync() {
-    small.title = on ? 'Start: open the Windows Start menu' : ''; root.classList.toggle('desk', on); btn.classList.toggle('on', on); dk.hidden = !on;
+    root.classList.toggle('desk', on); btn.classList.toggle('on', on); dk.hidden = !on; if (seat() && on) home();
     btn.title = on ? 'Desktop mode\nClick to switch to app mode' : 'App mode\nClick to switch to desktop mode';
     document.dispatchEvent(new CustomEvent('twb-desk', { detail: { on, away } }));
   }

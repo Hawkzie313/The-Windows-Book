@@ -15,6 +15,12 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.9.8', date: '2027-01-01', title: 'The Windows button on the left or in the middle', items: [
+      'Desktop mode: choose where the Windows button stands under ⚙ › Look: on the left beside the book’s name, or in the middle as the first one of your programs. The name stays on the left either way',
+      'Desktop mode: the Windows key opens Start at the button in the middle too, when you have chosen that',
+      'Desktop mode: the program icons on the taskbar are in full colour now, also when a program is minimised. A minimised one has a smaller mark under it',
+      'Desktop mode: with very many open programs, the first ones on the taskbar can always be reached by scrolling'
+    ] },
     { v: '0.9.7', date: '2027-01-01', title: 'Fancy frames where you want them', items: [
       '⚙ › Look › Where the fancy frames show (new): a switch for each place: the edge of the window or screen, the side menu, the pages, the boxes on them, and settings, messages and menus',
       'Chosen apart for the book as an app and in desktop mode',
