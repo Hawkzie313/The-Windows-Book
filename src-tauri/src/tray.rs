@@ -44,7 +44,7 @@ fn parse(b: &[u8]) -> Option<Note> {
 fn of_windows(g: &[u8; 16]) -> bool { let a = u32::from_le_bytes([g[0], g[1], g[2], g[3]]); a >> 8 == 0x78_20AE && g[4..8] == [0xE3, 0x23, 0x29, 0x42] && a & 0xFF != 0x78 }
 
 /// an icon as a PNG, drawn on black and on white so that see-through parts are right for every kind of icon
-fn picture(h: HICON) -> Option<String> {
+pub fn picture(h: HICON) -> Option<String> {
     const N: i32 = 32;
     unsafe {
         let dc = CreateCompatibleDC(None);

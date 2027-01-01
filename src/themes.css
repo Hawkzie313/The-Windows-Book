@@ -462,7 +462,7 @@
 /* ---------- each chapter's title: its own colour, typeface and finish (app.js titleLook) ---------- */
 #book { --ct1: color-mix(in oklch, oklch(0.93 0.09 var(--ct-h, 80)) 82%, var(--gold-hi)); --ct2: color-mix(in oklch, oklch(0.8 0.165 var(--ct-h, 80)) 84%, var(--gold)); --ct3: color-mix(in oklch, oklch(0.67 0.17 calc(var(--ct-h, 80) + 38)) 84%, var(--accent)); }
 :root[data-twb-mode="light"] #book { --ct1: oklch(0.52 0.16 var(--ct-h, 80)); --ct2: oklch(0.45 0.17 var(--ct-h, 80)); --ct3: oklch(0.38 0.15 calc(var(--ct-h, 80) + 38)); }
-:root #book[data-finish] :is(.pl-head, .lib-head, .page-inner) .chap-title { font-family: var(--ct-font, var(--display, var(--serif))), var(--display, var(--serif)); font-size-adjust: .5; line-height: 1.2; padding: .04em .1em .08em 0;
+:root #book[data-finish] :is(.pl-head, .lib-head, .page-inner) .chap-title { font-family: var(--ct-font, var(--display, var(--serif))), var(--display, var(--serif)); font-size-adjust: var(--ct-adj, .5); line-height: 1.2; padding: .04em .1em .08em 0;
   background: linear-gradient(180deg, var(--ct1), var(--ct2) 55%, var(--ct3)) !important; -webkit-background-clip: text !important; background-clip: text !important; color: transparent !important; -webkit-text-fill-color: transparent; text-shadow: none; letter-spacing: .05em; text-transform: none; animation: none;
   filter: drop-shadow(0 1px 1px rgba(0,0,0,.4)); }
 :root #book[data-finish="1"] :is(.pl-head, .lib-head, .page-inner) .chap-title { background-image: linear-gradient(100deg, var(--ct2), var(--ct1) 45%, var(--ct3)) !important; filter: drop-shadow(0 0 9px color-mix(in oklch, var(--ct2) 45%, transparent)); }

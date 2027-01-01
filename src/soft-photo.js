@@ -675,7 +675,7 @@
       });
       side.addEventListener('dblclick', (e) => { const k = e.target.dataset && e.target.dataset.a; if (k && S.base) { push(true); S.a[k] = 0; syncSide(); paint(); } });
     }
-    stage.addEventListener('pointerdown', down); addEventListener('pointermove', (e) => { if (box.isConnected) move(e); }); addEventListener('pointerup', up);
+    stage.addEventListener('pointerdown', down); addEventListener('pointermove', (e) => { if (box.isConnected) move(e); }, window.TwbPage.life()); addEventListener('pointerup', up, window.TwbPage.life());
     stage.addEventListener('wheel', (e) => { if (!e.ctrlKey || !S.base) return; e.preventDefault(); S.zoom = Math.max(0.03, Math.min(8, scale() * (e.deltaY < 0 ? 1.15 : 1 / 1.15))); paint(); }, { passive: false });
     stage.addEventListener('dblclick', (e) => { if (S.tool === 'crop' && S.crop) applyCrop(); });
     stage.addEventListener('dragover', (e) => { e.preventDefault(); stage.classList.add('drop'); });
@@ -695,7 +695,7 @@
       if (!box.isConnected || !box.closest('.conv[data-tool="photo"], .sw-full') || e.target.matches && e.target.matches('input, textarea, [contenteditable]')) return;
       const it = [...(e.clipboardData.items || [])].find((x) => x.type.startsWith('image/')); if (!it) return;
       e.preventDefault(); loadBlob(it.getAsFile(), 'Pasted picture.png', '');
-    });
+    }, window.TwbPage.life());
     if (side) { emojiGrid(Object.keys(EMOJI)[0]); side.querySelector('[data-lib="looks"]').classList.add('on'); side.querySelector('.ph-stsize').hidden = side.querySelector('.ph-libhint').hidden = true; side.querySelector('.ph-ss').value = S.ss || 18; projLoad(); }
     setTool(S.tool === 'crop' || S.tool === 'stamp' ? 'move' : S.tool); syncSide(); thumbs(); paint();
   }

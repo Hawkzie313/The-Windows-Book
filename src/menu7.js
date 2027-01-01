@@ -364,7 +364,7 @@
     const h = host(a.url);
     return `<div class="sw-card" data-id="${a.id}" title="Open ${esc(h)}">
       <span class="sw-ico"><span class="sw-mono">${esc(a.name.replace(/[^A-Za-z0-9]/g, '').slice(0, 2) || '?')}</span>
-        ${h ? `<img src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(h)}&sz=64" alt="" class="fav">` : ''}</span>
+        ${h ? `<img loading="lazy" decoding="async" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(h)}&sz=64" alt="" class="fav">` : ''}</span>
       <span class="sw-main">
         <b>${esc(a.name)}</b>${offMark(a)}
         ${a.note ? `<small class="sw-note">${esc(a.note)}</small>` : ''}
@@ -715,7 +715,7 @@
         ${!find && c && c.apps.length > 1 ? '<button class="chip hl-msort" title="Sort this category A–Z">A–Z</button>' : ''}${!find ? '<button class="chip hl-mdup" title="Links you have twice become one, with the stars, ratings and notes of both">Merge doubles</button>' : ''}</span>`;
       q('.hl-mlinks').innerHTML = list.length ? list.map(({ a, c: in_ }) => { const h = host(a.url); return `<div class="hl-mlink ${pick.has(a.id) ? 'on' : ''}" data-id="${a.id}">
         <input type="checkbox" class="hl-mpick" ${pick.has(a.id) ? 'checked' : ''}><span class="hl-grip" title="Drag to move">⠿</span>
-        <span class="hl-mfav">${h ? `<img src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(h)}&sz=32" alt="">` : ''}</span>
+        <span class="hl-mfav">${h ? `<img loading="lazy" decoding="async" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(h)}&sz=32" alt="">` : ''}</span>
         <span class="hl-mtxt">${ren === a.id ? `<input class="hl-mren" value="${esc(a.name)}">` : `<b class="hl-mln">${esc(a.name)}</b>`}<small>${esc(h || a.url)}${find ? ` · <i>${esc(in_.name)}</i>` : ''}</small></span>
         <button class="ico hl-medit" title="Edit everything about this link">✎</button><button class="ico hl-mopen" title="Open ${esc(h)}">↗</button></div>`; }).join('')
         : `<div class="note">${find ? 'Nothing found.' : 'No links here yet — drag some in from another category.'}</div>`;

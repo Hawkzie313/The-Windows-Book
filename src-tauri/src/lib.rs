@@ -43,6 +43,7 @@ mod videoedit;
 mod peripherals;
 mod cleaner;
 mod files;
+mod find;
 mod freegames;
 mod drivers;
 mod games;
@@ -111,9 +112,11 @@ fn trusted(invoke: &Invoke<Wry>) -> bool {
     let cmd = invoke.message.command();
     let picker = wv.label().starts_with("twb-pick-");
     let viewer = wv.label() == "twb-view";
+    let finder = wv.label() == find::WIN;
     // the area/point picker may only report its result; the overlay may call nothing; sel_* only from the picker;
     // the remote viewer only its own rv_* commands (and nobody else may use those)
-    if wv.label() != "main" && !picker && !viewer { return false; }
+    if wv.label() != "main" && !picker && !viewer && !finder { return false; }
+    if finder != cmd.starts_with("find_") { return false; }                // the search window: its own commands only
     if picker != (cmd == "sel_done" || cmd == "sel_cancel") { return false; }
     if viewer != cmd.starts_with("rv_") { return false; }
     let own_page = wv
@@ -196,7 +199,7 @@ pub fn run() {
         shell::win_minimize,
         shell::ui_fit,
         shell::win_maximize,
-        shell::win_close, shell::win_tray, desk::win_start, wincache::cache_load, wincache::cache_save, desk::desk_set, desk::desk_wins, desk::desk_win, desk::desk_panel, desk::desk_front, desk::desk_top, tray::desk_tray, tray::desk_tray_do, tray::desk_pins, tray::desk_pin, tray::desk_menu, tray::desk_again, dress::desk_dress, looks::desk_drawn, dress::desk_frame, rain::rn_state, rain::rn_set, rain::rn_put, rain::rn_del, rain::rn_move, rain::rn_hide, rain::rn_fonts, rain::rn_pick, rain::rn_install, rain::rn_manage, rain::rn_packs, rain::rn_pack_on, rain::rn_pack_del, rain::rn_pack_file, rain::rn_shop, rain::rn_shop_info, rain::rn_shop_get, rain::rn_open,
+        shell::win_close, shell::win_tray, desk::win_start, wincache::cache_load, wincache::cache_save, desk::desk_set, desk::desk_wins, desk::desk_win, desk::desk_panel, desk::desk_front, desk::desk_top, find::desk_find, find::find_list, find::find_icons, find::find_files, find::find_open, find::find_hide, tray::desk_tray, tray::desk_tray_do, tray::desk_pins, tray::desk_pin, tray::desk_menu, tray::desk_again, dress::desk_dress, looks::desk_drawn, dress::desk_frame, rain::rn_state, rain::rn_set, rain::rn_put, rain::rn_del, rain::rn_move, rain::rn_hide, rain::rn_fonts, rain::rn_pick, rain::rn_install, rain::rn_manage, rain::rn_packs, rain::rn_pack_on, rain::rn_pack_del, rain::rn_pack_file, rain::rn_shop, rain::rn_shop_info, rain::rn_shop_get, rain::rn_open,
         achieve::ach_list, achieve::ach_game,
         repair::rep_parts, repair::rep_part, repair::rep_windows, repair::rep_caches, repair::rep_cache_clear, repair::rep_crashes, repair::rep_games, repair::rep_game, repair::rep_do,
         mods::mods_games, mods::mods_find_game, mods::mods_browse, mods::mods_cats, mods::mods_info, mods::mods_install, mods::mods_fetch, mods::mods_fetch_stop, mods::mods_take, mods::mods_from_file, mods::mods_open, mods::mods_installed, mods::mods_toggle, mods::mods_remove, mods::mods_folder,

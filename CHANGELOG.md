@@ -2,6 +2,22 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 0.9.6 — One search for the book and Windows, the taskbar on any side, and a lighter book
+
+*2027-01-01*
+
+- Desktop mode: the search button finds everything in one place: the book first, then your programs, Windows settings and your files. Arrow keys and Enter work, and something from the book opens right at its page
+- Desktop mode: choose where the taskbar is under ⚙ › Look: top, bottom, left or right. Your programs keep clear of it on every side
+- Desktop mode: the minimise, maximise and close buttons beside the clock are gone. To put the book away, use the closing book in the side menu
+- Desktop mode: the title above the Start menu fits at every width, and its letters no longer run into each other
+- Fixed: every visit to Software or Handy Tools left the whole page behind in memory, so the book grew slower the longer it ran
+- Fixed: in Remote chat, several files sent at once could show in another order on the other PC
+- Fixed: the autoclicker, screen translator and video editor listened once more at every visit, so one dropped video could open several times
+- Fixed: in the Western, Fantasy, Medieval, Pirate, Dracula and Devil themes “My files” and “Notifications” had giant cut-off letters and made the menu twice as wide
+- Advanced: the graphics card in GPU & NVIDIA has real curved blades. Both fans turn the same way: they speed up, blur at full speed and run out
+- Safer: the limit on wrong Remote codes can’t be dodged with many connections at once, a flood of connections is turned away, and libraries with known weak spots are updated
+- Lighter: the sound engine rests when nothing plays, desktop mode asks Windows for less, and icons in Handy Links load when you can see them
+
 ## 0.9.5 — A full taskbar and all of Windows in your theme in desktop mode, clear torrent bars, and quieter notifications
 
 *2027-01-01*

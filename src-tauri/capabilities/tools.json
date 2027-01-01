@@ -2,6 +2,6 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "tools",
   "description": "The overlay and picker windows may only listen to events from the app core.",
-  "windows": ["twb-ovl", "twb-pick-*", "twb-view"],
+  "windows": ["twb-ovl", "twb-pick-*", "twb-view", "twb-find"],
   "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
 }

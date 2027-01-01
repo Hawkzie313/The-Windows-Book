@@ -426,7 +426,7 @@ fn stop_ocr(app: &AppHandle) -> Value {
 }
 
 /// the helper windows may only ever show their own page
-fn own_page(u: &tauri::Url, page: &str) -> bool {
+pub fn own_page(u: &tauri::Url, page: &str) -> bool {
     let ok = ((u.scheme() == "http" || u.scheme() == "https") && u.host_str() == Some("tauri.localhost") || u.scheme() == "tauri") && u.path() == page;
     if !ok { util::NAV_BLOCKED.fetch_add(1, Ordering::Relaxed); }
     ok

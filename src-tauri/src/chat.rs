@@ -271,7 +271,8 @@ impl Node {
         if !Self::in_group(&g, &p.id) || !is_id(&m.id) || !is_id(&m.from) || m.from == self.me { return; }
         m.text = words(&m.text, 8000);
         m.name = g.members.iter().find(|x| x.id == m.from).map(|x| x.name.clone()).unwrap_or_else(|| remote::clean(&m.name, 40));
-        m.t = m.t.min(util::now_ms());
+        // (a little ahead is fine: several sent in the same moment, or a clock that runs fast. Cut to now, the order would differ from the sender's)
+        m.t = m.t.min(util::now_ms() + 5 * 60_000);
         m.file = m.file.map(safe_file);
         if m.text.is_empty() && m.file.is_none() { return; }
         let (id, from) = (m.id.clone(), m.from.clone());
@@ -369,7 +370,10 @@ impl Node {
         let Some(mut r) = lock(&self.recv).remove(x) else { return };
         if let Some(f) = r.file.take() { let _ = f.sync_all(); }
         let to = free_name(r.part.parent().unwrap_or(Path::new("")), &r.name);
-        if let Err(e) = std::fs::rename(&r.part, &to) { let _ = std::fs::remove_file(&r.part); return self.tell(&r.g, &r.id, "fail", r.have, r.size, &format!("Could not save it: {e}")); }
+        // (a virus scanner may hold a new file for a moment: a few tries before it counts as failed)
+        let mut done = std::fs::rename(&r.part, &to);
+        for _ in 0..12 { if done.is_ok() { break; } std::thread::sleep(Duration::from_millis(150)); done = std::fs::rename(&r.part, &to); }
+        if let Err(e) = done { let _ = std::fs::remove_file(&r.part); return self.tell(&r.g, &r.id, "fail", r.have, r.size, &format!("Could not save it: {e}")); }
         torrent::mark_web(&[to.clone()]);   // (Windows then checks a program before it runs)
         if let Some(k) = lock(&self.d).msgs.get_mut(&r.g).and_then(|l| l.iter_mut().find(|k| k.m.id == r.id)) { k.path = to.display().to_string(); }
         self.touch(); self.save();
@@ -649,7 +653,7 @@ mod tests {
     fn node(base: &Path, n: &str) -> Arc<Node> {
         let dir = base.join(n); std::fs::create_dir_all(dir.join("dl")).unwrap();
         let dl = dir.join("dl");
-        Node::new(new_id(), n.into(), dir.join("chat.json"), Box::new(move || dl.clone()), Box::new(|_, _| {}))
+        Node::new(new_id(), n.into(), dir.join("chat.json"), Box::new(move || dl.clone()), Box::new(|e, v| if v["state"] == "fail" { println!("{e}: {v}") }))
     }
     /// two of them on a real (local) connection, with the same encryption as in the book
     fn join(a: &Arc<Node>, b: &Arc<Node>) {
@@ -763,7 +767,7 @@ mod tests {
         until("the file is offered", || texts(&a, &g).len() == 3);
         let k = lock(&a.d).msgs[&g].last().unwrap().clone();
         let n = k.m.file.as_ref().unwrap();
-        assert!(!n.n.contains(['\\', '/']) && n.th.is_empty() && k.m.name == "B" && k.m.t <= util::now_ms(), "{:?}", k.m);
+        assert!(!n.n.contains(['\\', '/']) && n.th.is_empty() && k.m.name == "B" && k.m.t <= util::now_ms() + 5 * 60_000, "{:?}", k.m);
         std::thread::sleep(Duration::from_millis(100)); assert_eq!(texts(&a, &g).len(), 3);
         for n in [&a, &b, &x] { for p in lock(&n.peers).clone() { p.link.close(); } }
         std::thread::sleep(Duration::from_millis(200));

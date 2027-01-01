@@ -615,7 +615,7 @@
       else if (rh) { e.preventDefault(); const r = +rh.dataset.rh; S.sel = { r, c: 0, r2: r, c2: sheet().cols - 1 }; paintSel(); }
     });
     scroll.addEventListener('mouseover', (e) => { if (!dragging || !(e.buttons & 1)) return (dragging = false); const t = e.target.closest('td'); if (t) { S.sel.r2 = +t.dataset.r; S.sel.c2 = +t.dataset.c; paintSel(); } });
-    addEventListener('mouseup', () => { dragging = false; });
+    addEventListener('mouseup', () => { dragging = false; }, window.TwbPage.life());
     scroll.addEventListener('dblclick', (e) => { if (e.target.closest('td')) startEdit('', true); });
     scroll.addEventListener('scroll', () => { const sh = sheet(); if (scroll.scrollTop + scroll.clientHeight > scroll.scrollHeight - 60) { sh.rows += 100; draw(); } if (scroll.scrollLeft + scroll.clientWidth > scroll.scrollWidth - 60 && sh.cols < 702) { sh.cols += 10; draw(); } });
     scroll.addEventListener('keydown', (e) => {

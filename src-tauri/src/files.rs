@@ -361,16 +361,21 @@ pub async fn fx_thumb(path: String, size: u32) -> Result<Value, String> {
 }
 fn thumb(path: &str, size: i32) -> Result<Value, String> {
     use base64::Engine;
+    let (w, h, px) = picture(path, size, false)?;
+    Ok(json!({ "w": w, "h": h, "rgba": base64::engine::general_purpose::STANDARD.encode(&px) }))
+}
+/// Windows' own picture of a file, folder or app (width, height, RGBA); icon: never what is inside the file
+pub fn picture(path: &str, size: i32, icon: bool) -> Result<(i32, i32, Vec<u8>), String> {
     use windows::core::PCWSTR;
     use windows::Win32::Foundation::SIZE;
     use windows::Win32::Graphics::Gdi::*;
     use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
-    use windows::Win32::UI::Shell::{IShellItemImageFactory, SHCreateItemFromParsingName, SIIGBF_BIGGERSIZEOK, SIIGBF_RESIZETOFIT};
+    use windows::Win32::UI::Shell::{IShellItemImageFactory, SHCreateItemFromParsingName, SIIGBF_BIGGERSIZEOK, SIIGBF_ICONONLY, SIIGBF_RESIZETOFIT};
     unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         let w = wide(path);
         let f: IShellItemImageFactory = SHCreateItemFromParsingName(PCWSTR(w.as_ptr()), None).map_err(|e| e.message().to_string())?;
-        let hb = f.GetImage(SIZE { cx: size, cy: size }, SIIGBF_RESIZETOFIT | SIIGBF_BIGGERSIZEOK).map_err(|e| e.message().to_string())?;
+        let hb = f.GetImage(SIZE { cx: size, cy: size }, if icon { SIIGBF_ICONONLY } else { SIIGBF_RESIZETOFIT | SIIGBF_BIGGERSIZEOK }).map_err(|e| e.message().to_string())?;
         let mut bm = BITMAP::default();
         GetObjectW(HGDIOBJ(hb.0), std::mem::size_of::<BITMAP>() as i32, Some(&mut bm as *mut _ as *mut core::ffi::c_void));
         let (bw, bh) = (bm.bmWidth, bm.bmHeight.abs());
@@ -385,7 +390,7 @@ fn thumb(path: &str, size: i32) -> Result<Value, String> {
         // BGRA → RGBA; pictures without transparency come with alpha 0 everywhere
         let opaque = px.chunks(4).all(|c| c[3] == 0);
         for c in px.chunks_mut(4) { c.swap(0, 2); if opaque { c[3] = 255; } }
-        Ok(json!({ "w": bw, "h": bh, "rgba": base64::engine::general_purpose::STANDARD.encode(&px) }))
+        Ok((bw, bh, px))
     }
 }
 

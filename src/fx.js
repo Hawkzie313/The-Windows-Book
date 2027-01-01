@@ -20,6 +20,8 @@
     gqT = setTimeout(gameCheck, 20000);
   }
   window.addEventListener('twb-bgwork', gameCheck); setTimeout(gameCheck, 5000);
+  let restT = 0, restAt = 0;
+  const rest = () => { if (!ctx || ctx.state !== 'running') return; const n = restAt - Date.now(); if (n > 0) { restT = setTimeout(rest, n); return; } ctx.suspend(); };
   function audio(forBell) {
     if (forBell !== 'alarm' && gameOn) return null;
     if (forBell === 'alarm' ? (!pref.aOn || pref.aVol <= 0) : forBell ? (!pref.nOn || pref.nVol <= 0) : (!pref.on || pref.vol <= 0)) return null;
@@ -35,6 +37,8 @@
         for (let i = 0; i < d.length; i++) { b = 0.97 * b + 0.03 * (Math.random() * 2 - 1); d[i] = b * 6; }
       }
       if (ctx.state === 'suspended') ctx.resume();
+      // after the last sound the sound card is let go: a sound engine left running costs the processor all day
+      restAt = Math.max(restAt, Date.now() + (forBell === 'alarm' ? 15000 : 6000)); clearTimeout(restT); restT = setTimeout(rest, 6000);
       master.gain.value = pref.vol * 0.9;
       bell.gain.value = pref.nVol;
       alarmG.gain.value = pref.aVol;

@@ -639,7 +639,7 @@ ${hs(1, 18, '#3b1a5c')}${hs(2, 15, '#6b34a3')}${hs(3, 13, '#8a6420')}${hs(4, 12,
       else if (ctrl && k === 'p') { e.preventDefault(); printDoc(); }
       else if (ctrl && (k === 'f' || k === 'h')) { e.preventDefault(); const i = side.querySelector(k === 'f' ? '.wd-fq' : '.wd-fr'); i.focus(); i.select(); }
     });
-    document.addEventListener('selectionchange', () => { if (box.isConnected) syncBar(); });
+    document.addEventListener('selectionchange', () => { if (box.isConnected) syncBar(); }, window.TwbPage.life());
     side.addEventListener('click', async (e) => {
       const t = e.target;
       if (t.closest('.wd-new')) return newDoc();

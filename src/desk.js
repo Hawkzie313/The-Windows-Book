@@ -18,7 +18,13 @@
   const icons = new Map();                            // program → its picture ('' = none)
 
   // where Start opens, in real pixels: beside the logo in the menu, its top as high as the logo's; under the small one in the title bar
-  const spot = (el) => { const r = el.getBoundingClientRect(), k = window.devicePixelRatio || 1; return !r.width ? [20 * k, 60 * k] : el === start ? [(r.right + 14) * k, r.top * k] : [r.left * k, (r.bottom + 6) * k]; };
+  const edge = () => (on && root.dataset.twbBar) || 'top';        // the side of the screen the taskbar is on
+  const spot = (el) => {
+    const r = el.getBoundingClientRect(), k = window.devicePixelRatio || 1, e = edge();
+    if (!r.width) return [20 * k, 60 * k];
+    if (el === start) return [(r.right + 14) * k, r.top * k];
+    return (e === 'left' ? [r.right + 6, r.top] : e === 'right' ? [innerWidth - 12, r.top] : e === 'bottom' ? [r.left, innerHeight - 12] : [r.left, r.bottom + 6]).map((v) => v * k);      // the app core keeps it on the free part of the screen
+  };
   const openStart = (el) => { if (hk && hk.start) hk.start(...spot(el)); };
   start.addEventListener('click', () => openStart(start));
   // in desktop mode the small logo in the title bar does the same: it is there when the book is put away too
@@ -28,7 +34,7 @@
   /* ---------- what stands in the title bar in desktop mode ---------- */
   const dk = document.createElement('div');
   dk.className = 'dk-bar'; dk.hidden = true;
-  dk.innerHTML = `<button class="dk-b" data-dk="search" title="Search Windows"><svg viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6"/><path d="M15 15l5 5"/></svg></button>
+  dk.innerHTML = `<button class="dk-b" data-dk="search" title="Search: the book first, then your programs, settings and files"><svg viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6"/><path d="M15 15l5 5"/></svg></button>
     <button class="dk-b" data-dk="tasks" title="All open windows and desktops"><svg viewBox="0 0 24 24"><rect x="3.500" y="6" width="12" height="12" rx="2"/><path d="M18.500 8v8M21 10v4"/></svg></button>
     <div class="dk-wins" role="toolbar" aria-label="Pinned and open programs"></div>
     <div class="dk-tray" role="toolbar" aria-label="Small icons of running programs"></div>
@@ -78,6 +84,7 @@
     const p = e.target.closest('[data-dk]'), b = e.target.closest('[data-win]'), n = e.target.closest('[data-pin]'), m = e.target.closest('.dk-more');
     if (m) { more = !more; return drawTray(); }
     if (!D) return;
+    if (p && p.dataset.dk === 'search') return window.TwbFind && window.TwbFind.open(p);
     if (p) D.panel(p.dataset.dk);
     if (b) D.win(b.dataset.win, frontAt === b.dataset.win ? 'min' : 'show').catch(() => {});
     if (n) D.pin(n.dataset.pin).catch(oops);
@@ -124,12 +131,9 @@
   }
 
   /* ---------- switching ---------- */
-  const min = $('btnMin');
   function sync() {
     small.title = on ? 'Start: open the Windows Start menu' : ''; root.classList.toggle('desk', on); btn.classList.toggle('on', on); dk.hidden = !on;
     btn.title = on ? 'Desktop mode\nClick to switch to app mode' : 'App mode\nClick to switch to desktop mode';
-    min.title = !on ? 'Minimize' : away ? 'Open the book' : 'Put the book away: only the small shut book stays';
-    $('btnClose').title = on ? 'Back to app mode and close' : 'Close';
     document.dispatchEvent(new CustomEvent('twb-desk', { detail: { on, away } }));
   }
   function state(v) {
@@ -144,11 +148,10 @@
     btn.disabled = false;
   }
   btn.addEventListener('click', () => flip(!on));
-  min.onclick = () => { if (!on) { if (hk) hk.minimize(); } else if (away) takeOut(); else putAway(); };
   if (D) { D.onState(state); D.onWins((l) => { if (on) setWins(l); }); D.onTray((l) => { if (on) setTray(l); }); D.onLang(setLang);
     setInterval(() => { if (on && !document.hidden) setPins(); }, 30000); }        // pinned something else?
   sync();
   // it was the desktop when the PC went off: it is the desktop again
   if (D && localStorage.getItem('twb-desk')) setTimeout(() => flip(true), 900);
-  window.TwbDesk = { on: () => on, away: () => away, open: () => takeOut(), draw: drawWins, test: { setWins, setTray, setLang, pins: (l) => { pins = l; drawWins(); } } };
+  window.TwbDesk = { on: () => on, away: () => away, open: () => takeOut(), put: putAway, draw: drawWins, test: { setWins, setTray, setLang, pins: (l) => { pins = l; drawWins(); } } };
 })();

@@ -333,6 +333,17 @@
     paint();
   }
 
+  // what the app core tells: asked for once (the page itself is made again at every visit)
+  let wired = false;
+  function wire(a) {
+    if (wired) return; wired = true;
+    a.onDropped((c) => { const b = L && L.querySelector('.vc-body'); if (b) b.classList.remove('drag'); show(c); });
+    a.onProgress((p) => {
+      const prog = R && R.querySelector('.vc-prog'); if (!prog || prog.hidden) return;
+      prog.querySelector('i').style.width = Math.max(2, p.pct) + '%';
+      if (p.pct < 100) prog.querySelector('span').textContent = `Saving… ${p.pct}% (Esc cancels)`;
+    });
+  }
   function mount(left, rightEl) {
     L = left; R = rightEl;
     V = L.querySelector('.vc-video');
@@ -360,7 +371,7 @@
       if (f && a && !a.dropsNative) a.openDropped(f).then(show).catch(() => {});
     });
     // in the Rust app the window itself receives dropped files and opens the clip
-    if (a && a.onDropped) a.onDropped((c) => { stage.classList.remove('drag'); show(c); });
+    if (a && a.onDropped) wire(a);
     const typed = (cls, fn) => {
       const i = R.querySelector(cls);
       const apply = () => { const t = parse(i.value); if (t !== null && clip) fn(Math.min(t, dur)); else paint(); };
@@ -397,11 +408,6 @@
     R.querySelector('.vc-dirsame').onclick = () => a && a.sameFolder().then((d) => { dest = d; paint(); }).catch(() => {});
     if (a && a.prefs) a.prefs().then((d) => { dest = d; paint(); }).catch(() => {});
     R.addEventListener('click', (e) => { const b = e.target.closest('.vc-showf'); if (b && a) a.show(+b.dataset.i); });
-    if (a) a.onProgress((p) => {
-      const prog = R.querySelector('.vc-prog'); if (!prog || prog.hidden) return;
-      prog.querySelector('i').style.width = Math.max(2, p.pct) + '%';
-      if (p.pct < 100) prog.querySelector('span').textContent = `Saving… ${p.pct}% (Esc cancels)`;
-    });
     renderRecent();
     renderRecs();
     showList(load('twb-vcut-list', 'rec'));

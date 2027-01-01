@@ -2,35 +2,75 @@
 
 # 📖 The Windows Book
 
-**Your PC, bound in gold.**
+### One beautiful book. Your whole PC inside.
 
-An all-in-one Windows companion: monitor, tune, clean and enjoy your PC from one beautiful leather-and-gold book.
+Monitor it, tune it, clean it, play on it, and if you like, **let it become your desktop.**
 
-[**⬇ Download the latest version**](https://github.com/Hawkzie313/The-Windows-Book/releases/latest)
+[**⬇ Download for Windows, free**](https://github.com/Hawkzie313/The-Windows-Book/releases/latest)
 
-Windows 10 / 11 (64-bit) · Free · No account · No tracking
+Windows 10 / 11 (64-bit) · Free · No account · No ads · No tracking
 
-</div>
-
-<div align="center">
-
-### 🎬 Trailer
-
-[![The Windows Book — trailer (click to watch the full video)](docs/trailer-preview.gif)](docs/trailer.mp4)
-
-*A quick tour at double speed — [**watch the full trailer (1:47)**](docs/trailer.mp4): every chapter, the book's own programs and the themes in the ⚙ gear.*
+![Desktop mode: the book is the desktop, with its own taskbar](docs/desktop-mode.jpg)
 
 </div>
 
 ---
 
-## What is it?
+## Two ways to live with it
 
-The Windows Book is a free desktop app made by Hawkzy that puts the things you normally need ten different programs for into one place. It opens like a real book, and each chapter is a tool: a clock and planner, a full hardware monitor, your computers and their parts with upgrade advice, Windows settings and optimisation, gaming tools, a torrent downloader, remote play, AI chat and more.
+One button at the foot of the side menu switches between them. Switch back whenever you like: your own Windows look returns just as you left it.
 
-Everything you type stays on your own PC. There are no accounts, no ads and no tracking.
+### 🖥️ Desktop mode: the book *is* your desktop
 
-## Chapters
+- **Its own taskbar** with your pinned and open programs, small icons, sound, network, keyboard language and clock. Put it at the **top, bottom, left or right**.
+- **One search for everything.** The book's own tools come first, then your programs, Windows settings and files.
+- **All of Windows wears your theme:** Start menu, colours, icons, mouse pointers, sounds and a frame around the window you use. Every part has its own switch.
+- **Widgets on your desktop** with Rainmeter, made and placed from the book.
+- **Close the book** and it becomes a small one in the middle of the screen. Click it and you're back on the same page.
+
+### 📖 App mode: a window like any other
+
+- **Everything in the book, none of the commitment.** Open it, do what you came for, close it.
+- **It rests in the tray,** ready in a click, and gives its memory back while it waits.
+- **Your desktop stays exactly as it is.**
+
+| Desktop mode, with the taskbar on the left | App mode |
+|---|---|
+| ![Desktop mode with the taskbar on the left](docs/desktop-left.jpg) | ![App mode: the book in its own window](docs/app-mode.jpg) |
+
+<sub>The pictures show demo data.</sub>
+
+## Why you'll want it
+
+**It replaces a folder full of small programs.** Hardware monitor, tweaker, cleaner, torrent client, screen recorder, file explorer, remote play, unit converter, PDF reader: 17 chapters, one download, one look.
+
+**It does things, not just shows them.** Settings and tweaks really change your PC, and only when you press the button. Advanced has a restore-point button first and switches you can turn back.
+
+**It's made for gamers.** Your Steam, Epic, Battle.net, GOG and Legacy Games libraries together, with hours, achievements, patch notes, free games and price alarms. It never injects into games or touches their memory.
+
+**It knows your hardware.** See your computers drawn to scale, get the upgrade that gives the most for your money, and plan a dream build that checks every part fits.
+
+**It looks like nothing else.** 21 themes, from royal purple and gold to Cyberpunk, Sakura and Pirate. Each has its own letters, frames and page-turn effect.
+
+**It's light.** Built in Rust on the web engine Windows already has, so there's no second browser in the download. Animations stop while you game.
+
+**It's yours.** What you type stays on your PC. No account, no ads, no telemetry.
+
+<div align="center">
+
+![Four of the 21 themes: Cyberpunk, Nordic, Sakura and Pirate](docs/themes.jpg)
+
+### 🎬 See it move
+
+[![The Windows Book trailer (click to watch the full video)](docs/trailer-preview.webp)](docs/trailer.mp4)
+
+[**Watch the full trailer with sound (1:09)**](docs/trailer.mp4)
+
+[**⬇ Get the latest version**](https://github.com/Hawkzie313/The-Windows-Book/releases/latest)
+
+</div>
+
+## The chapters
 
 | | Chapter | What it does |
 |---|---|---|
@@ -46,22 +86,11 @@ Everything you type stays on your own PC. There are no accounts, no ads and no t
 | X | **AI** | ChatGPT, Copilot, Claude, Gemini and Grok inside the book for chat, pictures, music and video — plus a sixth: your own local AI (Open WebUI, LM Studio, Jan, ComfyUI…) |
 | XI | **Handy Links** | Links to the official sites of useful software, and your own links with notes |
 | XII | **Settings** | The Windows settings you actually use, changed right from the book |
-| XIII | **Advanced** | Debloat, optimise and clean Windows, with a restore-point button first and every switch reversible |
+| XIII | **Advanced** | Debloat, optimise and clean Windows, with a restore-point button first, and most switches can be turned back |
 | XIV | **Torrent** | A torrent downloader without ads: magnet links and .torrent files, choose the files, a queue, seeds and peers, start and stop for each one, limits for speed and for how many run at once, sorting, UPnP port mapping |
 | XV | **Remote** | Control another PC on your network or play your games from the couch, with pairing codes and encryption |
 | XVI | **Notifications** | Messages, updates for your installed apps (each with a switch to **update by itself**) and their patch notes, and **Remote chat**: write and send files between your own paired PCs |
 | XVII | **About** | Version, one-click updates, security check and changelog |
-
-## Highlights
-
-- **Real actions, not just information.** Settings, Advanced and the tools change your PC for real, and only when you press the button.
-- **Your computers, drawn to scale.** Up to ten of them. Zoom in, point at any part for its specs, and get upgrade advice that gives the most for your money.
-- **Torrents without another program.** Paste a magnet link, choose the files, done. No ads.
-- **Fast and light.** Built in Rust with Tauri and WebView2, so there's no heavy Electron runtime. Animations stop while you game, and in the tray the book gives its memory back.
-- **Fits any screen** from 720p to 8K, with a 10–200 % size slider in Settings › Look.
-- **Themes and profiles.** Change the look of the book and keep separate profiles, and switch them from the tray icon.
-- **One-click, signed updates.** The book checks this page for new versions and verifies the signature before installing.
-- **Fair play.** The book never injects into games and never reads or changes their memory.
 
 ## Install
 
@@ -79,7 +108,9 @@ Get-FileHash "The Windows Book_x.x.x_x64-setup.exe" -Algorithm SHA256
 
 - Everything is saved only on your PC, with no accounts and no telemetry.
 - The book only goes online for exchange rates, weather, Steam, GOG, winget and GitHub patch notes, website logos, the monthly PC parts database, free games (GamerPower), driver checks (Windows Update and NVIDIA), update checks, and the torrents you add yourself.
-- No network ports are opened unless you turn it on yourself. With **Remote** on, only PCs you've paired with a one-time code can connect. **Remote chat** uses the same encrypted connection, straight from PC to PC; the conversation is kept only on the PCs that are in it. **Torrent** only connects outwards, unless you switch on *UPnP port mapping*.
+- No network ports are opened unless you turn it on yourself. With **Remote** on, only PCs you've paired with a one-time code can connect, the connection is encrypted, and wrong codes are limited to five tries.
+- Every page inside the book may only use its own commands, and the book loads no scripts from the internet.
+- **Remote chat** uses the same encrypted connection, straight from PC to PC; the conversation is kept only on the PCs that are in it. **Torrent** only connects outwards, unless you switch on *UPnP port mapping*.
 - With torrents, the others who share the same file can see your IP address. That is how torrents work in every program. Only download what you have the right to.
 - In the **AI** chapter you sign in on the AI's own site. The book reads your account's limits there (only the numbers: how much is used or left, and when it starts again) and keeps them on your PC. It never looks at your chats.
 - The **Advanced** chapter changes real Windows settings, so create a restore point first (there's a button for it).
@@ -87,7 +118,7 @@ Get-FileHash "The Windows Book_x.x.x_x64-setup.exe" -Algorithm SHA256
 
 ## Status
 
-The latest version is **0.9.5** (see [CHANGELOG.md](CHANGELOG.md) for everything that changed). **0.6.0** was the first public version. The book is still young, so things may change, and feedback and bug reports are very welcome in [Issues](https://github.com/Hawkzie313/The-Windows-Book/issues).
+The latest version is **0.9.6**. Everything that changed is in the [CHANGELOG](CHANGELOG.md). The book is young and grows quickly, and updates install with one click after their signature is checked. Ideas and bug reports are very welcome in [Issues](https://github.com/Hawkzie313/The-Windows-Book/issues).
 
 ## Credits
 

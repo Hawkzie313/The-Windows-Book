@@ -98,10 +98,14 @@
     return items;
   }
 
-  function find(q) {
+  // the list is made once for a round of typing, not again for every letter
+  let kept = null, keptAt = 0;
+  const list = () => { const n = Date.now(); if (!kept || n - keptAt > 15000) kept = index(); keptAt = n; return kept; };
+  /** from: a list made earlier (the search window of desktop mode has its own copy) */
+  function find(q, from) {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     if (!words.length) return [];
-    return index().map((it) => {
+    return (from || list()).map((it) => {
       let score = 0;
       for (const w of words) {
         if (!it.words.includes(w)) return null;
@@ -177,7 +181,7 @@
       <div class="bs-guide-head"><div><span class="chap-num">The Windows Book</span><h3>Guide</h3></div><button class="wc bs-guide-x" title="Close (Esc)"><svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button></div>
       <div class="bs-guide-intro">
         <p><b>How the book works.</b> The chapters are on the left: click one and the book turns to it. The left page usually has the choices, the right page shows what you picked. Everything here changes your real PC, not only the app.</p>
-        <ul><li>The ⚙ gear in the title bar holds the book’s own settings: themes, fonts, size, profiles and backup.</li>
+        <ul><li>The ⚙ gear at the foot of the menu holds the book’s own settings: themes, fonts, size, profiles and backup.</li>
         <li>Your profile picture switches between profiles — each has its own look.</li>
         <li>Lost? Type in <b>Search the book</b> on the Main page.</li></ul>
       </div>
@@ -196,5 +200,5 @@
     el.querySelector('.bs-guide-x').focus();
   }
 
-  window.HawkzyBookSearch = Object.freeze({ find, open, mountSearch, guide });
+  window.HawkzyBookSearch = Object.freeze({ find, index, open, mountSearch, guide });
 })();

@@ -47,8 +47,18 @@
 
   /* ---------- the frame around Start ---------- */
   // one SVG with everything the theme draws with: its corner, its divider, the logo and their colours
-  function picture({ w, h, m, top, k }) {
-    const W = w + 2 * m, H = h + m + top, q = m / k, name = getComputedStyle(tb.querySelector('.tb-title'));
+  // the book's name, letter by letter: some of the decorated letters have joined forms (HE, OO) that lie on top of each other, and a canvas always uses those
+  const SAY = 'The Windows Book';
+  async function letters({ w, m, k }) {
+    const s = getComputedStyle(tb.querySelector('.tb-title')), W = (w + 2 * m) / k, g = document.createElement('canvas').getContext('2d'), font = (px) => `${s.fontWeight} ${px}px ${s.fontFamily}`;
+    await document.fonts.load(font(20), SAY).catch(() => {});
+    const room = W - 2 * 84 - 44;                                        // between the two corners, without the logo
+    let px = 20, wide = 0;
+    for (; px >= 8; px -= .5) { g.font = font(px); wide = [...SAY].reduce((n, c) => n + g.measureText(c).width + px * .1, -px * .1); if (wide <= Math.min(room, 380)) break; }
+    return { px, wide, gap: px * .1, font, x: (W - wide - 42) / 2 };     // x: where the logo starts; 42: the logo and its space
+  }
+  function picture({ w, h, m, top, k }, L) {
+    const W = w + 2 * m, H = h + m + top, q = m / k;
     const vars = varsOf();
     const light = isLight(), p1 = light ? css('--night') : `rgb(${css('--purple-rgb')})`, p2 = light ? css('--night') : `rgb(${css('--deep-rgb')})`;
     const w1 = W / k, h1 = H / k, t1 = top / k, c = Math.min(74, t1 * 1.5);
@@ -57,9 +67,9 @@
       <rect x="1" y="1" width="${w1 - 2}" height="${h1 - 2}" rx="16" fill="url(#pg)" stroke="url(#gold)" stroke-width="2"/>
       <rect x="5.500" y="5.500" width="${w1 - 11}" height="${h1 - 11}" rx="12" fill="none" stroke="url(#gold)" stroke-width=".8" opacity=".7"/>
       ${sym('corner', 6, 6, c, c)}${sym('corner', w1 - 6, 6, c, c, '-1 1')}
-      ${sym('divider', w1 * .5 - 250, t1 / 2 - 7, 120, 14)}${sym('divider', w1 * .5 + 130, t1 / 2 - 7, 120, 14)}
-      <svg x="${w1 / 2 - 116}" y="${t1 / 2 - 15}" width="30" height="31" viewBox="${SYM.getAttribute('viewBox')}">${SYM.innerHTML}</svg>
-      <rect x="${q - 1}" y="${t1 - 1}" width="${w / k + 2}" height="${h / k + 2}" rx="9" fill="${p2}" stroke="url(#gold)" stroke-width="1"/></svg>`.replace(/<text[\s\S]*?<\/text>/g, '') + `\u0000${name.fontFamily}\u0000${name.fontWeight}`;
+      ${L.x - 150 > 84 ? sym('divider', L.x - 142, t1 / 2 - 7, 120, 14) + sym('divider', w1 - L.x + 22, t1 / 2 - 7, 120, 14) : ''}
+      <svg x="${L.x}" y="${t1 / 2 - 15}" width="30" height="31" viewBox="${SYM.getAttribute('viewBox')}">${SYM.innerHTML}</svg>
+      <rect x="${q - 1}" y="${t1 - 1}" width="${w / k + 2}" height="${h / k + 2}" rx="9" fill="${p2}" stroke="url(#gold)" stroke-width="1"/></svg>`.replace(/<text[\s\S]*?<\/text>/g, '');
   }
   let DEFS = '', MARK = '';
   const varsOf = () => [...new Set((DEFS + MARK).match(/--[\w-]+/g))].map((v) => `${v}:${css(v)}`).join(';');
@@ -74,17 +84,16 @@
   }
   async function draw(o) {
     gather();
-    const [svg, fam, wt] = picture(o).split('\u0000');
+    const L = await letters(o), svg = picture(o, L);
     const i = new Image(); i.src = 'data:image/svg+xml,' + encodeURIComponent(svg); await i.decode();
     const c = document.createElement('canvas'); c.width = o.w + 2 * o.m; c.height = o.h + o.m + o.top;
     const g = c.getContext('2d'); g.drawImage(i, 0, 0);
     // the book's name in the theme's own letters
-    const k = o.k, x = c.width / 2 + 16 * k, y = o.top / 2 + k, say = 'The Windows Book', room = 176 * k;
-    let px = 19 * k; g.textAlign = 'center'; g.textBaseline = 'middle';
-    do { g.font = `${wt} ${px}px ${fam}`; px -= k / 2; } while (g.measureText(say).width > room && px > 8 * k);
+    const k = o.k, y = o.top / 2 + k;
+    g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = L.font(L.px * k);
     const gr = g.createLinearGradient(0, y - 10 * k, 0, y + 10 * k);
     gr.addColorStop(0, css('--gold-hi')); gr.addColorStop(1, isLight() ? css('--gold-hi') : css('--gold'));
-    g.shadowColor = isLight() ? 'transparent' : 'rgba(0,0,0,.6)'; g.shadowBlur = 3 * k; g.fillStyle = gr; g.fillText(say, x, y);
+    g.shadowColor = isLight() ? 'transparent' : 'rgba(0,0,0,.6)'; g.shadowBlur = 3 * k; g.fillStyle = gr; let x = (L.x + 42) * k; for (const c of SAY) { g.fillText(c, x, y); x += g.measureText(c).width + L.gap * k; }
     return c;
   }
 
@@ -102,11 +111,17 @@
   }
   const soon = () => { clearTimeout(t); t = setTimeout(() => { dress(); height(); }, 700); };
   const bar = document.querySelector('.titlebar');
-  const height = () => { if (D && D.top) D.top(Math.round(bar.getBoundingClientRect().bottom * (window.devicePixelRatio || 1))); };
+  // which side it is on in desktop mode (⚙ › Look), and how much of the screen it takes there
+  const height = () => {
+    if (!D || !D.top) return;
+    const r = bar.getBoundingClientRect(), e = root.dataset.twbBar || 'top', tall = root.classList.contains('desk') && (e === 'left' || e === 'right');
+    D.top(Math.ceil(((tall ? r.width : r.height) + 1) * (window.devicePixelRatio || 1)), e);
+  };
   if (D && D.top) {
     height(); new ResizeObserver(height).observe(bar); window.addEventListener('resize', height);
     D.onFrame((o) => { size = o; sendFrame(); });
     document.addEventListener('twb-desk', (e) => { const v = !!e.detail.on; if (v === on) return; on = v; height(); if (on) dress(true); else last = ''; });
+    new MutationObserver(() => requestAnimationFrame(height)).observe(root, { attributes: true, attributeFilter: ['data-twb-bar'] });
     new MutationObserver(soon).observe(root, { attributes: true, attributeFilter: ['data-twb-theme', 'data-twb-mode', 'style'] });
   }
   window.TwbDress = { on: want, set: (v) => { try { localStorage.setItem(KEY, v ? '1' : '0'); } catch {} dress(true); }, again: () => dress(true), draw, colours, kit: { hex, mix, lum, sym, gather: () => { gather(); return { defs: DEFS, mark: MARK, vars: varsOf() }; } }, turn: () => { turn(big); turn(small); } };

@@ -87,7 +87,8 @@
   };
   if (!hasFont('Choco cooky') && !hasFont('ChocoCooky')) FONTS.choco.title = 'Choco Cooky isn’t installed on this PC, so this uses Segoe Print';
   const sizeOf = (v) => Math.min(200, Math.max(10, Math.round(+v / 5) * 5 || 100));   // Size: 10–200 %
-  const DEF_LOOK = { theme: 'royal', mode: 'dark', font: 'theme', size: 100, text: 100, motion: true, frames: true, icols: true, sound: true, vol: 0.5, nsound: true, nvol: 0.6, asound: true, avol: 0.8, akind: 'bells' };
+  const DEF_LOOK = { theme: 'royal', mode: 'dark', font: 'theme', size: 100, text: 100, motion: true, frames: true, icols: true, sound: true, vol: 0.5, nsound: true, nvol: 0.6, asound: true, avol: 0.8, akind: 'bells', bar: 'top' };
+  const BARS = [['top', 'Top', '<path d="M4 5h24v4H4z"/>'], ['left', 'Left', '<path d="M4 5h4v18H4z"/>'], ['right', 'Right', '<path d="M24 5h4v18h-4z"/>'], ['bottom', 'Bottom', '<path d="M4 19h24v4H4z"/>']];
 
   /* ---------- Text Scale: every font size in the style sheets is multiplied by --ts ----------
      Done once: each rule's font-size (px, clamp(), calc() with px) becomes calc(<size> * var(--ts, 1)).
@@ -152,6 +153,7 @@
     set('--serif', look.font === 'theme' || !FONTS[look.font] ? tf[0] : f.serif); set('--body', look.font === 'theme' || !FONTS[look.font] ? tf[1] : f.body);
     r.dataset.twbMode = resolvedMode(look);
     r.dataset.twbTheme = look.theme;
+    r.dataset.twbBar = BARS.some((b) => b[0] === look.bar) ? look.bar : 'top';     // the taskbar's side in desktop mode
     r.classList.toggle('calm', !look.motion);
     r.classList.toggle('twb-noframes', !frameOp(look));          // the theme's fancy frames, or the plain thin outlines
     r.style.setProperty('--fr-op', String(frameOp(look) / 100));    // ⚙ Look › Fancy frames: how strong they show
@@ -364,6 +366,9 @@
             <b>${esc(t.name)}</b><small>${esc(t.note)}</small></button>`).join('')}</div></div>
       <div class="aps-sec"><h4>Light or dark</h4>
         <div class="aps-chips">${[['dark', '☾ Dark'], ['light', '☀ Light'], ['auto', '◐ Like Windows']].map(([k, n]) => `<button class="chip ${L.mode === k ? 'on' : ''}" data-mode="${k}">${n}</button>`).join('')}</div></div>
+      <div class="aps-sec"><h4>Taskbar in desktop mode</h4>
+        <div class="aps-bars" role="group" aria-label="Side of the screen">${BARS.map(([k, n, p]) => `<button class="aps-bar ${(L.bar || 'top') === k ? 'on' : ''}" data-bar="${k}" aria-pressed="${(L.bar || 'top') === k}"><svg viewBox="0 0 32 28" aria-hidden="true"><rect x="3" y="4" width="26" height="20" rx="2.500"/>${p}</svg><b>${n}</b></button>`).join('')}</div>
+        <p class="tool-note">The side of the screen where the book's taskbar stands. Start and search open beside it, and programs use the rest of the screen.</p></div>
       <div class="aps-sec"><h4>Font</h4>
         <div class="aps-themes aps-fonts">${Object.entries(FONTS).map(([k, f]) => `
           <button class="aps-theme aps-font ${L.font === k ? 'on' : ''}" data-font="${k}" title="${esc(f.title || f.note)}">
@@ -662,6 +667,7 @@
     const th = t.closest('[data-theme]'); if (th) { active().look.font = 'theme'; return setLook('theme', th.dataset.theme); }   // a theme comes with its own fonts
     if (t.closest('.st-wincache')) { const c = hz().cache; if (!c || c.busy()) return; const p = c.all(); msg('Looking at Windows. You can keep using the book'); if (tab === 'start') paint(); p.then(() => { msg('Everything is up to date'); if (root && tab === 'start') paint(); }); return; }
     const md = t.closest('[data-mode]'); if (md) return setLook('mode', md.dataset.mode);
+    const br = t.closest('[data-bar]'); if (br) return setLook('bar', br.dataset.bar);
     const fo = t.closest('[data-font]'); if (fo) return setLook('font', fo.dataset.font);
     if (t.closest('.aps-size100')) return setLook('size', 100);
     if (t.closest('.aps-text100')) return setLook('text', 100);

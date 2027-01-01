@@ -5787,7 +5787,7 @@ select.rt-band { cursor: pointer; color-scheme: dark; }
    0.7.20
    ===================================================================== */
 /* the chapter menu in the titles' own typefaces, all the same height whatever the typeface */
-.menu li .label { font-family: var(--ml-font, var(--display)), var(--serif); font-size: 16px; font-size-adjust: cap-height .7; letter-spacing: .03em; line-height: 1.3; }
+.menu li .label { font-family: var(--ml-font, var(--display)), var(--serif); font-size: 16px; font-size-adjust: var(--ml-adj, cap-height .7); letter-spacing: .03em; line-height: 1.3; }
 
 /* AI: two rows of round buttons; the files get the room */
 .ai .ai-split > .ai-grid { flex: 0 1 auto; max-height: 72%; min-height: 0; overflow-y: auto; } .ai .ai-split > .ai-grid[style*="flex"] { max-height: none; }
@@ -6189,3 +6189,30 @@ select.rt-band { cursor: pointer; color-scheme: dark; }
 :root[data-twb-theme="mermaid"] .pl-head > .chap-title.small { font-size: clamp(36px, 3.9vw, 61px); } :root[data-twb-theme="mermaid"] .stack .pl-head > .chap-title.small { font-size: 34px; }
 /* ===== 0.9.3 · icons that move under the mouse (iconfx.js) ===== */
 .tool-tab > span:first-child { display: inline-block; }
+
+/* ---------- 0.9.6: the taskbar of desktop mode on any side of the screen (⚙ › Look) ---------- */
+:root.desk .tb-controls { display: none; } :root.desk .dk-bar { margin-right: 0; }
+:root.desk .app > .body { min-width: 0; }
+:root.desk[data-twb-bar="bottom"] .app { flex-direction: column-reverse; } :root.desk[data-twb-bar="bottom"] .titlebar { border-bottom: 0; border-top: 1px solid rgba(var(--gold-rgb),.35); }
+:root.desk[data-twb-bar="bottom"] .dk-bar { padding: 0 0 2px; }
+:root.desk[data-twb-bar="left"] .app { flex-direction: row; } :root.desk[data-twb-bar="right"] .app { flex-direction: row-reverse; }
+:root.desk:is([data-twb-bar="left"], [data-twb-bar="right"]) .titlebar { width: 58px; height: auto; min-height: 0; flex-direction: column; padding: 14px 0 10px; border-bottom: 0; background: linear-gradient(90deg, var(--glow2), var(--night)); }
+:root.desk[data-twb-bar="left"] .titlebar { border-right: 1px solid rgba(var(--gold-rgb),.35); } :root.desk[data-twb-bar="right"] .titlebar { border-left: 1px solid rgba(var(--gold-rgb),.35); }
+:root.desk:is([data-twb-bar="left"], [data-twb-bar="right"], [data-twb-bar="bottom"]) .titlebar::after { display: none; }
+:root.desk:is([data-twb-bar="left"], [data-twb-bar="right"]) :is(.tb-title, .tb-test) { display: none; }
+:root.desk:is([data-twb-bar="left"], [data-twb-bar="right"]) .dk-bar { flex-direction: column; width: 100%; height: auto; min-height: 0; margin: 12px 0 0; padding: 0; }
+:root.desk:is([data-twb-bar="left"], [data-twb-bar="right"]) .dk-wins { flex-direction: column; justify-content: flex-start; align-items: center; width: 100%; min-height: 40px; overflow: hidden auto; margin: 6px 0; }
+:root.desk:is([data-twb-bar="left"], [data-twb-bar="right"]) .dk-tray { flex-direction: column; flex: 0 1 auto; min-height: 30px; width: 100%; overflow: hidden auto; }
+:root.desk:is([data-twb-bar="left"], [data-twb-bar="right"]) .dk-b { padding: 0 6px; justify-content: center; }
+:root.desk:is([data-twb-bar="left"], [data-twb-bar="right"]) .dk-b[data-dk="quick"] { flex-direction: column; height: 52px; gap: 5px; } :root.desk:is([data-twb-bar="left"], [data-twb-bar="right"]) .dk-b svg + svg { margin-left: 0; }
+:root.desk:is([data-twb-bar="left"], [data-twb-bar="right"]) .dk-more { height: 26px; } :root.desk:is([data-twb-bar="left"], [data-twb-bar="right"]) .dk-more svg { transform: rotate(-90deg); } :root.desk:is([data-twb-bar="left"], [data-twb-bar="right"]) .dk-more.on svg { transform: rotate(90deg); }
+:root.desk:is([data-twb-bar="left"], [data-twb-bar="right"]) .dk-time { align-items: center; text-align: center; padding: 0 2px; height: 50px; } :root.desk:is([data-twb-bar="left"], [data-twb-bar="right"]) .dk-time small { font-size: 11px; line-height: 1.1; max-width: 50px; }
+:root.desk:is([data-twb-bar="left"], [data-twb-bar="right"]) .dk-show { width: 38px; height: 9px; margin: 4px 0 0; border-left: 0; border-top: 1px solid rgba(var(--gold-rgb),.45); }
+/* the line that shows which program is open stands on the side of the screen's edge */
+:root.desk[data-twb-bar="left"] .dk-w::after { left: 0; bottom: auto; top: 50%; width: 3px; height: 8px; margin: -4px 0 0; } :root.desk[data-twb-bar="right"] .dk-w::after { left: auto; right: 0; bottom: auto; top: 50%; width: 3px; height: 8px; margin: -4px 0 0; }
+:root.desk:is([data-twb-bar="left"], [data-twb-bar="right"]) :is(.dk-w.on, .dk-w.call)::after { width: 3px; height: 18px; margin: -9px 0 0; }
+
+.aps-bars { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; }
+.aps-bar { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 8px 8px; border-radius: 12px; border: 1px solid rgba(var(--gold-rgb),.25); color: var(--text); }
+.aps-bar svg { width: 52px; height: 45px; } .aps-bar rect { fill: rgba(var(--violet-rgb),.18); stroke: rgba(var(--gold-rgb),.55); stroke-width: 1.2; } .aps-bar path { fill: var(--gold); } .aps-bar b { font: 600 13px var(--body); }
+.aps-bar:hover { border-color: rgba(var(--gold-rgb),.6); } .aps-bar.on { border-color: var(--gold); background: rgba(var(--gold-rgb),.12); box-shadow: inset 0 0 0 1px var(--gold); } .aps-bar:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }

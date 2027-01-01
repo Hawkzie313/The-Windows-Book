@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en" class="fnd-win">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src ipc: http://ipc.localhost; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Search</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="find.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="defs"></defs></svg>
+<main class="fnd" id="box" hidden>
+  <label class="fnd-top"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6"/><path d="M15 15l5 5"/></svg>
+    <input id="q" type="text" role="combobox" aria-expanded="true" aria-controls="out" aria-autocomplete="list" aria-label="Search the book and Windows" placeholder="Search the book and Windows" autocomplete="off" spellcheck="false"></label>
+  <div class="fnd-out" id="out" role="listbox" aria-label="Results"></div>
+  <footer class="fnd-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> choose</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span></footer>
+</main>
+<script src="booksearch.js"></script>
+<script src="find.js"></script>
+</body>
+</html>

@@ -92,12 +92,15 @@ const TITLE_FONTS = {
 };
 const TITLE_FAMILY = { cyberpunk: 'tech', synthwave: 'tech', scifi: 'tech', space: 'tech', terminal: 'tech', tactical: 'tech', gunmetal: 'tech', modern: 'tech',
   rose: 'soft', blossom: 'soft', sakura: 'soft', mermaid: 'soft', nordic: 'soft', western: 'old', fantasy: 'old', medieval: 'old', pirate: 'old', dracula: 'old', devil: 'old' };
+// these font files state a wrong height for their letters: matched by size they came out three times as big
+const ODD_FONT = { Rye: 1, MedievalSharp: 1 };
 function titleLook(n) {
   const b = document.getElementById('book'), i = typeof n === 'number' ? n : current; if (!b || i < 0 || !MENUS[i]) return;
   const fam = TITLE_FONTS[TITLE_FAMILY[document.documentElement.dataset.twbTheme] || 'classic'];
   const own = (() => { try { return HawkzyApp.look().font; } catch { return 'theme'; } })();
   b.style.setProperty('--ct-h', HUE[MENUS[i].name] ?? 80);
   if (own && own !== 'theme') b.style.removeProperty('--ct-font'); else b.style.setProperty('--ct-font', `"TWB ${fam[i % fam.length]}"`);
+  b.style.setProperty('--ct-adj', ODD_FONT[fam[i % fam.length]] && (!own || own === 'theme') ? 'none' : '.5');
   b.dataset.finish = i % 4;
 }
 // the chapter menu wears the same typefaces as the titles: each name its chapter's own, or the one picked in ⚙ Look
@@ -106,7 +109,11 @@ function menuLook() {
   const th = document.documentElement.dataset.twbTheme, fam = TITLE_FONTS[TITLE_FAMILY[th] || 'classic'];
   const own = (() => { try { return HawkzyApp.look().font; } catch { return 'theme'; } })(), key = `${th}|${own}`;
   if (key === menuFont) return; menuFont = key;
-  [...menuEl.children].forEach((li, i) => li.style.setProperty('--ml-font', own && own !== 'theme' ? 'var(--display)' : `"TWB ${fam[i % fam.length]}"`));
+  [...menuEl.children].forEach((li, i) => {
+    const f = fam[i % fam.length], mine = own && own !== 'theme';
+    li.style.setProperty('--ml-font', mine ? 'var(--display)' : `"TWB ${f}"`);
+    li.style.setProperty('--ml-adj', !mine && ODD_FONT[f] ? 'none' : 'cap-height .7');
+  });
   if (window.__twbSbFit && document.fonts) setTimeout(() => document.fonts.ready.then(window.__twbSbFit), 60);
 }
 setTimeout(menuLook, 0);
@@ -122,9 +129,14 @@ function setActive(i) {
 // every chapter gets two clean page elements, so the clicks a chapter listened for on an earlier visit
 // (or another chapter's) don't fire again — one click, one action
 function freshPage(el) { const c = el.cloneNode(false); el.replaceWith(c); return c; }
-function emptyPages() { leftInner = freshPage(leftInner); rightInner = freshPage(rightInner); }
+// what a page listens for outside itself (the whole window) ends with the page: addEventListener(…, TwbPage.life())
+let pageLife = new AbortController();
+const newLife = () => { pageLife.abort(); pageLife = new AbortController(); };
+window.TwbPage = { life: () => ({ signal: pageLife.signal }) };
+function emptyPages() { newLife(); leftInner = freshPage(leftInner); rightInner = freshPage(rightInner); }
 function mountMenu(i) {
   const m = PAGES[i];
+  newLife();
   titleLook(i);
   leftInner.innerHTML = leftPageHTML(i); rightInner.innerHTML = rightPageHTML(i);
   try { if (m.mount) m.mount(leftInner, rightInner); } catch (e) { console.error(e); }
@@ -399,6 +411,7 @@ function turnTo(i) {
 // the book in the menu's corner: the book shuts, spins and becomes a small one in the middle of the screen (mini.js)
 if (window.TwbArt) closeBtn.innerHTML = TwbArt.use('book-shut');
 closeBtn.addEventListener('click', () => {
+  if (window.TwbDesk && TwbDesk.on()) return TwbDesk.put();             // in desktop mode the menu steps aside too
   const page = current;
   closeBook();
   setTimeout(() => { if (current < 0) TwbMini.shrink(page); }, page >= 0 && !isCalm() ? COVER_MS + 40 : 0);
@@ -556,7 +569,7 @@ function localStorageSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
 /* ---------- "TEST VERSION" label in the title bar ---------- */
 (async () => {
   try {
-    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.9.5' };
+    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.9.6' };
     if (/test|beta|alpha/i.test(i.version)) {
       const b = document.createElement('span'); b.className = 'tb-test'; b.textContent = 'Test version ' + i.version; b.title = 'This is a test build — please report anything strange';
       document.querySelector('.tb-left').appendChild(b);

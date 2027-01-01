@@ -251,7 +251,12 @@ fn host_start() {
         for c in l.incoming() {
             if s2.load(Ordering::SeqCst) { break; }
             let Ok(c) = c else { continue };
-            std::thread::Builder::new().name("twb-rm-conn".into()).spawn(move || { let _ = host_conn(c); }).ok();
+            // a flood of connections gets no thread each: 48 at once is far more than your own PCs need
+            static OPEN: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+            struct One; impl Drop for One { fn drop(&mut self) { OPEN.fetch_sub(1, Ordering::SeqCst); } }
+            let (n, one) = (OPEN.fetch_add(1, Ordering::SeqCst), One);
+            if n >= 48 { continue; }
+            std::thread::Builder::new().name("twb-rm-conn".into()).spawn(move || { let _one = one; let _ = host_conn(c); }).ok();
         }
     }).ok();
 }
@@ -295,7 +300,8 @@ fn host_conn(mut s: TcpStream) -> Result<(), String> {
         let mut h = HOST.lock().unwrap();
         let Some(h) = h.as_mut() else { return Err("off".into()) };
         h.fails.retain(|t| t.elapsed() < Duration::from_secs(300));
-        if h.fails.len() >= 5 { None } else { Some(h.code.clone()) }
+        // every try counts from its start (and is taken back when the code was right), so many at the same moment are not more tries
+        if h.fails.len() >= 5 { None } else { h.fails.push(Instant::now()); Some(h.code.clone()) }
     };
     let Some(pw) = pw else {
         deny(&mut s, if by_token { "forgotten" } else { "Too many wrong codes — wait 5 minutes" });
@@ -310,7 +316,6 @@ fn host_conn(mut s: TcpStream) -> Result<(), String> {
     // the client proves it has the same key
     let ok = read_plain(&mut s, 1024).ok().and_then(|ct| r.open(&ct)).is_some_and(|(t, b)| t == T_CTL && b == b"hello");
     if !ok {
-        if !by_token { if let Some(h) = HOST.lock().unwrap().as_mut() { h.fails.push(Instant::now()); } }
         deny(&mut s, if by_token { "forgotten" } else { "Wrong code" });
         return Ok(());
     }
@@ -324,7 +329,7 @@ fn host_conn(mut s: TcpStream) -> Result<(), String> {
             if st.trusted.len() > 30 { st.trusted.remove(0); }
             save(&st);
         }
-        if let Some(h) = HOST.lock().unwrap().as_mut() { h.code = new_code(); } // a code works once
+        if let Some(h) = HOST.lock().unwrap().as_mut() { h.code = new_code(); h.fails.clear(); } // a code works once
         emit_main("rm:host", json!({ "changed": true }));
     }
     let local_ip = s.local_addr().map(|a| a.ip()).ok();

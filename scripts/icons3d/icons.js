@@ -11,9 +11,15 @@ const wave = (i, n, w = .34) => pu(i / n * (1 - w), i / n * (1 - w) + w);       
 const piv = (x, y, z, f) => { const g = part(() => { part(f).position.set(-x, -y, -z); }); g.position.set(x, y, z); return g; };   // a part that turns around a point
 const at = (f, x = 0, y = 0, z = 0) => { const g = part(f); g.position.set(x, y, z); return g; };
 
+// one blade of a fan: wide, swept back against the turn and tilted, as on a real card
+const FAN = 9, blade = () => {
+  const s = new T.Shape(), at2 = (r, a) => [Math.cos(a) * r, Math.sin(a) * r];
+  s.moveTo(...at2(.5, -.62)); s.quadraticCurveTo(...at2(1.25, -.6), ...at2(1.84, -.2)); s.quadraticCurveTo(...at2(1.93, .06), ...at2(1.84, .36)); s.quadraticCurveTo(...at2(1.1, .1), ...at2(.5, .1)); s.closePath();
+  const o = X(s, .05, .02, bladeM); o.rotation.x = -.3; return o;
+};
 const steel = MT('#c3ccd6'), chrome = MT('#eef2f6', { roughness: .14 }), dark = P('#262c35', { roughness: .45, clearcoat: .35 }), black = P('#12161c', { roughness: .28 }), gun = MT('#4a5460', { roughness: .34 }),
   gold = MT('#ffc64a', { roughness: .2 }), brass = MT('#e0a63e', { roughness: .28 }), white = P('#f3f6fa'), paper = FL('#f7f8fa'), wood = FL('#a5692f', { roughness: .55, clearcoat: .4 }), rubber = P('#1a1e24', { roughness: .8, clearcoat: 0 });
-const red = P('#e2332f'), blue = P('#1f74e8'), green = P('#27ab4a'), purple = P('#8246e0'), teal = P('#12a992'), orange = P('#ff8420'), pink = P('#ec5698'), sky = P('#46b4f2');
+const bladeM = MT('#8d9bab', { roughness: .36 }), red = P('#e2332f'), blue = P('#1f74e8'), green = P('#27ab4a'), purple = P('#8246e0'), teal = P('#12a992'), orange = P('#ff8420'), pink = P('#ec5698'), sky = P('#46b4f2');
 
 /* ---------- parts used more than once ---------- */
 function monitor(draw, o = {}) {
@@ -138,8 +144,9 @@ const I = {
     part(() => { X('M24 3L26.500 26H21.500z', .22, .07, P('#ff4a2e', { emissive: '#ff2a10', emissiveIntensity: .6 }), 0, 0, .85, .8); Z(.75, .5, .15, steel, 0, 0, .9); }).rotation.z = .75 - (io(sub(0, .45)) - io(sub(.6, 1))) * 2.75 + Math.sin(t * 70) * .05 * pu(.35, .7);
   }, { a: .12, b: -.3 }],
   'a-gpu': [() => {      // a graphics card, its fans turning
-    B(10, 5.2, 1.5, .35, dark, 0, .2, 0); B(10.1, .5, 1.3, .12, green, 0, -2.6, -.1); B(5.4, .5, .5, .06, gold, .4, -3, -.35); B(.25, 6.6, 1.9, .08, steel, -5.2, -.2, 0); B(9.4, .22, .1, .05, EM('#5dffb0', 1.3 + pu() * 2.5), 0, 2.45, .78);
-    for (const [x, q] of [[-2.45, 1], [2.45, -1]]) { O(2.02, .16, gun, x, .1, .78); Z(1.95, .2, .05, black, x, .1, .58); piv(x, .1, .78, () => { for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; at(() => at(() => B(1.4, .5, .1, .05, MT('#9aa7b5'), 0, 0, 0, .5), 1.08, 0).rotation.z = .35, x, .1, .74).rotation.z = a; } Z(.55, .24, .1, steel, x, .1, .74); Z(.3, .06, .03, EM('#5dffb0', 1.2), x, .1, .87); }).rotation.z = -q * io(t) * TAU * 2; }
+    B(10, 5.2, 1.5, .35, dark, 0, .2, 0); B(10.1, .5, 1.3, .12, green, 0, -2.6, -.1); B(5.4, .5, .5, .06, gold, .4, -3, -.35); B(.25, 6.6, 1.9, .08, steel, -5.2, -.2, 0); B(9.4, .22, .1, .05, EM('#5dffb0', 1.3), 0, 2.45, .78);
+    // both fans turn clockwise. t is not time here but the turn itself, from one blade to the next (see `turns`): iconfx.js sets the speed
+    for (const x of [-2.45, 2.45]) { O(2.02, .17, gun, x, .1, .86); Z(1.95, .2, .05, black, x, .1, .68); at(() => { for (let i = 0; i < FAN; i++) at(blade).rotation.z = i / FAN * TAU; Z(.62, .5, .14, gun, 0, 0, .1); O(.5, .045, chrome, 0, 0, .34); Z(.27, .06, .03, EM('#5dffb0', 1.2), 0, 0, .36); }, x, .1, 1.02).rotation.z = -t * TAU / FAN; }
   }, { a: .12, b: -.38, c: .06 }],
   'a-memory': [() => {      // a drive made of round plates: they lift apart and close, and the free space grows
     const lift = pu() * .75; [0, 1, 2].forEach((i) => { const y = -2.9 + i * 2.6 + lift * (i - 1) * 1.1; Y(3.9, 3.9, 2.1, .4, [MT('#8f9cab'), blue, MT('#c9d2dc')][i], 0, y, 0); O(3.92, .1, EM('#58c8ff', 1.1 + wave(i, 3, .5) * 3), 0, y - .55, 0, Math.PI / 2); S(.22, EM('#5dffb0', 1.5 + wave(i, 3, .5) * 3), 2.2, y + .25, 3.25); S(.22, EM('#ffc23a', 1.2), 1.5, y + .25, 3.6); });
@@ -195,7 +202,7 @@ const I = {
   's-deskapp': [() => monitor((g, w, h) => { blueScreen(g, w, h); p2(g, 'M24 12C19 8 11 8 5 10V38C11 36 19 36 24 40C29 36 37 36 43 38V10C37 8 29 8 24 12z', '#fff', 1.15, 22.5, 2); line(g, [[50.1, 16], [50.1, 47]], '#7d9fd8', 1.8); for (let i = 0; i < 3; i++) { line(g, [[33, 21 + i * 7], [45, 22 + i * 7]], '#9db6de', 2.2); line(g, [[55, 22 + i * 7], [67, 21 + i * 7]], '#9db6de', 2.2); } if (t) { const a = Math.cos(Math.PI * io(t)), x = 50.1 + a * 21, l = -Math.sin(Math.PI * t) * 7; g.beginPath(); g.moveTo(50.1, 16); g.quadraticCurveTo(50.1 + a * 10, 9 + l, x, 13.5 + l); g.lineTo(x, 45.7 + l); g.quadraticCurveTo(50.1 + a * 10, 41 + l, 50.1, 48); g.closePath(); g.fillStyle = '#eaf2ff'; g.fill(); g.strokeStyle = '#7d9fd8'; g.lineWidth = 1.2; g.stroke(); } })],      // a page of the book turns
   's-system': [() => {
     monitor(blueScreen, { w: 7, h: 4.8, x: -1.4, y: .6 }); B(3, 7.6, 3.4, .3, dark, 3.4, .1, -.6); B(2.4, 7, .1, .05, black, 3.4, .1, 1.12);
-    for (const y of [1.9, -.2, -2.3]) { O(.78, .1, EM('#58c8ff', 1.4), 3.4, y, 1.2); Z(.3, .1, .03, steel, 3.4, y, 1.2); for (let i = 0; i < 5; i++) { const q = i / 5 * 6.28 - io(t) * TAU * 2; B(.5, .16, .05, .02, t ? steel : gun, 3.4 + Math.cos(q) * .42, y + Math.sin(q) * .42, 1.19, 0, 0, q + .4); } }      // the fans turn
+    for (const y of [1.9, -.2, -2.3]) { O(.78, .1, EM('#58c8ff', 1.4), 3.4, y, 1.2); Z(.3, .1, .03, steel, 3.4, y, 1.2); for (let i = 0; i < 5; i++) { const q = i / 5 * 6.28 - io(t) * TAU * .8; B(.5, .16, .05, .02, t ? steel : gun, 3.4 + Math.cos(q) * .42, y + Math.sin(q) * .42, 1.19, 0, 0, q + .4); } }      // the fans turn
     S(.14, EM('#5dffb0', 1.6), 3.4, 3.2, 1.2);
   }],
   's-boot': [() => { Z(4.6, 1.2, .35, steel, 0, 0, -.1); const d = -pu(0, .5) * .32, on = pu(.25, 1), w = on > .02 ? P('#f3f6fa', { emissive: '#b8ffd0', emissiveIntensity: on * 1.3 }) : white; Z(4.1, 1.2, .4, P('#1fa548', { roughness: .18, clearcoat: 1, emissive: '#2dff7a', emissiveIntensity: on * .45 }), 0, 0, .3 + d); O(1.9, .36, w, 0, -.15, .95 + d, 0, 0, Math.PI / 2 + .62, Math.PI * 2 - 1.24); B(.7, 2.4, .6, .3, w, 0, 1.5, .95 + d); }],      // pressed, and it lights up
@@ -349,7 +356,13 @@ window.show = (list = names, px = 104) => { const g = document.getElementById('g
 window.bake = async (list = names) => { let sum = 0; for (const n of list) { const b = await new Promise((r) => shoot(I[n]).toBlob(r, 'image/webp', .92)); sum += b.size; await fetch('/' + n + '.webp', { method: 'POST', body: b }); } return [list.length, sum]; };
 /* the films: every frame in one picture, a grid six wide (iconfx.js plays them). filmAll() saves them, strip(n) shows one */
 const N = 24, CELL = 144, still = /^(d-|rainmeter$|s-gear2)/;
-const reel = (n, cell = CELL) => cv(cell * 6, cell * Math.ceil(N / 6), (g) => film(I[n], (x) => { t = x; }, N, cell, (i, c) => g.drawImage(c, (i % 6) * cell, Math.floor(i / 6) * cell)));
+// a fan: twelve moments from one blade to the next, then the same twelve as a camera sees them at full speed
+const mix = (l, cell) => cv(cell, cell, (g) => {
+  const sum = new Float32Array(cell * cell * 4); for (const c of l) { const d = c.getContext('2d').getImageData(0, 0, cell, cell).data; for (let i = 0; i < d.length; i += 4) { const a = d[i + 3]; for (let k = 0; k < 3; k++) sum[i + k] += d[i + k] * a; sum[i + 3] += a; } }
+  const o = g.createImageData(cell, cell); for (let i = 0; i < sum.length; i += 4) { const a = sum[i + 3]; if (!a) continue; for (let k = 0; k < 3; k++) o.data[i + k] = sum[i + k] / a; o.data[i + 3] = a / l.length; } g.putImageData(o, 0, 0);
+});
+const turns = (n, cell) => cv(cell * 6, cell * 4, (g) => { const f = []; film(I[n], (x) => { t = x; }, 72, cell, (i, c) => f.push(c)); for (let i = 0; i < 12; i++) [f[i * 6], mix(Array.from({ length: 16 }, (_, k) => f[(i * 6 + (k - 8) * 3 + 72) % 72]), cell)].forEach((c, k) => g.drawImage(c, (i % 6) * cell, (Math.floor(i / 6) + k * 2) * cell)); });
+const reel = (n, cell = CELL) => n === 'a-gpu' ? turns(n, cell) : cv(cell * 6, cell * Math.ceil(N / 6), (g) => film(I[n], (x) => { t = x; }, N, cell, (i, c) => g.drawImage(c, (i % 6) * cell, Math.floor(i / 6) * cell)));
 window.strip = (list, px = 100, only = [0, 4, 8, 12, 16, 20]) => { const g = document.getElementById('g'); g.innerHTML = ''; const bad = []; for (const n of list) { try { const r = reel(n), d = document.createElement('div'); d.append(cv(px * only.length, px, (c) => only.forEach((i, k) => c.drawImage(r, (i % 6) * CELL, Math.floor(i / 6) * CELL, CELL, CELL, k * px, 0, px, px))), document.createElement('br'), n); g.append(d); } catch (e) { bad.push(n + ': ' + e.message); } } return bad; };
 window.filmAll = async (list = names.filter((n) => !still.test(n))) => { let sum = 0; for (const n of list) { const b = await new Promise((r) => reel(n).toBlob(r, 'image/webp', .82)); sum += b.size; await fetch('/m-' + n + '.webp', { method: 'POST', body: b }); } return [list.length, sum]; };
 window.ready = true;

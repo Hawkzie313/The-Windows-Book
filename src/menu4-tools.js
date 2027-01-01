@@ -125,7 +125,7 @@
       paintOcr(); ocrStatus({ status: g.windows ? g.status : 'Only works on Windows', running: g.running }); ocrLines(g.lines || []);
       if (g.windows && !ocrAvail) a.langs().then((r) => { if (r && r.tags) { ocrAvail = r.tags; paintOcr(); } }).catch(() => {});
     } catch {}
-    a.onStatus(ocrStatus); a.onLines(ocrLines); a.onRegion((r) => { ocrS.region = r; paintOcr(); });
+    if (!window.__twbOcrOn) { window.__twbOcrOn = true; a.onStatus(ocrStatus); a.onLines(ocrLines); a.onRegion((r) => { ocrS.region = r; if (L && L.isConnected) paintOcr(); }); }
 
     L.querySelector('.ocr-pick').onclick = () => a.select().then((r) => { if (r) { ocrS.region = r; paintOcr(); } }).catch(() => {});
     L.querySelector('.ocr-go').onclick = async () => {
@@ -356,7 +356,7 @@
     if (a) {
       try { const g = await a.get(); clkSet = g.settings; clkSt = g.status; if (!g.windows) msg('The autoclicker only works on Windows', true); } catch {}
       a.set({ tab: 'timer' }).catch(() => {});
-      a.onStatus((s) => { clkSt = s; if (s.hotkey) clkSet.hotkey = s.hotkey; if (s.error) msg(s.error, true); if (L.isConnected) paintClk(); });
+      if (!window.__twbClkOn) window.__twbClkOn = (a.onStatus((s) => { clkSt = s; if (s.hotkey) clkSet.hotkey = s.hotkey; if (s.error) msg(s.error, true); if (L.isConnected) paintClk(); }), true);      // once: the page itself is made again at every visit
     } else msg('Only available in the Windows app', true);
     paintClk(); paintGraph(); sent = ''; push();
     clearInterval(clkTick);
