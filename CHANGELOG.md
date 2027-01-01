@@ -2,6 +2,17 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 0.9.5 — A full taskbar and all of Windows in your theme in desktop mode, clear torrent bars, and quieter notifications
+
+*2027-01-01*
+
+- Desktop mode: the top line is a full taskbar now. It has search, all windows, your pinned programs, the small icons of programs that run (the rest behind the arrow), the keyboard’s language, network and sound, the clock and the desktop at the far end
+- Desktop mode: right click on a program for a new window, minimise or close. A program that asks for attention lights up, and turning the wheel over the sound sign makes it louder or softer
+- Desktop mode: all of Windows wears your theme: colours and Start, the icons of This PC, Recycle Bin, drives and your own folders, mouse pointers, sounds, a golden frame around the window you use, and your other screens. In app mode everything is as you had it, also after a crash. Each part has a switch under ⚙ › Background & startup
+- Notifications: updates and patch notes give no number, pop-up or sound any more. Only messages from your apps and Remote chat do. Updates and patch notes still stand in Messages to read, with their links
+- Torrent: the bar is green while a torrent runs, yellow when you pause it and red when you stop it
+- Advanced: the fan blades in the GPU & NVIDIA picture sit in the middle and at even distances
+
 ## 0.9.4 — Apps that update themselves, a top bar that stays, and a Start menu in your theme
 
 *2027-01-01*

@@ -15,6 +15,14 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.9.5', date: '2027-01-01', title: 'A full taskbar and all of Windows in your theme in desktop mode, clear torrent bars, and quieter notifications', items: [
+      'Desktop mode: the top line is a full taskbar now. It has search, all windows, your pinned programs, the small icons of programs that run (the rest behind the arrow), the keyboard’s language, network and sound, the clock and the desktop at the far end',
+      'Desktop mode: right click on a program for a new window, minimise or close. A program that asks for attention lights up, and turning the wheel over the sound sign makes it louder or softer',
+      'Desktop mode: all of Windows wears your theme: colours and Start, the icons of This PC, Recycle Bin, drives and your own folders, mouse pointers, sounds, a golden frame around the window you use, and your other screens. In app mode everything is as you had it, also after a crash. Each part has a switch under ⚙ › Background & startup',
+      'Notifications: updates and patch notes give no number, pop-up or sound any more. Only messages from your apps and Remote chat do. Updates and patch notes still stand in Messages to read, with their links',
+      'Torrent: the bar is green while a torrent runs, yellow when you pause it and red when you stop it',
+      'Advanced: the fan blades in the GPU & NVIDIA picture sit in the middle and at even distances'
+    ] },
     { v: '0.9.4', date: '2027-01-01', title: 'Apps that update themselves, a top bar that stays, and a Start menu in your theme', items: [
       'Notifications › Updates: a switch for every app. When it is on, the book installs new versions of that app itself while it runs, and not during a full-screen game. Some apps make Windows ask for permission first',
       'Notifications › Messages: updates, patch notes and Remote chat now come through here as messages, with links straight to the update or the patch notes. Each has its own switch, and the number in the side menu counts new messages only',

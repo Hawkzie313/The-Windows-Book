@@ -2,8 +2,10 @@
    The Start logo and the Desktop / App button (desk.rs does the work)
    App:      the book is a normal window.
    Desktop:  the book and its background are the desktop, the taskbar is
-             gone. The title bar shows the open programs, the clock and
-             Windows' own panels. The book can be put away: it shuts and
+             gone. The title bar is the taskbar: search, all windows, the
+             pinned and open programs, the small icons of programs that
+             run (tray.rs), the keyboard's language, sound and network,
+             the clock and the desktop. The book can be put away: it shuts and
              becomes a small one in the middle (mini.js).
    ========================================================= */
 (function () {
@@ -12,7 +14,7 @@
   const keep = (v) => { try { if (v) localStorage.setItem('twb-desk', '1'); else localStorage.removeItem('twb-desk'); } catch {} };
   const hk = window.hawkzy, D = hk && hk.desk;
   const btn = $('btnDesk'), start = $('btnStart'), bar = document.querySelector('.titlebar');
-  let on = false, away = false, busy = false, tick = 0, wins = [];
+  let on = false, away = false, busy = false, tick = 0, wins = [], pins = [], tray = [], more = false;
   const icons = new Map();                            // program → its picture ('' = none)
 
   // where Start opens, in real pixels: beside the logo in the menu, its top as high as the logo's; under the small one in the title bar
@@ -26,9 +28,14 @@
   /* ---------- what stands in the title bar in desktop mode ---------- */
   const dk = document.createElement('div');
   dk.className = 'dk-bar'; dk.hidden = true;
-  dk.innerHTML = `<div class="dk-wins" role="toolbar" aria-label="Open programs"></div>
-    <button class="dk-b" data-dk="quick" title="Sound, network, Bluetooth and battery"><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></svg></button>
-    <button class="dk-b dk-time" data-dk="news" title="Messages and the calendar"><b></b><small></small></button>`;
+  dk.innerHTML = `<button class="dk-b" data-dk="search" title="Search Windows"><svg viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6"/><path d="M15 15l5 5"/></svg></button>
+    <button class="dk-b" data-dk="tasks" title="All open windows and desktops"><svg viewBox="0 0 24 24"><rect x="3.500" y="6" width="12" height="12" rx="2"/><path d="M18.500 8v8M21 10v4"/></svg></button>
+    <div class="dk-wins" role="toolbar" aria-label="Pinned and open programs"></div>
+    <div class="dk-tray" role="toolbar" aria-label="Small icons of running programs"></div>
+    <button class="dk-b dk-lang" data-dk="lang" title="Language of the keyboard: click for the next one" hidden></button>
+    <button class="dk-b" data-dk="quick" title="Network, sound, Bluetooth and battery\nTurn the wheel here: louder and softer"><svg viewBox="0 0 24 24"><path d="M3.500 9.500a12 12 0 0 1 17 0M6.500 12.800a7.800 7.800 0 0 1 11 0M9.500 16a3.600 3.600 0 0 1 5 0"/><circle cx="12" cy="18.800" r=".8" fill="currentColor"/></svg><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></svg></button>
+    <button class="dk-b dk-time" data-dk="news" title="Messages and the calendar"><b></b><small></small></button>
+    <button class="dk-b dk-show" data-dk="show" title="Show the desktop, and everything back"></button>`;
   bar.insertBefore(dk, bar.querySelector('.tb-controls'));
   const clock = () => {
     const n = new Date();
@@ -36,25 +43,65 @@
     dk.querySelector('.dk-time small').textContent = n.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
     tick = setTimeout(clock, 60000 - Date.now() % 60000 + 50);            // once a minute
   };
+  /* ---------- pinned and open programs, as on the taskbar: a pinned one keeps its place, its windows stand there ---------- */
+  const low = (x) => String(x || '').toLowerCase(), shell = /\\explorer\.exe$/i, frame = /\\applicationframehost\.exe$/i;
+  const pinOf = (w) => pins.find((p) => p.exe && low(p.exe) === low(w.exe));
+  const pic = (exe, name) => { const own = shell.test(exe) && window.TwbWear && window.TwbWear.icon('folder'), u = own || icons.get(exe); return u ? `<img src="${esc(u)}" alt="">` : `<i>${esc((name || '?')[0].toUpperCase())}</i>`; };
+  const winHtml = (w) => `<button class="dk-w ${w.front ? 'on' : ''} ${w.min ? 'min' : ''} ${w.call ? 'call' : ''}" data-win="${esc(w.id)}" title="${esc(w.title)}${w.min ? ' (minimised)' : ''}\nClick: show or minimise · middle click: close · right click: more">${pic(w.exe, w.title)}</button>`;
   function drawWins() {
-    const h = wins.map((w) => `<button class="dk-w ${w.front ? 'on' : ''} ${w.min ? 'min' : ''}" data-win="${esc(w.id)}" title="${esc(w.title)}${w.min ? ' (minimised)' : ''}\nClick: show or minimise · middle click: close">${icons.get(w.exe) ? `<img src="${esc(icons.get(w.exe))}" alt="">` : `<i>${esc((w.title || '?')[0].toUpperCase())}</i>`}</button>`).join('');
+    const h = pins.map((p) => wins.filter((w) => pinOf(w) === p).map(winHtml).join('') || `<button class="dk-w pin" data-pin="${esc(p.lnk)}" title="${esc(p.name)}\nClick: open">${pic(p.exe, p.name)}</button>`).join('')
+      + wins.filter((w) => !pinOf(w)).map(winHtml).join('');
     const el = dk.querySelector('.dk-wins'); if (el._h !== h) { el.innerHTML = h; el._h = h; }
   }
-  async function setWins(l) {
-    wins = l || []; drawWins();
-    const want = [...new Set(wins.map((w) => w.exe).filter((x) => x && !icons.has(x)))];
+  async function faces(list) {
+    const want = [...new Set(list.map((w) => w.exe).filter((x) => x && !icons.has(x)))];
     if (!want.length) return;
     want.forEach((x) => icons.set(x, ''));
     try { const r = await hk.desk.icons(want); Object.entries(r || {}).forEach(([k, v]) => icons.set(k, v || '')); drawWins(); } catch {}
   }
+  async function setWins(l) { wins = l || []; drawWins(); await faces(wins); }
+  async function setPins() { try { pins = await D.pins() || []; } catch { pins = []; } drawWins(); await faces(pins); }
+  const again = (id, exe) => (exe && !frame.test(exe) ? D.again(id) : Promise.resolve());
+  const oops = (e) => { const m = String((e && e.message) || e); if (window.TwbSoft && window.TwbSoft.toast) window.TwbSoft.toast(m, '⚠'); };
+  async function menu(b) {
+    const w = wins.find((x) => x.id === b.dataset.win), p = w ? pinOf(w) : pins.find((x) => x.lnk === b.dataset.pin);
+    if (!w && !p) return;
+    const mine = w ? wins.filter((x) => low(x.exe) === low(w.exe) && !frame.test(x.exe)) : [], ids = w ? [w.id, ...mine.filter((x) => x !== w).map((x) => x.id)] : [];
+    const r = await D.menu(ids, p ? p.lnk : '', w && !frame.test(w.exe) ? w.exe : '', root.dataset.twbMode !== 'light');
+    if (r === 'open') return p ? D.pin(p.lnk) : again(w.id, w.exe);
+    if (r === 'all') return Promise.all(ids.map((i) => D.win(i, 'close')));
+    if (r) return D.win(w.id, r);
+  }
   let frontAt = '';                                   // pressing the button takes the focus: which one was in front before?
   dk.addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-win]'); frontAt = b && (wins.find((w) => w.front) || {}).id || ''; });
   dk.addEventListener('click', (e) => {
-    const p = e.target.closest('[data-dk]'), b = e.target.closest('[data-win]');
-    if (p && D) D.panel(p.dataset.dk);
-    if (b && D) D.win(b.dataset.win, frontAt === b.dataset.win ? 'min' : 'show').catch(() => {});
+    const p = e.target.closest('[data-dk]'), b = e.target.closest('[data-win]'), n = e.target.closest('[data-pin]'), m = e.target.closest('.dk-more');
+    if (m) { more = !more; return drawTray(); }
+    if (!D) return;
+    if (p) D.panel(p.dataset.dk);
+    if (b) D.win(b.dataset.win, frontAt === b.dataset.win ? 'min' : 'show').catch(() => {});
+    if (n) D.pin(n.dataset.pin).catch(oops);
   });
   dk.addEventListener('auxclick', (e) => { const b = e.target.closest('[data-win]'); if (b && e.button === 1 && D) D.win(b.dataset.win, 'close').catch(() => {}); });
+  dk.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); const b = e.target.closest('.dk-w'); if (b && D) menu(b).catch(oops); });
+
+  /* ---------- the small icons (tray.rs): the ones you put on the taskbar stand there, the others behind the arrow ---------- */
+  const T = dk.querySelector('.dk-tray');
+  function drawTray() {
+    const one = (i) => `<button class="dk-i" data-tray="${i.id}"><img src="${esc(i.pic)}" alt=""></button>`, up = tray.filter((i) => i.up), rest = tray.filter((i) => !i.up);
+    const shape = JSON.stringify([more, tray.map((i) => [i.id, i.up])]);
+    if (T._s !== shape) { T._s = shape; T.innerHTML = (rest.length ? `<button class="dk-b dk-more ${more ? 'on' : ''}" title="${more ? 'Fewer icons' : `${rest.length} more icon${rest.length > 1 ? 's' : ''}`}" aria-expanded="${more}"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>` : '') + (more ? rest : []).map(one).join('') + up.map(one).join(''); }
+    // a picture or a name that changes does not take the button away from under the mouse
+    tray.forEach((i) => { const b = T.querySelector(`[data-tray="${i.id}"]`); if (!b) return; const m = b.firstChild; if (m.getAttribute('src') !== i.pic) m.src = i.pic; const t = i.tip || low(i.exe).split('\\').pop().replace('.exe', ''); if (b.title !== t) { b.title = t; b.setAttribute('aria-label', t); } });
+  }
+  const press = (b, what) => { const r = b.getBoundingClientRect(), k = window.devicePixelRatio || 1; return D && D.trayDo(+b.dataset.tray, what, { x: r.left * k, y: r.top * k, w: r.width * k, h: r.height * k }).catch(what === 'over' ? () => {} : oops); };
+  T.addEventListener('click', (e) => { const b = e.target.closest('[data-tray]'); if (b) press(b, e.detail === 2 ? 'double' : 'left'); });
+  T.addEventListener('contextmenu', (e) => { const b = e.target.closest('[data-tray]'); if (b) press(b, 'right'); });
+  T.addEventListener('pointerover', (e) => { const b = e.target.closest('[data-tray]'); if (b && !b.contains(e.relatedTarget)) press(b, 'over'); });
+  let wheel = 0;
+  dk.querySelector('[data-dk="quick"]').addEventListener('wheel', (e) => { const n = Date.now(); if (n - wheel < 40 || !D) return; wheel = n; D.panel(e.deltaY < 0 ? 'up' : 'down'); }, { passive: true });
+  const setTray = (l) => { tray = l || []; drawTray(); };
+  const setLang = (l) => { const b = dk.querySelector('.dk-lang'); b.hidden = !l; b.textContent = l || ''; };
 
   /* ---------- the book put away: the menu leaves too, and only the small shut book stays (mini.js) ---------- */
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -87,7 +134,7 @@
   }
   function state(v) {
     if (on === v) return; on = v; keep(v); clearTimeout(tick);
-    if (v) { clock(); if (D) D.wins().then(setWins).catch(() => {}); } else { if (away) { busy = false; takeOut(true); } setWins([]); }
+    if (v) { clock(); if (D) { D.wins().then(setWins).catch(() => {}); setPins(); D.tray().then(setTray).catch(() => {}); } } else { if (away) { busy = false; takeOut(true); } setWins([]); setTray([]); more = false; }
     sync();
   }
   async function flip(v) {
@@ -98,9 +145,10 @@
   }
   btn.addEventListener('click', () => flip(!on));
   min.onclick = () => { if (!on) { if (hk) hk.minimize(); } else if (away) takeOut(); else putAway(); };
-  if (D) { D.onState(state); D.onWins((l) => { if (on) setWins(l); }); }
+  if (D) { D.onState(state); D.onWins((l) => { if (on) setWins(l); }); D.onTray((l) => { if (on) setTray(l); }); D.onLang(setLang);
+    setInterval(() => { if (on && !document.hidden) setPins(); }, 30000); }        // pinned something else?
   sync();
   // it was the desktop when the PC went off: it is the desktop again
   if (D && localStorage.getItem('twb-desk')) setTimeout(() => flip(true), 900);
-  window.TwbDesk = { on: () => on, away: () => away, open: () => takeOut() };
+  window.TwbDesk = { on: () => on, away: () => away, open: () => takeOut(), draw: drawWins, test: { setWins, setTray, setLang, pins: (l) => { pins = l; drawWins(); } } };
 })();

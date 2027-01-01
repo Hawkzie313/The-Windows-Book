@@ -161,7 +161,7 @@
   const readSet = () => new Set(pref.read);
   const isNew = (x, kind) => (x.fresh ? x.fresh() : !x.old && (x.at || x.t) > (pref.seen[kind] || 0)) && !readSet().has(x.id);
 
-  /* ---------- Updates, Patch notes and Remote chat also come through Messages; only Messages counts in the side menu ---------- */
+  /* ---------- Updates and Patch notes also stand in Messages, without a word: no number, no pop-up, no sound. Only messages from your apps and Remote chat count ---------- */
   if (!pref.funnel) { pref.funnel = Date.now(); savePref(); }        // what was there before counts as read
   const BOOK = { 'App updates': { color: '#d4a640', ico: '⟳', say: 'An app on this PC was updated, or has a new version' }, 'Patch notes': { color: '#b77be8', ico: '☰', say: 'New patch notes were posted' }, 'Remote chat': { color: '#4f9be0', ico: '⇄', say: 'Messages from your own PCs' } };
   const bookOn = (n) => pref.apps[n] !== false;
@@ -194,7 +194,9 @@
     return out;
   }
   const allMsgs = () => [...data.msgs.filter(showMsg), ...bookMsgs()].filter(kept('msgs')).sort((a, b) => b.t - a.t);
-  const unseen = (kind) => listOf(kind).filter((x) => isNew(x, kind)).length;
+  const silent = (x) => !!x.book && x.book !== 'Remote chat';
+  const unread = (kind) => listOf(kind).some((x) => isNew(x, kind));                     // for “Mark all read”
+  const unseen = (kind) => (kind === 'msgs' ? listOf(kind).filter((x) => !silent(x) && isNew(x, kind)).length : 0);
   function markRead(id) {
     if (id === 'chat') { pref.chatSeen = chatN(); savePref(); return renderAll(); }
     const m = /^u:/.test(id) ? [id, id.slice(2)] : [id];            // a message about an update: the update counts as read too
@@ -234,7 +236,7 @@
     badge(); renderAll();
     api().onNew((item) => {
       if (item.kind === 'msg') data.msgs.unshift(item); else data.updates.unshift(item);
-      const m = item.kind === 'msg' ? (showMsg(item) ? item : null) : bookMsgs().find((x) => x.of === item.id || x.of === 'n:' + item.id || x.of === noteId(item));
+      const m = item.kind === 'msg' && showMsg(item) ? item : null;
       const ok = !!m, visible = L && L.isConnected && L.querySelector('.nt-feed') && pref.tab === 'msgs';
       if (ok && !visible) popup(m);
       if (ok && window.HawkzyFx && window.HawkzyFx.chime) window.HawkzyFx.chime();
@@ -354,7 +356,7 @@
       const list = notesList().filter(kept('notes')).filter((n) => !ql || (n.name + ' ' + n.ver + ' ' + (n.src.title || '') + ' ' + (n.src.text || '')).toLowerCase().includes(ql)).slice(0, 150);
       feed.innerHTML = list.map(noteCard).join('') || `<div class="note">${loaded ? 'No patch notes yet — when an app on this PC gets a new version, its notes show here.' : 'Loading…'}</div>`;
     }
-    L.querySelector('.nt-readall').disabled = !unseen(pref.tab);
+    L.querySelector('.nt-readall').disabled = !unread(pref.tab);
     const ca = L.querySelector('.nt-clearall'); ca.disabled = !listOf(pref.tab).length; ca.classList.remove('armed'); ca.innerHTML = '🗑 Clear all';
   }
 
@@ -391,7 +393,7 @@
           </div>
           <label class="nt-app"><span class="nt-an">Switch on apps found later</span><span class="sw ${pref.autoNew ? 'on' : ''}"><input type="checkbox" class="nt-auto" ${pref.autoNew ? 'checked' : ''}><i></i></span></label>
           <label class="nt-app"><span class="nt-an">Pop-up inside the book for new ones</span><span class="sw ${pref.popup ? 'on' : ''}"><input type="checkbox" class="nt-pop" ${pref.popup ? 'checked' : ''}><i></i></span></label>
-          <div class="note">The red number in the side menu counts new messages in this tab only. Turn something off here and it stays quiet: no number, no pop-up. You still find it under Updates or Patch notes.</div>
+          <div class="note">The number in the side menu counts new messages from your apps and Remote chat only. Updates and patch notes stand here to read, without a number, pop-up or sound. Turn something off and it leaves this list.</div>
           <div class="note">The list is every app Windows lets send notifications, so newly installed apps appear by themselves (marked New). Apps must have Windows notifications turned on (Settings ▸ System ▸ Notifications). The Windows Book reads them from Windows' notification centre — nothing is sent anywhere.</div>
         </div>
         <div class="ar-foot"><span class="muted-s">${data.msgs.length} saved</span><button class="chip nt-clear" data-k="msgs">Clear messages</button></div></section>`;
@@ -507,7 +509,7 @@
         return `<label class="nt-app" title="${esc(a.name)}${f ? ' — ' + esc(f.msg || '') : ''}"><span class="nt-ico sm" style="--c:${appOf(a.id, a.name).color}">${esc(a.name.slice(0, 1))}</span><span class="nt-an">${esc(a.name)}<small class="nt-say">${say || '&nbsp;'}</small></span>
           <span class="sw ${auto[a.id] ? 'on' : ''}"><input type="checkbox" data-auto="${esc(a.id)}" ${auto[a.id] ? 'checked' : ''}><i></i></span></label>`; }).join('')}</div>`
         : '<div class="note">The list comes with the first check.</div>'}
-      <div class="note">When a switch is on, the book installs new versions of that app itself, while it runs (also from the tray) and not during a full-screen game. You get one message when it is done. Some apps make Windows ask for permission first, and an app that is open may close while it updates.</div>`;
+      <div class="note">When a switch is on, the book installs new versions of that app itself, while it runs (also from the tray) and not during a full-screen game. Messages tells you when it is done, without a sound. Some apps make Windows ask for permission first, and an app that is open may close while it updates.</div>`;
   }
   let autoMsg = '';
   async function setAuto(ids, on) {

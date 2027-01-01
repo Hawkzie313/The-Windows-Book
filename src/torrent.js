@@ -14,9 +14,11 @@
   const pct = (i) => (i.size ? Math.min(100, (i.have || 0) / i.size * 100) : 0);
   /** how long something ran: 2 d 4 h, 3 h 12 min, 45 s */
   const lasted = (ms) => { const s = Math.floor((ms || 0) / 1000); if (!s) return '—'; const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? `${d} d ${h} h` : h ? `${h} h ${m} min` : m ? `${m} min` : `${s} s`; };
-  /** the bar's colour: dark red → red → yellow → green as it fills */
+  /** how much of it another PC has: dark red → red → yellow → green */
   const RAMP = [[0, 138, 0, 20], [28, 255, 28, 38], [60, 255, 212, 0], [100, 16, 222, 96]];
   function heat(p) { p = Math.max(0, Math.min(100, p)); const i = Math.max(1, RAMP.findIndex((r) => p <= r[0])), a = RAMP[i - 1], b = RAMP[i], t = (p - a[0]) / (b[0] - a[0]); return `rgb(${[1, 2, 3].map((k) => Math.round(a[k] + (b[k] - a[k]) * t)).join(',')})`; }
+  /** the bar's colour says what the torrent does: green runs (or is ready), yellow is paused, red is stopped or has an error */
+  const LAMP = { go: '23,201,100', pause: '255,204,0', stop: '238,44,60' };
   const pctT = (p) => (p >= 100 ? '100%' : p >= 99.95 ? '99.9%' : p.toFixed(1) + '%');
 
   /* ---------- a preview without the app core: made-up torrents that move ---------- */
@@ -97,9 +99,9 @@
     return how(i) === 'stop' ? 'Stopped · start it to put it back in the queue' : 'Paused';
   }
   const bar = (i) => (i.state === 'check' && i.size ? Math.min(100, (i.checked || 0) / i.size * 100) : pct(i));
-  const tint = (i) => (i.state === 'check' ? '' : heat(pct(i)));
-  const barHtml = (i) => `<i style="width:${bar(i)}%;${tint(i) ? `background-color:${tint(i)}` : ''}"></i>`;   // (drawn at its real length, so it never runs up from nothing)
-  const fill = (b, i) => { b.style.width = bar(i) + '%'; b.style.backgroundColor = i.state === 'check' ? '' : heat(pct(i)); };
+  const lamp = (i) => LAMP[i.state === 'error' ? 'stop' : i.run || i.state === 'check' ? 'go' : i.off === 'stop' ? 'stop' : i.state === 'pause' || i.off === 'pause' ? 'pause' : 'go'];
+  const barHtml = (i) => `<i style="width:${bar(i)}%"></i>`;   // (drawn at its real length, so it never runs up from nothing)
+  const fill = (b, i) => { b.style.width = bar(i) + '%'; b.parentNode.style.setProperty('--lamp', lamp(i)); };
   const ratioOf = (up, down) => (down > 0 ? (up / down).toFixed(2) : '—');
   const SORTS = { num: ['Number', byNum], name: ['Name', (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })], size: ['Size', (a, b) => b.size - a.size], seeded: ['Seeded longest', (a, b) => (b.seeded || 0) - (a.seeded || 0)],
     active: ['Active longest', (a, b) => (b.active || 0) - (a.active || 0)], pct: ['Progress', (a, b) => pct(b) - pct(a)], ratio: ['Shared most', (a, b) => (b.shared || 0) - (a.shared || 0)], added: ['Newest', (a, b) => b.added - a.added] };
@@ -220,7 +222,7 @@
     const run = runs(i), top = (box.querySelector('.pane-body') || {}).scrollTop || 0;
     box.innerHTML = `<section class="pane grow"><div class="pane-head"><h3 title="${esc(i.name)}">${esc(i.name)}</h3>${stateTag(i)}</div>
       <div class="pane-body">
-        <div class="tor-bigt"></div><div class="tor-bar tor-big k-${i.state}">${barHtml(i)}</div>
+        <div class="tor-bigt"></div><div class="tor-bar tor-big k-${i.state}" style="--lamp:${lamp(i)}">${barHtml(i)}</div>
         <dl class="tor-dl"></dl>
         <div class="tor-btns"><button class="gold-btn sm" data-run="${run ? 0 : 1}" title="${run ? 'Pause' : startT(i)}">${run ? 'Pause' : i.state === 'error' ? 'Try again' : fin(i) ? 'Seed' : 'Start'}</button><button class="chip" data-stop ${canStop(i) ? '' : 'disabled'}>Stop</button><button class="chip" data-open>Open folder</button><button class="chip" data-copy>Copy link</button>
           ${!fin(i) && i.pos > 1 ? '<button class="chip" data-q="top" title="Number 1 in the queue">First in the queue</button>' : ''}<button class="chip ${armed === 'list' ? 'armed' : ''}" data-rm="list">${armed === 'list' ? 'Take it off the list?' : 'Remove'}</button><button class="chip ${armed === 'files' ? 'armed' : ''}" data-rm="files" title="Its files go to the Recycle Bin">${armed === 'files' ? 'Files to the Recycle Bin?' : 'Remove with files'}</button></div>

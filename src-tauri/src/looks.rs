@@ -34,6 +34,8 @@ const ICONS: [(&str, &str, &str); 6] = [("pc", "{20D04FE0-3AEA-1069-A2D8-08002B3
 /// notes of each chime (Hz), one after the other
 const SOUNDS: [(&str, &[f32]); 7] = [(".Default", &[880.0]), ("SystemAsterisk", &[784.0, 1046.5]), ("SystemExclamation", &[659.3, 523.3]), ("SystemHand", &[523.3, 415.3]),
     ("Notification.Default", &[1046.5, 1318.5, 1568.0]), ("DeviceConnect", &[784.0, 1174.7]), ("DeviceDisconnect", &[1174.7, 784.0])];
+const MORE_SOUNDS: [(&str, &[f32]); 9] = [("SystemNotification", &[784.0, 987.8]), ("SystemQuestion", &[659.3, 880.0]), ("WindowsUAC", &[587.3, 880.0]), ("MailBeep", &[987.8, 1318.5]), ("LowBatteryAlarm", &[587.3, 440.0]), ("CriticalBatteryAlarm", &[440.0, 349.2]),
+    ("Notification.Mail", &[987.8, 1318.5]), ("Notification.IM", &[1174.7, 1568.0]), ("Notification.Reminder", &[880.0, 1174.7, 1568.0])];
 
 pub(crate) fn dir() -> PathBuf { let d = util::data_dir().join("looks"); let _ = std::fs::create_dir_all(&d); d }
 pub(crate) fn cfg_file() -> PathBuf { util::data_file("looks.json") }
@@ -55,7 +57,7 @@ fn keep(old: &mut Value, part: &str, list: &[(String, String)], more: impl FnOnc
     if old[part].is_object() { return Ok(()); }
     let cu = RegKey::predef(HKEY_CURRENT_USER);
     old[part] = json!({ "regs": list.iter().map(|(k, n)| was(&cu, k, n)).collect::<Vec<_>>(), "more": more() });
-    write(&old_file(), old)
+    write(&old["file"].as_str().map(PathBuf::from).unwrap_or_else(old_file), old)
 }
 fn vtype(t: u64) -> RegType { match t { 1 => REG_SZ, 2 => REG_EXPAND_SZ, 3 => REG_BINARY, 4 => REG_DWORD, 7 => REG_MULTI_SZ, 11 => REG_QWORD, _ => REG_NONE } }
 fn put_back(regs: &Value) {
@@ -134,19 +136,29 @@ fn ico(list: &[Pic], hot: Option<(f32, f32)>) -> Vec<u8> {
     head.extend(body);
     head
 }
-/// a soft bell, as a small .wav
-fn chime(notes: &[f32]) -> Vec<u8> {
+/// a soft bell, as a small .wav; page: a page turns first
+fn chime(notes: &[f32], page: bool) -> Vec<u8> {
     const R: f32 = 44100.0;
     let n = (R * (0.16 * (notes.len() - 1) as f32 + 0.9)) as usize;
     let mut pcm: Vec<u8> = Vec::with_capacity(n * 2);
+    let (mut seed, mut lo, mut hi) = (0x2545_F491u32, 0.0f32, 0.0f32);
+    let wait = if page { 0.17 } else { 0.0 };
+    let n = n + (R * wait) as usize;
     for i in 0..n {
         let t = i as f32 / R;
         let mut v = 0.0;
         for (k, f) in notes.iter().enumerate() {
-            let u = t - 0.16 * k as f32;
+            let u = t - wait - 0.16 * k as f32;
             if u <= 0.0 { continue; }
             let a = (u * 400.0).min(1.0);
             for (m, g, d) in [(1.0, 1.0, 5.0), (2.0, 0.35, 8.0), (3.01, 0.16, 12.0)] { v += a * g * (-d * u).exp() * (std::f32::consts::TAU * f * m * u).sin(); }
+        }
+        if page && t < 0.3 {                                               // paper: noise that swells, gets brighter and lands
+            seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
+            let x = seed as f32 / u32::MAX as f32 * 2.0 - 1.0;
+            lo += (0.10 + t) * (x - lo); hi += 0.05 * (lo - hi);
+            let env = (t / 0.3 * std::f32::consts::PI).sin().powi(2) * (1.0 + 0.5 * (t * 190.0).sin());
+            v += (lo - hi) * env * 2.2;
         }
         let fade = ((n - i) as f32 / (R * 0.05)).min(1.0);
         pcm.extend((((v * 0.13 * fade).clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes());
@@ -184,37 +196,55 @@ pub async fn looks_put(set: String, kind: String, name: String, pics: Vec<String
     }).await.map_err(|e| e.to_string())?
 }
 
-/* ---------- Windows' Start menu in the book's colours, in desktop mode (dress.rs) ---------- */
-fn dress_file() -> PathBuf { util::data_file("start-before.json") }
-/// c: palette (8 colours, light to dark, as Windows keeps them) and light (a light theme: Windows' own light Start)
-pub(crate) fn dress(c: &Value) -> Result<(), String> {
-    let pal: Vec<[u8; 3]> = c["palette"].as_array().into_iter().flatten().filter_map(|x| rgb(x.as_str()?)).collect();
-    if pal.len() != 8 { return Err("Wrong colours".into()); }
+/* ---------- all of Windows in the book's theme, in desktop mode (wear.js draws it, dress.rs asks for it) ---------- */
+// its own list of what was there before (also a look you put on yourself), so app mode gives back exactly that
+fn desk_file() -> PathBuf { util::data_file("desk-before.json") }
+pub(crate) const WEAR: [&str; 5] = ["colors", "wallpaper", "cursors", "icons", "sounds"];
+/// c: palette (8 colours, light to dark, as Windows keeps them) and light (a light theme)
+pub(crate) fn wear(c: &Value, look: &str, parts: &[String]) -> Result<Value, String> {
+    if !word(look) { return Err("Wrong name".into()); }
+    let want = |p: &str| parts.iter().any(|x| x == p);
     let _g = ONE.lock().map_err(|_| "Busy")?;
-    if !dress_file().exists() {
-        let cu = RegKey::predef(HKEY_CURRENT_USER);
-        let l = [(PERS, "ColorPrevalence"), (PERS, "SystemUsesLightTheme"), (ACCENT, "AccentPalette"), (ACCENT, "StartColorMenu"), (ACCENT, "AccentColorMenu"),
-            (DWM, "AccentColor"), (DWM, "ColorizationColor"), (DWM, "ColorizationAfterglow")];   // Windows itself lets these three follow
-        write(&dress_file(), &json!({ "regs": l.iter().map(|(k, n)| was(&cu, k, n)).collect::<Vec<_>>() }))?;
+    let mut old = read(&desk_file());
+    old["file"] = json!(desk_file());
+    let mut m = Map::new();
+    for p in WEAR {
+        if !want(p) { if old[p].is_object() { undo_part(p, &old[p])?; if let Some(o) = old.as_object_mut() { o.remove(p); } write(&desk_file(), &old)?; } continue; }
+        let r = match p {
+            "colors" => {
+                let light = c["light"] == json!(true);
+                let glass = RegKey::predef(HKEY_CURRENT_USER).open_subkey(PERS).and_then(|k| k.get_value::<u32, _>("EnableTransparency")).unwrap_or(1) != 0;
+                colors(&mut old, &json!({ "palette": c["palette"], "dark": !light, "bar": !light, "titles": true, "glass": glass }))      // Windows colours Start only in its dark mode
+            }
+            "wallpaper" => wallpaper(&mut old, look), "cursors" => cursors(&mut old, look), "icons" => icons(&mut old, look), "sounds" => sounds(&mut old, look), _ => continue,
+        };
+        m.insert(p.into(), match r { Ok(()) => json!(true), Err(e) => json!(e) });
     }
-    let light = c["light"] == json!(true);
-    let bytes: Vec<u8> = pal.iter().enumerate().flat_map(|(i, p)| [p[0], p[1], p[2], if i == 7 { 0 } else { 255 }]).collect();
-    RegKey::predef(HKEY_CURRENT_USER).create_subkey(ACCENT).and_then(|(k, _)| k.set_raw_value("AccentPalette", &RegValue { bytes: bytes.into(), vtype: REG_BINARY })).map_err(|e| e.to_string())?;
-    set(ACCENT, "AccentColorMenu", abgr(pal[3]))?;
-    set(ACCENT, "StartColorMenu", abgr(pal[4]))?;
-    set(PERS, "SystemUsesLightTheme", u32::from(light))?;
-    set(PERS, "ColorPrevalence", u32::from(!light))?;                      // Windows colours Start only in its dark mode
-    tell("colors");
-    Ok(())
+    crate::frames::desk(want("frame").then(|| look.to_string()));
+    Ok(Value::Object(m))
 }
-/// Start's own colours again, exactly as they were; does nothing when the book never changed them
+/// Windows exactly as it was; does nothing when the book never changed it
 pub(crate) fn undress() {
+    crate::frames::desk(None);
     let Ok(_g) = ONE.lock() else { return };
-    let f = dress_file();
+    let f = util::data_file("start-before.json");                          // 0.9.4 kept only the colours, in a file of this name
+    if f.exists() { put_back(&read(&f)["regs"]); let _ = std::fs::remove_file(f); tell("colors"); }
+    let f = desk_file();
     if !f.exists() { return; }
-    put_back(&read(&f)["regs"]);
-    let _ = std::fs::remove_file(f);
-    tell("colors");
+    let mut old = read(&f);
+    for p in WEAR {
+        if !old[p].is_object() { continue; }
+        if undo_part(p, &old[p]).is_ok() { if let Some(o) = old.as_object_mut() { o.remove(p); } let _ = write(&f, &old); }
+    }
+    if !WEAR.iter().any(|p| old[*p].is_object()) { let _ = std::fs::remove_file(f); }
+}
+/// is this theme drawn already? The pictures of other themes go, so they don't pile up
+#[tauri::command]
+pub async fn desk_drawn(set: String) -> Result<bool, String> {
+    if !word(&set) || !set.starts_with("book-") { return Err("Wrong name".into()); }
+    let worn = read(&desk_file())["icons"].is_object();
+    if !worn { for e in std::fs::read_dir(dir()).into_iter().flatten().flatten() { let n = e.file_name().to_string_lossy().to_string(); if n.starts_with("book-") && n != set && word(&n) { let _ = std::fs::remove_dir_all(e.path()); } } }
+    Ok(dir().join(&set).join("done.png").is_file())
 }
 
 /* ---------- putting it on ---------- */
@@ -279,12 +309,41 @@ fn wall_now() -> Value {
             if w.GetMonitorRECT(&HSTRING::from(&m)).is_err() { continue; }                       // a screen that is not connected now
             l.push(json!({ "m": m, "p": w.GetWallpaper(&HSTRING::from(&m)).map(take).unwrap_or_default() }));
         }
-        Ok(json!({ "screens": l, "pos": w.GetPosition().map(|p| p.0).unwrap_or(4), "kind": wall_kind() }))
+        Ok(json!({ "screens": l, "pos": w.GetPosition().map(|p| p.0).unwrap_or(4), "kind": wall_kind(), "slides": if wall_kind() == 2 { slides(w) } else { Value::Null } }))
     }).unwrap_or(Value::Null)
+}
+/// a slideshow: its folder (or pictures), how long each stays and whether they are mixed
+fn slides(w: &windows::Win32::UI::Shell::IDesktopWallpaper) -> Value {
+    use windows::Win32::UI::Shell::*;
+    unsafe {
+        let Ok(a) = w.GetSlideshow() else { return Value::Null };
+        let l: Vec<String> = (0..a.GetCount().unwrap_or(0).min(500)).filter_map(|i| a.GetItemAt(i).ok()?.GetDisplayName(SIGDN_DESKTOPABSOLUTEPARSING).ok().map(take)).filter(|p| !p.is_empty()).collect();
+        let (mut o, mut t) = (DESKTOP_SLIDESHOW_OPTIONS::default(), 0u32);
+        let _ = w.GetSlideshowOptions(&mut o, &mut t);
+        if l.is_empty() { Value::Null } else { json!({ "list": l, "mix": o.0, "ms": t }) }
+    }
+}
+fn slides_back(w: &windows::Win32::UI::Shell::IDesktopWallpaper, s: &Value) -> windows::core::Result<()> {
+    use windows::Win32::UI::Shell::*;
+    unsafe {
+        let ids: Vec<_> = s["list"].as_array().into_iter().flatten().filter_map(|p| { let mut i = std::ptr::null_mut(); SHParseDisplayName(&HSTRING::from(p.as_str()?), None, &mut i, 0, None).ok()?; Some(i) }).collect();
+        if ids.is_empty() { return Ok(()); }
+        let c: Vec<_> = ids.iter().map(|i| *i as *const _).collect();
+        let r = SHCreateShellItemArrayFromIDLists(&c).and_then(|a| w.SetSlideshow(&a));
+        for i in ids { windows::Win32::System::Com::CoTaskMemFree(Some(i as *const _)); }
+        r?;
+        if let Some(ms) = s["ms"].as_u64().filter(|m| *m > 0) { w.SetSlideshowOptions(DESKTOP_SLIDESHOW_OPTIONS(s["mix"].as_i64().unwrap_or(0) as i32), ms as u32)?; }
+        Ok(())
+    }
 }
 fn wallpaper(old: &mut Value, look: &str) -> Result<(), String> {
     let p = own(look, "wallpaper.jpg")?;
-    keep(old, "wallpaper", &[], wall_now)?;
+    // desktop mode changes it by itself, so only what the book can bring back later: pictures, colours and slideshows
+    if look.starts_with("book-") && !old["wallpaper"].is_object() {
+        let now = wall_now();
+        if now.is_null() || wall_kind() > 2 || wall_kind() == 2 && now["slides"].is_null() { return Err("Your wallpaper changes by itself, so the book left it alone".into()); }
+    }
+    keep(old, "wallpaper", &(0..5).map(|i| (s(WALLS), format!("BackgroundHistoryPath{i}"))).collect::<Vec<_>>(), wall_now)?;   // the recent pictures in Windows' Settings too
     with_wall(|w| unsafe { w.SetPosition(windows::Win32::UI::Shell::DWPOS_FILL)?; w.SetWallpaper(PCWSTR::null(), &HSTRING::from(p)) })
 }
 fn cursors(old: &mut Value, look: &str) -> Result<(), String> {
@@ -332,12 +391,15 @@ fn icons(old: &mut Value, look: &str) -> Result<(), String> {
     tell("icons");
     Ok(())
 }
-fn sounds(old: &mut Value) -> Result<(), String> {
-    let l: Vec<(String, String)> = SOUNDS.iter().map(|(e, _)| (format!(r"{SND}\{e}\.Current"), String::new())).collect();
+/// look: a book theme gets a page that turns before the bell, and sounds for more of what Windows says
+fn sounds(old: &mut Value, look: &str) -> Result<(), String> {
+    let book = look.starts_with("book-");
+    let list: Vec<(&str, &[f32])> = SOUNDS.iter().chain(MORE_SOUNDS.iter().filter(|_| book)).copied().collect();
+    let l: Vec<(String, String)> = list.iter().map(|(e, _)| (format!(r"{SND}\{e}\.Current"), String::new())).collect();
     keep(old, "sounds", &l, || Value::Null)?;
-    for (e, n) in SOUNDS {
-        let p = dir().join(format!("chime-{}.wav", e.trim_matches('.').replace('.', "-").to_lowercase()));
-        util::write_atomic(&p, &chime(n)).map_err(|e| e.to_string())?;
+    for (e, n) in list {
+        let p = dir().join(format!("{}-{}.wav", if book { "page" } else { "chime" }, e.trim_matches('.').replace('.', "-").to_lowercase()));
+        util::write_atomic(&p, &chime(n, book)).map_err(|e| e.to_string())?;
         set(&format!(r"{SND}\{e}\.Current"), "", p.display().to_string())?;
     }
     Ok(())
@@ -373,7 +435,7 @@ async fn folders_on(look: &str) -> Result<(), String> {
 pub async fn looks_apply(set: String, parts: Vec<String>, colours: Value) -> Result<Value, String> {
     if !word(&set) { return Err("Wrong name".into()); }
     let (p2, look) = (parts.clone(), set.clone());
-    if parts.iter().any(|p| p == "colors") { let _ = tauri::async_runtime::spawn_blocking(undress).await; }   // first what was there before desktop mode
+    let _ = tauri::async_runtime::spawn_blocking(undress).await;           // first what was there before desktop mode
     let mut out = tauri::async_runtime::spawn_blocking(move || {
         let _g = ONE.lock().map_err(|_| "Busy")?;
         let mut old = read(&old_file());
@@ -381,7 +443,7 @@ pub async fn looks_apply(set: String, parts: Vec<String>, colours: Value) -> Res
         for p in PARTS.iter().filter(|p| p2.iter().any(|x| x == *p)) {
             let r = match *p {
                 "colors" => colors(&mut old, &colours), "wallpaper" => wallpaper(&mut old, &look), "cursors" => cursors(&mut old, &look),
-                "icons" => icons(&mut old, &look), "sounds" => sounds(&mut old), _ => continue,
+                "icons" => icons(&mut old, &look), "sounds" => sounds(&mut old, ""), _ => continue,
             };
             m.insert(p.to_string(), match r { Ok(()) => json!(true), Err(e) => json!(e) });
         }
@@ -398,7 +460,7 @@ pub async fn looks_apply(set: String, parts: Vec<String>, colours: Value) -> Res
 #[tauri::command]
 pub async fn looks_undo(parts: Vec<String>) -> Result<Value, String> {
     let mut out = Map::new();
-    if parts.iter().any(|p| p == "colors") { let _ = tauri::async_runtime::spawn_blocking(undress).await; }
+    let _ = tauri::async_runtime::spawn_blocking(undress).await;
     let mut old = read(&old_file());
     for p in PARTS.iter().filter(|p| parts.iter().any(|x| x == *p)) {
         let o = old[*p].clone();
@@ -427,8 +489,10 @@ fn undo_part(p: &str, o: &Value) -> Result<(), String> {
                 let (Some(id), Some(f)) = (m["m"].as_str(), m["p"].as_str()) else { continue };
                 if f.is_empty() || Path::new(f).is_file() { let _ = w.SetWallpaper(&HSTRING::from(id), &HSTRING::from(f)); }
             }
+            if o["more"]["slides"].is_object() { slides_back(w, &o["more"]["slides"])?; }
             Ok(())
         })?;
+        put_back(&o["regs"]);
     }
     if p == "icons" {
         for d in o["more"].as_array().into_iter().flatten() {
@@ -482,8 +546,9 @@ mod tests {
             GetIconInfo(HICON(c.0), &mut i).unwrap();
             assert_eq!((i.xHotspot, i.yHotspot), (8, 16));
         }
-        let w = chime(&[880.0, 1046.5]);
+        let w = chime(&[880.0, 1046.5], false);
         assert_eq!(&w[..4], b"RIFF"); assert!(w[44..].iter().any(|x| *x > 100));
+        assert!(chime(&[880.0], true).len() > chime(&[880.0], false).len());
         let _ = std::fs::remove_dir_all(&d);
     }
     #[test]
@@ -499,6 +564,14 @@ mod tests {
         assert_eq!(r.get_value::<String, _>("").unwrap(), "own");
         assert!(r.get_value::<u32, _>("b").is_err());
         let _ = cu.delete_subkey_all(r"Software\TheWindowsBookTest");
+    }
+    /// live: this PC's slideshow is read and set again as it is
+    #[test]
+    #[ignore]
+    fn live_slides() {
+        let a = wall_now();
+        println!("kind {} slides {}", a["kind"], a["slides"]["list"].as_array().map(|l| l.len()).unwrap_or(0));
+        if a["slides"].is_object() { with_wall(|w| slides_back(w, &a["slides"])).unwrap(); std::thread::sleep(std::time::Duration::from_secs(2)); let b = wall_now(); assert_eq!(a["kind"], b["kind"]); assert_eq!(a["slides"], b["slides"]); assert_eq!(a["pos"], b["pos"]); }
     }
     /// a folder's icon goes on and its desktop.ini comes back as it was
     #[test]

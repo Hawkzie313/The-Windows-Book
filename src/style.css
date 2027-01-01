@@ -5888,6 +5888,18 @@ select.rt-band { cursor: pointer; color-scheme: dark; }
 .dk-w::after { content: ''; position: absolute; bottom: 1px; left: 50%; width: 8px; height: 3px; margin-left: -4px; border-radius: 3px; background: rgba(var(--gold-rgb),.5); } .dk-w.on::after { width: 18px; margin-left: -9px; background: var(--gold); } .dk-w.min { opacity: .6; } .dk-w.min::after { display: none; }
 .dk-w:hover, .dk-b:hover { background: rgba(var(--violet-rgb),.35); } .dk-w:focus-visible, .dk-b:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
 .dk-b { all: unset; box-sizing: border-box; cursor: pointer; flex: none; height: 38px; padding: 0 9px; border-radius: 9px; display: flex; align-items: center; color: var(--text); } .dk-b svg { width: 21px; height: 21px; fill: none; stroke: var(--gold); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+/* under the gold along the window's edge */
+.dk-bar { box-sizing: border-box; padding-top: 5px; }
+/* the rest of the taskbar: pinned programs, small icons, the language, the desktop */
+.dk-b + .dk-b svg + svg, .dk-b svg + svg { margin-left: 7px; } .dk-b svg { color: var(--gold); }
+.dk-w img, .dk-i img { filter: drop-shadow(0 1px 2px rgba(0,0,0,.4)); } .dk-w { transition: background .15s; } .dk-w:hover img { transform: translateY(-1px) scale(1.08); } .dk-w img { transition: transform .15s; }
+.dk-w.on { background: linear-gradient(180deg, rgba(var(--gold-rgb),.2), rgba(var(--violet-rgb),.3)); box-shadow: inset 0 0 0 1px rgba(var(--gold-rgb),.45); }
+.dk-w.pin::after { display: none; } .dk-w.call { background: rgba(var(--gold-rgb),.32); box-shadow: inset 0 0 0 1px var(--gold); } .dk-w.call::after { width: 18px; margin-left: -9px; background: #ff9d2e; }
+.dk-tray { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 1px; overflow-x: auto; scrollbar-width: none; } .dk-tray::-webkit-scrollbar { display: none; }
+.dk-i { all: unset; box-sizing: border-box; cursor: pointer; flex: none; width: 30px; height: 34px; display: grid; place-items: center; border-radius: 8px; } .dk-i img { width: 18px; height: 18px; } .dk-i:hover { background: rgba(var(--violet-rgb),.35); } .dk-i:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.dk-more { padding: 0 4px; } .dk-more svg { width: 16px; height: 16px; transform: rotate(180deg); } .dk-more.on svg { transform: none; }
+.dk-lang { font: 600 13px var(--body); letter-spacing: .04em; } .dk-b[hidden] { display: none; }
+.dk-show { width: 9px; padding: 0; border-radius: 3px; border-left: 1px solid rgba(var(--gold-rgb),.45); margin-left: 2px; }
 .dk-time { flex-direction: column; justify-content: center; align-items: flex-end; line-height: 1.12; font-family: var(--body); } .dk-time b { font-size: 15.5px; } .dk-time small { font-size: 12px; color: var(--muted); }
 /* the book put away: the menu leaves too */
 :root.desk-away .sidebar, :root.desk-away .sb-resizer, :root.desk-away .stage { display: none !important; }
@@ -6108,7 +6120,9 @@ select.rt-band { cursor: pointer; color-scheme: dark; }
 @media (prefers-reduced-motion: no-preference) { .s-down svg path { animation: tor-dn 1.6s ease-in-out infinite; } .s-seed svg path { animation: tor-dn 1.6s ease-in-out infinite reverse; } .s-check svg { animation: tor-spin 1.6s linear infinite; } } @keyframes tor-dn { 0%, 100% { transform: translateY(-1.200px); } 50% { transform: translateY(1.200px); } }
 .tor-row::before { content: ""; position: absolute; left: -1px; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: transparent; } .tor-row.k-down::before { background: rgb(86,170,255); } .tor-row.k-seed::before { background: rgb(70,205,125); } .tor-row.k-error::before { background: rgb(255,110,130); }
 .tor-row:is(.k-done, .k-pause, .k-queue) :is(.tor-r1 > b, .tor-size, .tor-line) { opacity: .78; }
-.tor-bar i, .k-done .tor-bar i, .k-seed .tor-bar i, .k-error .tor-bar i, .tor-big.k-done i, .tor-big.k-seed i, .tor-big.k-error i { background: var(--gold); transition: width .9s linear, background-color .9s linear; }
+/* the whole bar wears one colour: green runs, yellow paused, red stopped (torrent.js, LAMP) */
+.tor-bar { background: rgba(var(--lamp, 23,201,100),.26); box-shadow: inset 0 0 0 1px rgba(var(--lamp, 23,201,100),.5); transition: background-color .25s; }
+.tor-bar i, .k-done .tor-bar i, .k-seed .tor-bar i, .k-error .tor-bar i, .tor-big.k-done i, .tor-big.k-seed i, .tor-big.k-error i { background: rgb(var(--lamp, 23,201,100)); transition: width .9s linear, background-color .25s; }
 .tor-subs { display: flex; align-items: center; gap: 6px; margin: 16px 0 8px; } .tor-subs i { font-style: normal; opacity: .7; } .tor-subs .tor-fh { float: none; margin-left: auto; }
 .tor-peers .ws-sub { margin: 10px 0 4px; } .tor-peers .ws-sub small { font-family: var(--body); font-size: 11.5px; letter-spacing: 0; text-transform: none; color: var(--muted); margin-left: 6px; } .page-inner p.tor-none { margin: 12px 0 0; font-family: var(--body); font-size: 12.5px; letter-spacing: 0; line-height: 1.45; }
 .tor-pt { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; font-variant-numeric: tabular-nums; } .tor-pt th { text-align: left; font-weight: 500; font-size: 11px; color: var(--muted); padding: 2px 6px 4px 0; } .tor-pt td { padding: 6px 6px 6px 0; border-top: 1px solid rgba(var(--gold-rgb),.14); vertical-align: top; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tor-pt small { display: block; font-size: 11px; color: var(--muted); }
@@ -6133,7 +6147,7 @@ select.rt-band { cursor: pointer; color-scheme: dark; }
 .tor-ic.go { color: #2ee07a; border-color: rgba(46,224,122,.6); }
 .pane-head .tor-all .chip { display: inline-flex; align-items: center; gap: 5px; } .tor-all svg { width: 10px; height: 10px; fill: currentColor; } .tor-all .chip:disabled { opacity: .4; }
 .tor-bar { height: 7px; } .tor-big { height: 10px; } .tor-ok { background: #17c964; }
-.tor-row.k-pause .tor-bar i, .tor-big.k-pause i, .k-queue .tor-bar i { opacity: .72; } .tor-set .tor-lim select { width: 82px; padding: 6px 4px; } .tor-set .tor-lim input { width: 96px; }
+.k-pause .tor-bar i, .tor-big.k-pause i { opacity: 1; } .k-queue .tor-bar i { opacity: .72; } .tor-set .tor-lim select { width: 82px; padding: 6px 4px; } .tor-set .tor-lim input { width: 96px; }
 :root[data-twb-mode="light"] .tor-ic.go { color: #0c8a43; border-color: rgba(12,138,67,.55); }
 @container (max-width: 430px) { .tor-row { padding-left: 50px; padding-right: 48px; min-height: 92px; } .tor-row .tor-act { right: 10px; flex-direction: column; justify-content: center; gap: 3px; } .tor-row .tor-ic { width: 25px; height: 25px; } .tor-row .tor-ic svg { width: 11px; height: 11px; } .tor-num { width: 42px; } }
 

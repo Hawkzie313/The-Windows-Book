@@ -139,7 +139,7 @@ const I = {
   }, { a: .12, b: -.3 }],
   'a-gpu': [() => {      // a graphics card, its fans turning
     B(10, 5.2, 1.5, .35, dark, 0, .2, 0); B(10.1, .5, 1.3, .12, green, 0, -2.6, -.1); B(5.4, .5, .5, .06, gold, .4, -3, -.35); B(.25, 6.6, 1.9, .08, steel, -5.2, -.2, 0); B(9.4, .22, .1, .05, EM('#5dffb0', 1.3 + pu() * 2.5), 0, 2.45, .78);
-    for (const [x, q] of [[-2.45, 1], [2.45, -1]]) { O(2.02, .16, gun, x, .1, .78); Z(1.95, .2, .05, black, x, .1, .7); piv(x, .1, .85, () => { for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; B(1.35, .5, .1, .05, MT('#9aa7b5'), x + Math.cos(a) * 1.05, .1 + Math.sin(a) * 1.05, .84, .5, 0, a + .35); } Z(.55, .3, .1, steel, x, .1, .9); Z(.3, .1, .03, EM('#5dffb0', 1.2), x, .1, 1.05); }).rotation.z = -q * io(t) * TAU * 2; }
+    for (const [x, q] of [[-2.45, 1], [2.45, -1]]) { O(2.02, .16, gun, x, .1, .78); Z(1.95, .2, .05, black, x, .1, .58); piv(x, .1, .78, () => { for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; at(() => at(() => B(1.4, .5, .1, .05, MT('#9aa7b5'), 0, 0, 0, .5), 1.08, 0).rotation.z = .35, x, .1, .74).rotation.z = a; } Z(.55, .24, .1, steel, x, .1, .74); Z(.3, .06, .03, EM('#5dffb0', 1.2), x, .1, .87); }).rotation.z = -q * io(t) * TAU * 2; }
   }, { a: .12, b: -.38, c: .06 }],
   'a-memory': [() => {      // a drive made of round plates: they lift apart and close, and the free space grows
     const lift = pu() * .75; [0, 1, 2].forEach((i) => { const y = -2.9 + i * 2.6 + lift * (i - 1) * 1.1; Y(3.9, 3.9, 2.1, .4, [MT('#8f9cab'), blue, MT('#c9d2dc')][i], 0, y, 0); O(3.92, .1, EM('#58c8ff', 1.1 + wave(i, 3, .5) * 3), 0, y - .55, 0, Math.PI / 2); S(.22, EM('#5dffb0', 1.5 + wave(i, 3, .5) * 3), 2.2, y + .25, 3.25); S(.22, EM('#ffc23a', 1.2), 1.5, y + .25, 3.6); });

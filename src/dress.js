@@ -1,9 +1,10 @@
 /* =========================================================
    1. The logo moves: its pages turn when you point at it, when you
       press it, and now and then by itself.
-   2. Desktop mode: Windows' Start menu in the book's theme. Here the
-      colours are picked and the frame around Start is drawn; dress.rs
-      puts them on Windows, and back as they were in app mode.
+   2. Desktop mode: Windows in the book's theme. Here the colours are
+      picked and the frame around Start is drawn; wear.js draws the
+      icons, pointers and the rest. dress.rs and looks.rs put them on
+      Windows, and everything back as it was in app mode.
    3. The title bar's height, so Windows keeps that strip free for it.
    ========================================================= */
 (function () {
@@ -48,8 +49,7 @@
   // one SVG with everything the theme draws with: its corner, its divider, the logo and their colours
   function picture({ w, h, m, top, k }) {
     const W = w + 2 * m, H = h + m + top, q = m / k, name = getComputedStyle(tb.querySelector('.tb-title'));
-    const vars = [...new Set((DEFS + MARK).match(/--[\w-]+/g))].map((v) => `${v}:${css(v)}`).join(';');
-    const sym = (id, x, y, s, t, f) => { const e = $(id), vb = e.getAttribute('viewBox'); return `<g transform="translate(${x} ${y}) scale(${f || '1 1'})"><svg width="${s}" height="${t}" viewBox="${vb}">${e.innerHTML}</svg></g>`; };
+    const vars = varsOf();
     const light = isLight(), p1 = light ? css('--night') : `rgb(${css('--purple-rgb')})`, p2 = light ? css('--night') : `rgb(${css('--deep-rgb')})`;
     const w1 = W / k, h1 = H / k, t1 = top / k, c = Math.min(74, t1 * 1.5);
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${w1} ${h1}"><defs>${DEFS}<linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${p1}"/><stop offset="1" stop-color="${p2}"/></linearGradient></defs>
@@ -62,6 +62,8 @@
       <rect x="${q - 1}" y="${t1 - 1}" width="${w / k + 2}" height="${h / k + 2}" rx="9" fill="${p2}" stroke="url(#gold)" stroke-width="1"/></svg>`.replace(/<text[\s\S]*?<\/text>/g, '') + `\u0000${name.fontFamily}\u0000${name.fontWeight}`;
   }
   let DEFS = '', MARK = '';
+  const varsOf = () => [...new Set((DEFS + MARK).match(/--[\w-]+/g))].map((v) => `${v}:${css(v)}`).join(';');
+  function sym(id, x, y, s, t, f) { const e = $(id), vb = e.getAttribute('viewBox'); return `<g transform="translate(${x} ${y}) scale(${f || '1 1'})"><svg width="${s}" height="${t}" viewBox="${vb}">${e.innerHTML.replace(/<text[\s\S]*?<\/text>/g, '')}</svg></g>`; }
   // the theme's gradients and the logo's colours, from the page's own style sheet
   function gather() {
     DEFS = [...SYM.ownerSVGElement.querySelectorAll(':scope > defs > linearGradient, :scope > defs > radialGradient')].map((g) => g.outerHTML).join('');
@@ -96,7 +98,7 @@
     const c = on && want() ? colours() : null, s = JSON.stringify(c) + (c ? css('--orn2') + root.dataset.twbTheme + css('--serif') : '');
     if (s === last && !force) return;
     last = s;
-    try { await D.dress(c); if (c) await sendFrame(); } catch (e) { console.warn('Start', e); }
+    try { await window.TwbWear.put(c); if (c) await sendFrame(); } catch (e) { console.warn('Desktop theme', e); }
   }
   const soon = () => { clearTimeout(t); t = setTimeout(() => { dress(); height(); }, 700); };
   const bar = document.querySelector('.titlebar');
@@ -107,5 +109,5 @@
     document.addEventListener('twb-desk', (e) => { const v = !!e.detail.on; if (v === on) return; on = v; height(); if (on) dress(true); else last = ''; });
     new MutationObserver(soon).observe(root, { attributes: true, attributeFilter: ['data-twb-theme', 'data-twb-mode', 'style'] });
   }
-  window.TwbDress = { on: want, set: (v) => { try { localStorage.setItem(KEY, v ? '1' : '0'); } catch {} dress(true); }, draw, colours, turn: () => { turn(big); turn(small); } };
+  window.TwbDress = { on: want, set: (v) => { try { localStorage.setItem(KEY, v ? '1' : '0'); } catch {} dress(true); }, again: () => dress(true), draw, colours, kit: { hex, mix, lum, sym, gather: () => { gather(); return { defs: DEFS, mark: MARK, vars: varsOf() }; } }, turn: () => { turn(big); turn(small); } };
 })();

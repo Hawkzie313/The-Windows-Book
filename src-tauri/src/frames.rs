@@ -50,8 +50,14 @@ fn stop() {
     if t != 0 { unsafe { let _ = PostThreadMessageW(t, WM_QUIT, WPARAM(0), LPARAM(0)); } }
     for _ in 0..100 { if THREAD.load(Ordering::SeqCst) == 0 { break; } std::thread::sleep(std::time::Duration::from_millis(20)); }
 }
+/// desktop mode: the book's own frame instead of the one you picked (None: yours again)
+static DESK: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+pub(crate) fn desk(set: Option<String>) {
+    if let Ok(mut d) = DESK.lock() { if *d == set { return; } *d = set; } else { return; }
+    stop(); setup();
+}
 pub fn setup() {
-    let f = read(&cfg_file())["frame"].clone();
+    let f = match DESK.lock().ok().and_then(|d| d.clone()) { Some(s) => json!({ "set": s, "frame": true, "bar": false }), None => read(&cfg_file())["frame"].clone() };
     let Some(set) = f["set"].as_str().filter(|s| word(s)).map(String::from) else { return };
     let load = |on: bool, n: &str| if on { image::open(dir().join(&set).join(n)).ok().map(|i| i.to_rgba8()) } else { None };
     let (frame, bar) = (load(f["frame"] == json!(true), "frame.png"), load(f["bar"] == json!(true), "trim.png"));

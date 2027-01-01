@@ -22,15 +22,16 @@ static RUN: AtomicBool = AtomicBool::new(false);
 /// how far the frame reaches outside the panel: (the sides and below, above) at this scale
 pub fn edge(k: f32) -> (i32, i32) { if WANT.load(Ordering::SeqCst) && desk::on() { ((14.0 * k).round() as i32, (52.0 * k).round() as i32) } else { (0, 0) } }
 
-/// the theme's colours on Windows' Start menu (None: as it was before)
+/// the theme on Windows (None: as it was before): colours, and the parts of the set the page has drawn
 #[tauri::command]
-pub async fn desk_dress(colours: Option<Value>) -> Result<bool, String> {
+pub async fn desk_dress(colours: Option<Value>, set: String, parts: Vec<String>) -> Result<Value, String> {
     let on = colours.is_some() && desk::on();
-    WANT.store(on, Ordering::SeqCst);
+    WANT.store(on && parts.iter().any(|p| p == "colors"), Ordering::SeqCst);
     if !on { NEW.store(true, Ordering::SeqCst); }
-    tauri::async_runtime::spawn_blocking(move || match colours { Some(c) if on => crate::looks::dress(&c), _ => { crate::looks::undress(); Ok(()) } }).await.map_err(|e| e.to_string())??;
+    let r = tauri::async_runtime::spawn_blocking(move || match colours { Some(c) if on => crate::looks::wear(&c, &set, &parts), _ => { crate::looks::undress(); Ok(json!({})) } }).await.map_err(|e| e.to_string())??;
+    if on && !desk::on() { let _ = tauri::async_runtime::spawn_blocking(crate::looks::undress).await; }   // app mode came while it was putting things on
     if on { start(); tell(); }
-    Ok(on)
+    Ok(r)
 }
 /// the page draws a frame for a panel of this size
 pub fn tell() {

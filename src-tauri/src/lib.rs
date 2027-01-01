@@ -60,6 +60,7 @@ mod chat;
 mod remote;
 mod torrent;
 mod desk;
+mod tray;
 mod dress;
 mod rain;
 mod shell;
@@ -195,7 +196,7 @@ pub fn run() {
         shell::win_minimize,
         shell::ui_fit,
         shell::win_maximize,
-        shell::win_close, shell::win_tray, desk::win_start, wincache::cache_load, wincache::cache_save, desk::desk_set, desk::desk_wins, desk::desk_win, desk::desk_panel, desk::desk_front, desk::desk_top, dress::desk_dress, dress::desk_frame, rain::rn_state, rain::rn_set, rain::rn_put, rain::rn_del, rain::rn_move, rain::rn_hide, rain::rn_fonts, rain::rn_pick, rain::rn_install, rain::rn_manage, rain::rn_packs, rain::rn_pack_on, rain::rn_pack_del, rain::rn_pack_file, rain::rn_shop, rain::rn_shop_info, rain::rn_shop_get, rain::rn_open,
+        shell::win_close, shell::win_tray, desk::win_start, wincache::cache_load, wincache::cache_save, desk::desk_set, desk::desk_wins, desk::desk_win, desk::desk_panel, desk::desk_front, desk::desk_top, tray::desk_tray, tray::desk_tray_do, tray::desk_pins, tray::desk_pin, tray::desk_menu, tray::desk_again, dress::desk_dress, looks::desk_drawn, dress::desk_frame, rain::rn_state, rain::rn_set, rain::rn_put, rain::rn_del, rain::rn_move, rain::rn_hide, rain::rn_fonts, rain::rn_pick, rain::rn_install, rain::rn_manage, rain::rn_packs, rain::rn_pack_on, rain::rn_pack_del, rain::rn_pack_file, rain::rn_shop, rain::rn_shop_info, rain::rn_shop_get, rain::rn_open,
         achieve::ach_list, achieve::ach_game,
         repair::rep_parts, repair::rep_part, repair::rep_windows, repair::rep_caches, repair::rep_cache_clear, repair::rep_crashes, repair::rep_games, repair::rep_game, repair::rep_do,
         mods::mods_games, mods::mods_find_game, mods::mods_browse, mods::mods_cats, mods::mods_info, mods::mods_install, mods::mods_fetch, mods::mods_fetch_stop, mods::mods_take, mods::mods_from_file, mods::mods_open, mods::mods_installed, mods::mods_toggle, mods::mods_remove, mods::mods_folder,

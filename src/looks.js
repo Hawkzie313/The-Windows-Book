@@ -41,20 +41,23 @@
     star: () => '<path d="M0-8Q1-1 8 0 1 1 0 8-1 1-8 0-1-1 0-8z" fill="url(#g)"/>',
     pearl: () => '<circle r="6" fill="url(#w)"/><circle cx="-2" cy="-2.200" r="1.600" fill="#fff"/>'
   };
+  // the book itself: two pages, a spine and a star of light
+  M.book = () => '<path d="M-.400 8.500C-4 5.800-8 5.200-11.500 5.400V-6.600C-8-6.900-4-6.200-.400-3.600zM.400 8.500C4 5.800 8 5.200 11.500 5.400V-6.600C8-6.900 4-6.200.400-3.600z" fill="url(#w)" stroke="url(#g)" stroke-width="1.100" stroke-linejoin="round"/><path d="M-9-3.400C-7-3.500-4.500-3-2.600-1.800M-9-.300C-7-.400-4.500.100-2.600 1.300M9-3.400C7-3.500 4.500-3 2.600-1.800M9-.300C7-.400 4.500.100 2.600 1.300" stroke="url(#d)" stroke-width="1" stroke-linecap="round" fill="none" opacity=".7"/><path d="M0-11.500Q.700-7.200 5-6.500.700-5.800 0-1.500-.700-5.800-5-6.500-.700-7.200 0-11.500z" fill="url(#g)"/>';
   const mo = (p) => M[p.motif]();
-  const lace = (x0, x1, y, n, d) => { const w = (x1 - x0) / n; let s = `M${x0} ${y}`; for (let i = 0; i < n; i++) s += `q${w / 2} ${d * 2} ${w} 0`; let h = ''; for (let i = 0; i < n; i++) h += `<circle cx="${x0 + w * (i + .5)}" cy="${y + d * .42}" r="${Math.min(w, Math.abs(d)) * .17}" fill="#fff" fill-opacity=".01" stroke="#fff" stroke-width=".01"/>`; return `<path d="${s}z" fill="#fff" opacity=".95"/>${h}`; };
+  let bare = false;                                   // the book's own theme (wear.js): no lace, bows or hearts
+  const lace = (x0, x1, y, n, d) => { if (bare) return ''; const w = (x1 - x0) / n; let s = `M${x0} ${y}`; for (let i = 0; i < n; i++) s += `q${w / 2} ${d * 2} ${w} 0`; let h = ''; for (let i = 0; i < n; i++) h += `<circle cx="${x0 + w * (i + .5)}" cy="${y + d * .42}" r="${Math.min(w, Math.abs(d)) * .17}" fill="#fff" fill-opacity=".01" stroke="#fff" stroke-width=".01"/>`; return `<path d="${s}z" fill="#fff" opacity=".95"/>${h}`; };
 
   /* ---------- icons (48 × 48) ---------- */
   const folder = (p, g, open) => `<path d="M4 12a4 4 0 0 1 4-4h10l4.500 5H40a4 4 0 0 1 4 4v4H4z" fill="url(#d)"/>${open ? '<path d="M7 15h34v10H7z" fill="#fff"/>' : ''}<path d="${open ? 'M2 20h44l-4 20a4 4 0 0 1-4 3H10a4 4 0 0 1-4-3z' : 'M4 18h40v21a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z'}" fill="url(#m)"/>
-    ${lace(open ? 3 : 4, open ? 45 : 44, open ? 20 : 18, 10, 2.1)}<path d="M4 ${open ? 20 : 18}h40" stroke="url(#g)" stroke-width="1"/>${at(24, g ? 32 : 31, g ? 1 : .82, 0, g || mo(p))}`;
+    ${lace(open ? 3 : 4, open ? 45 : 44, open ? 20 : 18, 10, 2.1)}<path d="M4 ${open ? 20 : 18}h40" stroke="url(#g)" stroke-width="1"/>${bare ? (open ? '<path d="M5 35.500l5.500 6.500M43 35.500l-5.500 6.500" stroke="url(#g)" stroke-width="1.600" stroke-linecap="round"/>' : '<path d="M5 35.500L12.500 42.500M43 35.500L35.500 42.500" stroke="url(#g)" stroke-width="1.600" stroke-linecap="round"/>') : ''}${at(24, g ? 32 : 31, g ? 1 : .82, 0, g || mo(p))}`;
   const gl = (d) => `<g fill="none" stroke="#fff" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round">${d}</g>`;
   const ICONS = {
     folder: (p) => folder(p), folderopen: (p) => folder(p, '', true),
     downloads: (p) => folder(p, gl('<path d="M0-7V4M-5-.5L0 4.500 5-.5M-6 8H6"/>')), documents: (p) => folder(p, gl('<path d="M-6-6H6M-6-.5H6M-6 5H2"/>')),
     pictures: (p) => folder(p, gl('<path d="M-8 6l5-7 4 5 2.500-3L8 6z"/><circle cx="4" cy="-5" r="1.500"/>')), music: (p) => folder(p, gl('<path d="M-4 5V-6L6-8V3"/><circle cx="-6" cy="5" r="2"/><circle cx="4" cy="3" r="2"/>')),
     videos: (p) => folder(p, gl('<path d="M-4-6.500L7 0-4 6.500z"/>')), desktop: (p) => folder(p, gl('<path d="M-8-6H8V4H-8zM0 4V8M-4 8H4"/>')),
-    pc: (p) => `<rect x="3" y="5" width="42" height="29" rx="5" fill="url(#m)"/><rect x="6.500" y="8.500" width="35" height="22" rx="2.500" fill="${p.dark ? p.deep : p.soft}"/><path d="M6.500 27c8-7 13 1 20-4s11-3 15-1v6a2.500 2.500 0 0 1-2.500 2.500H9A2.500 2.500 0 0 1 6.500 28z" fill="url(#m)" opacity=".75"/>${at(24, 18.5, .78, 0, mo(p))}<path d="M20 34h8l1.500 6h-11z" fill="url(#d)"/><rect x="12" y="39.500" width="24" height="4" rx="2" fill="url(#g)"/>${at(42, 7, .5, 14, M.bow())}`,
-    bin: (p) => `<path d="M9 14h30l-3 27a4 4 0 0 1-4 3.500H16a4 4 0 0 1-4-3.500z" fill="url(#m)"/><path d="M17 20l1.300 18M24 20v18M31 20l-1.300 18" stroke="#fff" stroke-width="1.800" stroke-linecap="round" opacity=".7"/>${lace(8, 40, 14, 8, 2.3)}<rect x="6.500" y="9" width="35" height="5.500" rx="2.700" fill="url(#g)"/>${at(24, 8, .7, 0, M.bow())}`,
+    pc: (p) => `<rect x="3" y="5" width="42" height="29" rx="5" fill="url(#m)"/><rect x="6.500" y="8.500" width="35" height="22" rx="2.500" fill="${p.dark ? p.deep : p.soft}"/><path d="M6.500 27c8-7 13 1 20-4s11-3 15-1v6a2.500 2.500 0 0 1-2.500 2.500H9A2.500 2.500 0 0 1 6.500 28z" fill="url(#m)" opacity=".75"/>${at(24, 18.5, .78, 0, mo(p))}<path d="M20 34h8l1.500 6h-11z" fill="url(#d)"/><rect x="12" y="39.500" width="24" height="4" rx="2" fill="url(#g)"/>${at(42, 7, .5, 14, bow())}`,
+    bin: (p) => `<path d="M9 14h30l-3 27a4 4 0 0 1-4 3.500H16a4 4 0 0 1-4-3.500z" fill="url(#m)"/><path d="M17 20l1.300 18M24 20v18M31 20l-1.300 18" stroke="#fff" stroke-width="1.800" stroke-linecap="round" opacity=".7"/>${lace(8, 40, 14, 8, 2.3)}<rect x="6.500" y="9" width="35" height="5.500" rx="2.700" fill="url(#g)"/>${at(24, 8, .7, 0, bow())}`,
     binfull: (p) => `<circle cx="15" cy="10" r="6" fill="url(#w)"/><circle cx="24" cy="7.500" r="6" fill="url(#m)"/><circle cx="33" cy="10" r="6" fill="url(#w)"/><path d="M9 14h30l-3 27a4 4 0 0 1-4 3.500H16a4 4 0 0 1-4-3.500z" fill="url(#m)"/><path d="M17 20l1.300 18M24 20v18M31 20l-1.300 18" stroke="#fff" stroke-width="1.800" stroke-linecap="round" opacity=".7"/>${lace(8, 40, 14, 8, 2.3)}<rect x="6.500" y="12" width="35" height="4" rx="2" fill="url(#g)"/>`,
     user: (p) => folder(p, '<circle cy="-4.500" r="4.200" fill="#fff"/><path d="M-8 8c0-5.500 3.500-7.500 8-7.500S8 2.500 8 8z" fill="#fff"/>'),
     network: (p) => `<circle cx="24" cy="24" r="20" fill="url(#m)"/><g fill="none" stroke="#fff" stroke-width="1.700"><ellipse cx="24" cy="24" rx="9" ry="20"/><path d="M5 18h38M5 30h38"/></g><circle cx="24" cy="24" r="20" fill="none" stroke="url(#g)" stroke-width="1.800"/>${at(36, 37, .85, 0, mo(p))}`,
@@ -66,18 +69,19 @@
   const ARROW = 'M2 2L3.500 21.500 8.700 17 12 24.500 15.800 22.800 12.500 15.500 19.500 14.500z';
   const arrow = (p) => `<path d="${ARROW}" fill="url(#m)" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><path d="${ARROW}" fill="url(#m)" stroke="${p.deep}" stroke-width="1.300" stroke-linejoin="round"/>`;
   const both = (a) => `<g transform="rotate(${a} 16 16)">`;
+  const bow = () => (bare ? '' : M.bow()), heart = () => (bare ? M.star() : M.heart());
   const CUR = {
-    arrow: [[2 / 32, 2 / 32], (p) => arrow(p) + at(21.5, 23.5, .58, 0, M.bow())],
-    hand: [[11 / 32, 3 / 32], (p) => { const d = 'M9 15V5a2.300 2.300 0 0 1 4.600 0v7.500a2.200 2.200 0 0 1 4.200 0 2.200 2.200 0 0 1 4.200.9 2.100 2.100 0 0 1 4 1V20c0 5-3 8.500-8 8.500-4 0-6-1.500-8-5L6.200 17.600C5.500 15.500 8 14.500 9 15z'; return `<path d="${d}" fill="none" stroke="#fff" stroke-width="3.400" stroke-linejoin="round"/><path d="${d}" fill="url(#w)" stroke="${p.deep}" stroke-width="1.400" stroke-linejoin="round"/><path d="M13.600 12.500V17M17.800 13.500V17M22 14.500V17.500" stroke="${p.deep}" stroke-width="1.200" stroke-linecap="round"/>${at(17, 23.5, .42, 0, M.heart())}`; }],
+    arrow: [[2 / 32, 2 / 32], (p) => arrow(p) + at(21.5, 23.5, .58, 0, bow())],
+    hand: [[11 / 32, 3 / 32], (p) => { const d = 'M9 15V5a2.300 2.300 0 0 1 4.600 0v7.500a2.200 2.200 0 0 1 4.200 0 2.200 2.200 0 0 1 4.200.9 2.100 2.100 0 0 1 4 1V20c0 5-3 8.500-8 8.500-4 0-6-1.500-8-5L6.200 17.600C5.500 15.500 8 14.500 9 15z'; return `<path d="${d}" fill="none" stroke="#fff" stroke-width="3.400" stroke-linejoin="round"/><path d="${d}" fill="url(#w)" stroke="${p.deep}" stroke-width="1.400" stroke-linejoin="round"/><path d="M13.600 12.500V17M17.800 13.500V17M22 14.500V17.500" stroke="${p.deep}" stroke-width="1.200" stroke-linecap="round"/>${at(17, 23.5, .42, 0, heart())}`; }],
     wait: [[.5, .5], (p) => `<circle cx="16" cy="16" r="13" fill="url(#w)" stroke="${p.deep}" stroke-width="1.300"/><circle cx="16" cy="16" r="10.700" fill="none" stroke="url(#g)" stroke-width="1.200"/>${at(16, 16, .95, 0, mo(p))}`],
     busy: [[2 / 32, 2 / 32], (p) => arrow(p) + `<circle cx="23.500" cy="9" r="7" fill="url(#w)" stroke="${p.deep}" stroke-width="1"/>${at(23.5, 9, .5, 0, mo(p))}`],
     help: [[2 / 32, 2 / 32], (p) => arrow(p) + `<circle cx="24" cy="9" r="7" fill="url(#w)" stroke="${p.deep}" stroke-width="1"/><path d="M21.800 7.200c.2-3.600 4.800-3 4.400 0-.2 1.500-2.200 1.600-2.200 3.400" fill="none" stroke="${p.rib}" stroke-width="1.700" stroke-linecap="round"/><circle cx="24" cy="13" r="1" fill="${p.rib}"/>`],
     no: [[.5, .5], (p) => `<circle cx="16" cy="16" r="11.500" fill="#fff" fill-opacity=".75" stroke="#fff" stroke-width="6"/><circle cx="16" cy="16" r="11.500" fill="none" stroke="${p.rib}" stroke-width="3.400"/><path d="M8 8l16 16" stroke="${p.rib}" stroke-width="3.400"/>`],
     move: [[.5, .5], (p) => line('M16 4v24M4 16h24M12.500 7.500L16 4l3.500 3.500M12.500 24.500L16 28l3.500-3.500M7.500 12.500L4 16l3.500 3.500M24.500 12.500L28 16l-3.500 3.500', p)],
-    ns: [[.5, .5], (p) => line('M16 4v24M11.500 8.500L16 4l4.500 4.500M11.500 23.500L16 28l4.500-4.500', p) + at(16, 16, .4, 0, M.heart())],
-    we: [[.5, .5], (p) => `${both(90)}${line('M16 4v24M11.500 8.500L16 4l4.500 4.500M11.500 23.500L16 28l4.500-4.500', p)}</g>` + at(16, 16, .4, 0, M.heart())],
-    nwse: [[.5, .5], (p) => `${both(-45)}${line('M16 4v24M11.500 8.500L16 4l4.500 4.500M11.500 23.500L16 28l4.500-4.500', p)}</g>` + at(16, 16, .4, 0, M.heart())],
-    nesw: [[.5, .5], (p) => `${both(45)}${line('M16 4v24M11.500 8.500L16 4l4.500 4.500M11.500 23.500L16 28l4.500-4.500', p)}</g>` + at(16, 16, .4, 0, M.heart())]
+    ns: [[.5, .5], (p) => line('M16 4v24M11.500 8.500L16 4l4.500 4.500M11.500 23.500L16 28l4.500-4.500', p) + at(16, 16, .4, 0, heart())],
+    we: [[.5, .5], (p) => `${both(90)}${line('M16 4v24M11.500 8.500L16 4l4.500 4.500M11.500 23.500L16 28l4.500-4.500', p)}</g>` + at(16, 16, .4, 0, heart())],
+    nwse: [[.5, .5], (p) => `${both(-45)}${line('M16 4v24M11.500 8.500L16 4l4.500 4.500M11.500 23.500L16 28l4.500-4.500', p)}</g>` + at(16, 16, .4, 0, heart())],
+    nesw: [[.5, .5], (p) => `${both(45)}${line('M16 4v24M11.500 8.500L16 4l4.500 4.500M11.500 23.500L16 28l4.500-4.500', p)}</g>` + at(16, 16, .4, 0, heart())]
   };
 
   /* ---------- the frame: 3 × 3 squares of 84; the window's edge lies 22 in from the outside ---------- */
@@ -202,5 +206,5 @@
     paint();
     if (api()) { try { st = await api().state(); } catch {} paint(); }
   }
-  window.TwbLooks = { open, sets: SETS, test: { png, doc, ICONS, CUR, frameSvg, trimSvg, wallSvg, byId, wallpaper } };
+  window.TwbLooks = { open, sets: SETS, test: { png, doc, ICONS, CUR, frameSvg, trimSvg, wallSvg, byId, wallpaper, uri, plain: (f) => { bare = true; try { return f(); } finally { bare = false; } } } };
 })();

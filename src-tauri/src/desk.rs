@@ -40,6 +40,11 @@ fn win_key(k: Option<u16>) {
     unsafe { SendInput(&v, std::mem::size_of::<INPUT>() as i32); }
 }
 
+fn press(vk: VIRTUAL_KEY) {
+    let one = |f: KEYBD_EVENT_FLAGS| INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: vk, dwFlags: f, ..Default::default() } } };
+    unsafe { SendInput(&[one(KEYBD_EVENT_FLAGS(0)), one(KEYEVENTF_KEYUP)], std::mem::size_of::<INPUT>() as i32); }
+}
+
 /* ---------- the Start menu at the logo ---------- */
 /// the windows of the Start menu and of its search
 fn start_windows() -> (Option<HWND>, Option<HWND>) {
@@ -138,7 +143,7 @@ pub async fn win_start(x: f64, y: f64) {
         OPENING.store(false, Ordering::SeqCst);
     });
 }
-fn at(x: f64, y: f64) -> Option<POINT> {
+pub fn at(x: f64, y: f64) -> Option<POINT> {
     let mut p = POINT { x: x.clamp(-1e5, 1e5) as i32, y: y.clamp(-1e5, 1e5) as i32 };
     unsafe { ClientToScreen(main_hwnd()?, &mut p) }.as_bool().then_some(p)
 }
@@ -184,14 +189,14 @@ const FLAG: &str = "taskbar-away.txt";
 fn bars() -> Vec<HWND> {
     let mut v = vec![];
     unsafe {
-        if let Ok(h) = FindWindowW(w!("Shell_TrayWnd"), None) { v.push(h); }
+        if let Some(h) = crate::tray::real() { v.push(h); }
         let mut a = None;
         while let Ok(h) = FindWindowExW(None, a, w!("Shell_SecondaryTrayWnd"), None) { v.push(h); a = Some(h); if v.len() > 12 { break; } }
     }
     v
 }
 fn bar_state(set: Option<isize>) -> isize {
-    let h = unsafe { FindWindowW(w!("Shell_TrayWnd"), None) }.unwrap_or_default();
+    let h = crate::tray::real().unwrap_or_default();
     let mut d = APPBARDATA { cbSize: std::mem::size_of::<APPBARDATA>() as u32, hWnd: h, lParam: LPARAM(set.unwrap_or(0)), ..Default::default() };
     unsafe { SHAppBarMessage(if set.is_some() { ABM_SETSTATE } else { ABM_GETSTATE }, &mut d) as isize }
 }
@@ -336,6 +341,8 @@ unsafe extern "system" fn low(h: HWND, m: u32, wp: WPARAM, lp: LPARAM, _: usize,
             // open, it lies in front of Rainmeter's elements: a click must not send it under them again
             if !RAISE.load(Ordering::Relaxed) && !LIFT.load(Ordering::Relaxed) { if FRONT.load(Ordering::Relaxed) && !SINK.load(Ordering::Relaxed) { p.flags |= SWP_NOZORDER; } else { p.hwndInsertAfter = HWND_BOTTOM; p.flags &= !SWP_NOZORDER; } }
         }
+        // the PC goes off in desktop mode: Windows gets its own looks back first
+        if m == WM_ENDSESSION && wp.0 != 0 { ON.store(false, Ordering::SeqCst); crate::looks::undress(); if !bars().is_empty() { bar_back(); } return LRESULT(0); }
         if m == WM_SYSCOMMAND && matches!((wp.0 & 0xFFF0) as u32, SC_MINIMIZE | SC_MAXIMIZE | SC_MOVE | SC_SIZE) { return LRESULT(0); }
     }
     unsafe { DefSubclassProc(h, m, wp, lp) }
@@ -373,6 +380,7 @@ fn enter(app: &tauri::AppHandle) -> Result<(), String> {
     }
     bar_off();
     dock();
+    crate::tray::start();
     if !leave_bar() { clear_screen(); }
     std::thread::spawn(watch);
     util::emit("desk:state", true);
@@ -395,6 +403,7 @@ pub fn leave(app: &tauri::AppHandle) {
     if !ON.swap(false, Ordering::SeqCst) { return; }
     FRONT.store(false, Ordering::SeqCst);
     undock();
+    crate::tray::stop();
     bar_back();
     std::thread::spawn(crate::looks::undress);
     start_back();
@@ -469,7 +478,7 @@ fn skins_above(book: HWND) {
 }
 /// a few times a second, in desktop mode only: is the taskbar still away, the book still on the screen, and which programs are open?
 fn watch() {
-    let (mut last, mut n, mut tried) = (String::new(), 0u32, std::collections::HashMap::new());
+    let (mut last, mut n, mut tried, mut lang) = (String::new(), 0u32, std::collections::HashMap::new(), None);
     while on() {
         bar_off();
         let h = hwnd(WIN.load(Ordering::SeqCst));
@@ -505,6 +514,9 @@ fn watch() {
             let l = open_windows();
             let t = l.to_string();
             if t != last { last = t; util::emit("desk:wins", l); }
+            let f = unsafe { GetForegroundWindow() };
+            let now = Some(crate::tray::language(f));
+            if now != lang && !f.is_invalid() { util::emit("desk:lang", now.clone().flatten()); lang = now; }
         }
         n = n.wrapping_add(1);
         nap(250);
@@ -529,12 +541,13 @@ fn open_windows() -> Value {
     let mut v: Vec<isize> = vec![];
     unsafe { let _ = EnumWindows(Some(each), LPARAM(&mut v as *mut _ as isize)); }
     let front = unsafe { GetForegroundWindow() }.0 as isize;
+    let calls = crate::tray::calls(front);
     let mut v: Vec<isize> = v.into_iter().filter(|h| is_program(hwnd(*h))).collect();
     v.sort_unstable();                                                     // a place of its own, not the order they lie in
     json!(v.into_iter().take(40).map(|h| {
         let mut b = [0u16; 160];
         let n = unsafe { GetWindowTextW(hwnd(h), &mut b) }.max(0) as usize;
-        json!({ "id": h.to_string(), "title": String::from_utf16_lossy(&b[..n]), "exe": crate::games::proc_path(pid_of(hwnd(h))).unwrap_or_default(), "min": unsafe { IsIconic(hwnd(h)) }.as_bool(), "front": h == front })
+        json!({ "id": h.to_string(), "title": String::from_utf16_lossy(&b[..n]), "exe": crate::games::proc_path(pid_of(hwnd(h))).unwrap_or_default(), "min": unsafe { IsIconic(hwnd(h)) }.as_bool(), "front": h == front, "call": calls.contains(&h) })
     }).collect::<Vec<_>>())
 }
 #[tauri::command]
@@ -554,11 +567,17 @@ pub fn desk_win(id: String, what: String) -> Result<(), String> {
     }
     Ok(())
 }
-/// Windows' own panels that hang on the taskbar: sound, network and battery, or messages and the calendar
+/// the program a window belongs to
+pub fn exe_of(id: &str) -> Result<String, String> {
+    let h = hwnd(id.parse().map_err(|_| "Unknown window")?);
+    if !is_program(h) { return Err("It is closed already".into()); }
+    crate::games::proc_path(pid_of(h)).ok_or_else(|| "Windows does not say which program this is".into())
+}
+/// Windows' own panels that hang on the taskbar: sound, network and battery, messages and the calendar, search, all windows, the keyboard's language, the desktop
 #[tauri::command]
-pub fn desk_panel(what: String) { match what.as_str() { "quick" => win_key(Some(b'A' as u16)), "news" => win_key(Some(b'N' as u16)), _ => {} } }
+pub fn desk_panel(what: String) { match what.as_str() { "quick" => win_key(Some(b'A' as u16)), "news" => win_key(Some(b'N' as u16)), "search" => win_key(Some(b'S' as u16)), "tasks" => win_key(Some(9)), "lang" => win_key(Some(32)), "show" => win_key(Some(b'D' as u16)), "up" => press(VK_VOLUME_UP), "down" => press(VK_VOLUME_DOWN), _ => {} } }
 
-pub fn shutdown() { if ON.swap(false, Ordering::SeqCst) { undock(); } start_back(); bar_back(); crate::looks::undress(); }
+pub fn shutdown() { if ON.swap(false, Ordering::SeqCst) { undock(); crate::tray::stop(); } start_back(); bar_back(); crate::looks::undress(); }
 
 #[cfg(test)]
 mod tests {

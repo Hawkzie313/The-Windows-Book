@@ -27,6 +27,8 @@
   const catOf = (k) => (KEEP_CATS.find((c) => c.keys && c.keys.test(k)) || KEEP_CATS[KEEP_CATS.length - 1]).id;
   const ownsAll = () => Object.fromEntries(KEEP_CATS.map((c) => [c.id, true]));
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const WEAR = [['colors', 'Colours and Start', 'The Start menu with its frame, title bars, Windows’ panels and accent colour, and light or dark programs to match'], ['icons', 'Icons', 'This PC, Recycle Bin, Network, your drives, and Downloads, Documents, Pictures and the others'],
+    ['cursors', 'Mouse pointers', 'Eleven pointers in your theme’s colours'], ['sounds', 'Sounds', 'A page that turns and a small bell, for messages, warnings and devices'], ['frame', 'A frame around the window you use', 'Golden, on every program except full screen ones. Clicks go through it'], ['wallpaper', 'Your other screens', 'The wallpaper there gets your theme’s sky, border and logo']];
   const sw = (cls, on, dis) => `<label class="sw ${on ? 'on' : ''}"><input type="checkbox" class="${cls}" ${on ? 'checked' : ''} ${dis ? 'disabled' : ''}><i></i></label>`;
 
   /* ---------- themes: dark colours; light mode is worked out from them ---------- */
@@ -432,7 +434,8 @@
       <div class="aps-sec"><h4>Windows settings, kept ready <small class="muted-s">· for the whole PC</small></h4>
         <div class="tg-row"><span><b>Pages open at once</b><small>The book keeps what Windows said in small files. It looks again once a day in the background, and right after you change something here. Changed something in Windows itself? Press the button.</small></span><button class="chip st-wincache" ${hz().cache && hz().cache.busy() ? 'disabled' : ''}>${hz().cache && hz().cache.busy() ? 'Looking…' : 'Look at Windows now'}</button></div></div>
       <div class="aps-sec"><h4>Desktop mode <small class="muted-s">· for the whole PC</small></h4>
-        <label class="tg-row"><span><b>Start menu in the book’s theme</b><small>In desktop mode Windows’ own Start menu gets your theme’s colours and a frame. Windows’ accent colour follows too, and goes back to yours in app mode.</small></span>${sw('st-dress', !window.TwbDress || window.TwbDress.on())}</label>
+        <label class="tg-row"><span><b>Windows in the book’s theme</b><small>In desktop mode all of Windows wears your theme. In app mode everything is as you had it, also after a crash.</small></span>${sw('st-dress', !window.TwbDress || window.TwbDress.on())}</label>
+        ${window.TwbWear && window.TwbDress.on() ? WEAR.map(([k, n, d]) => `<label class="tg-row"><span><b>${n}</b><small>${d}</small></span>${sw('st-wear st-wear-' + k, window.TwbWear.has(k))}</label>`).join('') : ''}
       </div>
       ${rainHtml()}
       <p class="tool-note">The first part is for the whole PC; the rest belongs to the profile you are using, “${esc(p.name)}”.</p>`;
@@ -734,6 +737,7 @@
     if (t.classList.contains('st-wfree')) { setWork('free', +t.value); return msg(+t.value ? 'Free games: checked ' + t.selectedOptions[0].textContent.toLowerCase() : 'Free games are looked up when you open their tab'); }
     if (t.classList.contains('st-wsales')) { setWork('sales', +t.value); return msg(+t.value ? 'Sales: checked ' + t.selectedOptions[0].textContent.toLowerCase() : 'Sales are looked up when you open Major sales'); }
     if (t.classList.contains('st-wwish')) { setWork('wish', +t.value); return msg(+t.value ? 'Wishlist: checked ' + t.selectedOptions[0].textContent.toLowerCase() : 'The wishlist is looked up when you open it'); }
+    if (t.classList.contains('st-wear')) { window.TwbWear.set(t.className.match(/st-wear-(\w+)/)[1], t.checked); return paint(); }
     if (t.classList.contains('st-dress')) { if (window.TwbDress) window.TwbDress.set(t.checked); return paint(); }
     if (t.classList.contains('st-gquiet')) { setWork('gameQuiet', t.checked); return paint(); }
     const map = { 'st-tray': 'keepInTray', 'st-auto': 'startWithWindows', 'st-hidden': 'startHidden', 'st-updtoast': 'updateToast' };
