@@ -2,6 +2,14 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 0.9.7 — Fancy frames where you want them
+
+*2027-01-01*
+
+- ⚙ › Look › Where the fancy frames show (new): a switch for each place: the edge of the window or screen, the side menu, the pages, the boxes on them, and settings, messages and menus
+- Chosen apart for the book as an app and in desktop mode
+- Desktop mode: the frame around the whole screen is off from the start, so only the book itself has fancy frames. Switch it on again there if you miss it
+
 ## 0.9.6 — One search for the book and Windows, the taskbar on any side, and a lighter book
 
 *2027-01-01*

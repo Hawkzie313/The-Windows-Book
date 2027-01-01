@@ -313,17 +313,21 @@
 
 
 /* the theme's frame is the only frame: the thin plain outlines go, and each frame sits right at the edge */
-:root:not(.twb-noframes) :is(.app, .page, .pane, .card, .hz-toast, .twb-ask-card, .me-card, .aps, .sidebar) { border-color: transparent !important; }
-:root:not(.twb-noframes) .app { box-shadow: none !important; }
+:root:not(.twb-noframes, .frx-win) .app, :root:not(.twb-noframes, .frx-menu) .sidebar, :root:not(.twb-noframes, .frx-page) .page, :root:not(.twb-noframes, .frx-box) :is(.pane, .card),
+:root:not(.twb-noframes, .frx-pop) :is(.hz-toast, .twb-ask-card, .me-card, .aps) { border-color: transparent !important; }
+:root:not(.twb-noframes, .frx-win) .app { box-shadow: none !important; }
 .app::after { --fr-in: 1px; }
 .page::after { --fr-in: 2px; }
 .pane::after, .card::after { --fr-in: 0px; }
 .aps::after, .me-card::after, .twb-ask-card::after, .hz-toast::after, .fx-menu::after { --fr-in: 1px; }
-:root:not(.twb-noframes) .sidebar::after { content: ""; position: absolute; inset: 1px; pointer-events: none; z-index: 3; box-sizing: border-box;
+:root:not(.twb-noframes, .frx-menu) .sidebar::after { content: ""; position: absolute; inset: 1px; pointer-events: none; z-index: 3; box-sizing: border-box;
   border: 16px solid transparent; border-image: var(--frb-e) 33.3333% / 16px round; }
 
 /* Settings › Look › Fancy frames off: no decorated frames, the plain thin outlines come back */
 :root.twb-noframes :is(.app, .page, .pane, .card, .hz-toast, .twb-ask-card, .me-card, .fx-menu, .aps)::after { display: none !important; }
+/* Settings › Look › Where the fancy frames show: off in one place only (appsettings.js framesAt) */
+.frx-win .app::after, .frx-page .page::after, .frx-box :is(.pane, .card)::after, .frx-pop :is(.hz-toast, .twb-ask-card, .me-card, .fx-menu, .aps)::after { display: none !important; }
+:root.desk.frx-win .app { border-color: transparent !important; box-shadow: none !important; }
 
 
 /* ---------- Pearlescent: Space, Sci-fi and Fantasy shimmer like pearl and opal ---------- */

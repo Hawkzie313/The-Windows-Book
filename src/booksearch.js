@@ -91,6 +91,7 @@
       T.TWEAKS.forEach((t) => add(t.name, 'Advanced › ' + ((T.CATS.find((c) => c[0] === t.cat) || [])[1] || ''), t.desc, adv, `.adv-cat[data-c="${t.cat}"]`));
     }
     const look = (t, w, tab) => items.push({ title: t, where: 'Book settings', words: (t + ' book settings ' + w).toLowerCase(), book: tab });
+    look('Fancy frames', 'frame border edge ornaments decorated outline where desktop mode app window side menu pages boxes', 'look');
     look('Themes & colours', 'theme colour color dark light cyberpunk synthwave', 'look'); look('Fonts', 'font text style', 'look');
     look('UI Scale & Text Scale', 'size bigger smaller zoom', 'look'); look('Notification sound', 'chime volume', 'look');
     look('Profiles', 'profile picture user', 'profiles'); look('Backup & restore', 'export import move new pc', 'backup');

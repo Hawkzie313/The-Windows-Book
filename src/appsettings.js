@@ -134,6 +134,12 @@
 
   // how strong the theme's frames show, 0–100 (older books had only on/off)
   const frameOp = (L) => { const v = L && L.frameOp; return v == null || isNaN(+v) ? (L && L.frames === false ? 0 : 100) : Math.max(0, Math.min(100, Math.round(+v))); };
+  // where the fancy frames show, apart for the book as an app and as the desktop (there the edge of the screen has none unless you want it)
+  const FR_AT = [['win', 'Edge of the window or screen'], ['menu', 'Side menu'], ['page', 'Pages of the book'], ['box', 'Boxes on the pages'], ['pop', 'Settings, messages and menus']];
+  const frHide = (L, m) => (L && L.frHide && Array.isArray(L.frHide[m]) ? L.frHide[m] : m === 'desk' ? ['win'] : []);
+  let frLook = null;
+  const framesAt = () => { const r = document.documentElement, off = frHide(frLook, r.classList.contains('desk') ? 'desk' : 'app'); FR_AT.forEach(([k]) => r.classList.toggle('frx-' + k, off.includes(k))); };
+  document.addEventListener('twb-desk', framesAt);
   function applyLook(look) {
     look = { ...DEF_LOOK, ...look };
     const p = palette(look), f = FONTS[look.font] || FONTS.classic, r = document.documentElement;
@@ -156,6 +162,7 @@
     r.dataset.twbBar = BARS.some((b) => b[0] === look.bar) ? look.bar : 'top';     // the taskbar's side in desktop mode
     r.classList.toggle('calm', !look.motion);
     r.classList.toggle('twb-noframes', !frameOp(look));          // the theme's fancy frames, or the plain thin outlines
+    frLook = look; framesAt();
     r.style.setProperty('--fr-op', String(frameOp(look) / 100));    // ⚙ Look › Fancy frames: how strong they show
     r.classList.toggle('twb-plainicons', look.icols === false);  // each chapter icon in its own soft colour, or all in the theme's
     r.classList.toggle('twb-noscene', look.scene === false);     // the theme's picture behind the book, or only its colours
@@ -383,6 +390,12 @@
         <div><h4>Fancy frames</h4><div class="aps-vol" title="The theme's own decorated frames around the window, menu, pages and boxes. 0 %: plain thin outlines instead"><input type="range" class="aps-framer" min="0" max="100" step="5" value="${frameOp(L)}"><output>${frameOp(L) ? frameOp(L) + ' %' : 'Off'}</output></div><small class="muted-s aps-frnote">The theme's decorated frames — how strong they show (0 % = plain outlines)</small></div>
         <div><h4>Coloured chapter icons</h4><label class="tg-row aps-tg"><span>Each chapter's symbol in the menu gets its own soft colour, blended with the theme</span>${sw('aps-icols', L.icols !== false)}</label></div>
       </div>
+      <div class="aps-sec"><h4>Where the fancy frames show</h4>
+        <div class="aps-frw" role="table" aria-label="Where the fancy frames show">
+          <div role="row"><span role="columnheader"></span><b role="columnheader">As an app</b><b role="columnheader">In desktop mode</b></div>
+          ${FR_AT.map(([k, n]) => `<div role="row"><span role="rowheader">${n}</span>${[['app', 'as an app'], ['desk', 'in desktop mode']].map(([m, mn]) => `<span role="cell">${sw('aps-frat', !frHide(L, m).includes(k), !frameOp(L)).replace('<input', `<input data-frm="${m}" data-frk="${k}" aria-label="${n}, ${mn}"`)}</span>`).join('')}</div>`).join('')}
+        </div>
+        <p class="tool-note">A place that is off gets a plain thin outline. In desktop mode the edge of the screen then has no frame at all.</p></div>
       <div class="aps-sec aps-two">
         <div><h4>Sounds</h4><label class="tg-row aps-tg"><span>Soft page and click sounds</span>${sw('aps-sound', L.sound !== false)}</label></div>
         <div><h4>Volume</h4><div class="aps-vol"><input type="range" class="aps-volr" min="0" max="100" step="5" value="${Math.round((L.vol ?? .5) * 100)}" ${L.sound === false ? 'disabled' : ''}><output>${Math.round((L.vol ?? .5) * 100)} %</output><button class="chip aps-test" ${L.sound === false ? 'disabled' : ''}>Test</button></div></div>
@@ -715,6 +728,10 @@
     const t = e.target, p = active();
     if (t.classList.contains('aps-motion')) return setLook('motion', t.checked);
     if (t.classList.contains('aps-framer')) { const p0 = active(); p0.look.frameOp = +t.value; p0.look.frames = +t.value > 0; save(); applyLook(p0.look); return; }
+    if (t.classList.contains('aps-frat')) {
+      const q = active(), m = t.dataset.frm, k = t.dataset.frk, off = frHide(q.look, m).filter((x) => x !== k);
+      return setLook('frHide', { ...(q.look.frHide || {}), [m]: t.checked ? off : [...off, k] });
+    }
     if (t.classList.contains('aps-icols')) return setLook('icols', t.checked);
     if (t.classList.contains('aps-sound')) return setLook('sound', t.checked);
     if (t.classList.contains('aps-sizer')) return setLook('size', sizeOf(t.value));

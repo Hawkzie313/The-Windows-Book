@@ -6216,3 +6216,7 @@ select.rt-band { cursor: pointer; color-scheme: dark; }
 .aps-bar { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 8px 8px; border-radius: 12px; border: 1px solid rgba(var(--gold-rgb),.25); color: var(--text); }
 .aps-bar svg { width: 52px; height: 45px; } .aps-bar rect { fill: rgba(var(--violet-rgb),.18); stroke: rgba(var(--gold-rgb),.55); stroke-width: 1.2; } .aps-bar path { fill: var(--gold); } .aps-bar b { font: 600 13px var(--body); }
 .aps-bar:hover { border-color: rgba(var(--gold-rgb),.6); } .aps-bar.on { border-color: var(--gold); background: rgba(var(--gold-rgb),.12); box-shadow: inset 0 0 0 1px var(--gold); } .aps-bar:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
+
+/* ⚙ Look › Where the fancy frames show (0.9.7) */
+.aps-frw { display: grid; } .aps-frw > div { display: grid; grid-template-columns: minmax(0, 1fr) 110px 130px; align-items: center; gap: 10px; padding: 7px 4px; border-bottom: 1px solid rgba(var(--gold-rgb),.14); } .aps-frw > div:last-child { border-bottom: 0; }
+.aps-frw b { font: 600 13px var(--body); color: var(--muted); text-align: center; } .aps-frw [role=cell] { display: grid; justify-items: center; }

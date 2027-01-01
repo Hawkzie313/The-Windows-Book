@@ -15,6 +15,11 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.9.7', date: '2027-01-01', title: 'Fancy frames where you want them', items: [
+      '⚙ › Look › Where the fancy frames show (new): a switch for each place: the edge of the window or screen, the side menu, the pages, the boxes on them, and settings, messages and menus',
+      'Chosen apart for the book as an app and in desktop mode',
+      'Desktop mode: the frame around the whole screen is off from the start, so only the book itself has fancy frames. Switch it on again there if you miss it'
+    ] },
     { v: '0.9.6', date: '2027-01-01', title: 'One search for the book and Windows, the taskbar on any side, and a lighter book', items: [
       'Desktop mode: the search button finds everything in one place: the book first, then your programs, Windows settings and your files. Arrow keys and Enter work, and something from the book opens right at its page',
       'Desktop mode: choose where the taskbar is under ⚙ › Look: top, bottom, left or right. Your programs keep clear of it on every side',
