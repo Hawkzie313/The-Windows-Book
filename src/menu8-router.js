@@ -183,7 +183,7 @@
     if (!S.info && !S.loading && !S.infoErr) loadInfo();
     const scroll = box.querySelector('.rt-body') ? box.querySelector('.rt-body').scrollTop : 0;
     const tabs = [['devices', `Devices${S.devices ? ` (${S.devices.length})` : ''}`], ['ports', 'Port forwarding'], ['new', '＋ New port forwarding'], ['page', 'Router page']];
-    box.innerHTML = `<div class="lib-head"><span class="chap-num">Network</span><h2 class="chap-title small">Router &amp; devices</h2><div class="adv-sub">${esc(SECTIONS[0][2])}</div>${edLine}</div>
+    box.innerHTML = `${window.HawkzyAdvancedHead('router', edLine)}
       ${api().demo ? '<div class="adv-note">Preview — made-up devices.</div>' : ''}
       ${S.infoErr ? `<div class="adv-note bad">${esc(S.infoErr)} <button class="chip rt-retry">Try again</button></div>` : ''}
       <div class="rt-tabs">${tabs.map(([k, n]) => `<button class="rt-tab ${S.tab === k ? 'on' : ''}" data-t="${k}">${esc(n)}</button>`).join('')}</div>

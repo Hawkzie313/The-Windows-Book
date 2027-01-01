@@ -3,16 +3,16 @@
 //!    A second, tiny process waits for the book to end, so the taskbar always comes back, also after a crash.
 use crate::util;
 use serde_json::{json, Value};
-use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicIsize, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 use windows::core::{w, BOOL};
 use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
-use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
+use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS};
 use windows::Win32::Graphics::Gdi::{ClientToScreen, GetMonitorInfoW, MonitorFromPoint, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
-use windows::Win32::UI::Shell::{DefSubclassProc, SHAppBarMessage, SetWindowSubclass, ABM_GETSTATE, ABM_SETSTATE, APPBARDATA};
+use windows::Win32::UI::Shell::{DefSubclassProc, SHAppBarMessage, SetWindowSubclass, ABE_TOP, ABM_GETSTATE, ABM_NEW, ABM_QUERYPOS, ABM_REMOVE, ABM_SETPOS, ABM_SETSTATE, APPBARDATA};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 fn hwnd(v: isize) -> HWND { HWND(v as *mut _) }
@@ -64,7 +64,9 @@ fn panel(h: HWND) -> Option<RECT> {
         let l = u.ElementFromHandle(h).ok()?.FindAll(TreeScope_Children, &u.CreateTrueCondition().ok()?).ok()?;
         let mut o: Option<RECT> = None;
         for i in 0..l.Length().ok()? {
-            let Ok(r) = l.GetElement(i).and_then(|e| e.CurrentBoundingRectangle()) else { continue };
+            let Ok(e) = l.GetElement(i) else { continue };
+            if e.CurrentProcessId().is_ok_and(|p| p as u32 != pid_of(h)) { continue; }      // the search, a window of its own
+            let Ok(r) = e.CurrentBoundingRectangle() else { continue };
             if r.right - r.left < 8 || r.bottom - r.top < 8 { continue; }
             o = Some(match o { None => r, Some(b) => RECT { left: b.left.min(r.left), top: b.top.min(r.top), right: b.right.max(r.right), bottom: b.bottom.max(r.bottom) } });
         }
@@ -73,6 +75,29 @@ fn panel(h: HWND) -> Option<RECT> {
         Some(RECT { left: r.left - w.left, top: r.top - w.top - m, right: r.right - w.left, bottom: r.bottom - w.top + m * 3 / 4 })
     }
 }
+/// the Start menu's window while it is open (asked many times a second, so its handle is kept)
+pub fn start_open() -> Option<HWND> {
+    static H: AtomicIsize = AtomicIsize::new(0);
+    static ASKED: AtomicU64 = AtomicU64::new(0);
+    let h = hwnd(H.load(Ordering::SeqCst));
+    if !h.is_invalid() && unsafe { IsWindow(Some(h)) }.as_bool() { return (!cloaked(h)).then_some(h); }
+    if util::now_ms().saturating_sub(ASKED.swap(util::now_ms(), Ordering::SeqCst)) < 50 { return None; }
+    H.store(start_windows().0.map(|h| h.0 as isize).unwrap_or(0), Ordering::SeqCst);
+    None
+}
+/// look again at how big the panel is; true when it is another size than the book thought
+pub fn measure(h: HWND) -> bool {
+    let (r, Some(m)) = (rect_of(h), panel(h)) else { return false };
+    let now = (r.right - r.left, r.bottom - r.top, m);
+    PANEL.lock().map(|mut o| { let c = *o != Some(now); *o = Some(now); c }).unwrap_or(false)
+}
+/// (x, y, width, height, scale) of the panel on the screen
+pub fn panel_at(h: HWND) -> Option<(i32, i32, i32, i32, f32)> {
+    let r = rect_of(h);
+    let p = PANEL.lock().ok()?.filter(|p| p.0 == r.right - r.left && p.1 == r.bottom - r.top)?.2;
+    Some((r.left + p.left, r.top + p.top, p.right - p.left, p.bottom - p.top, unsafe { GetDpiForWindow(h) }.max(96) as f32 / 96.0))
+}
+pub fn panel_size() -> Option<(i32, i32, f32)> { let (_, _, w, h, k) = panel_at(start_windows().0?)?; Some((w, h, k)) }
 type Pos = (isize, i32, i32);
 static BACK: Mutex<Vec<Pos>> = Mutex::new(Vec::new());                    // where Windows had them
 static PANEL: Mutex<Option<(i32, i32, RECT)>> = Mutex::new(None);         // measured for a window of this size
@@ -92,6 +117,8 @@ fn place(st: HWND, se: Option<HWND>, x: i32, y: i32) {
         let (pw, ph) = ((862.0 * k) as i32, (723.0 * k) as i32);
         RECT { left: (w - pw) / 2, top: h - ph - (14.0 * k) as i32, right: (w + pw) / 2, bottom: h - (14.0 * k) as i32 }
     });
+    let (m, top) = crate::dress::edge(k);                                  // room for the frame around it
+    let p = RECT { left: p.left - m, top: p.top - top, right: p.right + m, bottom: p.bottom + m };
     let (mon, work) = screens(unsafe { MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST) });
     let a = if ON.load(Ordering::SeqCst) { mon } else { work };
     let fit = |v: i32, len: i32, lo: i32, hi: i32| v.min(hi - len - 8).max(lo + 8);
@@ -130,7 +157,7 @@ fn open_start(x: f64, y: f64) {
             let r = rect_of(st);
             let now = (r.right - r.left, r.bottom - r.top, m);
             let same = PANEL.lock().map(|mut o| { let s = o.is_some_and(|o| o.0 == now.0 && o.1 == now.1 && (o.2.left - m.left).abs() < 4 && (o.2.top - m.top).abs() < 4); *o = Some(now); s }).unwrap_or(true);
-            if !same { place(st, se, p.x, p.y); }
+            if !same { place(st, se, p.x, p.y); crate::dress::tell(); }
         }
     }
     let mut shut = 0;
@@ -146,9 +173,9 @@ pub fn start_home() {
     let (st, se) = start_windows();
     for h in [st, se].into_iter().flatten() {
         let r = rect_of(h);
-        let (mon, _) = screens(unsafe { MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST) });
+        let (mon, work) = screens(unsafe { MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST) });
         let full = r.right - r.left == mon.right - mon.left;
-        if cloaked(h) && full && (r.left != mon.left || r.top < mon.top || r.bottom > mon.bottom) { put(h, mon.left, mon.bottom - (r.bottom - r.top)); }
+        if cloaked(h) && full && (r.left != mon.left || r.top < mon.top || r.bottom > mon.bottom) { put(h, mon.left, work.bottom - (r.bottom - r.top)); }
     }
 }
 
@@ -210,6 +237,9 @@ pub fn guard() -> bool {
     use windows::Win32::System::Threading::{OpenProcess, WaitForSingleObject, INFINITE, PROCESS_SYNCHRONIZE};
     unsafe { if let Ok(h) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) { WaitForSingleObject(h, INFINITE); let _ = CloseHandle(h); } }
     bar_back();
+    crate::looks::undress();
+    strip_gone();
+    start_home();
     true
 }
 fn start_guard() -> bool {
@@ -218,6 +248,75 @@ fn start_guard() -> bool {
     let ok = std::env::current_exe().and_then(|e| std::process::Command::new(e).arg("--taskbar-back").arg(std::process::id().to_string()).spawn()).is_ok();
     DONE.store(ok, Ordering::SeqCst);
     ok
+}
+
+/* ---------- the top line: a strip of the screen of its own, like the taskbar's ---------- */
+static TOP: AtomicI32 = AtomicI32::new(0);                                // how high, in real pixels (the page says)
+fn strip(what: u32, d: &mut APPBARDATA) -> usize { unsafe { SHAppBarMessage(what, d) } }
+/// Windows gives the book's title bar its own strip, so maximised programs end below it
+fn dock() {
+    let (h, t, a) = (hwnd(WIN.load(Ordering::SeqCst)), TOP.load(Ordering::SeqCst), AREA.lock().map(|a| *a).unwrap_or_default());
+    if t <= 0 || a.right <= a.left { return; }
+    let mut d = APPBARDATA { cbSize: std::mem::size_of::<APPBARDATA>() as u32, hWnd: h, uCallbackMessage: WM_APP + 0x7B, uEdge: ABE_TOP, rc: RECT { bottom: a.top + t, ..a }, ..Default::default() };
+    strip(ABM_NEW, &mut d);                                                // says no when it is known already; that is fine
+    strip(ABM_QUERYPOS, &mut d);
+    d.rc.bottom = d.rc.top + t;
+    strip(ABM_SETPOS, &mut d);
+}
+fn undock() {
+    let mut d = APPBARDATA { cbSize: std::mem::size_of::<APPBARDATA>() as u32, hWnd: hwnd(WIN.load(Ordering::SeqCst)), ..Default::default() };
+    strip(ABM_REMOVE, &mut d);
+}
+/// after a crash: Windows looks at its strips again, and the one of a window that is gone goes too
+fn strip_gone() {
+    unsafe {
+        let Ok(h) = CreateWindowExW(WS_EX_TOOLWINDOW, w!("STATIC"), w!(""), WS_POPUP, 0, 0, 1, 1, None, None, None, None) else { return };
+        let mut d = APPBARDATA { cbSize: std::mem::size_of::<APPBARDATA>() as u32, hWnd: h, uCallbackMessage: WM_APP + 1, uEdge: ABE_TOP, rc: RECT { left: 0, top: 0, right: 1, bottom: 1 }, ..Default::default() };
+        strip(ABM_NEW, &mut d);
+        strip(ABM_SETPOS, &mut d);
+        strip(ABM_REMOVE, &mut d);
+        let _ = DestroyWindow(h);
+    }
+}
+/// the height of the title bar in real pixels; another theme, size or scale: again
+#[tauri::command]
+pub async fn desk_top(px: f64) {
+    let px = px.clamp(0.0, 400.0).round() as i32;
+    if TOP.swap(px, Ordering::SeqCst) != px && on() { let _ = tauri::async_runtime::spawn_blocking(dock).await; }
+}
+/// a program that lies over the strip anyway goes below it: windows put there by hand, and the ones that fill the screen without
+/// asking Windows how much there is. Real full screen (a game, a film, F11) has no window frame and stays, as with the taskbar
+fn below(tried: &mut std::collections::HashMap<isize, u8>) {
+    let (t, a, book) = (TOP.load(Ordering::SeqCst), AREA.lock().map(|a| *a).unwrap_or_default(), hwnd(WIN.load(Ordering::SeqCst)));
+    if t <= 0 || unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) } < 0 { return; }
+    let (mon, line) = (unsafe { MonitorFromWindow(book, MONITOR_DEFAULTTONEAREST) }, a.top + t);
+    let work = screens(mon).1;
+    if work.top < line { return; }                                        // the strip is not there (yet)
+    let only = if cfg!(debug_assertions) { std::env::var("TWB_BELOW_ONLY").ok() } else { None };   // a test build leaves other programs alone
+    let mut v: Vec<isize> = vec![];
+    unsafe {
+        let _ = EnumWindows(Some(each), LPARAM(&mut v as *mut _ as isize));
+        for h in v.into_iter().map(hwnd) {
+            if !is_program(h) || IsIconic(h).as_bool() || MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST) != mon { continue; }
+            let mut e = RECT::default();
+            if DwmGetWindowAttribute(h, DWMWA_EXTENDED_FRAME_BOUNDS, &mut e as *mut _ as *mut _, 16).is_err() { continue; }
+            let id = h.0 as isize;
+            if e.top >= line { tried.remove(&id); continue; }
+            let st = GetWindowLongW(h, GWL_STYLE) as u32;
+            let (max, all) = (IsZoomed(h).as_bool(), e.left <= a.left && e.top <= a.top && e.right >= a.right && e.bottom >= a.bottom);
+            if st & WS_THICKFRAME.0 == 0 && st & WS_CAPTION.0 != WS_CAPTION.0 || all && !max || e.bottom <= a.top { continue; }
+            if only.as_ref().is_some_and(|o| { let mut b = [0u16; 160]; let n = GetWindowTextW(h, &mut b).max(0) as usize; !String::from_utf16_lossy(&b[..n]).contains(o.as_str()) }) { continue; }
+            let n = tried.entry(id).or_insert(0);
+            if *n >= 3 { continue; }                                      // it wants to be there
+            *n += 1;
+            let fl = SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS;
+            if max { let _ = SetWindowPos(h, None, work.left, work.top, work.right - work.left, work.bottom - work.top, fl); continue; }
+            let (r, dy) = (rect_of(h), line - e.top);
+            let over = (e.bottom + dy - work.bottom).clamp(0, (r.bottom - r.top - 200).max(0));
+            let tall = e.bottom - e.top > work.bottom - work.top;
+            let _ = SetWindowPos(h, None, r.left, r.top + dy, r.right - r.left, r.bottom - r.top - if tall { over } else { 0 }, fl);
+        }
+    }
 }
 
 /* ---------- desktop mode ---------- */
@@ -273,6 +372,7 @@ fn enter(app: &tauri::AppHandle) -> Result<(), String> {
         let _ = SetWindowPos(h, Some(HWND_BOTTOM), 0, 0, 0, 0, SWP_NOACTIVATE | SWP_FRAMECHANGED);
     }
     bar_off();
+    dock();
     if !leave_bar() { clear_screen(); }
     std::thread::spawn(watch);
     util::emit("desk:state", true);
@@ -294,7 +394,9 @@ fn clear_screen() {
 pub fn leave(app: &tauri::AppHandle) {
     if !ON.swap(false, Ordering::SeqCst) { return; }
     FRONT.store(false, Ordering::SeqCst);
+    undock();
     bar_back();
+    std::thread::spawn(crate::looks::undress);
     start_back();
     if let Some(h) = main_hwnd() {
         let (r, max) = WAS.lock().ok().and_then(|mut w| w.take()).unwrap_or((RECT { left: 80, top: 60, right: 1440, bottom: 920 }, false));
@@ -367,7 +469,7 @@ fn skins_above(book: HWND) {
 }
 /// a few times a second, in desktop mode only: is the taskbar still away, the book still on the screen, and which programs are open?
 fn watch() {
-    let (mut last, mut n) = (String::new(), 0u32);
+    let (mut last, mut n, mut tried) = (String::new(), 0u32, std::collections::HashMap::new());
     while on() {
         bar_off();
         let h = hwnd(WIN.load(Ordering::SeqCst));
@@ -392,11 +494,13 @@ fn watch() {
             }
             stack(h);
             if n % 12 == 0 {                                                // another screen size or scale
-                let m = screens(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST)).0;
+                let (m, work) = screens(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST));
                 let new = AREA.lock().map(|mut a| { let c = *a != m && m.right > m.left; if c { *a = m; } c }).unwrap_or(false);
                 if new { let _ = SetWindowPos(h, None, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOZORDER); }
+                if on() && (new || work.top < m.top + TOP.load(Ordering::SeqCst)) { dock(); }   // also when Explorer started again
             }
         }
+        below(&mut tried);
         if n % 2 == 0 {
             let l = open_windows();
             let t = l.to_string();
@@ -454,7 +558,7 @@ pub fn desk_win(id: String, what: String) -> Result<(), String> {
 #[tauri::command]
 pub fn desk_panel(what: String) { match what.as_str() { "quick" => win_key(Some(b'A' as u16)), "news" => win_key(Some(b'N' as u16)), _ => {} } }
 
-pub fn shutdown() { ON.store(false, Ordering::SeqCst); start_back(); bar_back(); }
+pub fn shutdown() { if ON.swap(false, Ordering::SeqCst) { undock(); } start_back(); bar_back(); crate::looks::undress(); }
 
 #[cfg(test)]
 mod tests {

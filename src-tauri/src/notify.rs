@@ -65,7 +65,7 @@ static STORE: Lazy<Mutex<Value>> = Lazy::new(|| {
     let mut pc = pc0;
     if let Some(o) = s["pc"].as_object() { for (k, v) in o { pc[k] = v.clone(); } }
     s["pc"] = pc;
-    for k in ["programs", "notifApps", "seen", "steamBuilds"] { if !s[k].is_object() { s[k] = json!({}); } }
+    for k in ["programs", "notifApps", "seen", "steamBuilds", "auto", "autoFail", "autoDone"] { if !s[k].is_object() { s[k] = json!({}); } }
     for k in ["msgs", "updates", "availSeen"] { if !s[k].is_array() { s[k] = json!([]); } }
     if !s["sources"].is_array() { s["sources"] = default_sources(); }
     Mutex::new(s)
@@ -366,6 +366,12 @@ pub fn diff_programs(prev: &Map<String, Value>, list: &[Value], now: f64) -> (Ma
     (next, events)
 }
 
+/// the app the book is updating by itself right now (so the scan can say so)
+static AUTO_NOW: Mutex<String> = Mutex::new(String::new());
+fn same_app(a: &str, b: &str) -> bool {
+    let a = a.trim_end_matches('…');
+    !a.is_empty() && (pkey(a) == pkey(b) || b.to_lowercase().starts_with(&a.to_lowercase()))
+}
 static SCAN: Lazy<tokio::sync::Mutex<()>> = Lazy::new(|| tokio::sync::Mutex::new(()));
 async fn scan_programs() {
     let _g = SCAN.lock().await; // a second caller waits for the running scan
@@ -380,6 +386,7 @@ async fn scan_programs() {
         let (kind, n, v) = (st(e, "kind"), st(e, "n"), st(e, "v"));
         json!({ "kind": "update", "id": format!("pc-{kind}:{}:{v}:{now}", st(e, "key")).chars().take(300).collect::<String>(), "sourceId": "pc", "source": n.chars().take(100).collect::<String>(),
             "patch": true, "t": now, "type": format!("pc-{kind}"), "game": e["g"].as_bool() == Some(true),
+            "auto": kind == "upd" && AUTO_NOW.lock().is_ok_and(|a| same_app(&a, &n)),
             "title": match kind.as_str() { "new" => format!("{n} was installed"), "upd" => format!("{n} was updated"), _ => format!("{n} was removed") },
             "installed": if kind == "gone" { String::new() } else { v.chars().take(60).collect() }, "from": if kind == "upd" { st(e, "from") } else { String::new() },
             "text": match kind.as_str() { "new" => if !st(e, "p").is_empty() { format!("From {}", st(e, "p")) } else if st(e, "s") == "s" { "From Microsoft Store".into() } else { String::new() }, "gone" => "No longer on this PC".into(), _ => String::new() } })
@@ -404,7 +411,9 @@ fn winget_exe() -> PathBuf {
     if p.is_file() { p } else { PathBuf::from("winget.exe") }
 }
 /// header, a line of dashes, then rows. Column starts come from the header, so any language works.
-pub fn parse_winget(text: &str) -> Vec<Value> {
+pub fn parse_winget(text: &str) -> Vec<Value> { winget_rows(text, false) }
+/// all: also the rows without a newer version (from "winget list")
+fn winget_rows(text: &str, all: bool) -> Vec<Value> {
     static DASH: Lazy<Regex> = Lazy::new(|| Regex::new(r"^-{10,}\s*$").unwrap());
     static LEAD: Lazy<Regex> = Lazy::new(|| Regex::new(r"^[\s\-\\|/]+").unwrap());
     static ID: Lazy<Regex> = Lazy::new(|| Regex::new(r"^[\w.+-]{1,128}$").unwrap());
@@ -423,10 +432,10 @@ pub fn parse_winget(text: &str) -> Vec<Value> {
     let mut out = vec![];
     for l in &lines[i + 1..] {
         let c: Vec<char> = l.chars().collect();
-        if l.trim().is_empty() || c.len() < starts[3] { break; }
+        if l.trim().is_empty() || c.len() < starts[if all { 2 } else { 3 }] { break; }
         let col = |ix: usize| -> String { let a = starts[ix].min(c.len()); let b = starts.get(ix + 1).copied().unwrap_or(c.len()).min(c.len()); c[a..b].iter().collect::<String>().trim().to_string() };
         let (name, id, have, avail) = (col(0), col(1), col(2), col(3));
-        if !ID.is_match(&id) || !AV.is_match(&avail) || name.is_empty() { continue; }
+        if !ID.is_match(&id) || !(AV.is_match(&avail) || all && avail.is_empty()) || name.is_empty() { continue; }
         out.push(json!({ "name": name.chars().take(120).collect::<String>(), "id": id, "have": have.chars().take(64).collect::<String>(), "avail": avail }));
         if out.len() >= 300 { break; }
     }
@@ -443,7 +452,8 @@ pub async fn winget_run(args: &[&str], secs: u64) -> (bool, bool, String, String
     }
 }
 async fn winget_check() {
-    let (ran, ok, out, err) = winget_run(&["upgrade", "--accept-source-agreements", "--disable-interactivity"], 180).await;
+    let ((ran, ok, out, err), (_, _, have, _)) = tokio::join!(winget_run(&["upgrade", "--accept-source-agreements", "--disable-interactivity"], 180),
+        winget_run(&["list", "--source", "winget", "--accept-source-agreements", "--disable-interactivity"], 180));
     let Ok(mut s) = STORE.lock() else { return };
     if !ran {
         s["pc"]["winget"] = json!("missing"); s["pc"]["wingetMsg"] = json!("");
@@ -451,6 +461,9 @@ async fn winget_check() {
         return;
     }
     let list = parse_winget(&out);
+    // every app winget can keep up to date: the switches in Updates
+    let mut apps = winget_rows(&have, true);
+    if !apps.is_empty() { apps.sort_by_key(|a| st(a, "name").to_lowercase()); s["pc"]["apps"] = json!(apps); }
     static NONE: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?i)no (installed package|available upgrade)|ingen").unwrap());
     if list.is_empty() && !ok && !out.contains("----------") && !NONE.is_match(&out) {
         let msg = format!("{out} {err}");
@@ -486,6 +499,7 @@ fn pc_state(s: &Value) -> Value {
     // only apps (not a launcher's games) that are still on this PC
     let avail: Vec<Value> = arr(&s["pc"]["available"]).into_iter().filter(|a| !program_of(s, &st(a, "name")).is_some_and(|p| p["g"].as_bool() == Some(true) || p["miss"].as_bool() == Some(true))).collect();
     json!({ "count": count, "lastScan": s["pc"]["lastScan"], "available": avail, "winget": s["pc"]["winget"], "wingetMsg": s["pc"]["wingetMsg"],
+        "apps": s["pc"]["apps"], "auto": s["auto"], "autoFail": s["autoFail"],
         "wingetAt": s["pc"]["wingetAt"], "upgrading": up, "ready": s["programsReady"].as_bool() == Some(true), "windows": true })
 }
 fn emit_pc() {
@@ -493,6 +507,7 @@ fn emit_pc() {
 }
 fn add_updates(s: &mut Value, mut found: Vec<Value>) {
     if found.is_empty() { return; }
+    for f in found.iter_mut() { f["at"] = json!(util::now_ms()); } // when the book saw it (a feed's own date can be older)
     found.sort_by(|a, b| b["t"].as_f64().unwrap_or(0.0).total_cmp(&a["t"].as_f64().unwrap_or(0.0)));
     let ids: HashSet<String> = found.iter().map(|f| st(f, "id")).collect();
     let mut all = found.clone();
@@ -694,6 +709,71 @@ async fn check_updates() {
     }
     winget_check().await;
     set_status(json!({ "checking": false }));
+    tauri::async_runtime::spawn(auto_run());
+}
+
+/* ---------- automatic updates: the apps whose switch is on ---------- */
+/// which of the apps with a new version to update now: switched on, not done already (some apps keep telling winget
+/// their old version), and not tried in the last day
+fn auto_due(s: &Value, now: f64) -> Vec<Value> {
+    arr(&s["pc"]["available"]).into_iter().filter(|a| {
+        let (id, v) = (st(a, "id"), st(a, "avail"));
+        let f = &s["autoFail"][&id];
+        s["auto"][&id].as_bool() == Some(true) && s["autoDone"][&id].as_str() != Some(v.as_str())
+            && !(f["v"].as_str() == Some(v.as_str()) && now - f["at"].as_f64().unwrap_or(0.0) < 24.0 * 3600e3)
+    }).collect()
+}
+/// a game or a presentation fills the screen: updates wait
+fn screen_taken() -> bool {
+    use windows::Win32::UI::Shell::{SHQueryUserNotificationState, QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN};
+    unsafe { SHQueryUserNotificationState() }.is_ok_and(|q| q == QUNS_RUNNING_D3D_FULL_SCREEN || q == QUNS_PRESENTATION_MODE)
+}
+async fn auto_run() {
+    let Ok(_g) = util::single("notify-auto") else { return };
+    loop {
+        if screen_taken() { return; }
+        // asked again for every app: a switch may have been turned off meanwhile
+        let Some(a) = STORE.lock().ok().and_then(|s| auto_due(&s, util::now_ms() as f64).into_iter().next()) else { return };
+        let (id, name, v, t0) = (st(&a, "id"), st(&a, "name").trim_end_matches('…').to_string(), st(&a, "avail"), util::now_ms() as f64);
+        let r = upgrade_one(&id).await;
+        let ok = r["ok"].as_bool() == Some(true);
+        if let Ok(mut s) = STORE.lock() {
+            if ok { s["autoDone"][&id] = json!(v); if let Some(m) = s["autoFail"].as_object_mut() { m.remove(&id); } }
+            else { s["autoFail"][&id] = json!({ "v": v, "at": util::now_ms(), "msg": r["error"] }); }
+            save(&s);
+        }
+        if ok {
+            if let Ok(mut n) = AUTO_NOW.lock() { *n = name.clone(); }
+            scan_programs().await;
+            if let Ok(mut n) = AUTO_NOW.lock() { n.clear(); }
+            if let Ok(mut s) = STORE.lock() {
+                let told = arr(&s["updates"]).iter().any(|u| st(u, "type") == "pc-upd" && u["at"].as_f64().unwrap_or(0.0) >= t0 && same_app(&name, &st(u, "source")));
+                if !told {
+                    let have = st(&a, "have");
+                    add_updates(&mut s, vec![json!({ "kind": "update", "id": format!("pc-upd:{id}:{v}:{t0}"), "sourceId": "pc", "source": name, "type": "pc-upd", "wid": id, "auto": true, "patch": true, "t": util::now_ms(),
+                        "title": format!("{name} was updated"), "installed": v, "from": if have == "Unknown" { String::new() } else { have }, "text": "" })]);
+                    save(&s);
+                }
+            }
+        }
+        emit_pc();
+    }
+}
+/// ids: a list of winget ids, or "all"
+#[tauri::command]
+pub fn notify_auto(ids: Value, on: bool) -> Result<Value, String> {
+    let mut s = STORE.lock().map_err(|_| "Busy")?;
+    let known: Vec<String> = arr(&s["pc"]["apps"]).iter().chain(arr(&s["pc"]["available"]).iter()).map(|a| st(a, "id")).collect();
+    let want: Vec<String> = if ids == json!("all") { known } else { arr(&ids).iter().filter_map(|x| x.as_str().map(String::from)).filter(|x| known.contains(x)).collect() };
+    if want.is_empty() { return Err("winget doesn’t know this app".into()); }
+    for id in want {
+        if on { s["auto"][&id] = json!(true); } else if let Some(m) = s["auto"].as_object_mut() { m.remove(&id); }
+        if let Some(m) = s["autoFail"].as_object_mut() { m.remove(&id); }
+    }
+    save(&s);
+    // a few seconds' wait, so a switch turned on by mistake can be turned off again
+    if on { tauri::async_runtime::spawn(async { tokio::time::sleep(Duration::from_secs(8)).await; auto_run().await; }); }
+    Ok(pc_state(&s))
 }
 
 /// start the reader and the timers (called once at start-up)
@@ -703,7 +783,7 @@ pub fn start() {
         tokio::time::sleep(Duration::from_secs(15)).await;
         let mut n = 0u64;
         loop {
-            if n % 6 == 0 { check_updates().await; } else { scan_programs().await; } // updates every 3 h, PC apps every 30 min
+            if n % 6 == 0 { check_updates().await; } else { scan_programs().await; auto_run().await; } // updates every 3 h, PC apps every 30 min
             n += 1;
             tokio::time::sleep(Duration::from_secs(30 * 60)).await;
         }
@@ -856,6 +936,12 @@ pub async fn notify_upgrade(id: Value) -> Value {
     let Some(id) = id.as_str().map(String::from) else { return json!({ "error": "Not in the list of updates" }) };
     let listed = STORE.lock().map(|s| arr(&s["pc"]["available"]).iter().any(|a| st(a, "id") == id)).unwrap_or(false);
     if !listed { return json!({ "error": "Not in the list of updates" }); }
+    let r = upgrade_one(&id).await;
+    tauri::async_runtime::spawn(scan_programs());
+    r
+}
+async fn upgrade_one(id: &str) -> Value {
+    let id = id.to_string();
     if !UPGRADING.lock().map(|mut u| u.insert(id.clone())).unwrap_or(false) { return json!({ "error": "Already updating" }); }
     emit_pc();
     // id is checked against winget's own list and passed as one argument (never through a shell)
@@ -868,7 +954,6 @@ pub async fn notify_upgrade(id: Value) -> Value {
         save(&s);
     }
     if let Ok(mut u) = UPGRADING.lock() { u.remove(&id); }
-    tauri::async_runtime::spawn(scan_programs());
     emit_pc();
     if ok { json!({ "ok": true, "msg": "Updated" }) } else { json!({ "error": if last.is_empty() { "The update did not finish".to_string() } else { last.chars().take(160).collect() } }) }
 }
@@ -969,6 +1054,21 @@ mod tests {
         assert_eq!(r.len(), 1);
         assert_eq!(r[0]["id"], "Git.Git");
         assert_eq!(r[0]["avail"], "2.41.0");
+    }
+    #[test]
+    fn automatic_updates() {
+        let t = "Name               Id                 Version  Available\n------------------------------------------------------\nAIMP               AIMP.AIMP          5.40             \nGit                Git.Git            2.40.0   2.41.0\n";
+        assert_eq!(winget_rows(t, true).len(), 2);
+
+        let day = 24.0 * 3600e3;
+        let mut s = json!({ "pc": { "available": [{ "id": "A.A", "avail": "2" }, { "id": "B.B", "avail": "2" }] }, "auto": { "A.A": true }, "autoFail": {}, "autoDone": {} });
+        assert_eq!(auto_due(&s, day).len(), 1); // only the one that is switched on
+        s["autoFail"]["A.A"] = json!({ "v": "2", "at": day });
+        assert_eq!(auto_due(&s, day * 1.5).len(), 0);
+        assert_eq!(auto_due(&s, day * 2.5).len(), 1); // tried again the next day
+        s["autoDone"]["A.A"] = json!("2");
+        assert_eq!(auto_due(&s, day * 9.0).len(), 0);
+        assert!(same_app("Mozilla Firefox (x64", "Mozilla Firefox (x64 en-US)") && !same_app("", "Git"));
     }
     #[test]
     fn diff() {

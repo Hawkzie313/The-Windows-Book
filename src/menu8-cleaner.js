@@ -173,9 +173,8 @@
   function renderRight(box, sec) {
     if (sec === 'files' && !F.rules.length && !F.err && !F.loading) { F.loading = true; loadRules(); }
     if (sec === 'registry' && !G.cats.length && !G.err && !G.loading) { G.loading = true; loadReg(); }
-    const s = SECTIONS.find((x) => x[0] === sec);
     const scroll = box.querySelector('.cl-list') ? box.querySelector('.cl-list').scrollTop : 0;
-    box.innerHTML = `<div class="lib-head"><span class="chap-num">Cleaner</span><h2 class="chap-title small">${esc(s[1])}</h2><div class="adv-sub">${esc(s[2])}</div>${sec === 'registry' ? '' : '<div class="adv-ed">Admin only for Windows’ own folders</div>'}</div>
+    box.innerHTML = `${window.HawkzyAdvancedHead(sec, sec === 'registry' ? '' : '<div class="adv-ed">Admin only for Windows’ own folders</div>')}
       ${sec === 'files' ? filesRight() : regRight()}`;
     if (box.querySelector('.cl-list')) box.querySelector('.cl-list').scrollTop = scroll;
   }

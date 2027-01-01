@@ -15,6 +15,15 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.9.4', date: '2027-01-01', title: 'Apps that update themselves, a top bar that stays, and a Start menu in your theme', items: [
+      'Notifications › Updates: a switch for every app. When it is on, the book installs new versions of that app itself while it runs, and not during a full-screen game. Some apps make Windows ask for permission first',
+      'Notifications › Messages: updates, patch notes and Remote chat now come through here as messages, with links straight to the update or the patch notes. Each has its own switch, and the number in the side menu counts new messages only',
+      'Desktop mode: the top line is always there, like the taskbar. Maximised programs end below it, and a window that lies over it moves down. Only real full screen, such as a game or F11, covers it',
+      'Desktop mode: Windows’ own Start menu wears your theme, with its colours and a frame with the book’s name. In app mode your own Windows colours are back. Switch it off under ⚙ › Background & startup',
+      'Advanced: the same look as Settings, in three parts with a picture for every section, and each picture moves in its own way',
+      'The logo turns its pages when you point at it or press it, and now and then by itself',
+      'The bell in the side menu no longer has a red exclamation mark'
+    ] },
     { v: '0.9.3', date: '2027-01-01', title: 'Your own AI limits, Rainmeter in Software, steady torrent bars, and icons that move', items: [
       'AI: signed in on Claude, ChatGPT, Grok, Perplexity or Gemini? Then the book shows your own account’s limits, as the site itself gives them: how much is used or left and when it starts again. For Gemini, click the meter and choose Read mine from Gemini. ChatGPT only tells what is left of some things, like Deep research, and when your messages are used up. Where a site tells nothing, the book still counts your messages. Only the numbers are kept, on your PC',
       'Rainmeter is now a tab in the Software chapter',

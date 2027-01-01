@@ -1,0 +1,111 @@
+/* =========================================================
+   1. The logo moves: its pages turn when you point at it, when you
+      press it, and now and then by itself.
+   2. Desktop mode: Windows' Start menu in the book's theme. Here the
+      colours are picked and the frame around Start is drawn; dress.rs
+      puts them on Windows, and back as they were in app mode.
+   3. The title bar's height, so Windows keeps that strip free for it.
+   ========================================================= */
+(function () {
+  const root = document.documentElement, $ = (id) => document.getElementById(id);
+  const calm = () => root.classList.contains('calm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------- the logo ---------- */
+  const SYM = $('book-logo'), btn = $('btnStart'), tb = document.querySelector('.tb-left');
+  function alive(svg) {
+    const k = [...SYM.children].map((n) => n.outerHTML);          // the cover, the left pages, the right pages, the spine, the light and its heart
+    svg.setAttribute('viewBox', SYM.getAttribute('viewBox'));
+    svg.innerHTML = k.slice(0, 3).join('') + [1, 2, 3].map((i) => `<g class="lg-leaf l${i}">${k[2]}</g>`).join('') + k[3] + k.slice(4).map((x) => `<g class="lg-star">${x}</g>`).join('');
+  }
+  const big = btn.querySelector('svg'), small = tb.querySelector('.tb-logo');
+  alive(big); alive(small);
+  const turn = (svg, soft) => {
+    if (calm() || svg.classList.contains('turn') || svg.classList.contains('turn1')) return;
+    const c = soft ? 'turn1' : 'turn';
+    svg.classList.add(c); setTimeout(() => svg.classList.remove(c), soft ? 1500 : 1900);
+  };
+  btn.addEventListener('pointerenter', () => turn(big)); btn.addEventListener('click', () => turn(big));
+  tb.addEventListener('pointerenter', () => turn(small)); tb.addEventListener('click', () => turn(small));
+  setInterval(() => { if (!document.hidden && document.hasFocus()) { turn(big, true); turn(small, true); } }, 16000);
+
+  /* ---------- the theme's colours ---------- */
+  const css = (n) => getComputedStyle(root).getPropertyValue(n).trim();
+  const cv = document.createElement('canvas'); cv.width = cv.height = 1;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const rgb = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); return [...cx.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+  const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+  const hex = (a) => '#' + a.map((v) => v.toString(16).padStart(2, '0')).join('');
+  const lum = (a) => { const f = a.map((v) => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; };
+  const dim = (a, max) => { let n = 0; while (lum(a) > max && n++ < 40) a = mix(a, [0, 0, 0], .08); return a; };
+  const isLight = () => root.dataset.twbMode === 'light';
+  function colours() {
+    const main = rgb(`rgb(${css('--violet-rgb')})`), page = rgb(`rgb(${css('--purple-rgb')})`), deep = rgb(`rgb(${css('--deep-rgb')})`), W = [255, 255, 255];
+    const a = dim(main, .3), b = dim(mix(page, main, .35), .09), c = dim(page, .05), d = dim(mix(page, deep, .6), .03);      // dark enough for Windows' white words
+    return { light: isLight(), palette: [mix(a, W, .72), mix(a, W, .48), mix(a, W, .24), a, b, c, d, rgb(css('--gold'))].map(hex) };
+  }
+
+  /* ---------- the frame around Start ---------- */
+  // one SVG with everything the theme draws with: its corner, its divider, the logo and their colours
+  function picture({ w, h, m, top, k }) {
+    const W = w + 2 * m, H = h + m + top, q = m / k, name = getComputedStyle(tb.querySelector('.tb-title'));
+    const vars = [...new Set((DEFS + MARK).match(/--[\w-]+/g))].map((v) => `${v}:${css(v)}`).join(';');
+    const sym = (id, x, y, s, t, f) => { const e = $(id), vb = e.getAttribute('viewBox'); return `<g transform="translate(${x} ${y}) scale(${f || '1 1'})"><svg width="${s}" height="${t}" viewBox="${vb}">${e.innerHTML}</svg></g>`; };
+    const light = isLight(), p1 = light ? css('--night') : `rgb(${css('--purple-rgb')})`, p2 = light ? css('--night') : `rgb(${css('--deep-rgb')})`;
+    const w1 = W / k, h1 = H / k, t1 = top / k, c = Math.min(74, t1 * 1.5);
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${w1} ${h1}"><defs>${DEFS}<linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${p1}"/><stop offset="1" stop-color="${p2}"/></linearGradient></defs>
+      <style>:root{${vars}}${MARK}</style>
+      <rect x="1" y="1" width="${w1 - 2}" height="${h1 - 2}" rx="16" fill="url(#pg)" stroke="url(#gold)" stroke-width="2"/>
+      <rect x="5.500" y="5.500" width="${w1 - 11}" height="${h1 - 11}" rx="12" fill="none" stroke="url(#gold)" stroke-width=".8" opacity=".7"/>
+      ${sym('corner', 6, 6, c, c)}${sym('corner', w1 - 6, 6, c, c, '-1 1')}
+      ${sym('divider', w1 * .5 - 250, t1 / 2 - 7, 120, 14)}${sym('divider', w1 * .5 + 130, t1 / 2 - 7, 120, 14)}
+      <svg x="${w1 / 2 - 116}" y="${t1 / 2 - 15}" width="30" height="31" viewBox="${SYM.getAttribute('viewBox')}">${SYM.innerHTML}</svg>
+      <rect x="${q - 1}" y="${t1 - 1}" width="${w / k + 2}" height="${h / k + 2}" rx="9" fill="${p2}" stroke="url(#gold)" stroke-width="1"/></svg>`.replace(/<text[\s\S]*?<\/text>/g, '') + `\u0000${name.fontFamily}\u0000${name.fontWeight}`;
+  }
+  let DEFS = '', MARK = '';
+  // the theme's gradients and the logo's colours, from the page's own style sheet
+  function gather() {
+    DEFS = [...SYM.ownerSVGElement.querySelectorAll(':scope > defs > linearGradient, :scope > defs > radialGradient')].map((g) => g.outerHTML).join('');
+    const out = [];
+    for (const s of document.styleSheets) { let l; try { l = s.cssRules; } catch { continue; } for (const r of l) if (r.selectorText && /^\.lg(\d|-[a-z]\b)/.test(r.selectorText)) out.push(r.cssText); }
+    MARK = out.join('');
+    // a variable made of other variables: each of them as well
+  }
+  async function draw(o) {
+    gather();
+    const [svg, fam, wt] = picture(o).split('\u0000');
+    const i = new Image(); i.src = 'data:image/svg+xml,' + encodeURIComponent(svg); await i.decode();
+    const c = document.createElement('canvas'); c.width = o.w + 2 * o.m; c.height = o.h + o.m + o.top;
+    const g = c.getContext('2d'); g.drawImage(i, 0, 0);
+    // the book's name in the theme's own letters
+    const k = o.k, x = c.width / 2 + 16 * k, y = o.top / 2 + k, say = 'The Windows Book', room = 176 * k;
+    let px = 19 * k; g.textAlign = 'center'; g.textBaseline = 'middle';
+    do { g.font = `${wt} ${px}px ${fam}`; px -= k / 2; } while (g.measureText(say).width > room && px > 8 * k);
+    const gr = g.createLinearGradient(0, y - 10 * k, 0, y + 10 * k);
+    gr.addColorStop(0, css('--gold-hi')); gr.addColorStop(1, isLight() ? css('--gold-hi') : css('--gold'));
+    g.shadowColor = isLight() ? 'transparent' : 'rgba(0,0,0,.6)'; g.shadowBlur = 3 * k; g.fillStyle = gr; g.fillText(say, x, y);
+    return c;
+  }
+
+  /* ---------- in desktop mode ---------- */
+  const D = window.hawkzy && window.hawkzy.desk;
+  const KEY = 'twb-dress', want = () => { try { return localStorage.getItem(KEY) !== '0'; } catch { return true; } };
+  let on = false, last = '', size = null, t = 0;
+  const sendFrame = async () => { if (!size || !on || !want()) return; try { const c = await draw(size); await D.frame(c.toDataURL('image/png').split(',')[1]); } catch (e) { console.warn('Start frame', e); } };
+  async function dress(force) {
+    if (!D || !D.dress) return;
+    const c = on && want() ? colours() : null, s = JSON.stringify(c) + (c ? css('--orn2') + root.dataset.twbTheme + css('--serif') : '');
+    if (s === last && !force) return;
+    last = s;
+    try { await D.dress(c); if (c) await sendFrame(); } catch (e) { console.warn('Start', e); }
+  }
+  const soon = () => { clearTimeout(t); t = setTimeout(() => { dress(); height(); }, 700); };
+  const bar = document.querySelector('.titlebar');
+  const height = () => { if (D && D.top) D.top(Math.round(bar.getBoundingClientRect().bottom * (window.devicePixelRatio || 1))); };
+  if (D && D.top) {
+    height(); new ResizeObserver(height).observe(bar); window.addEventListener('resize', height);
+    D.onFrame((o) => { size = o; sendFrame(); });
+    document.addEventListener('twb-desk', (e) => { const v = !!e.detail.on; if (v === on) return; on = v; height(); if (on) dress(true); else last = ''; });
+    new MutationObserver(soon).observe(root, { attributes: true, attributeFilter: ['data-twb-theme', 'data-twb-mode', 'style'] });
+  }
+  window.TwbDress = { on: want, set: (v) => { try { localStorage.setItem(KEY, v ? '1' : '0'); } catch {} dress(true); }, draw, colours, turn: () => { turn(big); turn(small); } };
+})();

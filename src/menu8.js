@@ -16,6 +16,15 @@
   const ext = (k) => EXTRA.find((x) => x.SECTIONS.some((s) => s[0] === k));
   const isCl = (k) => !!ext(k);
 
+  /* ---------- the sections: three framed parts with a picture each, like Settings ---------- */
+  const GROUPS = [{ id: 'tune', title: 'Tune', icon: 'performance', items: ['performance', 'gpu', 'memory', 'interface'] }, { id: 'clean', title: 'Clean', icon: 'files', items: ['files', 'registry', 'debloat'] }, { id: 'care', title: 'Privacy and care', icon: 'privacy', items: ['privacy', 'startapps', 'router', 'maintenance'] }];
+  const INFO = Object.fromEntries([...CATS, ...EXTRA.flatMap((x) => x.SECTIONS)].map(([k, n, d]) => [k, [n, d]]));
+  GROUPS.forEach((g) => { g.items = g.items.filter((k) => INFO[k]); });
+  const SHORT = { memory: 'Memory & Storage', debloat: 'Debloat apps' };
+  const art = (k) => (window.TwbArt && window.TwbArt.use('a-' + k)) || '';
+  // the top of the right page, the same for every section (the cleaner, Startup apps and the router use it too)
+  window.HawkzyAdvancedHead = (k, more) => `<div class="set-head"><span class="set-ico big">${art(k)}</span><div><h2 class="cm-name">${esc(INFO[k][0])}</h2><div class="cm-meta">${esc(INFO[k][1])}</div>${more || ''}</div></div><svg class="page-div"><use href="#divider"/></svg>`;
+
   /* ---------- the app's engine, or a harmless preview ---------- */
   const preview = (() => {
     const st = {}; TWEAKS.forEach((t) => { if (t.kind !== 'action') st[t.id] = 'off'; });
@@ -60,15 +69,15 @@
     return `
     <div class="planner adv">
       <div class="pl-head"><span class="chap-num">Chapter IX</span><h2 class="chap-title small">Advanced</h2></div>
+      <div class="set-list adv-cats">${GROUPS.map((g) => `
+        <section class="set-cat" data-cat="${g.id}" data-n="${g.items.length}"><h3 class="set-plate">${art(g.icon)}<span>${g.title}</span></h3><div class="set-grid" data-n="${g.items.length}">
+          ${g.items.map((k) => `<button class="set-item set-tile adv-cat" data-c="${k}" title="${esc(INFO[k][1])}"><span class="set-ico">${art(k)}</span><span class="set-txt"><b>${esc(SHORT[k] || INFO[k][0])}</b><small>${esc(INFO[k][1])}</small></span><i class="ac-count"></i><i class="ac-pend" hidden></i></button>`).join('')}</div></section>`).join('')}
+      </div>
       <div class="adv-warn">
         <span class="adv-shield">⛨︎</span>
-        <div><b>These change real Windows settings.</b><small>Make a restore point first. Every switch can be turned back off, except removed apps (reinstall from the Store).</small></div>
-        <button class="gold-btn adv-rp">Restore point</button>
+        <div><b>These change real Windows settings.</b><small>Every switch can be turned back off. Removed apps come back from the Store.</small></div>
+        <button class="gold-btn adv-rp" title="Windows’ own snapshot, to go back to if something goes wrong">Restore point</button>
       </div>
-      <section class="pane grow">
-        <div class="pane-head"><h3>Sections</h3><span class="muted-s adv-total"></span></div>
-        <div class="pane-body"><div class="adv-cats"></div></div>
-      </section>
       <div class="adv-quick">
         <button class="chip adv-rec" title="Select all tweaks marked Recommended">★ Select recommended</button>
         <button class="chip adv-clear">Clear selection</button>
@@ -84,18 +93,13 @@
   /* ---------- rendering ---------- */
   function renderLeft() {
     if (!L || !L.querySelector('.adv-cats')) return;
-    const toggles = TWEAKS.filter((t) => t.kind !== 'action');
-    L.querySelector('.adv-total').textContent = loaded ? `${toggles.filter((t) => state[t.id] === 'on').length} of ${toggles.length} on` : '';
-    const own = (P, title, icon) => P ? `<div class="adv-cats-h">${title}</div>` + P.SECTIONS.map(([k, name, sub]) => `<button class="adv-cat ${k === cat ? 'on' : ''}" data-c="${k}">
-        <span class="ac-name">${esc(name)}</span><small>${esc(sub)}</small><span class="ac-count">${icon(k)}</span></button>`).join('') : '';
-    L.querySelector('.adv-cats').innerHTML = own(CL, 'Cleaner', (k) => (k === 'files' ? '🧹' : '⚙')) + own(SU, 'Startup', () => '⏻') + `<div class="adv-cats-h">Tweaks</div>` + CATS.map(([k, name, sub]) => {
-      const list = TWEAKS.filter((t) => t.cat === k), tg = list.filter((t) => t.kind !== 'action');
-      const on = tg.filter((t) => state[t.id] === 'on').length, pend = list.filter((t) => t.id in pending).length;
-      return `<button class="adv-cat ${k === cat ? 'on' : ''}" data-c="${k}">
-        <span class="ac-name">${esc(name)}</span><small>${esc(sub)}</small>
-        <span class="ac-count">${tg.length ? `${on}/${tg.length}` : `${list.length} jobs`}</span>
-        ${pend ? `<span class="ac-pend">${pend}</span>` : ''}</button>`;
-    }).join('') + own(RT, 'Network', () => '⌁');
+    L.querySelectorAll('.adv-cat').forEach((b) => {
+      const k = b.dataset.c, list = TWEAKS.filter((t) => t.cat === k), tg = list.filter((t) => t.kind !== 'action'), pend = list.filter((t) => t.id in pending).length;
+      b.classList.toggle('on', k === cat);
+      const n = b.querySelector('.ac-count'), p = b.querySelector('.ac-pend');
+      n.textContent = tg.length && loaded && k !== 'debloat' ? `${tg.filter((t) => state[t.id] === 'on').length}/${tg.length}` : ''; n.title = 'Switched on';
+      p.hidden = !pend; p.textContent = pend; p.title = 'Ready to apply';
+    });
     if (isCl(cat)) {                                        // the cleaner draws its own buttons in the bar
       L.querySelector('.adv-apply').classList.add('cl-bar'); L.querySelector('.adv-quick').classList.add('cl-q');
       return ext(cat).renderBar(L.querySelector('.adv-pend'), L.querySelector('.adv-go-wrap'), L.querySelector('.adv-quick'), cat);
@@ -170,7 +174,7 @@
     const list = TWEAKS.filter((t) => t.cat === c[0]);
     const scroll = box.querySelector('.pane-body') ? box.querySelector('.pane-body').scrollTop : 0;
     box.innerHTML = `
-      <div class="lib-head"><span class="chap-num">Section ${CATS.indexOf(c) + 1} of ${CATS.length}</span><h2 class="chap-title small">${esc(c[1])}</h2><div class="adv-sub">${esc(c[2])}</div></div>
+      ${window.HawkzyAdvancedHead(c[0])}
       ${api().preview ? '<div class="adv-note">Preview — switches only change Windows inside the app.</div>' : ''}
       ${loadErr ? `<div class="adv-note bad">${esc(loadErr)} <button class="chip adv-reload">Try again</button></div>` : !loaded ? '<div class="adv-note">Reading your Windows settings…</div>' : ''}
       <section class="pane grow"><div class="pane-body">${rows(list)}</div></section>`;

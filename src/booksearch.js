@@ -66,6 +66,7 @@
     add('Game launchers', 'Gaming', 'steam epic games store battle.net blizzard gog galaxy legacy games launcher library favorites installed games game folders scan folder sort right click duplicates trailer screenshots review score genre', gm, '.gm-plats');
     add('Major sales', 'Gaming', 'steam sale summer winter spring autumn black friday epic mega sale gog discount when next sale calendar reminder alarm', gm, '.gm-salestab');
     add('Torrent', 'Torrent', 'torrents magnet link download bittorrent qbittorrent utorrent seed seeds peers queue sort tracker .torrent file', chapter('Torrent'), '.tor-src');
+    add('Update apps automatically', 'Notifications', 'auto update upgrade winget switch new versions apps programs by itself', chapter('Notifications'), '.nt-tabs [data-t="updates"]');
     add('Remote chat', 'Notifications', 'chat message write send file picture transfer between computers pcs paired group share network lan', chapter('Notifications'), '.nt-tabs [data-t="chat"]');
     add('Torrent settings', 'Torrent', 'download folder speed limit mbit kbit active torrents upload seeding port forwarding upnp port mapping downloads at the same time magnet links default program', chapter('Torrent'), '.tor-tabs [data-tab="set"]');
     const hwc = chapter('Hardware');
@@ -166,7 +167,7 @@
     ['Remote', 'Control another PC, or play your games from the couch.', ['Pair two PCs once with a code; after that they find each other.', 'Paired PCs can also write and send files: Notifications › Remote chat.']],
     ['AI', 'ChatGPT, Copilot, Claude, Gemini and Grok side by side — plus your own local AI.', ['Sign in once per service; the book remembers it.', 'Signed in on Claude, ChatGPT, Grok, Perplexity or Gemini, the meter shows your own account’s limits. For Gemini: click the meter, then Read mine from Gemini.', 'Add your local AI (Open WebUI, LM Studio, Jan, ComfyUI…): its address on this PC or your home network, and/or its program.']],
     ['Keybinds', 'Every shortcut on your PC — what is taken and what is free.', ['Search a key to see which program uses it.']],
-    ['Notifications', 'Messages, patch notes for your games and apps, and a chat between your own PCs.', ['Remote chat: press New chat, choose the paired PCs and confirm. Then write, paste a picture or drop files; the other PC presses Download to get them.', 'A soft chime plays for new items; turn it off in the book’s settings.']],
+    ['Notifications', 'Messages, updates that install themselves, patch notes, and a chat between your own PCs.', ['Updates: turn on the switch of an app and the book keeps it up to date by itself.', 'The number in the side menu counts Messages only. Choose there what may tell you something; updates and patch notes come through it with a link.', 'Remote chat: press New chat, choose the paired PCs and confirm. Then write, paste a picture or drop files; the other PC presses Download to get them.', 'A soft chime plays for new items; turn it off in the book’s settings.']],
     ['About', 'The app, updates and support.', ['New versions arrive by themselves; About shows when one is ready.']],
   ];
   function guide() {

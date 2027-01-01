@@ -2,6 +2,18 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 0.9.4 — Apps that update themselves, a top bar that stays, and a Start menu in your theme
+
+*2027-01-01*
+
+- Notifications › Updates: a switch for every app. When it is on, the book installs new versions of that app itself while it runs, and not during a full-screen game. Some apps make Windows ask for permission first
+- Notifications › Messages: updates, patch notes and Remote chat now come through here as messages, with links straight to the update or the patch notes. Each has its own switch, and the number in the side menu counts new messages only
+- Desktop mode: the top line is always there, like the taskbar. Maximised programs end below it, and a window that lies over it moves down. Only real full screen, such as a game or F11, covers it
+- Desktop mode: Windows’ own Start menu wears your theme, with its colours and a frame with the book’s name. In app mode your own Windows colours are back. Switch it off under ⚙ › Background & startup
+- Advanced: the same look as Settings, in three parts with a picture for every section, and each picture moves in its own way
+- The logo turns its pages when you point at it or press it, and now and then by itself
+- The bell in the side menu no longer has a red exclamation mark
+
 ## 0.9.3 — Your own AI limits, Rainmeter in Software, steady torrent bars, and icons that move
 
 *2027-01-01*

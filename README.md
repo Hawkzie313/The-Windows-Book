@@ -49,7 +49,7 @@ Everything you type stays on your own PC. There are no accounts, no ads and no t
 | XIII | **Advanced** | Debloat, optimise and clean Windows, with a restore-point button first and every switch reversible |
 | XIV | **Torrent** | A torrent downloader without ads: magnet links and .torrent files, choose the files, a queue, seeds and peers, start and stop for each one, limits for speed and for how many run at once, sorting, UPnP port mapping |
 | XV | **Remote** | Control another PC on your network or play your games from the couch, with pairing codes and encryption |
-| XVI | **Notifications** | Messages, updates for your installed apps and their patch notes, and **Remote chat**: write and send files between your own paired PCs |
+| XVI | **Notifications** | Messages, updates for your installed apps (each with a switch to **update by itself**) and their patch notes, and **Remote chat**: write and send files between your own paired PCs |
 | XVII | **About** | Version, one-click updates, security check and changelog |
 
 ## Highlights
@@ -87,7 +87,7 @@ Get-FileHash "The Windows Book_x.x.x_x64-setup.exe" -Algorithm SHA256
 
 ## Status
 
-The latest version is **0.9.3** (see [CHANGELOG.md](CHANGELOG.md) for everything that changed). **0.6.0** was the first public version. The book is still young, so things may change, and feedback and bug reports are very welcome in [Issues](https://github.com/Hawkzie313/The-Windows-Book/issues).
+The latest version is **0.9.4** (see [CHANGELOG.md](CHANGELOG.md) for everything that changed). **0.6.0** was the first public version. The book is still young, so things may change, and feedback and bug reports are very welcome in [Issues](https://github.com/Hawkzie313/The-Windows-Book/issues).
 
 ## Credits
 

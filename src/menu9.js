@@ -70,11 +70,13 @@
     updates.unshift(
       { kind: 'update', id: 'dp0', sourceId: 'pc', source: 'Discord', type: 'pc-avail', wid: 'Discord.Discord', title: 'New version of Discord', installed: '1.0.9170', version: '1.0.9175', behind: true, patch: true, t: now - 20 * M },
       { kind: 'update', id: 'dp1', sourceId: 'pc', source: 'SteelSeries GG', type: 'pc-new', title: 'SteelSeries GG was installed', installed: '78.0.0', text: 'From SteelSeries ApS', patch: true, t: now - 50 * M },
-      { kind: 'update', id: 'dp2', sourceId: 'pc', source: 'NVIDIA App', type: 'pc-upd', title: 'NVIDIA App was updated', installed: '11.0.2.312', from: '11.0.1.189', patch: true, t: now - 3 * H },
+      { kind: 'update', id: 'dp2', sourceId: 'pc', source: 'NVIDIA App', type: 'pc-upd', title: 'NVIDIA App was updated', auto: true, installed: '11.0.2.312', from: '11.0.1.189', patch: true, t: now - 3 * H },
       { kind: 'update', id: 'dp3', sourceId: 'pc', source: 'WinRAR', type: 'pc-gone', gone: true, title: 'WinRAR was removed', text: 'No longer on this PC', patch: true, t: now - 30 * H });
     const pc = { count: 143, lastScan: now - 4 * M, ready: true, windows: true, winget: 'ok', wingetAt: now - 40 * M, upgrading: [], available: [
       { name: 'Discord', id: 'Discord.Discord', have: '1.0.9170', avail: '1.0.9175' }, { name: 'OBS Studio', id: 'OBSProject.OBSStudio', have: '31.0.2', avail: '32.1.0' },
-      { name: 'Microsoft Visual C++ 2015-2022 Re…', id: 'Microsoft.VCRedist.2015+.x64', have: '14.40.33810.0', avail: '14.42.34433.0' }, { name: 'Spotify', id: 'Spotify.Spotify', have: 'Unknown', avail: '1.2.52' }] };
+      { name: 'Microsoft Visual C++ 2015-2022 Re…', id: 'Microsoft.VCRedist.2015+.x64', have: '14.40.33810.0', avail: '14.42.34433.0' }, { name: 'Spotify', id: 'Spotify.Spotify', have: 'Unknown', avail: '1.2.52' }],
+      apps: [['7-Zip', '7zip.7zip', '25.01'], ['Discord', 'Discord.Discord', '1.0.9170'], ['Mozilla Firefox', 'Mozilla.Firefox', '148.0'], ['NVIDIA App', 'Nvidia.App', '11.0.2'], ['OBS Studio', 'OBSProject.OBSStudio', '31.0.2'], ['Spotify', 'Spotify.Spotify', 'Unknown'], ['WinRAR', 'RARLab.WinRAR', '7.12']].map(([name, id, have]) => ({ name, id, have, avail: '' })),
+      auto: { 'Nvidia.App': true, 'Spotify.Spotify': true }, autoFail: { 'Spotify.Spotify': { v: '1.2.52', at: now - 3 * 3600e3, msg: 'The installer was cancelled' } } };
     const apps = [['com.squirrel.Discord.Discord', 'Discord'], ['FACEBOOK.MessengerDesktop!App', 'Messenger'], ['TeamSpeakSystems.TeamSpeak', 'TeamSpeak'], ['Valve.Steam', 'Steam'],
       ['Microsoft.WindowsStore_8wekyb3d8bbwe!App', 'Microsoft Store'], ['SteelSeries.GG', 'SteelSeries GG', true], ['NVIDIA.App', 'NVIDIA App'], ['Windows.SystemToast.Calling', '']]
       .map(([id, name, isNew]) => ({ id, name, first: isNew ? now - 50 * M : now - 900 * H, base: !isNew }));
@@ -87,6 +89,7 @@
       webNotes: async (name) => { await new Promise((r) => setTimeout(r, 400)); return { notes: '# Star Citizen Alpha 4.3.2 Patch Notes\nAlpha Patch 4.3.2 has been released!\n- Audience: All Backers\n- Long Term Persistence: Enabled\n# Bug Fixes\n- Fixed ships exploding when landing on some pads\n- Fixed cargo going missing from hangars', from: 'RSI Spectrum', url: 'https://robertsspaceindustries.com/spectrum/community/SC/forum/190048' }; },
       ghNotes: async () => ({ notes: 'Faster model loading on AMD GPUs.\n- New: vision models\n- Fixed: memory leak on long chats', url: 'https://github.com/ollama/ollama/releases' }),
       upgrade: async (id) => { await new Promise((r) => setTimeout(r, 900)); pc.available = pc.available.filter((a) => a.id !== id); return { ok: true, msg: 'Updated' }; },
+      auto: async (ids, on) => { (ids === 'all' ? pc.apps.map((a) => a.id) : ids).forEach((i) => { if (on) pc.auto[i] = true; else delete pc.auto[i]; delete pc.autoFail[i]; }); return pc; },
       onApps: () => {}, onPc: () => {},
       check: async () => ({ updates, sources, lastCheck: Date.now() }),
       setSource: async (id, on) => { sources.find((s) => s.id === id).on = on; return sources; },
@@ -145,29 +148,66 @@
         const wid = u.wid || widOf[String(u.source).toLowerCase()], ver = u.type === 'pc-avail' ? u.version : u.installed;
         if (!ver) continue;
         const k = (wid || u.source) + '@' + ver; if (have.has(k)) continue; have.add(k);
-        out.push({ id: 'n:' + k, src: u, kind: 'pc', wid, ver, name: u.source, t: u.t, old: u.old, done: u.type === 'pc-upd' });
+        out.push({ id: 'n:' + k, src: u, kind: 'pc', wid, ver, name: u.source, t: u.t, at: u.at, old: u.old, done: u.type === 'pc-upd' });
       } else if ((u.type === 'github' && (u.installed || !pref.onlyMine)) || u.type === 'rss') {
         if (pref.onlyPatch && !u.patch) continue;
-        out.push({ id: 'n:' + u.id, src: u, kind: u.type, ver: u.version || '', name: u.source, t: u.t, old: u.old });
+        out.push({ id: 'n:' + u.id, src: u, kind: u.type, ver: u.version || '', name: u.source, t: u.t, at: u.at, old: u.old });
       }
     }
     return out.sort((a, b) => b.t - a.t);
   }
   const kept = (kind) => (x) => !(x.t <= ((pref.cleared || {})[kind] || 0));        // Clear all: hide what came before it
-  const listOf = (kind) => (kind === 'msgs' ? data.msgs.filter(showMsg) : kind === 'updates' ? data.updates.filter(showUpd) : notesList()).filter(kept(kind));
+  const listOf = (kind) => (kind === 'msgs' ? allMsgs() : kind === 'updates' ? data.updates.filter(showUpd) : notesList()).filter(kept(kind));
   const readSet = () => new Set(pref.read);
-  const isNew = (x, kind) => !x.old && x.t > (pref.seen[kind] || 0) && !readSet().has(x.id);
+  const isNew = (x, kind) => (x.fresh ? x.fresh() : !x.old && (x.at || x.t) > (pref.seen[kind] || 0)) && !readSet().has(x.id);
+
+  /* ---------- Updates, Patch notes and Remote chat also come through Messages; only Messages counts in the side menu ---------- */
+  if (!pref.funnel) { pref.funnel = Date.now(); savePref(); }        // what was there before counts as read
+  const BOOK = { 'App updates': { color: '#d4a640', ico: '⟳', say: 'An app on this PC was updated, or has a new version' }, 'Patch notes': { color: '#b77be8', ico: '☰', say: 'New patch notes were posted' }, 'Remote chat': { color: '#4f9be0', ico: '⇄', say: 'Messages from your own PCs' } };
+  const bookOn = (n) => pref.apps[n] !== false;
+  const who = (m) => (m.book ? { name: m.book, ...BOOK[m.book] } : appOf(m.appId, m.appName));
+  const noteId = (u) => 'n:' + (u.wid || u.source) + '@' + (u.type === 'pc-avail' ? u.version : u.installed);
+  function bookMsgs() {
+    const out = [], pc = data.pc || {}, auto = pc.auto || {}, fail = pc.autoFail || {}, rd = readSet();
+    const fresh = (x, kind) => () => !x.old && (x.at || x.t) > Math.max(pref.seen.msgs || 0, pref.seen[kind] || 0, pref.funnel) && !rd.has(x.id);
+    const notes = notesList(), noteOf = (id) => notes.find((n) => n.id === id);
+    const put = (m) => { if (!words(pref.mute).some((w) => (m.title + ' ' + m.body).toLowerCase().includes(w))) out.push({ kind: 'msg', ...m }); };
+    const ups = bookOn('App updates');
+    if (ups) for (const u of data.updates.filter(showUpd)) {
+      const t = u.at || u.t, n = noteOf(noteId(u)) || notes.find((x) => x.src === u);
+      const links = [['Open in Updates', 'updates', u.id]]; if (n) links.push(['Read the patch notes', 'notes', n.id]);
+      if (u.type === 'pc-avail' && auto[u.wid]) {                    // the book does this one itself: word comes when it is done, or when it can't
+        const f = fail[u.wid];
+        if (f && f.v === u.version) put({ id: 'f:' + u.id + f.at, book: 'App updates', title: `${u.source} couldn’t be updated`, body: `${f.msg || 'The update did not finish'} · version ${u.version}. The book tries again in a day.`, t: f.at, links, fresh: fresh({ id: 'f:' + u.id + f.at, t: f.at }, 'msgs') });
+        continue;
+      }
+      put({ id: 'u:' + u.id, of: u.id, book: 'App updates', title: u.type === 'pc-upd' ? `${u.source} was updated${u.auto ? ' automatically' : ''}` : `New version of ${u.source}`,
+        body: u.type === 'pc-upd' ? `${u.from ? u.from + ' → ' : 'Now version '}${u.installed}` : `${u.installed ? u.installed + ' → ' : 'Version '}${u.version}`, t, links, fresh: fresh(u, 'updates') });
+    }
+    if (bookOn('Patch notes')) for (const n of notes) {
+      if (n.kind === 'pc' && (ups || (auto[n.wid] && !n.done))) continue;       // already linked from the update's own message
+      put({ id: 'u:' + n.id, of: n.id, book: 'Patch notes', title: n.kind === 'pc' ? `Patch notes for ${n.name} ${n.ver}` : n.src.title, body: n.kind === 'pc' ? '' : n.name, t: n.at || n.t, links: [['Read the patch notes', 'notes', n.id]], fresh: fresh(n, 'notes') });
+    }
+    const c = bookOn('Remote chat') ? chatN() : 0;
+    if (c < (pref.chatSeen || 0)) pref.chatSeen = c;
+    if (c) put({ id: 'chat', book: 'Remote chat', title: `${c} new message${c > 1 ? 's' : ''}`, body: 'From your own PCs', t: Date.now(), links: [['Open Remote chat', 'chat', '']], fresh: () => c > (pref.chatSeen || 0) });
+    return out;
+  }
+  const allMsgs = () => [...data.msgs.filter(showMsg), ...bookMsgs()].filter(kept('msgs')).sort((a, b) => b.t - a.t);
   const unseen = (kind) => listOf(kind).filter((x) => isNew(x, kind)).length;
-  function markRead(id) { pref.read = [...pref.read.filter((x) => x !== id), id].slice(-800); savePref(); renderAll(); }
-  function clearAll(kind) { pref.cleared = { ...(pref.cleared || {}), [kind]: Date.now() }; pref.seen[kind] = Date.now(); if (kind === 'notes') notesSel = ''; savePref(); renderAll(); }
-  function markAllRead(kind) { pref.seen[kind] = Date.now(); pref.read = []; savePref(); renderAll(); }
+  function markRead(id) {
+    if (id === 'chat') { pref.chatSeen = chatN(); savePref(); return renderAll(); }
+    const m = /^u:/.test(id) ? [id, id.slice(2)] : [id];            // a message about an update: the update counts as read too
+    pref.read = [...pref.read.filter((x) => !m.includes(x)), ...m].slice(-800); savePref(); renderAll(); }
+  function clearAll(kind) { if (kind === 'msgs') pref.chatSeen = chatN(); pref.cleared = { ...(pref.cleared || {}), [kind]: Date.now() }; pref.seen[kind] = Date.now(); if (kind === 'notes') notesSel = ''; savePref(); renderAll(); }
+  function markAllRead(kind) { pref.seen[kind] = Date.now(); if (kind === 'msgs') pref.chatSeen = chatN(); savePref(); renderAll(); }
 
   const chatN = () => (window.TwbChat ? window.TwbChat.unread() : 0);
 
   /* ---------- menu badge + pop-ups (work on every page) ---------- */
   function badge() {
     const li = document.querySelector('#menu li[data-chapter="Notifications"]'); if (!li) return;
-    const n = unseen('msgs') + unseen('updates') + unseen('notes') + chatN();
+    const n = unseen('msgs');
     let b = li.querySelector('.menu-badge');
     if (!n) { if (b) b.remove(); return; }
     if (!b) { b = document.createElement('span'); b.className = 'menu-badge'; li.appendChild(b); }
@@ -175,15 +215,15 @@
   }
   function popup(item) {
     if (!pref.popup) return;
-    const a = item.kind === 'msg' ? appOf(item.appId, item.appName) : null;
+    const a = who(item);
     const box = document.getElementById('app'); if (!box) return;
     let wrap = box.querySelector('.hz-toasts');
     if (!wrap) { wrap = document.createElement('div'); wrap.className = 'hz-toasts'; box.appendChild(wrap); }
     const el = document.createElement('div');
     el.className = 'hz-toast' + (item.kind === 'msg' && isHi(item) ? ' hi' : '');
-    el.innerHTML = `<span class="nt-ico" style="--c:${a ? a.color : '#d4a640'}">${esc((a ? a.name : item.source || '?').slice(0, 1))}</span>
-      <div><small>${esc(a ? a.name : item.source)}</small><b>${esc(item.title)}</b><span>${esc(item.kind === 'msg' ? item.body : item.version || '')}</span></div>`;
-    el.onclick = () => { pref.tab = item.kind === 'msg' ? 'msgs' : showUpd(item) ? 'updates' : 'notes'; savePref(); window.HawkzyGo && window.HawkzyGo((window.HawkzyMenus || []).findIndex((m) => m.name === 'Notifications')); el.remove(); };
+    el.innerHTML = `<span class="nt-ico" style="--c:${a.color}">${a.ico || esc(a.name.slice(0, 1))}</span>
+      <div><small>${esc(a.name)}</small><b>${esc(item.title)}</b><span>${esc(item.body)}</span></div>`;
+    el.onclick = () => { if (item.links) goTo(item.links[0][1], item.links[0][2]); else { pref.tab = 'msgs'; savePref(); } window.HawkzyGo && window.HawkzyGo((window.HawkzyMenus || []).findIndex((m) => m.name === 'Notifications')); el.remove(); };
     wrap.appendChild(el);
     setTimeout(() => el.classList.add('out'), 6000); setTimeout(() => el.remove(), 6600);
   }
@@ -194,15 +234,15 @@
     badge(); renderAll();
     api().onNew((item) => {
       if (item.kind === 'msg') data.msgs.unshift(item); else data.updates.unshift(item);
-      const ok = item.kind === 'msg' ? showMsg(item) : (showUpd(item) || (isApp(item) && ['github', 'rss'].includes(item.type)));
-      const visible = L && L.querySelector('.nt-feed') && pref.tab === (item.kind === 'msg' ? 'msgs' : showUpd(item) ? 'updates' : 'notes');
-      if (ok && !visible) popup(item);
+      const m = item.kind === 'msg' ? (showMsg(item) ? item : null) : bookMsgs().find((x) => x.of === item.id || x.of === 'n:' + item.id || x.of === noteId(item));
+      const ok = !!m, visible = L && L.isConnected && L.querySelector('.nt-feed') && pref.tab === 'msgs';
+      if (ok && !visible) popup(m);
       if (ok && window.HawkzyFx && window.HawkzyFx.chime) window.HawkzyFx.chime();
       badge(); feedSoon();
     });
     api().onStatus((s) => { data.status = s; renderRight(); });
     if (api().onApps) api().onApps((list) => { setApps(list); renderAll(); });
-    if (api().onPc) api().onPc((p) => { data.pc = p || {}; if (pref.tab === 'updates') renderAll(); });
+    if (api().onPc) api().onPc((p) => { data.pc = p || {}; if (pref.tab === 'updates' || pref.tab === 'msgs') keepScroll(renderAll); else badge(); });
   }
   setTimeout(init, 800);
   if (window.TwbChat) {
@@ -230,13 +270,14 @@
 
   /* ---------- rendering ---------- */
   function msgCard(m) {
-    const a = appOf(m.appId, m.appName);
+    const a = who(m);
     return `<div class="nt-card ${isHi(m) ? 'hi' : ''} ${isNew(m, 'msgs') ? 'new' : ''}" data-id="${esc(m.id)}">${readBtn(m, 'msgs')}
-      <span class="nt-ico" style="--c:${a.color}">${esc(a.name.slice(0, 1))}</span>
+      <span class="nt-ico" style="--c:${a.color}">${a.ico || esc(a.name.slice(0, 1))}</span>
       <div class="nt-main">
         <div class="nt-meta"><b>${esc(a.name)}</b><span>${ago(m.t)}</span></div>
         <div class="nt-title">${esc(m.title)}</div>
         ${m.body ? `<div class="nt-body">${esc(m.body)}</div>` : ''}
+        ${m.links ? `<div class="nt-links">${m.links.map(([n, tab, id]) => `<button class="linkish" data-go="${tab}" data-gid="${esc(id)}">${n} →</button>`).join('')}</div>` : ''}
       </div>
       ${a.open ? `<button class="chip nt-open" data-open="${esc(a.open)}" title="Open ${esc(a.name)}">Open</button>` : ''}
     </div>`;
@@ -263,7 +304,7 @@
         ${ver ? `<div class="nt-ver">${ver}</div>` : ''}
         ${u.text ? `<div class="nt-body">${esc(u.text)}</div>` : ''}
         ${u.wid && upMsg[u.wid] ? `<div class="nt-ver">${esc(upMsg[u.wid])}</div>` : ''}
-        <button class="linkish nt-seenotes" data-notes="${esc('n:' + (u.wid || u.source) + '@' + (u.type === 'pc-avail' ? u.version : u.installed))}">Patch notes for this version →</button>
+        <button class="linkish nt-seenotes" data-notes="${esc(noteId(u))}">Patch notes for this version →</button>
       </div>
       ${still ? upBtn(u.wid) : ''}
     </div>`;
@@ -304,7 +345,7 @@
     const ql = q.toLowerCase();
     const feed = L.querySelector('.nt-feed');
     if (pref.tab === 'msgs') {
-      const list = data.msgs.filter(showMsg).filter(kept('msgs')).filter((m) => !ql || (appOf(m.appId, m.appName).name + ' ' + m.title + ' ' + m.body).toLowerCase().includes(ql)).slice(0, 150);
+      const list = allMsgs().filter((m) => !ql || (who(m).name + ' ' + m.title + ' ' + m.body).toLowerCase().includes(ql)).slice(0, 150);
       feed.innerHTML = list.map(msgCard).join('') || `<div class="note">${loaded ? 'No messages yet from the apps you picked.' : 'Loading…'}</div>`;
     } else if (pref.tab === 'updates') {
       const list = data.updates.filter(showUpd).filter(kept('updates')).filter((u) => !ql || (u.source + ' ' + u.title + ' ' + u.text).toLowerCase().includes(ql)).slice(0, 150);
@@ -335,6 +376,9 @@
         <div class="lib-head"><span class="chap-num">Messages</span><h2 class="chap-title small">Only what you want</h2></div>
         <section class="pane grow"><div class="pane-body">
           <div class="nt-status ${stTxt[0]}"><i></i>${esc(stTxt[1])}</div>
+          <div class="sub-h">From the book itself</div>
+          <div class="nt-apps nt-book">${Object.entries(BOOK).map(([n, b]) => `<label class="nt-app"><span class="nt-ico sm" style="--c:${b.color}">${b.ico}</span><span class="nt-an">${n}<small class="nt-say">${b.say}</small></span>
+              <span class="sw ${bookOn(n) ? 'on' : ''}"><input type="checkbox" data-app="${n}" ${bookOn(n) ? 'checked' : ''}><i></i></span></label>`).join('')}</div>
           <div class="sub-h">Show notifications from <small class="muted-s">· ${data.apps.length ? `${seen.length} apps on this PC` : 'apps on this PC'}</small></div>
           <div class="nt-apps">${seen.map((n) => {
             const a = APPS.find((x) => x[1] === n); const c = a ? a[2] : '#9C7BC4';
@@ -347,6 +391,7 @@
           </div>
           <label class="nt-app"><span class="nt-an">Switch on apps found later</span><span class="sw ${pref.autoNew ? 'on' : ''}"><input type="checkbox" class="nt-auto" ${pref.autoNew ? 'checked' : ''}><i></i></span></label>
           <label class="nt-app"><span class="nt-an">Pop-up inside the book for new ones</span><span class="sw ${pref.popup ? 'on' : ''}"><input type="checkbox" class="nt-pop" ${pref.popup ? 'checked' : ''}><i></i></span></label>
+          <div class="note">The red number in the side menu counts new messages in this tab only. Turn something off here and it stays quiet: no number, no pop-up. You still find it under Updates or Patch notes.</div>
           <div class="note">The list is every app Windows lets send notifications, so newly installed apps appear by themselves (marked New). Apps must have Windows notifications turned on (Settings ▸ System ▸ Notifications). The Windows Book reads them from Windows' notification centre — nothing is sent anywhere.</div>
         </div>
         <div class="ar-foot"><span class="muted-s">${data.msgs.length} saved</span><button class="chip nt-clear" data-k="msgs">Clear messages</button></div></section>`;
@@ -355,6 +400,7 @@
         <div class="lib-head"><span class="chap-num">Updates</span><h2 class="chap-title small">Apps on this PC</h2></div>
         <section class="pane grow"><div class="pane-body">
           ${pcPanel()}
+          ${autoPanel()}
           <div class="note">Only apps that are on this PC. Games have their own Updates tab in Gaming; apps you removed don’t show. What changed in each version: the Patch notes tab.</div>
         </div>
         <div class="ar-foot"><span class="muted-s">${data.updates.filter(showUpd).length} saved</span><button class="chip nt-clear" data-k="updates">Clear updates</button></div></section>`;
@@ -444,9 +490,38 @@
       ${av.length ? `<div class="nt-avail">${av.map((a) => `
         <div class="nt-av"><div class="nt-main"><div class="nt-an">${esc(a.name)}</div>
           <div class="nt-ver">${a.have && a.have !== 'Unknown' ? `<b>${esc(a.have)}</b> → ` : ''}<b>${esc(a.avail)}</b>${upMsg[a.id] ? ` · ${esc(upMsg[a.id])}` : ''}</div></div>
+          <label class="nt-autosw" title="The book installs new versions of this app by itself"><small>Automatic</small><span class="sw ${(pc.auto || {})[a.id] ? 'on' : ''}"><input type="checkbox" data-auto="${esc(a.id)}" ${(pc.auto || {})[a.id] ? 'checked' : ''}><i></i></span></label>
           <button class="chip nt-up" data-up="${esc(a.id)}" ${up.includes(a.id) ? 'disabled' : ''}>${up.includes(a.id) ? 'Updating…' : 'Update'}</button></div>`).join('')}</div>`
         : pc.winget === 'ok' ? `<div class="note">Everything winget knows is up to date.</div>` : ''}
       ${av.length > 1 ? `<div class="nt-checkrow nt-upall-row"><button class="gold-btn nt-upall" ${up.length ? 'disabled' : ''}>${up.length ? `Updating ${up.length}…` : `Update all (${av.length})`}</button><span class="muted-s">One after another, quietly</span></div>` : ''}`;
+  }
+  // a switch for every app winget can update: on = the book updates it by itself
+  function autoPanel() {
+    const pc = data.pc || {}, apps = pc.apps || [], auto = pc.auto || {}, fail = pc.autoFail || {}, up = pc.upgrading || [], av = pc.available || [];
+    if (pc.windows === false || pc.winget === 'missing') return '';
+    const on = apps.filter((a) => auto[a.id]).length;
+    return `<div class="sub-h">Update automatically <small class="muted-s">· ${on} of ${apps.length} apps</small></div>
+      <div class="nt-checkrow"><button class="chip nt-autoall" data-on="1" ${!apps.length || on === apps.length ? 'disabled' : ''}>All on</button><button class="chip nt-autoall" data-on="" ${on ? '' : 'disabled'}>All off</button>${autoMsg ? `<span class="neg">${esc(autoMsg)}</span>` : ''}</div>
+      ${apps.length ? `<div class="nt-apps">${apps.map((a) => { const w = av.find((x) => x.id === a.id), f = auto[a.id] && fail[a.id];
+        const say = up.includes(a.id) ? 'Updating now…' : f ? `<i class="neg">Couldn’t update: ${esc(f.msg || '')}</i>` : w ? `${esc(a.have)} → ${esc(w.avail)}` : a.have && a.have !== 'Unknown' ? esc(a.have) : '';
+        return `<label class="nt-app" title="${esc(a.name)}${f ? ' — ' + esc(f.msg || '') : ''}"><span class="nt-ico sm" style="--c:${appOf(a.id, a.name).color}">${esc(a.name.slice(0, 1))}</span><span class="nt-an">${esc(a.name)}<small class="nt-say">${say || '&nbsp;'}</small></span>
+          <span class="sw ${auto[a.id] ? 'on' : ''}"><input type="checkbox" data-auto="${esc(a.id)}" ${auto[a.id] ? 'checked' : ''}><i></i></span></label>`; }).join('')}</div>`
+        : '<div class="note">The list comes with the first check.</div>'}
+      <div class="note">When a switch is on, the book installs new versions of that app itself, while it runs (also from the tray) and not during a full-screen game. You get one message when it is done. Some apps make Windows ask for permission first, and an app that is open may close while it updates.</div>`;
+  }
+  let autoMsg = '';
+  async function setAuto(ids, on) {
+    autoMsg = '';
+    try { data.pc = (await api().auto(ids, on)) || data.pc; } catch (e) { autoMsg = String((e && e.message) || e); }
+    renderAll();
+  }
+  // a link in a message: to the update or the patch notes it is about
+  function goTo(tab, id) {
+    pref.tab = tab; q = ''; if (tab === 'notes') notesSel = id; savePref();
+    if (!L || !L.isConnected) return;
+    const qi = L.querySelector('.nt-q'); if (qi) qi.value = '';
+    renderAll();
+    const c = id && L.querySelector(`.nt-feed [data-id="${CSS.escape(id)}"]`); if (c) { c.classList.add('found'); c.scrollIntoView({ block: 'center' }); }
   }
   async function upgrade(id, btn) {
     if (!api().upgrade) return;
@@ -491,6 +566,8 @@
     const qi = L.querySelector('.nt-q'); qi.value = q; qi.oninput = () => { q = qi.value; renderLeft(); };
     L.querySelector('.nt-feed').addEventListener('click', (e) => {
       const rd = e.target.closest('[data-read]'); if (rd) { e.stopPropagation(); return markRead(rd.dataset.read); }
+      const go = e.target.closest('[data-go]');
+      if (go) { const m = go.closest('.nt-card').dataset.id, id = go.dataset.gid, tab = go.dataset.go; if (m !== 'chat') markRead(m); return goTo(tab, id); }
       const o = e.target.closest('.nt-open'); if (o) api().openApp(o.dataset.open);
       const u = e.target.closest('.nt-up'); if (u && !u.disabled) return upgrade(u.dataset.up, u);
       const sn = e.target.closest('[data-notes]'); if (sn) { pref.tab = 'notes'; notesSel = sn.dataset.notes; savePref(); return renderAll(); }
@@ -500,6 +577,7 @@
     box.addEventListener('change', async (e) => {
       const t = e.target;
       if (t.dataset.app) { pref.apps[t.dataset.app] = t.checked; savePref(); return renderAll(); }
+      if (t.dataset.auto) return setAuto([t.dataset.auto], t.checked);
       if (t.dataset.src) { data.sources = await api().setSource(t.dataset.src, t.checked); return renderRight(); }
       if (t.classList.contains('nt-pop')) { pref.popup = t.checked; savePref(); return renderRight(); }
       if (t.classList.contains('nt-auto')) { pref.autoNew = t.checked; savePref(); return renderAll(); }
@@ -516,6 +594,7 @@
       }
       if (t.closest('.nt-up') && !t.closest('.nt-up').disabled) upgrade(t.closest('.nt-up').dataset.up);
       if (t.closest('.nt-upall') && !t.closest('.nt-upall').disabled) upgradeAll();
+      const al = t.closest('.nt-autoall'); if (al && !al.disabled) return setAuto('all', !!al.dataset.on);
       if (t.closest('.nt-back')) { notesSel = ''; renderRight(); }
       if (t.closest('.nt-scan') && api().scanPc) {
         const b = t.closest('.nt-scan'); b.disabled = true; b.textContent = 'Scanning…';
@@ -525,7 +604,7 @@
       if (t.closest('.nt-clear')) {
         const k = t.closest('.nt-clear').dataset.k;
         if (!t.classList.contains('armed')) { t.classList.add('armed'); t.textContent = 'Sure?'; return; }
-        await api().clear(k); data[k] = []; renderAll();
+        await api().clear(k); data[k] = []; clearAll(k);
       }
       if (t.closest('.nt-rm')) { e.preventDefault(); data.sources = await api().removeSource(t.closest('.nt-rm').dataset.id); renderRight(); }
       if (t.closest('.na-go')) {

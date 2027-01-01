@@ -129,7 +129,7 @@
     close:    () => fire('win_close'),
     tray:     () => fire('win_tray'),
     start:    (x, y) => call('win_start', { x, y }).catch(() => {}),
-    desk: { set: (on, x, y) => call('desk_set', { on: !!on, x, y }), wins: () => call('desk_wins'), win: (id, what) => call('desk_win', { id, what }), panel: (what) => call('desk_panel', { what }), front: (on) => call('desk_front', { on: !!on }),
+    desk: { set: (on, x, y) => call('desk_set', { on: !!on, x, y }), wins: () => call('desk_wins'), win: (id, what) => call('desk_win', { id, what }), panel: (what) => call('desk_panel', { what }), front: (on) => call('desk_front', { on: !!on }), top: (px) => call('desk_top', { px }), dress: (colours) => call('desk_dress', { colours }), frame: (png) => call('desk_frame', { png }), onFrame: on('desk:frame'),
       icons: (paths) => call('ws_icons', { paths }), onState: on('desk:state'), onWins: on('desk:wins') },
     sys:      () => call('sys'),
     sysSmart: () => call('sys_smart'),
@@ -234,7 +234,7 @@
       list: () => call('notify_list'), check: () => call('notify_check'),
       setSource: (id, on) => call('notify_set_source', { id, on }), addSource: (src) => call('notify_add_source', { src }),
       removeSource: (id) => call('notify_remove_source', { id }), clear: (kind) => call('notify_clear', { kind }),
-      openApp: (url) => call('notify_open_app', { url }), scanPc: () => call('notify_scan_pc'), upgrade: (id) => call('notify_upgrade', { id }),
+      openApp: (url) => call('notify_open_app', { url }), scanPc: () => call('notify_scan_pc'), upgrade: (id) => call('notify_upgrade', { id }), auto: (ids, on) => call('notify_auto', { ids, on }),
       notes: (id, version) => call('notify_notes', { id, version }), ghNotes: (repo, tag) => call('notify_gh_notes', { repo, tag }), webNotes: (name, url) => call('notify_web_notes', { name, url }),
       onNew: on('notify:new'), onStatus: on('notify:status'), onApps: on('notify:apps'), onPc: on('notify:pc')
     },

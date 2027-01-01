@@ -129,9 +129,57 @@ const I = {
   }],
   notifications: [() => { piv(0, 4.3, 0, () => {      // it swings from its ring, and the clapper comes after
     turned([[0, 3.9], [.75, 3.75], [1.7, 3], [2.25, 1.6], [2.45, -.4], [2.95, -1.7], [3.85, -2.55], [3.95, -2.9], [3.6, -3.05], [0, -3.05]], MT('#ffbe32', { roughness: .16 })); O(3.75, .2, gold, 0, -2.75, 0, Math.PI / 2); piv(0, 3, 0, () => S(1, brass, 0, -3.5, 0)).rotation.z = -Math.sin(TAU * 2.5 * t - .9 * cl(t * 8)) * .26 * Math.exp(-1.6 * t) * (1 - t ** 4) * cl(t * 8); O(.62, .22, gold, 0, 4.25, 0); }).rotation.z = sw(2.5, 1.6) * .42;
-    const bk = 1 + pu(.1, .4) * .18 + pu(.45, .75) * .12; at(() => {
-    S(1.5, P('#f0302f', { roughness: .15, clearcoat: 1 }), 0, 0, 0, 1, 1, .55); B(.38, 1.15, .2, .1, white, 0, .2, .85); S(.22, white, 0, -.75, .78); }, 2.5, 3, 1.9).scale.setScalar(bk);
   }, { a: .14, b: -.2, c: -.1 }],
+  /* Advanced: one for each section */
+  'a-performance': [() => {      // a speedometer: the needle runs up to the red and back
+    Z(4.7, 1, .35, chrome, 0, 0, 0); Z(4.15, .9, .12, black, 0, 0, .14);
+    pic(7.9, 7.9, (g) => { const arc = (a, b, c) => { g.beginPath(); g.arc(50, 50, 41, a, b); g.strokeStyle = c; g.lineWidth = 9; g.stroke(); }; const A = (x) => Math.PI * (.78 + 1.44 * x); arc(A(0), A(.5), '#35d070'); arc(A(.5), A(.76), '#ffc23a'); arc(A(.76), A(1), '#ff3b30');
+      for (let i = 0; i <= 10; i++) { const q = A(i / 10); line(g, [[50 + Math.cos(q) * 30, 50 + Math.sin(q) * 30], [50 + Math.cos(q) * (i % 5 ? 33 : 26), 50 + Math.sin(q) * (i % 5 ? 33 : 26)]], '#dfe7f0', 2.2); } }, 0, 0, .61, { lit: 1 });
+    part(() => { X('M24 3L26.500 26H21.500z', .22, .07, P('#ff4a2e', { emissive: '#ff2a10', emissiveIntensity: .6 }), 0, 0, .85, .8); Z(.75, .5, .15, steel, 0, 0, .9); }).rotation.z = .75 - (io(sub(0, .45)) - io(sub(.6, 1))) * 2.75 + Math.sin(t * 70) * .05 * pu(.35, .7);
+  }, { a: .12, b: -.3 }],
+  'a-gpu': [() => {      // a graphics card, its fans turning
+    B(10, 5.2, 1.5, .35, dark, 0, .2, 0); B(10.1, .5, 1.3, .12, green, 0, -2.6, -.1); B(5.4, .5, .5, .06, gold, .4, -3, -.35); B(.25, 6.6, 1.9, .08, steel, -5.2, -.2, 0); B(9.4, .22, .1, .05, EM('#5dffb0', 1.3 + pu() * 2.5), 0, 2.45, .78);
+    for (const [x, q] of [[-2.45, 1], [2.45, -1]]) { O(2.02, .16, gun, x, .1, .78); Z(1.95, .2, .05, black, x, .1, .7); piv(x, .1, .85, () => { for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; B(1.35, .5, .1, .05, MT('#9aa7b5'), x + Math.cos(a) * 1.05, .1 + Math.sin(a) * 1.05, .84, .5, 0, a + .35); } Z(.55, .3, .1, steel, x, .1, .9); Z(.3, .1, .03, EM('#5dffb0', 1.2), x, .1, 1.05); }).rotation.z = -q * io(t) * TAU * 2; }
+  }, { a: .12, b: -.38, c: .06 }],
+  'a-memory': [() => {      // a drive made of round plates: they lift apart and close, and the free space grows
+    const lift = pu() * .75; [0, 1, 2].forEach((i) => { const y = -2.9 + i * 2.6 + lift * (i - 1) * 1.1; Y(3.9, 3.9, 2.1, .4, [MT('#8f9cab'), blue, MT('#c9d2dc')][i], 0, y, 0); O(3.92, .1, EM('#58c8ff', 1.1 + wave(i, 3, .5) * 3), 0, y - .55, 0, Math.PI / 2); S(.22, EM('#5dffb0', 1.5 + wave(i, 3, .5) * 3), 2.2, y + .25, 3.25); S(.22, EM('#ffc23a', 1.2), 1.5, y + .25, 3.6); });
+  }, { a: .36, b: -.2 }],
+  'a-interface': [() => {      // a window with three sliders that are set one after another
+    B(9.6, 7.8, .7, .6, P('#f1f4f9'), 0, 0, 0); B(9.62, 1.6, .74, .35, P('#7b4be0'), 0, 3.1, .01); [['#ff5f57', -3.9], ['#ffbd2e', -3.1], ['#28c940', -2.3]].forEach(([c, x]) => S(.26, P(c, { emissive: c, emissiveIntensity: .3 }), x, 3.1, .42));
+    [['#2f8bff', .55], ['#ff6fb0', -.5], ['#25b573', .2]].forEach(([c, k], i) => { const y = 1.2 - i * 1.75, x = (k + Math.sin(TAU * sub(i * .12, .7 + i * .14)) * .55 * (k > 0 ? -1 : 1)) * 3; B(7.6, .38, .2, .18, P('#c6cfdb'), 0, y, .4); B(Math.max(.4, x + 3.8), .4, .24, .19, P(c, { emissive: c, emissiveIntensity: .35 }), (x - 3.8) / 2, y, .42); Z(.68, .5, .2, white, x, y, .6); Z(.3, .1, .04, P(c), x, y, .88); });
+  }],
+  'a-debloat': [() => {      // the apps you don't need are thrown out of the box
+    const box = FL('#c98d4e', { roughness: .7 }), side = FL('#b3783c', { roughness: .75 }); B(7.2, .4, 5, .08, side, 0, -4.1, 0); B(7.2, 4.6, .35, .08, side, 0, -2, -2.4); for (const x of [-3.5, 3.5]) B(.35, 4.6, 5, .08, side, x, -2, 0);
+    for (const s of [-1, 1]) piv(s * 3.5, .25, 0, () => B(2.4, .25, 4.9, .06, box, s * 4.6, .25, 0)).rotation.z = s * (-.55 - pu() * .35);
+    [['#2f8bff', -1.7, 1.1, -.2, 0], ['#ff8420', 1.6, 1.5, .25, 1], ['#8246e0', 0, 2.5, .05, 2]].forEach(([c, x, y, r, i]) => { const q = i === 2 ? sub(.02, .5) : 0, back = i === 2 ? io(sub(.55, .95)) : 0, gone = i === 2 && t > .5; const g = at(() => { B(2.9, 2.9, .8, .55, P(c), 0, 0, 0); if (i === 2) { B(1.6, .36, .2, .1, white, 0, 0, .48, 0, 0, .785); B(1.6, .36, .2, .1, white, 0, 0, .48, 0, 0, -.785); } else if (i) Z(.7, .2, .06, white, 0, 0, .42); else X(TRI, .2, .06, white, .1, 0, .46, .3); }, x + (gone ? 0 : q * q * 2.4), y + (gone ? -(1 - back) * 3.4 : Math.sin(q * 2.2) * 2.1) + (i < 2 ? wave(i, 3, .6) * .35 : 0), -.6 - i * .35); g.rotation.z = r - (gone ? 0 : q * 2.4); g.scale.setScalar(Math.max(.01, gone ? Math.min(1, back * 1.4) : 1 - cl(q * 1.4 - .4))); });
+    B(7.2, 4.6, .35, .08, box, 0, -2, 2.4); X('M17 5H31L34 12H43V17H5V12H14zM9 20H39L36.500 44H11.500z', .1, .03, P('#7a4a1c'), 0, -2, 2.62, .24);
+  }, { a: .3, b: -.34 }],
+  'a-privacy': [() => {      // hat and glasses: the hat is tipped
+    const felt = FL('#39414f', { roughness: .85 }); S(3.3, FL('#5b6678', { roughness: .7 }), 0, -1.7, 0, .92, 1.05, .9); const coat = P('#2b3340', { roughness: .7, clearcoat: 0 }); X('M6 48C6 38 14 35 24 35S42 38 42 48z', 2.2, .3, coat, 0, .55, -.2, 1.05); for (const s of [-1, 1]) B(1.7, 2.6, .4, .12, P('#454f60', { roughness: .7 }), s * 1.3, -4, 2, 0, 0, s * .45);
+    const hat = piv(3.3, .6, 0, () => { Y(4.9, 4.9, .36, .17, felt, 0, .7, 0).scale.z = .8; turned([[0, 4.4], [1.5, 4.55], [2.5, 4.1], [2.75, 3], [2.95, .8], [0, .8]], felt); Y(3, 3, .85, .1, P('#e2332f', { roughness: .5 }), 0, 1.35, 0); }); hat.rotation.z = -pu(.05, .75) * .42; hat.position.y += pu(.05, .75) * .7;
+    const gl = at(() => { for (const s of [-1, 1]) { Z(1.2, .32, .12, P('#0b0f16', { roughness: .05, clearcoat: 1 }), s * 1.45, -1.3, 2.95); O(1.2, .13, gun, s * 1.45, -1.3, 3.05); const f = sub(.3, .75); if (t && f > 0 && f < 1) B(.28, 1.5, .03, .01, EM('#dff2ff', 1.4), s * 1.45 - .8 + f * 1.6, -1.3, 3.14, 0, 0, -.5); } B(.7, .22, .2, .1, gun, 0, -1.15, 3.1); }); gl.position.y = -pu(.05, .75) * .25;
+  }, { a: .08, b: -.3 }],
+  'a-files': [() => {      // a broom that sweeps the dust away
+    Y(4.2, 4.5, .3, .1, P('#6a4bd6', { roughness: .5 }), 0, -4.4, 0).scale.z = .6;
+    const s = Math.sin(TAU * 2 * t) * pu(), d = piv(1.6, 5, 0, () => part(() => { Y(.3, .34, 6.2, .14, wood, 0, 2.1, 0); S(.34, wood, 0, 5.2, 0); Y(.62, 1.05, 1.3, .2, red, 0, -1.3, 0); turned([[0, -1.8], [1.05, -1.9], [1.55, -3], [2.15, -4.7], [1.9, -4.95], [0, -4.95]], FL('#f0bf4c', { roughness: .8 })).scale.z = .6; for (const y of [-2.25, -2.75]) O(1.22 + (-2.25 - y) * .5, .1, red, 0, y, 0, Math.PI / 2).scale.y = .62; for (let i = -3; i < 4; i++) B(.07, 2, .05, .02, FL('#b98523'), i * .42, -3.9, 1.05 - Math.abs(i) * .12, -.12, 0, i * .11); }).rotation.z = -.42); d.rotation.z = s * .3;
+    [[-3, -3.7, .42, 0], [-2.3, -3.2, .3, 1], [-3.5, -2.9, .24, 2], [-1.9, -3.85, .34, 3]].forEach(([x, y, r, i]) => { const q = sub(.15 + i * .05, .6 + i * .05), b = sub(.8, 1); S(Math.max(.01, r * (b > 0 ? b : 1 - q)), FL('#b7bfca'), x - (b > 0 ? 0 : q * 1.5), y + (b > 0 ? 0 : q * 1.6), 1.3); });
+    X(STAR4, .25, .06, EM('#fff3b0', 1.1 + pu(.5, 1) * 2), 3, -2.3, 1.6, .2 + pu(.5, 1) * .12); X(STAR4, .2, .05, EM('#fff3b0', 1.1), 3.7, -.8, 1, .11 + pu(.6, 1) * .08);
+  }, { a: .1, b: -.2 }],
+  'a-registry': [() => {      // the registry's cubes: a loose one flies back into its place
+    for (let x = 0; x < 3; x++) for (let y = 0; y < 3; y++) for (let z = 0; z < 3; z++) { const loose = x === 2 && y === 2 && z === 2; if (!loose && x < 2 && y < 2 && z < 2) continue; const k = loose ? 1 - (io(sub(.1, .45)) - io(sub(.78, 1))) : 0, g = at(() => B(2.25, 2.25, 2.25, .3, loose ? P('#ffb52e', { emissive: '#ff9a00', emissiveIntensity: .25 + pu(.4, .8) * .9 }) : P(['#39b6f5', '#1f8fe6', '#1a6fd0'][(x + y + z) % 3], { emissive: '#7fdcff', emissiveIntensity: loose ? 0 : pu(.42, .75) * .5 }), 0, 0, 0), (x - 1) * 2.4 + k * 1.3, (y - 1) * 2.4 + k * 1.5, (z - 1) * 2.4 + k * .9); g.rotation.set(k * .5, k * .6, k * .3); }
+  }, { a: .5, b: -.72 }],
+  'a-startapps': [() => {      // a switch that is turned off and on again
+    const k = io(sub(.08, .32)) - io(sub(.6, .86)), c = new T.Color('#25b04e').lerp(new T.Color('#7b8594'), k); B(9.8, 5.4, 1.6, 2.69, P('#dfe5ec'), 0, 0, 0); B(9, 4.6, 1.5, 2.29, P(c, { emissive: '#2dff7a', emissiveIntensity: .25 * (1 - k) }), 0, 0, .25);
+    at(() => { Z(1.95, 1.1, .35, white, 0, 0, 1.3); const m = P(c); O(.82, .17, m, 0, -.06, 1.92, 0, 0, Math.PI / 2 + .6, TAU - 1.2); B(.32, 1.05, .22, .1, m, 0, .68, 1.92); }, 2.15 - k * 4.3, 0, 0);
+  }, { a: .22, b: -.34 }],
+  'a-router': [() => {      // the devices in the house, and who talks to whom
+    const N = [[-3.5, 3, '#ff8420'], [3.5, 3, '#25b573'], [-3.5, -3.1, '#ec5698'], [3.5, -3.1, '#8246e0']]; N.forEach(([x, y, c], i) => { U([[0, 0, 0], [x * .5, y * .5, .25], [x, y, 0]], .17, steel); const k = wave(i, 4, .4); S(1.45 + k * .16, P(c, { emissive: c, emissiveIntensity: k * .9 }), x, y, 0); const f = sub(i * .2, .34 + i * .2), q = i % 2 ? 1 - f : f; if (t && f > 0 && f < 1) S(.38, EM('#aef4ff', 2.4), x * q, y * q, .4); });
+    S(2.15, P('#1f74e8', { emissive: '#3d9bff', emissiveIntensity: pu() * .7 }), 0, 0, 0); O(.95, .17, white, 0, -.45, 1.98, -.1, 0, .6, Math.PI - 1.2); O(1.45, .17, white, 0, -.45, 1.72, -.1, 0, .6, Math.PI - 1.2); S(.26, white, 0, -.35, 2.15);
+  }, { a: .1, b: -.24 }],
+  'a-maintenance': [() => {      // the list of jobs is ticked off
+    B(7.6, 9.4, .6, .5, P('#8a5a2e', { roughness: .5 }), 0, -.2, 0); B(6.7, 8.1, .12, .05, paper, 0, -.5, .36); B(3.2, 1.1, .5, .25, chrome, 0, 4.25, .45); O(.5, .2, steel, 0, 4.9, .35);
+    [1.9, -.3, -2.5].forEach((y, i) => { const q = t ? Math.max(sub(.16 + i * .22, .34 + i * .22), 1 - sub(0, .1)) : 1; B(1.35, 1.35, .14, .2, P('#dfe6ee'), -2.2, y, .46); if (q > .02) { const g = at(() => { B(.3, .7, .18, .08, green, -.3, -.1, 0, 0, 0, .785); B(.3, 1.3, .18, .08, green, .22, .08, 0, 0, 0, -.7); }, -2.2, y, .62); g.scale.setScalar(Math.min(1.25, q * 1.25) + pu(.34 + i * .2, .5 + i * .2) * .2); } B(3.4, .32, .06, .02, P('#8ea0b5'), .95, y + .28, .45); B(2.3, .28, .06, .02, P('#b9c5d3'), .4, y - .32, .45); });
+  }, { a: .1, b: -.3 }],
   trophies: [() => { const cup = part(() => {
     turned([[0, 4.2], [2.75, 4.2], [2.95, 4.05], [2.9, 3], [2.55, 1.1], [1.6, -.5], [.62, -1.2], [.42, -1.9], [.75, -2.4], [1.5, -2.65], [1.5, -2.8], [0, -2.8]], gold); for (const s of [-1, 1]) U([[s * 2.6, 3.4, 0], [s * 4.3, 3.5, 0], [s * 4.5, 2.1, 0], [s * 3.5, .7, 0], [s * 2, .1, 0]], .3, gold);
     B(4, 1.9, 4, .25, wood, 0, -3.8, 0); B(2.3, 1, .15, .06, brass, 0, -3.8, 2.02); at(() => X(STAR4, .3, .1, MT('#fff0c0', { roughness: .1, emissive: '#fff0b0', emissiveIntensity: pu() * 1.2 }), 0, 0, 0, .28 + pu() * .16), 0, 1.9, 2.75).rotation.z = io(t) * Math.PI;

@@ -184,6 +184,39 @@ pub async fn looks_put(set: String, kind: String, name: String, pics: Vec<String
     }).await.map_err(|e| e.to_string())?
 }
 
+/* ---------- Windows' Start menu in the book's colours, in desktop mode (dress.rs) ---------- */
+fn dress_file() -> PathBuf { util::data_file("start-before.json") }
+/// c: palette (8 colours, light to dark, as Windows keeps them) and light (a light theme: Windows' own light Start)
+pub(crate) fn dress(c: &Value) -> Result<(), String> {
+    let pal: Vec<[u8; 3]> = c["palette"].as_array().into_iter().flatten().filter_map(|x| rgb(x.as_str()?)).collect();
+    if pal.len() != 8 { return Err("Wrong colours".into()); }
+    let _g = ONE.lock().map_err(|_| "Busy")?;
+    if !dress_file().exists() {
+        let cu = RegKey::predef(HKEY_CURRENT_USER);
+        let l = [(PERS, "ColorPrevalence"), (PERS, "SystemUsesLightTheme"), (ACCENT, "AccentPalette"), (ACCENT, "StartColorMenu"), (ACCENT, "AccentColorMenu"),
+            (DWM, "AccentColor"), (DWM, "ColorizationColor"), (DWM, "ColorizationAfterglow")];   // Windows itself lets these three follow
+        write(&dress_file(), &json!({ "regs": l.iter().map(|(k, n)| was(&cu, k, n)).collect::<Vec<_>>() }))?;
+    }
+    let light = c["light"] == json!(true);
+    let bytes: Vec<u8> = pal.iter().enumerate().flat_map(|(i, p)| [p[0], p[1], p[2], if i == 7 { 0 } else { 255 }]).collect();
+    RegKey::predef(HKEY_CURRENT_USER).create_subkey(ACCENT).and_then(|(k, _)| k.set_raw_value("AccentPalette", &RegValue { bytes: bytes.into(), vtype: REG_BINARY })).map_err(|e| e.to_string())?;
+    set(ACCENT, "AccentColorMenu", abgr(pal[3]))?;
+    set(ACCENT, "StartColorMenu", abgr(pal[4]))?;
+    set(PERS, "SystemUsesLightTheme", u32::from(light))?;
+    set(PERS, "ColorPrevalence", u32::from(!light))?;                      // Windows colours Start only in its dark mode
+    tell("colors");
+    Ok(())
+}
+/// Start's own colours again, exactly as they were; does nothing when the book never changed them
+pub(crate) fn undress() {
+    let Ok(_g) = ONE.lock() else { return };
+    let f = dress_file();
+    if !f.exists() { return; }
+    put_back(&read(&f)["regs"]);
+    let _ = std::fs::remove_file(f);
+    tell("colors");
+}
+
 /* ---------- putting it on ---------- */
 fn rgb(x: &str) -> Option<[u8; 3]> {
     let h = x.strip_prefix('#').filter(|h| h.len() == 6)?;
@@ -340,6 +373,7 @@ async fn folders_on(look: &str) -> Result<(), String> {
 pub async fn looks_apply(set: String, parts: Vec<String>, colours: Value) -> Result<Value, String> {
     if !word(&set) { return Err("Wrong name".into()); }
     let (p2, look) = (parts.clone(), set.clone());
+    if parts.iter().any(|p| p == "colors") { let _ = tauri::async_runtime::spawn_blocking(undress).await; }   // first what was there before desktop mode
     let mut out = tauri::async_runtime::spawn_blocking(move || {
         let _g = ONE.lock().map_err(|_| "Busy")?;
         let mut old = read(&old_file());
@@ -364,6 +398,7 @@ pub async fn looks_apply(set: String, parts: Vec<String>, colours: Value) -> Res
 #[tauri::command]
 pub async fn looks_undo(parts: Vec<String>) -> Result<Value, String> {
     let mut out = Map::new();
+    if parts.iter().any(|p| p == "colors") { let _ = tauri::async_runtime::spawn_blocking(undress).await; }
     let mut old = read(&old_file());
     for p in PARTS.iter().filter(|p| parts.iter().any(|x| x == *p)) {
         let o = old[*p].clone();
