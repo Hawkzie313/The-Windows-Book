@@ -16,6 +16,16 @@ Windows 10 / 11 (64-bit) · Free · No account · No ads · No tracking
 
 ---
 
+## One book instead of a dozen programs
+
+**This is why the book exists: all the useful things in one place, so your PC has more left for everything else.** Music, films, chat, AI, task manager, settings and small tools usually mean a dozen programs and a browser full of tabs, all running at once. The book puts them in one program, and closes the pages you walk away from.
+
+**About half the memory and a seventh of the processor time with everything open.** Leave the pages and close the AI windows, and two minutes later it is down to about 250 MB.
+
+![Memory: separate programs 4.8 GB, the book 2.5 GB with everything open, 1.7 GB two minutes later with the AI windows left open, 252 MB with them closed. CPU: 2.9% against 0.4%, 0.1% and 0.03%.](docs/resources.png)
+
+<sub>Measured on one Windows 11 PC (32 threads, 64 GB RAM) with a test build of 1.0.0. Separate programs: Edge with 16 sites, Discord, Spotify, Task Manager, Windows Settings, Photos, Kodi, VLC, Notepad, Clock, Snipping Tool and Calculator. Discord and Spotify had already been running for a while, sites were signed out, and only the book was measured again after two minutes. Your numbers will differ.</sub>
+
 ## Two ways to live with it
 
 One button at the foot of the side menu switches between them. Switch back whenever you like: your own Windows look returns just as you left it.
