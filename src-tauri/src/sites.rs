@@ -110,6 +110,22 @@ fn popup(app: &AppHandle, url: url::Url, f: NewWindowFeatures) -> NewWindowRespo
 }
 fn count(t: &str) -> u32 { t.trim_start().strip_prefix('(').and_then(|r| r.split_once(')')).and_then(|(n, _)| n.trim_end_matches('+').parse().ok()).unwrap_or(0) }
 
+/// the number of new messages, told to the book only when it really changed. Some sites blink their title between "(1) …" and
+/// "Someone wrote to you" every second: the number has to stay away for a while before it counts as read
+static COUNT: Lazy<Mutex<HashMap<&'static str, (u32, u64)>>> = Lazy::new(Default::default);
+fn titled(id: &'static str, n: u32) {
+    let t = N.fetch_add(1, Ordering::SeqCst);
+    let was = { let mut c = COUNT.lock().unwrap_or_else(|e| e.into_inner()); let e = c.entry(id).or_insert((0, 0)); let was = e.0; if n > 0 { *e = (n, t); } else if was > 0 { e.1 = t; } was };
+    if n > 0 && n != was { util::emit("site:title", json!({ "id": id, "n": n })); }
+    if n == 0 && was > 0 {
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(Duration::from_secs(5)).await;
+            let gone = { let mut c = COUNT.lock().unwrap_or_else(|e| e.into_inner()); c.get(id) == Some(&(was, t)) && { c.insert(id, (0, t)); true } };
+            if gone { util::emit("site:title", json!({ "id": id, "n": 0 })); }
+        });
+    }
+}
+
 static LOOKS: Lazy<Mutex<HashMap<&'static str, Look>>> = Lazy::new(Default::default);
 /// counts up each time a site is shown or hidden: a closing that was planned before that doesn't happen
 static TURN: Lazy<Mutex<HashMap<&'static str, u64>>> = Lazy::new(Default::default);
@@ -134,6 +150,7 @@ pub async fn site_view(window: tauri::Window, app: AppHandle, id: String, x: f64
     let was = LOOKS.lock().unwrap_or_else(|e| e.into_inner()).insert(s.id, look.clone());
     if let Some(v) = app.get_webview(&label) {
         crate::shell::bring(&window, &v);
+        crate::webtune::lean(&v, true);
         if was.as_ref() == Some(&look) {
             let _ = v.set_position(pos); let _ = v.set_size(size); fit(&v, &id, w); let _ = v.show();
             match go.as_deref() { Some("back") => { let _ = v.eval("history.back()"); } Some("reload") => { let _ = v.reload(); } Some("home") => { let _ = v.navigate(s.home.parse().unwrap()); } _ => {} }
@@ -150,6 +167,7 @@ pub async fn site_view(window: tauri::Window, app: AppHandle, id: String, x: f64
 #[allow(clippy::too_many_arguments)]
 fn make(app: &AppHandle, main: &tauri::Window, s: &'static Site, at: Option<url::Url>, pos: tauri::PhysicalPosition<i32>, size: tauri::PhysicalSize<u32>, w: f64, look: &Look) -> Result<(), String> {
     let (a, id) = (app.clone(), s.id);
+    COUNT.lock().unwrap_or_else(|e| e.into_inner()).remove(id);
     let bg = look.ramp.get(1).copied().filter(|_| look.themed && look.dark).unwrap_or(if look.dark { [18, 18, 18] } else { [250, 250, 250] });
     let mut b = tauri::webview::WebviewBuilder::new(format!("{PREFIX}{id}"), WebviewUrl::External(at.unwrap_or_else(|| s.home.parse().unwrap())))
         .background_color(tauri::window::Color(bg[0], bg[1], bg[2], 255))
@@ -164,7 +182,7 @@ fn make(app: &AppHandle, main: &tauri::Window, s: &'static Site, at: Option<url:
         // a file you save lands in Downloads, never over one that is there (WebView2 picks a free name)
         .on_download(move |_, e| { if let DownloadEvent::Finished { path, success, .. } = e { util::emit("site:file", json!({ "id": id, "ok": success, "name": path.and_then(|p| p.file_name().map(|n| n.to_string_lossy().to_string())) })); } true })
         .on_page_load(move |_, p| util::emit("site:load", json!({ "id": id, "done": matches!(p.event(), tauri::webview::PageLoadEvent::Finished) })))
-        .on_document_title_changed(move |_, t| util::emit("site:title", json!({ "id": id, "n": count(&t) })));
+        .on_document_title_changed(move |_, t| titled(id, count(&t)));
     if let Some(js) = look.script() { b = b.initialization_script(js); }
     let v = main.add_child(b, pos, size).map_err(|e| e.to_string())?;
     let _ = v.set_auto_resize(false);
@@ -183,7 +201,8 @@ pub async fn site_move(window: tauri::Window, app: AppHandle, id: String, x: f64
     Ok(())
 }
 const PAUSE: &str = "document.querySelectorAll('video,audio').forEach((m) => { try { m.pause(); } catch (e) {} })";
-/// out of sight. left = you went elsewhere: it stops playing, and after five minutes its page is closed to give the memory back.
+/// out of sight. left = you went elsewhere: it stops playing and falls asleep (no scripts, timers or network), and after two
+/// minutes its page is closed to give the memory back.
 /// keep = it goes on as it is (you asked for that), otherwise it waits
 #[tauri::command]
 pub async fn site_hide(window: tauri::Window, app: AppHandle, id: String, left: bool, keep: bool) -> Result<(), String> {
@@ -193,9 +212,17 @@ pub async fn site_hide(window: tauri::Window, app: AppHandle, id: String, left: 
     let _ = v.hide();
     let n = turn(s.id);
     { let mut k = KEPT.lock().unwrap_or_else(|e| e.into_inner()); if keep { k.insert(s.id); } else { k.remove(s.id); } }
-    if !left || keep { return Ok(()); }
-    let _ = v.eval(PAUSE);
-    tauri::async_runtime::spawn(async move { tokio::time::sleep(Duration::from_secs(300)).await; if is_turn(s.id, n) { let _ = v.close(); util::emit("site:closed", s.id); } });
+    if keep { crate::webtune::lean(&v, false); return Ok(()); }
+    if left { let _ = v.eval(PAUSE); }
+    tauri::async_runtime::spawn(async move {
+        // a menu over the page is gone in a moment; longer than that and the page sleeps (not while it plays something)
+        tokio::time::sleep(Duration::from_secs(if left { 2 } else { 20 })).await;
+        if !is_turn(s.id, n) { return; }
+        crate::webtune::sleep(&v);
+        if !left { return; }
+        tokio::time::sleep(Duration::from_secs(118)).await;
+        if is_turn(s.id, n) { let _ = v.close(); util::emit("site:closed", s.id); }
+    });
     Ok(())
 }
 static KEPT: Lazy<Mutex<std::collections::HashSet<&'static str>>> = Lazy::new(Default::default);

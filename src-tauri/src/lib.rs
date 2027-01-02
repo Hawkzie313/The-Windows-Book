@@ -134,7 +134,7 @@ fn trusted(invoke: &Invoke<Wry>) -> bool {
         InvokeBody::Json(v) => serde_json::to_string(v).map(|s| s.len()).unwrap_or(usize::MAX),
         InvokeBody::Raw(b) => b.len(),
     };
-    own_page && size <= if cmd == "backup_export" || cmd == "chat_paste" { MAX_BACKUP_ARG } else { MAX_ARG } && !too_fast(invoke.message.command())
+    own_page && size <= if matches!(cmd, "backup_export" | "chat_paste" | "keep_save" | "profile_switch") { MAX_BACKUP_ARG } else { MAX_ARG } && !too_fast(invoke.message.command())
 }
 
 /// twbimg://steam/<appid> → that game's cover from Steam's own library cache (nothing else)
@@ -222,7 +222,7 @@ pub fn run() {
         about::app_security,
         about::sys_lhm_help,
         monitor::sys,
-        procs::proc_list, procs::proc_info, procs::proc_end, procs::proc_priority, procs::proc_do,
+        procs::proc_list, procs::proc_info, procs::proc_end, procs::proc_priority, procs::proc_eco, procs::proc_window, procs::proc_do,
         stress::stress_start, stress::stress_psu_last, hwcheck::hw_board, stress::stress_stop, stress::stress_state, stress::stress_gpu_error,
         monitor::sys_smart,
         monitor::sys_health_events,

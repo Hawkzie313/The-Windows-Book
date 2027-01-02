@@ -66,7 +66,7 @@ fn file() -> PathBuf { util::data_file("music.json") }
 static LIB: Lazy<Mutex<Lib>> = Lazy::new(|| Mutex::new(std::fs::read(file()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()));
 fn lib<R>(f: impl FnOnce(&mut Lib) -> R) -> R { let mut l = LIB.lock().unwrap_or_else(|e| e.into_inner()); f(&mut l) }
 /// songs that stand in no playlist any more are forgotten (the files stay where they are)
-fn save() {
+pub(crate) fn save() {
     static ONE: Mutex<()> = Mutex::new(());
     let _g = ONE.lock().unwrap_or_else(|e| e.into_inner());
     let b = lib(|l| {

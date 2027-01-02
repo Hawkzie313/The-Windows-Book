@@ -34,7 +34,7 @@ pub struct Item {
 struct Show { title: String, year: u32, plot: String, rate: f32, genres: Vec<String>, poster: String, fan: String, web: String }
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
-struct Seen { pos: f64, dur: f64, at: u64, done: bool }
+struct Seen { pos: f64, dur: f64, at: u64, done: bool, f: String }
 /// what you chose for one folder: group its films into sets, and the folders in it that stay out of the library
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -46,9 +46,19 @@ struct Lib { folders: Vec<String>, opts: HashMap<String, Opt>, items: HashMap<St
 fn file() -> PathBuf { util::data_file("video.json") }
 static LIB: Lazy<Mutex<Lib>> = Lazy::new(|| Mutex::new(std::fs::read(file()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()));
 fn lib<R>(f: impl FnOnce(&mut Lib) -> R) -> R { let mut l = LIB.lock().unwrap_or_else(|e| e.into_inner()); f(&mut l) }
-fn save() {
+/// a film's name and size: how it is known again when it lies somewhere else (another drive letter, another PC)
+fn twin(i: &Item) -> String { Path::new(&i.path).file_name().map(|n| format!("{}|{}", n.to_string_lossy().to_lowercase(), i.size)).unwrap_or_default() }
+/// what you have seen follows a film that has moved
+fn follow(l: &mut Lib) {
+    let old: HashMap<String, Seen> = l.seen.iter().filter(|(id, s)| !s.f.is_empty() && !l.items.contains_key(*id)).map(|(_, s)| (s.f.clone(), s.clone())).collect();
+    if old.is_empty() { return; }
+    let new: Vec<(String, Seen)> = l.items.values().filter(|i| i.size > 0 && !l.seen.contains_key(&i.id)).filter_map(|i| old.get(&twin(i)).map(|s| (i.id.clone(), s.clone()))).collect();
+    for (id, s) in new { l.seen.insert(id, s); }
+}
+pub(crate) fn save() {
     static ONE: Mutex<()> = Mutex::new(());
     let _g = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    lib(|l| { let names: Vec<(String, String)> = l.seen.iter().filter(|(_, s)| s.f.is_empty()).filter_map(|(id, _)| l.items.get(id).filter(|i| i.size > 0).map(|i| (id.clone(), twin(i)))).collect(); for (id, f) in names { if let Some(s) = l.seen.get_mut(&id) { s.f = f; } } });
     if let Ok(b) = lib(|l| serde_json::to_vec(&*l)) { let _ = util::write_atomic(&file(), &b); }
 }
 fn item(id: &str) -> Option<Item> { lib(|l| l.items.get(id).cloned()) }
@@ -230,7 +240,7 @@ fn scan(app: &AppHandle) {
                 let n = done.fetch_add(1, Ordering::SeqCst) + 1;
                 if n % 8 == 0 || n == all { util::emit("vd:scan", json!({ "done": n, "all": all })); }
             }); });
-            lib(|l| { let used: HashSet<String> = l.items.values().map(|i| i.show.clone()).collect(); l.shows.retain(|k, _| used.contains(k)); });
+            lib(|l| { let used: HashSet<String> = l.items.values().map(|i| i.show.clone()).collect(); l.shows.retain(|k, _| used.contains(k)); follow(l); });
             save();
             util::emit("vd:scan", json!({ "done": all, "all": all, "end": true }));
             if !AGAIN.load(Ordering::SeqCst) { break; }
@@ -340,7 +350,7 @@ pub async fn vd_do(ids: Vec<String>, what: String) -> Result<(), String> {
     lib(|l| for id in ids {
         let Some(d) = l.items.get(&id).map(|i| i.dur) else { continue };
         match what.as_str() {
-            "seen" => { l.seen.insert(id, Seen { pos: 0.0, dur: d, at: util::now_ms(), done: true }); }
+            "seen" => { l.seen.insert(id, Seen { pos: 0.0, dur: d, at: util::now_ms(), done: true, f: String::new() }); }
             "unseen" => { l.seen.remove(&id); }
             "hide" => { l.items.remove(&id); l.mine.remove(&id); l.hide.insert(id); }
             _ => {}
@@ -355,7 +365,7 @@ pub fn vd_seen(id: String, pos: f64, dur: f64) {
     static LAST: AtomicU64 = AtomicU64::new(0);
     if !(pos.is_finite() && dur.is_finite()) || dur < 1.0 { return; }
     let done = pos >= dur * 0.93 || dur - pos < 30.0 && dur > 300.0;
-    lib(|l| if l.items.contains_key(&id) { let was = l.seen.get(&id).is_some_and(|s| s.done); l.seen.insert(id, Seen { pos: if done { 0.0 } else { pos.max(0.0) }, dur, at: util::now_ms(), done: done || was && pos < 60.0 }); });
+    lib(|l| if l.items.contains_key(&id) { let was = l.seen.get(&id).is_some_and(|s| s.done); l.seen.insert(id, Seen { pos: if done { 0.0 } else { pos.max(0.0) }, dur, at: util::now_ms(), done: done || was && pos < 60.0, f: String::new() }); });
     if util::now_ms().saturating_sub(LAST.swap(util::now_ms(), Ordering::SeqCst)) > 2500 { std::thread::spawn(save); }
 }
 #[tauri::command]
@@ -675,6 +685,16 @@ pub fn shutdown() { for b in LIVE.lock().map(|l| l.keys().cloned().collect::<Vec
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn seen_follows_a_moved_film() {
+        let mut l = Lib::default();
+        let it = |id: &str, p: &str, size| Item { id: id.into(), path: p.into(), size, ..Default::default() };
+        l.items.insert("new".into(), it("new", "F:\\Films\\Blue.mkv", 9));
+        l.items.insert("other".into(), it("other", "F:\\Films\\Blue.mkv", 8));
+        l.seen.insert("old".into(), Seen { pos: 0.0, dur: 5.0, at: 1, done: true, f: "blue.mkv|9".into() });
+        follow(&mut l);
+        assert!(l.seen["new"].done && !l.seen.contains_key("other"));
+    }
     #[test]
     fn names_of_files() {
         let f = |p: &str| parse(Path::new(p));

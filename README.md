@@ -43,7 +43,7 @@ One button at the foot of the side menu switches between them. Switch back whene
 
 ## Why you'll want it
 
-**It replaces a folder full of small programs.** Hardware monitor, tweaker, cleaner, torrent client, music and film player, screen recorder, file explorer, remote play, unit converter, PDF reader: 18 chapters, one download, one look.
+**It replaces a folder full of small programs.** Hardware monitor, task manager, tweaker, cleaner, torrent client, music and film player, screen recorder, file explorer, remote play, unit converter, PDF reader: 18 chapters, one download, one look.
 
 **It does things, not just shows them.** Settings and tweaks really change your PC, and only when you press the button. Advanced has a restore-point button first and switches you can turn back.
 
@@ -53,9 +53,11 @@ One button at the foot of the side menu switches between them. Switch back whene
 
 **It looks like nothing else.** 21 themes, from royal purple and gold to Cyberpunk, Sakura and Pirate. Each has its own letters, frames and page-turn effect.
 
-**It's light.** Built in Rust on the web engine Windows already has, so there's no second browser in the download. Animations stop while you game.
+**It's light.** Built in Rust on the web engine Windows already has, so there's no second browser in the download. At rest it uses next to no processor time, pages you leave go to sleep, and animations stop while you game.
 
 **It's yours.** What you type stays on your PC. No account, no ads, no telemetry.
+
+**It moves with you.** One backup file holds the whole book: profiles, looks, games and hours, playlists, your film library and what you have seen. Sign-ins are never in it.
 
 <div align="center">
 
@@ -63,9 +65,9 @@ One button at the foot of the side menu switches between them. Switch back whene
 
 ### 🎬 See it move
 
-[![The Windows Book trailer (click to watch the full video)](docs/trailer-preview.webp)](https://cdn.jsdelivr.net/gh/Hawkzie313/The-Windows-Book@main/docs/trailer.mp4)
+[![The Windows Book trailer (click to watch the full video)](docs/trailer-preview.webp)](https://cdn.jsdelivr.net/gh/Hawkzie313/The-Windows-Book@v1.0.0/docs/trailer.mp4)
 
-[**Watch the full trailer with sound (1:09)**](https://cdn.jsdelivr.net/gh/Hawkzie313/The-Windows-Book@main/docs/trailer.mp4)
+[**Watch the full trailer with sound (1:12)**](https://cdn.jsdelivr.net/gh/Hawkzie313/The-Windows-Book@v1.0.0/docs/trailer.mp4)
 
 [**⬇ Get the latest version**](https://github.com/Hawkzie313/The-Windows-Book/releases/latest)
 
@@ -76,7 +78,7 @@ One button at the foot of the side menu switches between them. Switch back whene
 | | Chapter | What it does |
 |---|---|---|
 | I | **Main** | Big clock and weather, calendar, events and to-do lists, plus a world clock for 80+ cities, a UTC/GMT time converter and reminders with an alarm |
-| II | **PC Monitor** | CPU, GPU, RAM, drive and motherboard temperatures, usage, clocks, fans and power, with drive health, a motherboard check, a power supply test and every sensor folded neatly by part |
+| II | **PC Monitor** | CPU, GPU, RAM, drive and motherboard temperatures, usage, clocks, fans and power, with drive health, a motherboard check, a power supply test and every sensor folded neatly by part. **Processes** works like Task Manager: apps, background and Windows processes with CPU, memory, disk, network and GPU, end task, efficiency mode and priority |
 | III | **Gaming** | Your games and the exact hours you play, counted in the background, with achievements, stats and streaks, updates for every installed game and their patch notes, plus your Steam, Epic, Battle.net, GOG Galaxy and Legacy Games libraries, a wishlist with price alarms, free games to grab with the sign of their store, and when the next big sales start |
 | IV | **Gaming Tools** | Profit split, dice, armoury, name generator, DPS calculator, maps, wikis, mods and game repair |
 | V | **Keybinds** | Every shortcut key on your PC: what's taken, what it does, what's free, plus your games' keybinds |
@@ -89,8 +91,8 @@ One button at the foot of the side menu switches between them. Switch back whene
 | XII | **Settings** | The Windows settings you actually use, changed right from the book |
 | XIII | **Advanced** | Debloat, optimise and clean Windows, with a restore-point button first, and most switches can be turned back |
 | XIV | **Remote** | Control another PC on your network or play your games from the couch, with pairing codes and encryption |
-| XV | **Media** | **Music**: your own playlists (M3U, PLS, XSPF, WPL, AIMP, folders) and your Spotify side by side, with lyrics, visuals, music videos and an equaliser. **Video**: your films and series as a library in the spirit of Kodi, with looks and colours to choose from and a player with subtitles and sound tracks, plus Netflix, Prime Video, HBO Max, Hulu, Disney+, Discovery+, Twitch and YouTube |
-| XVI | **SoMe** | Facebook, Instagram, X, TikTok, YouTube, Snapchat and Discord, each on its own page in the book and in the colours of your theme |
+| XV | **Media** | **Music**: your own playlists (M3U, PLS, XSPF, WPL, AIMP, folders) and your Spotify side by side, with lyrics, visuals, music videos and an equaliser. **Video**: your films and series as a library in the spirit of Kodi, where a cover opens its seasons and episodes, with what you have seen, looks and colours to choose from and a player with subtitles and sound tracks, plus Netflix, Prime Video, HBO Max, Hulu, Disney+, Discovery+, Twitch and YouTube |
+| XVI | **SoMe** | Facebook, Instagram, X, TikTok, YouTube, Snapchat and Discord, each on its own page in the book and in the colours of your theme. A page you leave goes to sleep |
 | XVII | **Notifications** | Messages, updates for your installed apps (each with a switch to **update by itself**) and their patch notes, and **Remote chat**: write and send files between your own paired PCs |
 | XVIII | **About** | Version, one-click updates, security check and changelog |
 
@@ -110,6 +112,7 @@ Get-FileHash "The Windows Book_x.x.x_x64-setup.exe" -Algorithm SHA256
 
 - Everything is saved only on your PC, with no accounts and no telemetry.
 - The book only goes online for exchange rates, weather, Steam, GOG, winget and GitHub patch notes, website logos, the monthly PC parts database, free games (GamerPower), driver checks (Windows Update and NVIDIA), update checks, the lyrics and videos you ask for in **Media** (LRCLIB, YouTube) and your Spotify, covers and stories for your films when you press the button (TVmaze and Wikipedia get only the names), the streaming and social sites you open, and the torrents you add yourself.
+- A **backup** never contains passwords, keys or sign-ins. It does contain your lists, notes and library, so keep it somewhere only you can reach.
 - No network ports are opened unless you turn it on yourself. With **Remote** on, only PCs you've paired with a one-time code can connect, the connection is encrypted, and wrong codes are limited to five tries.
 - Every page inside the book may only use its own commands, and the book loads no scripts from the internet.
 - **Remote chat** uses the same encrypted connection, straight from PC to PC; the conversation is kept only on the PCs that are in it. **Torrent** only connects outwards, unless you switch on *UPnP port mapping*.
@@ -121,7 +124,7 @@ Get-FileHash "The Windows Book_x.x.x_x64-setup.exe" -Algorithm SHA256
 
 ## Status
 
-The latest version is **0.9.11**. Everything that changed is in the [CHANGELOG](CHANGELOG.md). The book is young and grows quickly, and updates install with one click after their signature is checked. Ideas and bug reports are very welcome in [Issues](https://github.com/Hawkzie313/The-Windows-Book/issues).
+The latest version is **1.0.0**. Everything that changed is in the [CHANGELOG](CHANGELOG.md). Updates install with one click after their signature is checked. Ideas and bug reports are very welcome in [Issues](https://github.com/Hawkzie313/The-Windows-Book/issues).
 
 ## Credits
 

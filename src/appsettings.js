@@ -20,8 +20,9 @@
     { id: 'planner', name: 'Calendar & to-do', what: 'Events, reminders, the to-do list, clocks and the weather place', keys: /^(hawkzy-events|hawkzy-todos|twb-ev-fired|hawkzy-tm-zones|hawkzy-tm-until)/, files: ['weather.json'] },
     { id: 'ntf', name: 'Notifications', what: 'Patch notes, updates and messages — what is read, starred and cleared', keys: /^hawkzy-ntf/, files: ['notify.json'] },
     { id: 'links', name: 'Handy Links', what: 'Your links, sections, favourites and ratings', keys: /^(hawkzy-lib|twb-hl-)/, files: [] },
-    { id: 'tools', name: 'Handy tools & software', what: 'Calculators, converters, timers, the autoclicker, recorder, video cuts, Writy, Mathy and code', keys: /^(hawkzy-cd|hawkzy-conv|hawkzy-cur|twb-calc|twb-data$|twb-dl$|twb-clk|twb-vcut|twb-vedit|twb-word-|twb-excel-|twb-code-|twb-soft-)/, files: ['tools.json', 'clk-total.json', 'recorder.json', 'video-cuts.json', 'video-cut-prefs.json', 'rates.json', 'soft-recent.json'] },
-    { id: 'hw', name: 'Hardware & keybinds', what: 'Dream builds, budgets, parts you picked, drivers and your keyboard', keys: /^(twb-hw-|twb-kb-|twb-drv)/, files: [] },
+    { id: 'tools', name: 'Handy tools & software', what: 'Calculators, converters, timers, the autoclicker, recorder, video cuts, Writy, Mathy and code', keys: /^(hawkzy-cd|hawkzy-conv|hawkzy-cur|twb-calc|twb-data$|twb-dl$|twb-clk|twb-vcut|twb-vedit|twb-word-|twb-excel-|twb-code-|twb-soft-)/, files: ['tools.json', 'clk-total.json', 'recorder.json', 'video-cuts.json', 'video-cut-prefs.json', 'rates.json', 'soft-recent.json', 'torrents.json', 'rainmeter.json', 'snip.json'] },
+    { id: 'media', name: 'Media & SoMe', what: 'Playlists, your film library and what you have seen, and the choices for the sites. Their sign-ins are the same for every profile', keys: /^(twb-mu|twb-vd$|twb-media$|twb-st-(some|watch)$)/, files: ['music.json', 'video.json', 'spotify.json'] },
+    { id: 'hw', name: 'Hardware & keybinds', what: 'Dream builds, budgets, parts you picked, drivers and your keyboard', keys: /^(twb-hw-|twb-kb-|twb-drv)/, files: ['keybinds.json', 'macros.json'] },
     { id: 'pages', name: 'Pages & layout', what: 'Everything else: which tab each page shows, sort orders, column widths, the menu width and background work', keys: null, files: [] }
   ];
   const catOf = (k) => (KEEP_CATS.find((c) => c.keys && c.keys.test(k)) || KEEP_CATS[KEEP_CATS.length - 1]).id;
@@ -539,21 +540,22 @@
     const p = picked;
     return `
       <div class="aps-sec"><h4>Save a backup</h4>
-        <p class="tool-note">One snapshot of the whole book: every profile with its own book and look, how Windows is set up, games and hours played, the planner, notes,
-          notifications, tools and page settings. Keep it somewhere safe (a USB stick or cloud folder), for example before you reinstall Windows.</p>
+        <p class="tool-note">One file with the whole book: every profile with its own book and look, games and hours played with their covers, your film library and <b>what you have seen</b>, playlists, downloads, the planner, notes,
+          notifications, SoMe and streaming choices, desktop mode, widgets, tools, every page’s settings, and how Windows is set up. Sign-ins and passwords are left out. Keep it somewhere safe (a USB stick or cloud folder), for example before you reinstall Windows.</p>
         <button class="gold-btn bk-export" ${!own || bkBusy ? 'disabled' : ''}>Export backup…</button></div>
       <div class="aps-sec"><h4>Restore from a backup</h4>
         <p class="tool-note">Puts the book back exactly as it was when the backup was made. Everything in the book now is replaced, then the book starts again.</p>
         ${p ? `<div class="bk-pick"><b>Backup from ${esc(new Date(p.created).toLocaleString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}</b>
-            <small>Made with version ${esc(p.version)}${p.pc ? ' on ' + esc(p.pc) : ''} · ${p.files} files · ${p.keys} saved choices</small>
+            <small>Made with version ${esc(p.version)}${p.pc ? ' on ' + esc(p.pc) : ''} <br>${inIt(p)}</small>
             <div class="bk-btns"><button class="gold-btn bk-restore" data-win="1" ${bkBusy ? 'disabled' : ''}>Restore the book and Windows</button><button class="chip bk-restore" ${bkBusy ? 'disabled' : ''}>Only the book</button><button class="chip bk-cancel">Cancel</button></div></div>`
           : `<button class="chip bk-import" ${!own || bkBusy ? 'disabled' : ''}>Choose backup file…</button>`}
         <p class="tool-note">The backup is a snapshot of everything: every profile with its own book, and how Windows was set up (Advanced tweaks, dark mode, taskbar, privacy, power, updates, security, Windows features). <b>Restore the book and Windows</b> puts both back: after the restart the book makes a restore point and sets Windows up like the backup by itself. <b>Only the book</b> asks once afterwards whether to set Windows up too.</p>
         ${hasSnap() ? '<button class="chip bk-winsnap">Put Windows settings from the backup on this PC…</button>' : ''}
-        <p class="tool-note">Saved passwords and AI keys are locked to your Windows account, so after a new Windows you type them in once more.</p></div>
+        <p class="tool-note">Sign-ins are never in a backup: sites, Spotify, the router, paired PCs and keys. The ones on this PC stay as they are; on a new PC you sign in once more. If your films lie on another drive there, the book knows them again by name and size.</p></div>
       ${own ? '' : '<p class="tool-note">Backups work in the Windows app.</p>'}`;
   }
   const hasSnap = () => { try { return !!JSON.parse(localStorage.getItem('twb-win-snap') || 'null'); } catch { return false; } };
+  const inIt = (r) => [[r.profiles, 'other profile'], [r.games, 'game'], [r.films, 'film and episode', 'films and episodes'], [r.seen, 'seen', 'seen'], [r.lists, 'playlist'], [r.torrents, 'download'], [r.keys, 'saved choice']].filter((x) => x[0]).map(([n, a, b]) => `${n.toLocaleString('en')} ${n === 1 ? a : b || a + 's'}`).join(' · ');
   async function backupExport() {
     const b = hz().backup; if (!b || bkBusy) return;
     captureKeys(active()); save();
@@ -565,7 +567,7 @@
     bkBusy = true; paint(); msg('Saving the backup…');
     try {
       const r = await b.export(storage);
-      if (r && r.ok) msg(`Backup saved: ${r.path} (${(r.bytes / 1048576).toFixed(1)} MB)`);
+      if (r && r.ok) msg(`Backup saved and checked: ${r.path} (${(r.bytes / 1048576).toFixed(1)} MB). In it: ${inIt(r)}`);
       else msg('');
     } catch (e) { msg(errText(e), true); }
     bkBusy = false; paint();

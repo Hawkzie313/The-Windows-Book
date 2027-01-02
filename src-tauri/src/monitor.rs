@@ -900,6 +900,17 @@ pub fn snapshot() -> Value {
     })
 }
 
+/// the headings of the process list: memory (all, used), how busy the busiest disk is, bytes a second on all disks, GPU load
+pub fn totals() -> (Option<f64>, Option<f64>, Option<f64>, Option<f64>, Option<f64>) {
+    start();
+    with(|st| {
+        let d = st.perf.as_ref().map(|p| p.disks.as_slice()).unwrap_or(&[]);
+        let some = !d.is_empty();
+        (st.mem.map(|m| m.0 as f64), st.mem.map(|m| m.1 as f64), some.then(|| d.iter().fold(0.0f64, |a, x| a.max(x.busy)).min(100.0)), some.then(|| d.iter().map(|x| (x.rd + x.wr) as f64).sum()),
+         st.nv.as_ref().and_then(|n| n.load).or(st.perf.as_ref().and_then(|p| p.gpu).map(|g| g.0)))
+    })
+}
+
 /* ---------- commands ---------- */
 #[tauri::command]
 pub async fn sys() -> Value {

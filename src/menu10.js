@@ -15,6 +15,18 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '1.0.0', date: '2027-01-02', title: 'One file with everything', items: [
+      'Video, Local: a click on a cover shows the story, seasons and episodes, and nothing starts by itself. To play, press the round button in the upper right corner of a cover, or Play on the right page',
+      'Video, Local: while something plays you can look through the library. The film goes on in a small player in the corner, and a click makes it big again',
+      'PC Monitor, Processes: works like the Processes tab in Task Manager now, with apps, background and Windows processes, each program with its own windows and processes inside it, and the totals over every column',
+      'Processes: right-click for everything: end task, end process tree, efficiency mode, priority, open file location, search online. Choose, move and size the columns, and add GPU, GPU engine, power, publisher, PID and more',
+      'Backup: one file with the whole book, now also your film library and what you have seen, playlists, downloads, covers, widgets and every page’s choices. It is read back and checked before the book says it is saved',
+      'Backup: sign-ins, passwords and keys are never in the file. The ones on the PC you restore to stay as they are. Backups from older versions still work',
+      'What you have seen follows a film that gets another folder, drive letter or PC',
+      'SoMe and streaming: a page you leave goes to sleep after two seconds and closes after two minutes, so it takes almost nothing. Discord no longer stays open by itself; switch on “Keep it open when I leave” to have its message counter',
+      'Maps, wikis and the router’s page sleep too when you don’t look at them',
+      'Under the hood: every chapter gone through for faults, every part the book is built from checked for known security holes, and less work while the book is hidden'
+    ] },
     { v: '0.9.11', date: '2027-01-02', title: 'Two books, and your library your way', items: [
       'Desktop mode: drag the shut book to any of your screens and open it there. Your settings stay as they are, and the book comes back on that screen next time',
       'Desktop mode: right-click the shut book for a second book on another screen. Both are open at the same time, each on its own page, with one calendar, one set of lists and one look',

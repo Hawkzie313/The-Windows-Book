@@ -231,7 +231,7 @@ pub async fn gt_web_move(window: tauri::Window, app: AppHandle, x: f64, y: f64, 
 pub async fn gt_web_hide(window: tauri::Window, app: AppHandle, leave: Option<bool>) {
     use std::sync::atomic::Ordering;
     use tauri::Manager;
-    if let Some(v) = app.get_webview(WEB) { if !crate::shell::mine(&window, &v) { return; } let _ = v.hide(); }
+    if let Some(v) = app.get_webview(WEB) { if !crate::shell::mine(&window, &v) { return; } let _ = v.hide(); crate::webtune::sleep(&v); }
     if leave != Some(true) { return; }
     let gen = WEB_GEN.fetch_add(1, Ordering::Relaxed) + 1;
     tauri::async_runtime::spawn(async move {

@@ -1,4 +1,4 @@
-THE WINDOWS BOOK - SECURITY & FAIR PLAY            (version 0.7.15)  
+THE WINDOWS BOOK - SECURITY & FAIR PLAY            (version 1.0.0)  
 ==========================================
 
 HOW IT IS PROTECTED
@@ -195,7 +195,9 @@ RESOURCES (CPU AND MEMORY)
 - Animations and the Hardware 3D view stop while another program or a game has the focus.
 
 BACKUP & WINDOWS SETTINGS
-- The backup file holds the ids and values of the switches and settings you chose - no passwords, no files.
+- The backup file holds the whole book: your choices, lists, notes, games and hours, playlists, film library and
+  covers. Passwords, keys, sign-ins and paired PCs are taken out before it is written. When a backup comes in, only
+  file names the book knows are accepted, only plain data and pictures, each with a size limit.
 - Putting them back only happens when you press "Yes, do it all"; a restore point is made first, and every
   value is checked against that setting's own list before it is written (the same as pressing it yourself).
 

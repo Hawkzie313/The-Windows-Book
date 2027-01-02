@@ -555,7 +555,7 @@ pub async fn rt_view_move(window: tauri::Window, app: AppHandle, x: f64, y: f64,
 }
 #[tauri::command]
 pub async fn rt_view_hide(window: tauri::Window, app: AppHandle) {
-    if let Some(v) = view(&app).filter(|v| crate::shell::mine(&window, v)) { let _ = v.hide(); }
+    if let Some(v) = view(&app).filter(|v| crate::shell::mine(&window, v)) { let _ = v.hide(); crate::webtune::sleep(&v); }
 }
 
 /// the Wi-Fi band this PC is connected on ("2.4", "5", "6"), "wired", or "" when unknown

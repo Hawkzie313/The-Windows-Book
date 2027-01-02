@@ -163,7 +163,7 @@ static KEPT: Lazy<Mutex<Kept>> = Lazy::new(|| {
     Mutex::new(Kept { cfg, items, gone: (n("down"), n("up")), dirty: false })
 });
 fn cfg() -> Value { KEPT.lock().map(|k| k.cfg.clone()).unwrap_or_else(|_| def_cfg()) }
-fn save() {
+pub(crate) fn save() {
     let Ok(mut k) = KEPT.lock() else { return };
     k.dirty = false;
     let _ = util::write_atomic(&util::data_file("torrents.json"), json!({ "cfg": k.cfg, "items": k.items, "gone": { "down": k.gone.0, "up": k.gone.1 } }).to_string().as_bytes());

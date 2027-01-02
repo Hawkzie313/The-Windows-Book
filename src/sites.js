@@ -56,7 +56,7 @@
       if (!L || !L.isConnected) return; const box = L.querySelector('.st-box'), top = box ? box.scrollTop : 0;
       L.innerHTML = `<div class="st-box"><div class="st-tiles" role="tablist">${ids.map((i) => `<button class="st-tile ${i === cur ? 'on' : ''}" role="tab" aria-selected="${i === cur}" data-site="${i}">${logo(i)}<b>${esc(S[i][0])}</b>${num(i)}${onRun.has(i) && i !== cur ? '<em title="Open in the background">open</em>' : ''}</button>`).join('')}</div>
         ${cur ? `<section class="pane st-opts"><div class="pane-head"><h3>${esc(S[cur][0])}</h3></div><div class="pane-body">
-          <label class="st-opt"><span><b>Keep it open when I leave</b><small>${opt(cur, 'keep') ? 'Goes on behind the book, with its sound and messages' : 'It pauses when you turn the page, and closes after five minutes'}</small></span><span class="sw ${opt(cur, 'keep') ? 'on' : ''}"><input type="checkbox" data-opt="keep" ${opt(cur, 'keep') ? 'checked' : ''}><i></i></span></label>
+          <label class="st-opt"><span><b>Keep it open when I leave</b><small>${opt(cur, 'keep') ? 'Goes on behind the book with its sound and messages. Takes some memory' : 'It sleeps when you turn the page and closes after two minutes, so it costs nothing'}</small></span><span class="sw ${opt(cur, 'keep') ? 'on' : ''}"><input type="checkbox" data-opt="keep" ${opt(cur, 'keep') ? 'checked' : ''}><i></i></span></label>
           <label class="st-opt"><span><b>Book colours</b><small>Gives the site the colours of your theme, where it lets itself be coloured</small></span><span class="sw ${opt(cur, 'col') ? 'on' : ''}"><input type="checkbox" data-opt="col" ${opt(cur, 'col') ? 'checked' : ''}><i></i></span></label>
           <div class="st-acts"><button class="chip" data-st="close">Close the page</button><button class="chip" data-st="forget">${Date.now() - ask < 4000 ? 'Sure? Sign out' : 'Sign out'}</button></div></div></section>` : ''}
         <p class="st-note">${cur ? `Sign in on ${esc(S[cur][0])}’s own page; the book remembers it and never sees your password. Each site keeps its sign-in apart from the others.` : lead}</p></div><p class="mu-msg st-msg" hidden role="status"></p>`;
@@ -75,7 +75,7 @@
       return hit ? { x: (r.left + 1) * k, y: (r.top + 1) * k, w: (r.width - 2) * k, h: (r.height - 2) * k } : null;
     }
     async function tick() {
-      if (!live || busy) return; busy = true;
+      if (!live || busy || (document.hidden && !shown)) return; busy = true;
       try {
         if (wide) fit();
         const here = R && R.isConnected && cur && cur !== stop, p = here ? spot((wide || R).querySelector('.st-site')) : null;
@@ -125,7 +125,7 @@
   }
   addEventListener('resize', () => { /* the view follows within a moment (tick) */ });
 
-  const some = panel({ key: 'some', ids: ['facebook', 'instagram', 'x', 'tiktok', 'youtube', 'snapchat', 'discord'], keep: ['discord'], colours: true, badge: 'SoMe', lead: 'Pick a platform and sign in on its own page. The book remembers it, so next time you are in at once. The book never sees your passwords.' });
+  const some = panel({ key: 'some', ids: ['facebook', 'instagram', 'x', 'tiktok', 'youtube', 'snapchat', 'discord'], colours: true, badge: 'SoMe', lead: 'Pick a platform and sign in on its own page. The book remembers it, so next time you are in at once. The book never sees your passwords.' });
   window.MenuSoMe = {
     left: () => `<div class="planner some"><div class="pl-head"><span class="chap-num">Chapter XVI</span><h2 class="chap-title small">SoMe</h2></div>${some.left()}</div>`,
     right: () => `<div class="planner some st-page">${some.right()}</div>`,

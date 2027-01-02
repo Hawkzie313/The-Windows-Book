@@ -197,7 +197,7 @@
     sys:      () => call('sys'),
     sysSmart: () => call('sys_smart'),
     procs: {
-      list: () => call('proc_list'), info: (pid) => call('proc_info', { pid }), end: (pids, tree) => call('proc_end', { pids, tree: !!tree }),
+      list: (since, gpu) => call('proc_list', { since: since || 0, gpu: !!gpu }), info: (pid) => call('proc_info', { pid }), end: (pids, born, tree) => call('proc_end', { pids, born, tree: !!tree }), eco: (pids, on) => call('proc_eco', { pids, on: !!on }), window: (h, what) => call('proc_window', { h, what }),
       priority: (pid, level) => call('proc_priority', { pid, level }), act: (what, exe, name) => call('proc_do', { what, exe: exe || '', name: name || '' })
     },
     hwcheck: { tools: () => call('hw_tools'), install: (id) => call('hw_install', { id }), run: (id) => call('hw_run', { id }), site: (id) => call('hw_site', { id }), board: () => call('hw_board') },

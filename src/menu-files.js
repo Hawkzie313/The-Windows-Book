@@ -24,14 +24,14 @@
       'C:\\Users\\you\\Documents': [['Invoices', 1], ['CV 2026.docx', 0, 48211], ['Budget.xlsx', 0, 22100], ['readme.md', 0, 900]],
       'C:\\Users\\you\\Downloads': [['setup.exe', 0, 88e6], ['photo.jpg', 0, 3.2e6], ['clip.mp4', 0, 240e6], ['archive.zip', 0, 12e6], ['song.mp3', 0, 7e6]],
       'C:\\Users\\you\\Pictures': [['Screenshots', 1], ['holiday.png', 0, 1.8e6], ['wallpaper.jpg', 0, 4e6]],
-      'D:\\': [['Streaming', 1], ['Youtube', 1], ['models', 1]], 'D:\\Streaming': [['overlay.png', 0, 3e5]], 'D:\\Youtube': [['intro.mp4', 0, 90e6]], 'D:\\models': [['case.glb', 0, 2e6]]
+      'D:\\': [['Recordings', 1], ['Projects', 1], ['Models', 1]], 'D:\\Recordings': [['overlay.png', 0, 3e5]], 'D:\\Projects': [['intro.mp4', 0, 90e6]], 'D:\\Models': [['case.glb', 0, 2e6]]
     };
     const list = (p) => (fs[p] || []).map(([n, d, s, h], i) => ({ n, d: !!d, s: d ? null : s || 0, m: now - (i + 1) * 7 * H, c: now - 90 * 24 * H, h: !!h, y: false, r: false, l: false }));
     const w = (ms) => new Promise((r) => setTimeout(r, ms));
     return {
       places: async () => ({ folders: [['Desktop', 'desktop'], ['Downloads', 'downloads'], ['Documents', 'documents'], ['Pictures', 'pictures'], ['Music', 'music'], ['Videos', 'videos']].map(([n, k]) => ({ name: n, path: 'C:\\Users\\you\\' + n, kind: k })).concat([{ name: 'Home', path: 'C:\\Users\\you', kind: 'home' }]),
-        drives: [{ letter: 'C', path: 'C:\\', label: 'OS', kind: 'fixed', sys: true, free: 210e9, total: 1e12, ready: true }, { letter: 'D', path: 'D:\\', label: 'Seriez', kind: 'fixed', disk: 'nvme', free: 3e12, total: 8e12, ready: true }, { letter: 'J', path: 'J:\\', label: 'Gamez hdd', kind: 'fixed', disk: 'hdd', free: 1e12, total: 4e12, ready: true }, { letter: 'S', path: 'S:\\', label: 'Work', kind: 'fixed', disk: 'ssd', free: 3e11, total: 1e12, ready: true }, { letter: 'U', path: 'U:\\', label: 'Stick', kind: 'usb', free: 1e10, total: 6e10, ready: true }, { letter: 'Z', path: 'Z:\\', label: 'NAS', kind: 'network', free: 1e12, total: 4e12, ready: true }] }),
-      quick: async () => { await w(300); return [{ name: 'models', path: 'D:\\models', pinned: true }, { name: 'Streaming', path: 'D:\\Streaming', pinned: true }, { name: 'Youtube', path: 'D:\\Youtube', pinned: true }]; },
+        drives: [{ letter: 'C', path: 'C:\\', label: 'OS', kind: 'fixed', sys: true, free: 210e9, total: 1e12, ready: true }, { letter: 'D', path: 'D:\\', label: 'Media', kind: 'fixed', disk: 'nvme', free: 3e12, total: 8e12, ready: true }, { letter: 'J', path: 'J:\\', label: 'Games', kind: 'fixed', disk: 'hdd', free: 1e12, total: 4e12, ready: true }, { letter: 'S', path: 'S:\\', label: 'Work', kind: 'fixed', disk: 'ssd', free: 3e11, total: 1e12, ready: true }, { letter: 'U', path: 'U:\\', label: 'Stick', kind: 'usb', free: 1e10, total: 6e10, ready: true }, { letter: 'Z', path: 'Z:\\', label: 'NAS', kind: 'network', free: 1e12, total: 4e12, ready: true }] }),
+      quick: async () => { await w(300); return [{ name: 'Models', path: 'D:\\Models', pinned: true }, { name: 'Recordings', path: 'D:\\Recordings', pinned: true }, { name: 'Projects', path: 'D:\\Projects', pinned: true }]; },
       list: async (p) => { await w(60); if (!fs[p] && !/^[A-Z]:\\$/.test(p)) throw new Error('This folder doesn’t exist (any more)'); return { path: p, items: list(p) }; },
       dirs: async (p, hid) => list(p).filter((x) => x.d && (hid || !x.h)).map((x) => x.n),
       stamp: async (p) => ({ m: 0, n: (fs[p] || []).length }), open: async () => true,

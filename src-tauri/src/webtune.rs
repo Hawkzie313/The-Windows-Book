@@ -55,6 +55,28 @@ unsafe fn tune(c: &ICoreWebView2Controller, on: bool, visible: bool) {
     }
 }
 
+/// a hidden page goes to sleep: its scripts, timers and network stop and it gives memory back.
+/// WebView2 refuses while a page makes sound or is on screen, and wakes it by itself the moment it is shown.
+pub fn sleep(v: &tauri::Webview) {
+    let _ = v.with_webview(|pv| unsafe {
+        let c = pv.controller();
+        let mut vis = wcore::BOOL::default();
+        let _ = c.IsVisible(&mut vis);
+        if vis.as_bool() { return; }
+        if let Ok(c3) = c.CoreWebView2().and_then(|c| c.cast::<ICoreWebView2_3>()) {
+            let _ = c3.TrySuspend(&webview2_com::TrySuspendCompletedHandler::create(Box::new(|_, _| Ok(()))));
+        }
+    });
+}
+/// a hidden page you asked to keep: it goes on (messages, sound), with as little memory as it can. on = on screen again
+pub fn lean(v: &tauri::Webview, on: bool) {
+    let _ = v.with_webview(move |pv| unsafe {
+        if let Ok(c19) = pv.controller().CoreWebView2().and_then(|c| c.cast::<ICoreWebView2_19>()) {
+            let _ = c19.SetMemoryUsageTargetLevel(if on { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL } else { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW });
+        }
+    });
+}
+
 /// the book went to the tray / was minimised (true) or is back on screen (false).
 /// Every page in the book stops drawing and gives memory back — its own page and the AI site / router page
 /// shown inside it (those run in a browser of their own). An AI site left in the tray for 5 minutes is closed;
