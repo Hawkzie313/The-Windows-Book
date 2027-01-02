@@ -15,6 +15,11 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '1.0.2', date: '2027-01-02', title: 'One typeface and longer playlists', items: [
+      'Chapter titles and the menu: every chapter is in one and the same typeface and weight now, the theme’s own or the one you picked in Look. Before, each chapter had a typeface of its own, so some names looked bold and others thin',
+      'Music, Local: a playlist holds up to 150,000 songs, three times as many as before. When a playlist is full, the book tells you',
+      'Music, Local: long playlists sort, search and scroll faster. The names of the songs are kept while the book reads them, and it goes on where it stopped the next time you open it. The “…” button of a song no longer lands on its number in a narrow window'
+    ] },
     { v: '1.0.1', date: '2027-01-02', title: 'Taskbar, columns and every game', items: [
       'Desktop mode: maximised programs sit right on the book’s taskbar again, without an empty strip above it, and on your other screens they no longer end up behind it. The book checks what Windows really keeps free and puts it right by itself',
       'Desktop mode: when you open the book in front of your programs, it stays there while you click on a program on another screen. It steps back when you choose a program on its own screen',

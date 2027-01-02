@@ -26,7 +26,8 @@ const PLAIN: &[&str] = &["mp3", "m4a", "m4b", "aac", "flac", "wav", "ogg", "oga"
 const ODD: &[&str] = &["wma", "ape", "wv", "aif", "aiff", "aifc", "mpc", "mp+", "tta", "tak", "dsf", "dff", "ac3", "dts", "mka", "mp2", "amr", "au", "ra", "spx"];
 const LISTS: &[&str] = &["m3u", "m3u8", "pls", "xspf", "wpl", "asx", "wax", "aimppl4", "aimppl"];
 const VIDEO: &[&str] = &["mp4", "webm", "mkv", "mov", "m4v"];
-const MAX_TRACKS: usize = 50_000;
+/// songs on one playlist
+const MAX_TRACKS: usize = 150_000;
 
 pub(crate) fn ext(p: &Path) -> String { p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default() }
 fn is_song(p: &Path) -> bool { let e = ext(p); PLAIN.contains(&e.as_str()) || ODD.contains(&e.as_str()) }
@@ -127,7 +128,7 @@ fn entries(kind: &str, t: &str) -> Vec<String> {
 /// the songs on a playlist, and how many of its lines are web radio or something else the book leaves out
 fn read_list(p: &Path) -> Result<(Vec<PathBuf>, usize), String> {
     let m = std::fs::metadata(p).map_err(|_| "That playlist can’t be opened")?;
-    if m.len() > 64 * 1024 * 1024 { return Err("That playlist is too big".into()); }
+    if m.len() > 256 * 1024 * 1024 { return Err("That playlist is too big".into()); }
     let t = text_of(&std::fs::read(p).map_err(|_| "That playlist can’t be read")?);
     let dir = p.parent().unwrap_or(Path::new(""));
     let net = p.to_string_lossy().starts_with(r"\\");
@@ -143,7 +144,7 @@ fn read_list(p: &Path) -> Result<(Vec<PathBuf>, usize), String> {
         // a playlist from somewhere else must not make this PC sign in on a strange computer on the network
         if f.to_string_lossy().starts_with(r"\\") && !net { left += 1; continue; }
         if is_song(&f) { out.push(tidy(&f)); } else { left += 1; }
-        if out.len() >= MAX_TRACKS { break; }
+        if out.len() > MAX_TRACKS { break; }          // one more than fits tells that it is full
     }
     Ok((out, left))
 }
@@ -158,7 +159,7 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>, deep: usize) {
     let mut v: Vec<(bool, PathBuf)> = rd.flatten().filter(|e| e.file_type().is_ok_and(|t| !t.is_symlink())).map(|e| (e.file_type().is_ok_and(|t| t.is_dir()), e.path())).collect();
     v.sort_by_cached_key(|(d, p)| (*d, natural(&p.to_string_lossy())));
     for (d, p) in v {
-        if out.len() >= MAX_TRACKS { return; }
+        if out.len() > MAX_TRACKS { return; }
         if d { if deep < 12 { walk(&p, out, deep + 1); } } else if is_song(&p) { out.push(p); }
     }
 }
@@ -250,7 +251,12 @@ fn view(t: &Track) -> Value {
         "ext": ext(p), "odd": ODD.contains(&ext(p).as_str()), "path": t.path, "vid": !t.vid.is_empty() })
 }
 #[tauri::command]
-pub async fn mu_state() -> Value { tauri::async_runtime::spawn_blocking(|| json!({ "lists": heads() })).await.unwrap_or_default() }
+pub async fn mu_state(app: AppHandle) -> Value {
+    // songs whose names were not read yet when the book closed: on with them, once
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| if lib(|l| l.tracks.values().any(|t| t.read == 0)) { read_all(&app); });
+    tauri::async_runtime::spawn_blocking(|| json!({ "lists": heads() })).await.unwrap_or_default()
+}
 #[tauri::command]
 pub async fn mu_list(id: String) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -289,6 +295,7 @@ fn read_all(app: &AppHandle) {
                         t.vid = keep; t.read = t.read.max(1);
                         lib(|l| if let Some(x) = l.tracks.get_mut(&t.id) { *x = t; });
                         let n = done.fetch_add(1, Ordering::SeqCst) + 1;
+                        if n % 5000 == 0 { save(); }          // a long list takes a while: what is read so far is kept when the book closes
                         if n % 50 == 0 || n as usize == all { util::emit("mu:scan", json!({ "done": n, "all": all })); }
                     });
                 }
@@ -305,16 +312,16 @@ fn put(app: &AppHandle, to: Option<String>, name: &str, src: &str, files: Vec<Pa
         let i = match &to { Some(id) => l.lists.iter().position(|x| x.id == *id).ok_or("That playlist is gone".to_string())?,
             None => { l.lists.push(List { id: new_id(), name: short(name, 80), src: src.into(), ids: vec![], at: util::now_ms() }); l.lists.len() - 1 } };
         let mut have: HashSet<String> = l.lists[i].ids.iter().cloned().collect();
-        let mut n = 0;
+        let (mut n, mut full) = (0, false);
         for p in files {
-            if l.lists[i].ids.len() >= MAX_TRACKS { break; }
             let id = id_of(&p);
             // a playlist file may name a song twice on purpose; adding to one doesn't double what is there
             if !have.insert(id.clone()) && to.is_some() { continue; }
+            if l.lists[i].ids.len() >= MAX_TRACKS { full = true; break; }
             l.tracks.entry(id.clone()).or_insert_with(|| { let mut t = Track { id: id.clone(), path: p.to_string_lossy().into(), ..Default::default() }; from_name(&mut t, &p); t });
             l.lists[i].ids.push(id); n += 1;
         }
-        Ok::<Value, String>(json!({ "id": l.lists[i].id, "n": n }))
+        Ok::<Value, String>(json!({ "id": l.lists[i].id, "n": n, "full": full, "max": MAX_TRACKS }))
     })?;
     save(); read_all(app);
     Ok(r)
@@ -762,6 +769,16 @@ mod tests {
         assert_eq!(entries("xspf", "<playlist><trackList><track><location>file:///C:/A%20%26amp;/b.mp3</location></track></trackList></playlist>"), ["file:///C:/A%20%26amp;/b.mp3".replace("&amp;", "&")]);
         assert_eq!(entries("wpl", r#"<smil><body><seq><media src="..\a &amp; b.wma" tid="{1}"/></seq></body></smil>"#), ["..\\a & b.wma"]);
         assert_eq!(entries("aimppl4", "#-----SUMMARY-----#\nName=Mine\n#-----CONTENT-----#\n-D:\\Music\nD:\\Music\\a.mp3|Title|Artist|Album\nD:\\Music\\b.ape|T\n"), ["D:\\Music\\a.mp3", "D:\\Music\\b.ape"]);
+    }
+    #[test]
+    fn a_playlist_holds_150_000_songs() {
+        let f = std::env::temp_dir().join(format!("twb-mu-{}.m3u8", util::now_ms()));
+        let t = |n: usize| (0..n).map(|i| format!("C:\\Music\\{i}.mp3\r\n")).collect::<String>();
+        std::fs::write(&f, t(103_000)).unwrap();
+        assert_eq!(read_list(&f).unwrap().0.len(), 103_000);
+        std::fs::write(&f, t(151_000)).unwrap();
+        assert_eq!(read_list(&f).unwrap().0.len(), MAX_TRACKS + 1, "one more than fits tells that it is full");
+        std::fs::remove_file(&f).unwrap();
     }
     #[test]
     fn reads_a_playlist_beside_its_songs() {

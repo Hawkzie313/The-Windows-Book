@@ -134,7 +134,7 @@ Get-FileHash "The Windows Book_x.x.x_x64-setup.exe" -Algorithm SHA256
 
 ## Status
 
-The latest version is **1.0.1**. Everything that changed is in the [CHANGELOG](CHANGELOG.md). Updates install with one click after their signature is checked. Ideas and bug reports are very welcome in [Issues](https://github.com/Hawkzie313/The-Windows-Book/issues).
+The latest version is **1.0.2**. Everything that changed is in the [CHANGELOG](CHANGELOG.md). Updates install with one click after their signature is checked. Ideas and bug reports are very welcome in [Issues](https://github.com/Hawkzie313/The-Windows-Book/issues).
 
 ## Credits
 

@@ -144,6 +144,8 @@
   let frLook = null;
   const framesAt = () => { const r = document.documentElement, off = frHide(frLook, r.classList.contains('desk') ? 'desk' : 'app'); FR_AT.forEach(([k]) => r.classList.toggle('frx-' + k, off.includes(k))); };
   document.addEventListener('twb-desk', framesAt);
+  // the letter height a title typeface is asked for (font-size-adjust): .7, but Nosifer's and Rye's files state far too low letters, and Syncopate is very wide
+  const DISP_ADJ = { Nosifer: .285, Rye: .153, Syncopate: .535, Sacramento: 1.1, 'Great Vibes': 1.01, 'Dancing Script': .9, Pacifico: .92, 'Pirata One': .95 };
   function applyLook(look) {
     look = { ...DEF_LOOK, ...look };
     const p = palette(look), f = FONTS[look.font] || FONTS.classic, r = document.documentElement;
@@ -160,6 +162,9 @@
     const tf = window.TwbThemes ? window.TwbThemes.font(look.theme) : [FONTS.classic.serif, FONTS.classic.body];
     set('--theme-serif', tf[0]); set('--theme-body', tf[1]);
     set('--display', look.font === 'theme' || !FONTS[look.font] ? (tf[2] || tf[0]) : (f.display || f.serif));   // the big titles
+    // titles and menu keep one height whatever the typeface; the menu also makes up for handwriting, whose small letters are tiny
+    const face = (/^"TWB ([^"]+)"/.exec(r.style.getPropertyValue('--display')) || [])[1], adj = DISP_ADJ[face] || .7;
+    set('--disp-adj', 'cap-height ' + Math.min(adj, .7)); set('--menu-adj', 'cap-height ' + adj);
     set('--serif', look.font === 'theme' || !FONTS[look.font] ? tf[0] : f.serif); set('--body', look.font === 'theme' || !FONTS[look.font] ? tf[1] : f.body);
     r.dataset.twbMode = resolvedMode(look);
     r.dataset.twbTheme = look.theme;

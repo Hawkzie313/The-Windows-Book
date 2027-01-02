@@ -109,13 +109,19 @@
 
   /* ---------- the playlist ---------- */
   const ROW = 42;
+  let sorted = {};          // the whole list in the chosen order
   let shown = [];           // the rows after the filter and the sorting: places in `songs`
   function sift() {
     const f = filter.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    shown = songs.map((_, i) => i).filter((i) => !f.length || (songs[i] && f.every((w) => `${songs[i].title} ${songs[i].artist} ${songs[i].album}`.toLowerCase().includes(w))));
     const by = { title: (s) => s.title, artist: (s) => s.artist + '\u0001' + s.album + '\u0001' + String(s.no || 0).padStart(4, '0'), album: (s) => s.album + '\u0001' + String(s.no || 0).padStart(4, '0') }[sort];
-    const C = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
-    if (by) shown.sort((a, b) => C.compare(songs[a] ? by(songs[a]) : '\uffff', songs[b] ? by(songs[b]) : '\uffff')); else if (sort === 'dur') shown.sort((a, b) => ((songs[a] || {}).dur || 0) - ((songs[b] || {}).dur || 0));
+    // a list can hold 150,000 songs: it is sorted once, and finding only goes through the sorted one
+    if (sorted.of !== songs || sorted.by !== sort || sorted.n !== songs.length) {
+      const o = songs.map((_, i) => i);
+      if (by) { const C = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' }), k = Array.from(songs, (s) => (s ? by(s) : '\uffff')); o.sort((a, b) => C.compare(k[a], k[b])); }
+      else if (sort === 'dur') o.sort((a, b) => ((songs[a] || {}).dur || 0) - ((songs[b] || {}).dur || 0));
+      sorted = { of: songs, by: sort, n: songs.length, o };
+    }
+    shown = f.length ? sorted.o.filter((i) => { const s = songs[i]; if (!s) return false; const t = `${s.title} ${s.artist} ${s.album}`.toLowerCase(); return f.every((w) => t.includes(w)); }) : sorted.o.slice();
   }
   const canMove = () => open.side === 'local' && sort === 'own' && !filter.trim() && !found;
   function paintList() {
@@ -132,8 +138,8 @@
   let sigR = '';
   function rows() {
     const box = R && R.querySelector('.mu-rows'); if (!box) return; const sp0 = box.firstChild, a = Math.max(0, Math.floor(box.scrollTop / ROW) - 6), z = Math.min(shown.length, Math.ceil((box.scrollTop + box.clientHeight) / ROW) + 6);
-    sp0.style.height = shown.length * ROW + 'px';
-    const now = P.song && P.list && P.list.id === (found ? '?' : open.id) ? P.at : -1, s = [a, z, now, P.playing, shown.length, sort, filter, [...picked].join(), songs.slice(a, z).map((x) => (x ? 1 : 0)).join('')].join('|'); if (s === sigR) return; sigR = s;
+    sp0.style.height = shown.length * ROW + 'px'; sp0.style.setProperty('--mu-nw', Math.max(34, String(songs.length).length * 7.6 + 6) + 'px');      // room for the numbers of a long list
+    const now = P.song && P.list && P.list.id === (found ? '?' : open.id) ? P.at : -1, s = [a, z, now, P.playing, shown.length, sort, filter, shown.slice(a, z).map((i) => (picked.has(i) ? 1 : 0)).join(''), songs.slice(a, z).map((x) => (x ? 1 : 0)).join('')].join('|'); if (s === sigR) return; sigR = s;
     sp0.innerHTML = shown.slice(a, z).map((i, k) => { const t = songs[i], top = (a + k) * ROW; if (!t) return `<div class="mu-row empty" style="top:${top}px"><span class="mu-n">${i + 1}</span><span class="mu-th"></span><span class="mu-tt"><b>…</b></span></div>`;
       const on = i === now; return `<div class="mu-row ${on ? 'now' : ''} ${picked.has(i) ? 'pick' : ''} ${t.miss || t.off ? 'miss' : ''}" style="top:${top}px" data-i="${i}" role="option" aria-selected="${picked.has(i)}" ${t.miss ? 'title="This file is not there any more"' : ''}><span class="mu-n"><i>${on ? `<span class="mu-eq ${P.playing ? '' : 'still'}"><u></u><u></u><u></u></span>` : i + 1}</i><button data-row="play" tabindex="-1" aria-label="Play ${esc(t.title)}">${ic(on && P.playing ? 'pause' : 'play')}</button></span><span class="mu-th">${pic(t)}</span><span class="mu-tt"><b>${esc(t.title)}</b><small>${esc(t.artist || (t.ext ? t.ext.toUpperCase() : ''))}</small></span><span class="mu-al">${esc(t.album)}</span><span class="mu-du">${t.dur ? mmss(t.dur) : ''}</span><button class="mu-b sm" data-row="menu" tabindex="-1" title="More" aria-label="More for ${esc(t.title)}">${ic('dots')}</button></div>`; }).join('');
     if (open.side === 'stream' && !found) need(shown.slice(a, z));
@@ -182,7 +188,8 @@
   }
   document.addEventListener('pointerdown', (e) => { if (popEl && !popEl.contains(e.target)) shut(); }, true); document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { shut(); bigOff(); wideOff(); } });
   const redo = async () => { lists = (await A.state()).lists; paintLocal(); };
-  async function add(what, to) { try { const r = await A.add(what, to); if (!r) return; await redo(); await openOne('local', r.id); say(`${many(r.n, 'song')} added${r.left ? `. ${r.left} left out (web radio or files the book can’t play)` : ''}`); } catch (e) { fail(e); } }
+  const full = (r) => (r.full ? `. The playlist is full: it holds ${(r.max || 150000).toLocaleString('en-GB')} songs` : '');
+  async function add(what, to) { try { const r = await A.add(what, to); if (!r) return; await redo(); await openOne('local', r.id); say(`${many(r.n, 'song')} added${r.left ? `. ${r.left} left out (web radio or files the book can’t play)` : ''}${full(r)}`); } catch (e) { fail(e); } }
   const addMenu = (at) => pop(at, [{ t: 'Open a playlist…', go: () => add('list') }, { t: 'Add a folder…', go: () => add('folder') }, { t: 'Choose songs…', go: () => add('files') }, '-', { head: 'A new, empty playlist' }, { input: '', t: 'Make', go: async (n) => { try { const r = await A.create(n); await redo(); openOne('local', r.id); } catch (e) { fail(e); } } }]);
   const listMenu = (at, side, x) => pop(at, side === 'local' ? [{ t: 'Add a folder to it…', go: () => add('folder', x.id) }, { t: 'Add songs to it…', go: () => add('files', x.id) }, { t: 'Look again for new songs and names', go: async () => { try { const n = await A.again(x.id); say(n ? `${many(n, 'new song')} found` : 'Reading the songs again'); } catch (e) { fail(e); } } }, { t: 'Save as a playlist file…', go: async () => { try { const p = await A.save(x.id); if (p) say('Saved: ' + p); } catch (e) { fail(e); } } }, '-', { input: x.name, t: 'Rename', go: async (n) => { lists = await A.edit(x.id, { name: n }); paintLocal(); if (open.id === x.id && tab === 'list') show(); } }, '-',
       { t: 'Remove this playlist', warn: 1, sure: 'Sure? The songs stay on your PC', go: async () => { lists = await A.del(x.id); if (open.id === x.id) openOne('local', lists[0] ? lists[0].id : ''); else paintLocal(); } }]
@@ -417,7 +424,7 @@
   if (live) {
     A.onScan((s) => { scan = s.done < s.all ? s : null; if (!L || !L.isConnected) return; const i = L.querySelector('.mu-scan'); if (i && scan) { i.firstChild.style.width = s.done / s.all * 100 + '%'; i.lastChild.textContent = `Reading the songs’ names and covers · ${s.done.toLocaleString('en-GB')} of ${s.all.toLocaleString('en-GB')}`; } else paintLocal(); });
     A.onChanged(async () => { scan = null; if (!L || !L.isConnected) return; await redo(); if (open.side === 'local' && open.id && !found) { const v = await A.list(open.id).catch(() => null); if (v) { songs = v; total = v.length; if (P.list && P.list.id === open.id) { M.relist(open.id, songs); const n = songs.find((x) => P.song && x.id === P.song.id); if (n) { Object.assign(P.song, n); R.querySelector('.mu-now').dataset.key = ''; paintNow(); } } if (tab === 'list' && !setup) { const b = R.querySelector('.mu-rows'), y = b ? b.scrollTop : 0; paintList(); const c = R.querySelector('.mu-rows'); if (c) c.scrollTop = y; } } } });
-    A.onDropped(async (r) => { if (r && r.error) { if (L && L.isConnected) fail(r.error); return; } const i = (window.HawkzyMenus || []).findIndex((m) => m.name === 'Media'); if (!L || !L.isConnected) { if (window.TwbMedia) window.TwbMedia.pick('music', 'local'); open = { side: 'local', id: r.id }; save('twb-mu-open', open); return window.HawkzyGo && window.HawkzyGo(i); } await redo(); openOne('local', r.id, () => say(`${many(r.n, 'song')} added`)); });
+    A.onDropped(async (r) => { if (r && r.error) { if (L && L.isConnected) fail(r.error); return; } const i = (window.HawkzyMenus || []).findIndex((m) => m.name === 'Media'); if (!L || !L.isConnected) { if (window.TwbMedia) window.TwbMedia.pick('music', 'local'); open = { side: 'local', id: r.id }; save('twb-mu-open', open); return window.HawkzyGo && window.HawkzyGo(i); } await redo(); openOne('local', r.id, () => say(`${many(r.n, 'song')} added${full(r)}`)); });
   }
   let timer = 0;
   async function mount(l, r, signal) {

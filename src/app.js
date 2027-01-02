@@ -82,44 +82,14 @@ MENUS.forEach((m, i) => {
   menuEl.appendChild(li);
 });
 
-/* ---------- every chapter's title has a look of its own ----------
-   its own colour (the chapter's hue, blended with the theme), one of the theme family's typefaces and a finish.
-   A typeface you chose yourself in ⚙ Look is kept; then only the colour and finish change. */
-const TITLE_FONTS = {
-  // only typefaces with real small letters: one that draws capitals for them would make some chapters shout between the others
-  classic: ['Marcellus', 'Playfair', 'Cormorant', 'DM Serif Display', 'Almendra', 'IM Fell', 'Italiana'],
-  tech: ['Orbitron', 'Audiowide', 'Oxanium Bold', 'Michroma', 'Rajdhani', 'Exo 2', 'Saira', 'Jura', 'Share Tech Mono'],
-  soft: ['Pacifico', 'Comfortaa', 'Dancing Script', 'Playfair', 'Quicksand', 'Josefin Sans', 'Nunito'],
-  old: ['Almendra', 'MedievalSharp', 'IM Fell', 'Pirata One', 'Grenze']
-};
-const TITLE_FAMILY = { cyberpunk: 'tech', synthwave: 'tech', scifi: 'tech', space: 'tech', terminal: 'tech', tactical: 'tech', gunmetal: 'tech', modern: 'tech',
-  rose: 'soft', blossom: 'soft', sakura: 'soft', mermaid: 'soft', nordic: 'soft', western: 'old', fantasy: 'old', medieval: 'old', pirate: 'old', dracula: 'old', devil: 'old' };
-// these font files state a wrong height for their letters: matched by size they came out three times as big
-const ODD_FONT = { MedievalSharp: 1 };
-function titleLook(n) {
-  const b = document.getElementById('book'), i = typeof n === 'number' ? n : current; if (!b || i < 0 || !MENUS[i]) return;
-  const fam = TITLE_FONTS[TITLE_FAMILY[document.documentElement.dataset.twbTheme] || 'classic'];
-  const own = (() => { try { return HawkzyApp.look().font; } catch { return 'theme'; } })();
+/* ---------- the chapters' titles ----------
+   each in its chapter's own colour (blended with the theme) and finish. The typeface is one for all of them and for the
+   menu: the theme's, or the one picked in ⚙ Look (--display, appsettings.js) */
+function titleLook(i) {
+  const b = document.getElementById('book'); if (!b || !MENUS[i]) return;
   b.style.setProperty('--ct-h', HUE[MENUS[i].name] ?? 80);
-  if (own && own !== 'theme') b.style.removeProperty('--ct-font'); else b.style.setProperty('--ct-font', `"TWB ${fam[i % fam.length]}"`);
-  b.style.setProperty('--ct-adj', ODD_FONT[fam[i % fam.length]] && (!own || own === 'theme') ? 'none' : '.5');
   b.dataset.finish = i % 4;
 }
-// the chapter menu wears the same typefaces as the titles: each name its chapter's own, or the one picked in ⚙ Look
-let menuFont = '';
-function menuLook() {
-  const th = document.documentElement.dataset.twbTheme, fam = TITLE_FONTS[TITLE_FAMILY[th] || 'classic'];
-  const own = (() => { try { return HawkzyApp.look().font; } catch { return 'theme'; } })(), key = `${th}|${own}`;
-  if (key === menuFont) return; menuFont = key;
-  [...menuEl.children].forEach((li, i) => {
-    const f = fam[i % fam.length], mine = own && own !== 'theme';
-    li.style.setProperty('--ml-font', mine ? 'var(--display)' : `"TWB ${f}"`);
-    li.style.setProperty('--ml-adj', !mine && ODD_FONT[f] ? 'none' : 'cap-height .7');
-  });
-  if (window.__twbSbFit && document.fonts) setTimeout(() => document.fonts.ready.then(window.__twbSbFit), 60);
-}
-setTimeout(menuLook, 0);
-new MutationObserver(() => { titleLook(); menuLook(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-twb-theme', 'style'] });
 
 function setActive(i) {
   [...menuEl.children].forEach((li, n) => li.classList.toggle('active', n === i));
@@ -523,7 +493,7 @@ addEventListener('wheel', (e) => {
   const keep = () => { if (!mini()) localStorageSet('hawkzy-sidebar', width()); };
   // the narrowest width is measured again when the text size, theme or font changes (and once the fonts are in)
   const fit = () => { if (mini()) return; MIN_NOW = needW(); handle.setAttribute('aria-valuemin', MIN_NOW); handle.setAttribute('aria-valuemax', maxW()); if (width() < MIN_NOW) setW(MIN_NOW); };
-  window.__twbSbFit = () => requestAnimationFrame(fit);
+  window.__twbSbFit = () => { requestAnimationFrame(fit); if (document.fonts) setTimeout(() => document.fonts.ready.then(fit), 60); };
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => setTimeout(fit, 50));
   setTimeout(fit, 600); setTimeout(fit, 2500); addEventListener('resize', () => { clearTimeout(fit.t); fit.t = setTimeout(fit, 200); });
   // one slide covers both: narrower than the smallest menu → icons only; wider again → names back
@@ -575,7 +545,7 @@ function localStorageSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
 /* ---------- "TEST VERSION" label in the title bar ---------- */
 (async () => {
   try {
-    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '1.0.1' };
+    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '1.0.2' };
     if (/test|beta|alpha/i.test(i.version)) {
       const b = document.createElement('span'); b.className = 'tb-test'; b.textContent = 'Test version ' + i.version; b.title = 'This is a test build — please report anything strange';
       document.querySelector('.tb-left').appendChild(b);

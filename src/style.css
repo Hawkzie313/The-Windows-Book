@@ -5735,8 +5735,8 @@ select.rt-band { cursor: pointer; color-scheme: dark; }
 /* =====================================================================
    0.7.20
    ===================================================================== */
-/* the chapter menu in the titles' own typefaces, all the same height whatever the typeface */
-.menu li .label { font-family: var(--ml-font, var(--display)), var(--serif); font-size: 16px; font-size-adjust: var(--ml-adj, cap-height .7); letter-spacing: .03em; line-height: 1.3; }
+/* the chapter menu in the titles' typeface: one for every chapter, one weight, the same height whatever the typeface */
+.menu li .label, .menu li.active .label { font-family: var(--display), var(--serif); font-weight: 400; font-size: 16px; font-size-adjust: var(--menu-adj, cap-height .7); letter-spacing: .03em; line-height: 1.6; }
 
 /* AI: two rows of round buttons; the files get the room */
 .ai .ai-split > .ai-grid { flex: 0 1 auto; max-height: 72%; min-height: 0; overflow-y: auto; } .ai .ai-split > .ai-grid[style*="flex"] { max-height: none; }
@@ -6254,9 +6254,9 @@ select.rt-band { cursor: pointer; color-scheme: dark; }
 .mu-rows { position: relative; flex: 1; min-height: 0; overflow: auto; border-radius: 10px; border: 1px solid rgba(var(--gold-rgb),.25); background: rgba(var(--ink-rgb),.25); outline: none; container-type: inline-size; } .mu-rows:focus-visible { border-color: var(--gold); }
 .mu-rows::-webkit-scrollbar, .mu-words::-webkit-scrollbar { width: 8px; } .mu-rows::-webkit-scrollbar-thumb, .mu-words::-webkit-scrollbar-thumb { background: var(--gold-lo); border-radius: 4px; }
 .mu-sp { position: relative; overflow: hidden; }
-.mu-row { position: absolute; left: 0; right: 0; height: 42px; box-sizing: border-box; display: grid; grid-template-columns: 34px 32px minmax(0,1.5fr) minmax(0,1fr) 46px 28px; align-items: center; gap: 9px; padding: 0 8px 0 4px; font: 15px/1.2 var(--body); color: var(--text); user-select: none; cursor: default; }
+.mu-row { position: absolute; left: 0; right: 0; height: 42px; box-sizing: border-box; display: grid; grid-template-columns: var(--mu-nw, 34px) 32px minmax(0,1.5fr) minmax(0,1fr) 46px 28px; align-items: center; gap: 9px; padding: 0 8px 0 4px; font: 15px/1.2 var(--body); color: var(--text); user-select: none; cursor: default; }
 .mu-row:hover { background: rgba(var(--violet-rgb),.2); } .mu-row.pick { background: rgba(var(--violet-rgb),.38); } .mu-row.miss { opacity: .45; } .mu-row.now .mu-tt b { color: var(--gold); }
-@container (max-width: 430px) { .mu-row { grid-template-columns: 34px 32px minmax(0,1fr) 46px 28px; } .mu-al { display: none; } }
+@container (max-width: 430px) { .mu-row { grid-template-columns: var(--mu-nw, 34px) 32px minmax(0,1fr) 46px 28px; } .mu-row .mu-al { display: none; } }
 .mu-n { position: relative; text-align: center; font-size: 13.5px; color: var(--muted); font-variant-numeric: tabular-nums lining-nums; } .mu-n i { font-style: normal; display: grid; place-items: center; } .mu-n button { position: absolute; inset: -6px 0; display: none; place-items: center; border: none; background: none; color: var(--gold); cursor: pointer; font-size: 15px; } .mu-row:hover .mu-n i { visibility: hidden; } .mu-row:hover .mu-n button { display: grid; }
 .mu-th { width: 32px; height: 32px; border-radius: 5px; overflow: hidden; } .mu-row.empty .mu-th { background: rgba(var(--violet-rgb),.2); }
 .mu-tt { min-width: 0; } .mu-tt b, .mu-tt small, .mu-al { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mu-tt b { font-weight: 600; } .mu-tt small, .mu-al { font-size: 13.5px; color: var(--muted); } .mu-du { text-align: right; font-size: 13.5px; color: var(--muted); font-variant-numeric: tabular-nums lining-nums; }

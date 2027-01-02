@@ -2,6 +2,14 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 1.0.2 — One typeface and longer playlists
+
+*2027-01-02*
+
+- Chapter titles and the menu: every chapter is in one and the same typeface and weight now, the theme’s own or the one you picked in Look. Before, each chapter had a typeface of its own, so some names looked bold and others thin
+- Music, Local: a playlist holds up to 150,000 songs, three times as many as before. When a playlist is full, the book tells you
+- Music, Local: long playlists sort, search and scroll faster. The names of the songs are kept while the book reads them, and it goes on where it stopped the next time you open it. The “…” button of a song no longer lands on its number in a narrow window
+
 ## 1.0.1 — Taskbar, columns and every game
 
 *2027-01-02*
