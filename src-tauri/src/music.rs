@@ -486,7 +486,7 @@ fn mime(p: &Path) -> &'static str {
 pub fn serve(label: &str, path: &str, range: Option<&str>) -> tauri::http::Response<Vec<u8>> {
     use tauri::http::Response;
     let none = || Response::builder().status(404).body(vec![]).unwrap();
-    if label != "main" { return none(); }
+    if !crate::shell::is_book(label) { return none(); }
     let mut it = path.trim_start_matches('/').splitn(2, '/');
     let (Some(k), Some(id)) = (it.next(), it.next()) else { return none() };
     if k == "cover" || k == "art" {
@@ -551,23 +551,23 @@ fn web_start(kind: &str, url: &str) -> Result<url::Url, String> {
 }
 /// a narrow page shows the site smaller, so more of it fits
 fn zoom_for(kind: &str, w: f64) -> f64 { (w / if kind == "spotify" { 820.0 } else { 640.0 }).clamp(0.62, 1.0) }
-fn fit(app: &AppHandle, v: &tauri::Webview, kind: &str, w: f64) {
-    let k = app.get_window("main").and_then(|m| m.scale_factor().ok()).unwrap_or(1.0);
+fn fit(v: &tauri::Webview, kind: &str, w: f64) {
+    let k = v.window().scale_factor().unwrap_or(1.0);
     let _ = v.set_zoom(zoom_for(kind, w / k));
 }
 /// show it at this spot (physical pixels of the book's window)
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
-pub async fn mu_web(app: AppHandle, kind: String, url: String, x: f64, y: f64, w: f64, h: f64, go: Option<String>) -> Result<(), String> {
+pub async fn mu_web(window: tauri::Window, app: AppHandle, kind: String, url: String, x: f64, y: f64, w: f64, h: f64, go: Option<String>) -> Result<(), String> {
     let (label, dir) = web_label(&kind)?;
     let u = web_start(&kind, &url)?;
     let (pos, size) = crate::ai::rect(x, y, w, h)?;
     if let Some(v) = app.get_webview(label) {
-        let _ = v.set_position(pos); let _ = v.set_size(size); fit(&app, &v, &kind, w); let _ = v.show();
+        crate::shell::bring(&window, &v);
+        let _ = v.set_position(pos); let _ = v.set_size(size); fit(&v, &kind, w); let _ = v.show();
         match go.as_deref() { Some("back") => { let _ = v.eval("history.back()"); } Some("reload") => { let _ = v.reload(); } Some("home") => { let _ = v.navigate(u); } _ => {} }
         return Ok(());
     }
-    let main = app.get_window("main").ok_or("No book window")?;
     let (a, k) = (app.clone(), kind.clone());
     let mut b = tauri::webview::WebviewBuilder::new(label, tauri::WebviewUrl::External(u))
         .background_color(tauri::window::Color(18, 18, 18, 255))
@@ -577,23 +577,24 @@ pub async fn mu_web(app: AppHandle, kind: String, url: String, x: f64, y: f64, w
         .on_download(|_, _| false);
     // Spotify's page says in its title what plays ("Song • Artist"): the book finds the lyrics and the video with it
     if kind == "spotify" { b = b.on_document_title_changed(move |_, t| util::emit("mu:web", json!({ "kind": k, "title": t.chars().take(300).collect::<String>() }))); }
-    let v = main.add_child(b, pos, size).map_err(|e| e.to_string())?;
+    let v = window.add_child(b, pos, size).map_err(|e| e.to_string())?;
     let _ = v.set_auto_resize(false);
-    fit(&app, &v, &kind, w);
+    fit(&v, &kind, w);
     Ok(())
 }
 #[tauri::command]
-pub async fn mu_web_move(app: AppHandle, kind: String, x: f64, y: f64, w: f64, h: f64) -> Result<(), String> {
+pub async fn mu_web_move(window: tauri::Window, app: AppHandle, kind: String, x: f64, y: f64, w: f64, h: f64) -> Result<(), String> {
     let (pos, size) = crate::ai::rect(x, y, w, h)?;
     let v = app.get_webview(web_label(&kind)?.0).ok_or("Nothing showing")?;
+    if !crate::shell::mine(&window, &v) { return Ok(()); }
     let _ = v.set_position(pos); let _ = v.set_size(size);
-    fit(&app, &v, &kind, w);
+    fit(&v, &kind, w);
     Ok(())
 }
 /// out of sight; close = its page is closed too (the video stops). Spotify's player plays on when it is only hidden
 #[tauri::command]
-pub async fn mu_web_hide(app: AppHandle, kind: String, close: Option<bool>) -> Result<(), String> {
-    if let Some(v) = app.get_webview(web_label(&kind)?.0) { let _ = if close == Some(true) { v.close() } else { v.hide() }; }
+pub async fn mu_web_hide(window: tauri::Window, app: AppHandle, kind: String, close: Option<bool>) -> Result<(), String> {
+    if let Some(v) = app.get_webview(web_label(&kind)?.0).filter(|v| crate::shell::mine(&window, v)) { let _ = if close == Some(true) { v.close() } else { v.hide() }; }
     Ok(())
 }
 /// sign out of the site: its page closes and its cookies go

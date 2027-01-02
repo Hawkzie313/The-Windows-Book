@@ -7,7 +7,41 @@
   if (!T || !T.core || !T.event) return;
 
   const toError = (e) => (e instanceof Error ? e : new Error(typeof e === 'string' ? e : (e && e.message) || String(e)));
-  const raw = (cmd, args) => T.core.invoke(cmd, args || {}).catch((e) => { throw toError(e); });
+  /* ---- two books at once (desktop mode, desk.rs): this page can be the second one, on another display ---- */
+  const second = !!window.__twbSecond, me = second ? 'book2' : 'main';
+  const other = lent();
+  const raw = (cmd, args) => other(cmd, args, () => T.core.invoke(cmd, args || {}).catch((e) => { throw toError(e); }));
+  /* Each site, AI and map is there once: it moves to the book that asks for it. The other book says where it went,
+     and leaves it there until you click in that book again. */
+  function lent() {
+    const KIND = { ai_view: 'twb-aiv-', site_view: 'twb-site-', rt_view: 'twb-rtv', gt_web_view: 'twb-gtmap', mu_web: 'twb-mu' };
+    const base = (c) => c.replace(/_(move|hide)$/, ''), last = {}, gone = new Map(); let box = null, press = 0;
+    const named = (c, a) => (c === 'ai_view' || c === 'site_view' ? KIND[c] + a.id : c === 'mu_web' ? (a.kind === 'video' ? 'twb-muvid' : 'twb-muspot') : KIND[c]);
+    const off = () => { if (box) box.remove(); box = null; };
+    const say = (c) => {
+      off(); const a = last[c]; if (!a) return; const k = window.devicePixelRatio || 1;
+      box = document.createElement('div'); box.className = 'lent'; box.style.cssText = `left:${(a.x + a.w / 2) / k}px;top:${(a.y + a.h * .24) / k}px`;
+      box.innerHTML = '<b>This is open in your other book</b><button class="gold-btn sm">Bring it here</button>';
+      box.querySelector('button').onclick = () => { const v = last[c]; off(); gone.delete(named(c, v)); raw(c, v).catch(() => {}); };
+      document.body.append(box);
+    };
+    addEventListener('pointerdown', (e) => { if (!(box && box.contains(e.target))) press = Date.now(); }, true);
+    T.event.listen('view:moved', ({ payload: { view, to } }) => {
+      const c = Object.keys(last).find((x) => last[x] && named(x, last[x]) === view);
+      if (to !== me) { gone.set(view, 1); press = 0; if (c) say(c); return; }
+      const was = gone.delete(view); if (c && was && box) { off(); raw(c, last[c]).catch(() => {}); }
+    }, { target: me });
+    return (cmd, args, go) => {
+      const c = base(cmd); if (!KIND[c]) return go();
+      if (cmd === c) {
+        last[c] = { ...args }; const n = named(c, args);
+        if (gone.has(n) && Date.now() - press > 3000) { say(c); return Promise.resolve(); }
+        gone.delete(n); off(); return go();
+      }
+      if (/_move$/.test(cmd)) { if (last[c]) Object.assign(last[c], { x: args.x, y: args.y, w: args.w, h: args.h }); if (box) { say(c); return Promise.resolve(); } } else { last[c] = null; off(); }
+      return go();
+    };
+  }
 
   /* ---- what Windows said, kept in files (wincache.rs): a page that reads Windows opens at once.
      Looked at again: once a day in the background (one thing at a time), after you change something in the book,
@@ -79,10 +113,10 @@
       localStorage.setItem('twb-wincache-at', String(Date.now()));
     } finally { daily = false; }
   }
-  setTimeout(lookAll, 45e3); setInterval(lookAll, 36e5);
+  if (!second) { setTimeout(lookAll, 45e3); setInterval(lookAll, 36e5); }
   const cache = { live: async (f) => { force = Date.now() + 6e4; try { return await f(); } finally { force = 0; } }, all: () => lookAll(true), count: () => kept.size, busy: () => daily };
   const fire = (cmd, args) => { call(cmd, args).catch(() => {}); };
-  const on = (event) => (cb) => { T.event.listen(event, (e) => cb(e.payload)); };
+  const on = (event) => (cb) => { T.event.listen(event, (e) => cb(e.payload), { target: me }); };      // what is meant for this book
 
   /* ---- a copy of the saved data, kept by the app core (see backup.rs): the page's storage is written to disk
      lazily, so a hard stop (an update, a shutdown) could lose the last changes — like a calendar event just added.
@@ -112,24 +146,51 @@
       for (const [k, v] of Object.entries(K)) if (typeof v === 'string') localStorage.setItem(k, v);
     const S = Storage.prototype, set = S.setItem, del = S.removeItem, clr = S.clear;
     rawSet = set;
-    const soon = (st) => { if (st === localStorage && !keepT) keepT = setTimeout(keepNow, 800); };
+    const soon = (st) => { if (!second && st === localStorage && !keepT) keepT = setTimeout(keepNow, 800); };
     S.setItem = function (k, v) { set.call(this, k, v); soon(this); };
     S.removeItem = function (k) { del.call(this, k); soon(this); };
     S.clear = function () { clr.call(this); soon(this); };
     addEventListener('pagehide', () => { if (keepT) keepNow(); });
     document.addEventListener('visibilitychange', () => { if (document.hidden && keepT) keepNow(); });
-    if (!localStorage.getItem(SEQ)) keepNow();      // first start with this version: make the first copy now
+    if (!second && !localStorage.getItem(SEQ)) keepNow();      // first start with this version: make the first copy now
+    addEventListener('storage', (e) => { if (e.storageArea === localStorage) soon(localStorage); });      // the second book changed something
   } catch {}
+  /* ---- both books keep their things in the same place. Where each one is (its page, its drafts) is its own;
+     your lists (the calendar, things to do, wishes …) are the same in both: what one writes, the other has at once ---- */
+  try {
+    const OWN = new Set(['twb-last-chapter', 'twb-code-docs', 'twb-word-draft', 'twb-word-page', 'twb-excel-draft', 'twb-excel-cur', 'twb-mu-open', 'twb-soft-tool', 'twb-mini-at']);
+    const LISTS = ['hawkzy-events', 'hawkzy-todos', 'hawkzy-todos-done', 'twb-wish', 'twb-calc-hist', 'hawkzy-conv-recent', 'hawkzy-gm-hof', 'twb-ach-own', 'twb-ev-fired'], MAPS = ['hawkzy-gm-rate', 'hawkzy-gm-tags', 'twb-clk-profiles'];
+    const SAME = new Set([...LISTS, ...MAPS, 'hawkzy-todos-notes', 'hawkzy-lib', 'hawkzy-maps', 'hawkzy-armoury', 'hawkzy-names', 'hawkzy-ntf', 'hawkzy-cur-pins', 'hawkzy-tm-zones', 'hawkzy-tm-until', 'hawkzy-cd', 'twb-hw-rigs', 'twb-fx', 'twb-bgwork']);
+    const S = Storage.prototype, get = S.getItem, set = S.setItem, del = S.removeItem, parse = JSON.parse, text = JSON.stringify;
+    const held = new Map(); let got = null, said = null;
+    const hold = (k, o) => { const l = (held.get(k) || []).filter((r) => r.deref() && r.deref() !== o); l.push(new WeakRef(o)); held.set(k, l); };
+    const own = (st, k) => (second && st === localStorage && OWN.has(k) ? k + '@2' : k);
+    S.getItem = function (k) { const s = get.call(this, own(this, k)); if (s && this === localStorage && SAME.has(k)) got = { k, s }; return s; };
+    S.setItem = function (k, v) { set.call(this, own(this, k), v); if (said && this === localStorage && SAME.has(k) && said.s === v) hold(k, said.v); };
+    S.removeItem = function (k) { del.call(this, own(this, k)); };
+    JSON.parse = function (s, f) { const o = parse(s, f); if (got && got.s === s) { if (o && typeof o === 'object') hold(got.k, o); got = null; } return o; };
+    JSON.stringify = function (v, a, b) { const s = text(v, a, b); said = v && typeof v === 'object' ? { v, s } : null; return s; };
+    LISTS.forEach((k) => { if (localStorage.getItem(k) == null) set.call(localStorage, k, '[]'); }); MAPS.forEach((k) => { if (localStorage.getItem(k) == null) set.call(localStorage, k, '{}'); });
+    addEventListener('storage', (e) => {
+      if (e.storageArea !== localStorage || !SAME.has(e.key) || !e.newValue) return;
+      let n; try { n = parse(e.newValue); } catch { return; }
+      for (const r of held.get(e.key) || []) {
+        const o = r.deref(); if (!o || typeof n !== 'object' || !n || Array.isArray(o) !== Array.isArray(n)) continue;
+        if (Array.isArray(o)) o.splice(0, o.length, ...n); else { Object.keys(o).forEach((k) => { if (!(k in n)) delete o[k]; }); Object.assign(o, n); }
+      }
+      document.dispatchEvent(new CustomEvent('twb-shared', { detail: e.key }));
+    });
+  } catch (e) { console.warn('Shared lists', e); }
 
   window.hawkzy = Object.freeze({
-    cache,
+    cache, second,
     minimize: () => fire('win_minimize'),
     uiFit: (size) => fire('ui_fit', { size }),
     maximize: () => fire('win_maximize'),
     close:    () => fire('win_close'),
     tray:     () => fire('win_tray'),
     start:    (x, y) => call('win_start', { x, y }).catch(() => {}),
-    desk: { set: (on, x, y) => call('desk_set', { on: !!on, x, y }), wins: () => call('desk_wins'), win: (id, what) => call('desk_win', { id, what }), panel: (what) => call('desk_panel', { what }), front: (on) => call('desk_front', { on: !!on }), top: (px, edge) => call('desk_top', { px, edge: edge || 'top' }), find: (x, y, w, h, data) => call('desk_find', { x, y, w, h, data }), onFind: on('find:go'), dress: (colours, set, parts) => call('desk_dress', { colours: colours || null, set: set || 'book-none', parts: parts || [] }), drawn: (set) => call('desk_drawn', { set }), frame: (png) => call('desk_frame', { png }), onFrame: on('desk:frame'),
+    desk: { set: (on, x, y, at) => call('desk_set', { on: !!on, x, y, at: at || null }), displays: () => call('desk_displays'), move: (to) => call('desk_move', { to: to || null }), second: (on, at) => call('desk_second', { on: !!on, at: at || null }), onSecond: on('desk:second'), ghost: (on, look) => call('desk_ghost', { on: !!on, look: look || null }), wins: () => call('desk_wins'), win: (id, what) => call('desk_win', { id, what }), panel: (what) => call('desk_panel', { what }), front: (on) => call('desk_front', { on: !!on }), top: (px, edge) => call('desk_top', { px, edge: edge || 'top' }), find: (x, y, w, h, data) => call('desk_find', { x, y, w, h, data }), onFind: on('find:go'), dress: (colours, set, parts) => call('desk_dress', { colours: colours || null, set: set || 'book-none', parts: parts || [] }), drawn: (set) => call('desk_drawn', { set }), frame: (png) => call('desk_frame', { png }), onFrame: on('desk:frame'),
       tray: () => call('desk_tray'), trayDo: (id, what, r) => call('desk_tray_do', { id, what, ...r }), pins: () => call('desk_pins'), pin: (lnk) => call('desk_pin', { lnk }), again: (id) => call('desk_again', { id }),
       menu: (wins, lnk, exe, dark) => call('desk_menu', { wins, lnk, exe, dark: !!dark }), onTray: on('desk:tray'), onLang: on('desk:lang'),
       icons: (paths) => call('ws_icons', { paths }), raise: () => call('desk_raise'), bars: (how, edge, css, ratio, look) => call('desk_bars', { how, edge, css, ratio, look }), onAsk: on('desk:ask'), onState: on('desk:state'), onWins: on('desk:wins') },
@@ -173,7 +234,7 @@
       url: (kind, id) => `http://twbmusic.localhost/${kind}/${id}`, onScan: on('mu:scan'), onChanged: on('mu:changed'), onDropped: on('mu:dropped'), onWeb: on('mu:web'), onEar: on('mu:ear')
     },
     films: {
-      state: (fresh) => call('vd_state', { fresh: !!fresh }), add: (what) => call('vd_add', { what }), unfolder: (path) => call('vd_unfolder', { path }), do: (ids, what) => call('vd_do', { ids, what }), seen: (id, pos, dur) => call('vd_seen', { id, pos, dur }), keep: () => call('vd_keep'),
+      state: (fresh) => call('vd_state', { fresh: !!fresh }), add: (what) => call('vd_add', { what }), unfolder: (path) => call('vd_unfolder', { path }), pick: (within) => call('vd_pick', { within: within || null }), folder: (path, opt) => call('vd_folder', { path, opt }), rescan: (all) => call('vd_rescan', { all: !!all }), clear: () => call('vd_clear'), do: (ids, what) => call('vd_do', { ids, what }), seen: (id, pos, dur) => call('vd_seen', { id, pos, dur }), keep: () => call('vd_keep'),
       here: (on) => call('vd_here', { on: !!on }), kodi: () => call('vd_kodi'), web: (stop) => call('vd_web', { stop: !!stop }), webAgain: () => call('vd_web_again'), info: (id) => call('vd_info', { id }), subs: (id, which) => call('vd_subs', { id, which }),
       open: (id, at, audio, can) => call('vd_open', { id, at, audio, can }), shut: () => call('vd_shut'), url: (kind, id) => `http://twbmedia.localhost/${kind}/${id}`, onScan: on('vd:scan'), onWeb: on('vd:web'), onDropped: on('vd:dropped')
     },
@@ -340,7 +401,7 @@
     alarm: {
       set:    (at, label) => call('alarm_set', { at, label }),
       clear:  () => call('alarm_clear'),
-      onRing: (cb) => { T.event.listen('alarm:ring', () => cb()); }
+      onRing: (cb) => { T.event.listen('alarm:ring', () => cb(), { target: me }); }
     },
     app: {
       settings:    () => call('app_settings'),

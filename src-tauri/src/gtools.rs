@@ -180,7 +180,7 @@ fn web_ok(u: &url::Url) -> bool {
 
 /// show this map site at this spot (physical pixels of the book's window). go: "back" / "reload" / "home"
 #[tauri::command]
-pub async fn gt_web_view(app: AppHandle, url: String, x: f64, y: f64, w: f64, h: f64, go: Option<String>) -> Result<(), String> {
+pub async fn gt_web_view(window: tauri::Window, app: AppHandle, url: String, x: f64, y: f64, w: f64, h: f64, go: Option<String>) -> Result<(), String> {
     use std::sync::atomic::Ordering;
     use tauri::Manager;
     let u: url::Url = url.trim().parse().map_err(|_| "That map link doesn't look right".to_string())?;
@@ -189,6 +189,7 @@ pub async fn gt_web_view(app: AppHandle, url: String, x: f64, y: f64, w: f64, h:
     WEB_GEN.fetch_add(1, Ordering::Relaxed);           // showing: cancel a pending close
     let changed = { let mut g = WEB_URL.lock().unwrap(); let c = *g != u.as_str(); *g = u.to_string(); c };
     if let Some(v) = app.get_webview(WEB) {
+        crate::shell::bring(&window, &v);
         let _ = v.set_position(pos);
         let _ = v.set_size(size);
         let _ = v.show();
@@ -200,8 +201,7 @@ pub async fn gt_web_view(app: AppHandle, url: String, x: f64, y: f64, w: f64, h:
         }
         return Ok(());
     }
-    let main = app.get_window("main").ok_or("No book window")?;
-    let (a1, a2) = (app.clone(), app.clone());
+    let a1 = app.clone();
     let b = tauri::webview::WebviewBuilder::new(WEB, tauri::WebviewUrl::External(u))
         .background_color(tauri::window::Color(20, 14, 28, 255))
         .data_directory(web_dir())
@@ -210,28 +210,28 @@ pub async fn gt_web_view(app: AppHandle, url: String, x: f64, y: f64, w: f64, h:
         .on_download(|_, _| false)
         // tell the page which map is open, so a map you pick on the site is kept for that game
         .on_page_load(move |wv, p| if matches!(p.event(), tauri::webview::PageLoadEvent::Finished) {
-            use tauri::Emitter;
-            let _ = a2.emit_to("main", "gt:web-url", json!({ "url": wv.url().map(|u| u.to_string()).unwrap_or_default() }));
+            util::emit("gt:web-url", json!({ "url": wv.url().map(|u| u.to_string()).unwrap_or_default() }));
         });
-    let v = main.add_child(b, pos, size).map_err(|e| e.to_string())?;
+    let v = window.add_child(b, pos, size).map_err(|e| e.to_string())?;
     let _ = v.set_auto_resize(false);
     Ok(())
 }
 #[tauri::command]
-pub async fn gt_web_move(app: AppHandle, x: f64, y: f64, w: f64, h: f64) -> Result<(), String> {
+pub async fn gt_web_move(window: tauri::Window, app: AppHandle, x: f64, y: f64, w: f64, h: f64) -> Result<(), String> {
     use tauri::Manager;
     let (pos, size) = crate::ai::rect(x, y, w, h)?;
     let v = app.get_webview(WEB).ok_or("Nothing showing")?;
+    if !crate::shell::mine(&window, &v) { return Ok(()); }
     let _ = v.set_position(pos);
     let _ = v.set_size(size);
     Ok(())
 }
 /// hide it (a menu over the page, another tab); leave = you left the map: close it after 20 s
 #[tauri::command]
-pub async fn gt_web_hide(app: AppHandle, leave: Option<bool>) {
+pub async fn gt_web_hide(window: tauri::Window, app: AppHandle, leave: Option<bool>) {
     use std::sync::atomic::Ordering;
     use tauri::Manager;
-    if let Some(v) = app.get_webview(WEB) { let _ = v.hide(); }
+    if let Some(v) = app.get_webview(WEB) { if !crate::shell::mine(&window, &v) { return; } let _ = v.hide(); }
     if leave != Some(true) { return; }
     let gen = WEB_GEN.fetch_add(1, Ordering::Relaxed) + 1;
     tauri::async_runtime::spawn(async move {

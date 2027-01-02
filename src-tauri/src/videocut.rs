@@ -131,7 +131,7 @@ pub(crate) fn open_clip(app: &AppHandle, file: &Path) -> Value {
 pub fn serve(label: &str, path: &str, range: Option<&str>) -> tauri::http::Response<Vec<u8>> {
     use tauri::http::Response;
     let resp = |s: u16| Response::builder().status(s).body(Vec::new()).unwrap();
-    if label != "main" { return resp(404); }
+    if !crate::shell::is_book(label) { return resp(404); }
     let Some(t) = path.strip_prefix("/clip/") else { return resp(404) };
     let Some((file, size)) = CLIPS.lock().ok().and_then(|c| c.iter().find(|(k, _)| k == t).map(|(_, c)| (c.file.clone(), c.size))) else { return resp(404) };
     part(&file, size, mime(&file), range)

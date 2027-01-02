@@ -117,8 +117,8 @@ static N: AtomicU64 = AtomicU64::new(1);
 fn turn(id: &'static str) -> u64 { let n = N.fetch_add(1, Ordering::SeqCst); TURN.lock().unwrap_or_else(|e| e.into_inner()).insert(id, n); n }
 fn is_turn(id: &str, n: u64) -> bool { TURN.lock().unwrap_or_else(|e| e.into_inner()).get(id) == Some(&n) }
 
-fn fit(app: &AppHandle, v: &tauri::Webview, id: &str, w: f64) {
-    let k = app.get_window("main").and_then(|m| m.scale_factor().ok()).unwrap_or(1.0);
+fn fit(v: &tauri::Webview, id: &str, w: f64) {
+    let k = v.window().scale_factor().unwrap_or(1.0);
     // Snapchat's chats need a page as wide as a computer's; on a narrow one it only offers its phone app
     let (wide, least) = if id == "snapchat" { (1100.0, 0.45) } else { (860.0, 0.7) };
     let _ = v.set_zoom((w / k / wide).clamp(least, 1.0));
@@ -126,15 +126,16 @@ fn fit(app: &AppHandle, v: &tauri::Webview, id: &str, w: f64) {
 /// show a site at this spot (physical pixels of the book's window). go: back | reload | home
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
-pub async fn site_view(app: AppHandle, id: String, x: f64, y: f64, w: f64, h: f64, go: Option<String>, look: Look) -> Result<(), String> {
+pub async fn site_view(window: tauri::Window, app: AppHandle, id: String, x: f64, y: f64, w: f64, h: f64, go: Option<String>, look: Look) -> Result<(), String> {
     let s = site(&id)?;
     let (pos, size) = crate::ai::rect(x, y, w, h)?;
     let label = format!("{PREFIX}{}", s.id);
     turn(s.id);
     let was = LOOKS.lock().unwrap_or_else(|e| e.into_inner()).insert(s.id, look.clone());
     if let Some(v) = app.get_webview(&label) {
+        crate::shell::bring(&window, &v);
         if was.as_ref() == Some(&look) {
-            let _ = v.set_position(pos); let _ = v.set_size(size); fit(&app, &v, &id, w); let _ = v.show();
+            let _ = v.set_position(pos); let _ = v.set_size(size); fit(&v, &id, w); let _ = v.show();
             match go.as_deref() { Some("back") => { let _ = v.eval("history.back()"); } Some("reload") => { let _ = v.reload(); } Some("home") => { let _ = v.navigate(s.home.parse().unwrap()); } _ => {} }
             return Ok(());
         }
@@ -142,13 +143,13 @@ pub async fn site_view(app: AppHandle, id: String, x: f64, y: f64, w: f64, h: f6
         let at = v.url().ok().filter(|u| u.scheme() == "https" && host_in(u, s.own));
         let _ = v.close();
         tokio::time::sleep(Duration::from_millis(250)).await;
-        return make(&app, s, at, pos, size, w, &look);
+        return make(&app, &window, s, at, pos, size, w, &look);
     }
-    make(&app, s, None, pos, size, w, &look)
+    make(&app, &window, s, None, pos, size, w, &look)
 }
-fn make(app: &AppHandle, s: &'static Site, at: Option<url::Url>, pos: tauri::PhysicalPosition<i32>, size: tauri::PhysicalSize<u32>, w: f64, look: &Look) -> Result<(), String> {
-    let main = app.get_window("main").ok_or("No book window")?;
-    let (a, a2, id) = (app.clone(), app.clone(), s.id);
+#[allow(clippy::too_many_arguments)]
+fn make(app: &AppHandle, main: &tauri::Window, s: &'static Site, at: Option<url::Url>, pos: tauri::PhysicalPosition<i32>, size: tauri::PhysicalSize<u32>, w: f64, look: &Look) -> Result<(), String> {
+    let (a, id) = (app.clone(), s.id);
     let bg = look.ramp.get(1).copied().filter(|_| look.themed && look.dark).unwrap_or(if look.dark { [18, 18, 18] } else { [250, 250, 250] });
     let mut b = tauri::webview::WebviewBuilder::new(format!("{PREFIX}{id}"), WebviewUrl::External(at.unwrap_or_else(|| s.home.parse().unwrap())))
         .background_color(tauri::window::Color(bg[0], bg[1], bg[2], 255))
@@ -169,24 +170,26 @@ fn make(app: &AppHandle, s: &'static Site, at: Option<url::Url>, pos: tauri::Phy
     let _ = v.set_auto_resize(false);
     scheme(&v, look.dark);
     watch_full(&v, id);
-    fit(&a2, &v, id, w);
+    fit(&v, id, w);
     Ok(())
 }
 #[tauri::command]
-pub async fn site_move(app: AppHandle, id: String, x: f64, y: f64, w: f64, h: f64) -> Result<(), String> {
+pub async fn site_move(window: tauri::Window, app: AppHandle, id: String, x: f64, y: f64, w: f64, h: f64) -> Result<(), String> {
     let (pos, size) = crate::ai::rect(x, y, w, h)?;
     let v = app.get_webview(&format!("{PREFIX}{}", site(&id)?.id)).ok_or("Nothing showing")?;
+    if !crate::shell::mine(&window, &v) { return Err("In the other book".into()); }
     let _ = v.set_position(pos); let _ = v.set_size(size);
-    fit(&app, &v, &id, w);
+    fit(&v, &id, w);
     Ok(())
 }
 const PAUSE: &str = "document.querySelectorAll('video,audio').forEach((m) => { try { m.pause(); } catch (e) {} })";
 /// out of sight. left = you went elsewhere: it stops playing, and after five minutes its page is closed to give the memory back.
 /// keep = it goes on as it is (you asked for that), otherwise it waits
 #[tauri::command]
-pub async fn site_hide(app: AppHandle, id: String, left: bool, keep: bool) -> Result<(), String> {
+pub async fn site_hide(window: tauri::Window, app: AppHandle, id: String, left: bool, keep: bool) -> Result<(), String> {
     let s = site(&id)?;
     let Some(v) = app.get_webview(&format!("{PREFIX}{}", s.id)) else { return Ok(()) };
+    if !crate::shell::mine(&window, &v) { return Ok(()); }                 // the other book has it now
     let _ = v.hide();
     let n = turn(s.id);
     { let mut k = KEPT.lock().unwrap_or_else(|e| e.into_inner()); if keep { k.insert(s.id); } else { k.remove(s.id); } }

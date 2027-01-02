@@ -6240,7 +6240,7 @@ select.rt-band { cursor: pointer; color-scheme: dark; }
 .mu-two .pane-head { gap: 8px; }
 .mu .pane-head .chip { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; flex: none; }
 .mu-sub { flex: 1; min-width: 0; font-family: var(--body); font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 12px 10px; padding: 4px 2px 8px; }
+.mu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(128px, calc((100% - 84.5px) / 8)), 1fr)); gap: 14px 12px; padding: 4px 2px 8px; }
 .mu-tile { min-width: 0; cursor: pointer; border-radius: 10px; padding: 6px; outline: none; border: 1px solid transparent; transition: background .16s, border-color .16s; }
 .mu-tile:hover, .mu-tile:focus-visible { background: rgba(var(--violet-rgb),.22); border-color: rgba(var(--gold-rgb),.35); }
 .mu-tile.on { background: rgba(var(--violet-rgb),.3); border-color: var(--gold); }
@@ -6462,3 +6462,25 @@ select.rt-band { cursor: pointer; color-scheme: dark; }
 .vd-big .vd-info { overflow: visible; }
 .vd-fan { -webkit-mask: linear-gradient(#000 22%, transparent 68%); mask: linear-gradient(#000 22%, transparent 68%); }
 .aps .tg-row select:is(.aps-barsat, .aps-name) { min-width: 220px; height: 34px; padding: 0 10px; border-radius: 9px; border: 1px solid rgba(var(--gold-rgb),.4); background: var(--night); color: var(--text); font: 15px var(--body); cursor: pointer; } .aps .tg-row select:is(.aps-barsat, .aps-name) option { background: var(--night); color: var(--text); }
+/* ===== 0.9.11 ===== */
+.mu-tile b { font-size: 15.5px; } .mu-tile small { font-size: 13.5px; }
+.vd-sort { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 0 4px 2px; color: var(--vm); font: 14.5px var(--body); }
+.vd-sort > label:first-child { display: flex; align-items: center; gap: 7px; } .vd-sort select { height: 29px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--vl); background: var(--vs); color: var(--vt); font: 14.5px var(--body); cursor: pointer; } .vd-sort select option { background: var(--vs); color: var(--vt); }
+.vd-sw { display: inline-flex; align-items: center; gap: 9px; cursor: pointer; color: var(--vt); font: 14.5px var(--body); } .vd-auto { display: flex; justify-content: flex-end; margin: 0 0 8px; }
+.vd-card.set .vd-pic { box-shadow: 4px -4px 0 -1px color-mix(in srgb, var(--vc) 55%, var(--vs)), 8px -8px 0 -2px color-mix(in srgb, var(--vc) 28%, var(--vs)), 0 3px 10px rgba(0,0,0,.35); } .vd-card.set { padding-top: 12px; padding-right: 12px; }
+.vd-inset { margin: 2px 0; } .vd-ep > .mu-b { flex: none; }
+.vd-auton { all: unset; cursor: pointer; padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(255,255,255,.45); color: rgba(255,255,255,.8); font: 600 12.5px var(--body); } .vd-auton.on { background: var(--gold); border-color: var(--gold); color: var(--on-gold); } .vd-auton:focus-visible { outline: 2px solid #fff; }
+.vd-big { grid-template-rows: minmax(0, calc(var(--split, 46) * 1%)) 14px minmax(0, 1fr); gap: 0; }
+.vd-big > .vd-split { position: relative; z-index: 3; cursor: ns-resize; touch-action: none; outline: none; } .vd-split::before { content: ''; position: absolute; left: 0; right: 0; top: 6px; height: 2px; border-radius: 2px; background: var(--vl); transition: background .15s; } .vd-split::after { content: ''; position: absolute; left: 50%; top: 3px; width: 58px; height: 8px; margin-left: -29px; border-radius: 6px; background: var(--vc); opacity: .75; } .vd-split:is(:hover, .on, :focus-visible)::before { background: var(--vc); } .vd-split:is(:hover, .on, :focus-visible)::after { opacity: 1; }
+.vd-big.plays .vd-split { display: none; }
+.vd-ask { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; background: rgba(0,0,0,.55); } .vd-askbox { width: min(560px, 92vw); max-height: 84vh; display: flex; flex-direction: column; gap: 12px; padding: 20px 22px; box-sizing: border-box; border-radius: 16px; border: 1px solid rgba(var(--gold-rgb),.5); background: linear-gradient(180deg, var(--plum), var(--night)); color: var(--text); box-shadow: 0 20px 60px rgba(0,0,0,.55); }
+.vd-askbox h3 { margin: 0; font: 400 21px var(--serif); color: var(--gold); } .vd-asks { overflow: auto; display: flex; flex-direction: column; gap: 14px; } .vd-askp { display: block; margin-bottom: 4px; font: 600 15.5px var(--body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .vd-skips { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 6px; } .vd-skips > span { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 3px 4px 3px 11px; border-radius: 999px; border: 1px solid rgba(var(--gold-rgb),.35); font: 14px var(--body); } .vd-skips span button { all: unset; cursor: pointer; width: 20px; text-align: center; font-size: 17px; } .vd-askend { display: flex; justify-content: flex-end; gap: 8px; }
+.vd-pop { max-height: min(660px, 86vh); } .vd-fold { display: flex; align-items: center; gap: 4px; padding-right: 4px; } .vd-fold > span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .vd-fold button { all: unset; box-sizing: border-box; flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 7px; cursor: pointer; color: var(--muted); font: 24px/1 var(--body); } .vd-fold button:is(:hover, :focus-visible) { background: rgba(var(--gold-rgb),.18); color: var(--gold-hi); }
+.vd-fold button svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+/* the small shut book carried around, its menu, and the second book (mini.js, desk.js) */
+.mb { touch-action: none; } .mb.carry { cursor: grabbing; z-index: 60; } .mb.carry .mb-h { transform: scale(1.04); transition: none; }
+.mb-menu { position: fixed; z-index: 990; min-width: 220px; padding: 5px; border-radius: 10px; border: 1px solid var(--gold-lo); background: linear-gradient(180deg, var(--plum), var(--night)); box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+.mb-menu button { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 8px 14px; border-radius: 7px; cursor: pointer; font: 15px var(--body); color: var(--text); }
+.mb-menu button:is(:hover, :focus-visible):enabled { background: rgba(var(--gold-rgb),.18); color: var(--gold-hi); } .mb-menu button:disabled { opacity: .6; cursor: default; }
+:root.second :is(.titlebar, #btnDesk) { display: none; }
+.lent { position: fixed; z-index: 40; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 12px; padding: 18px 26px; border-radius: 12px; border: 1px solid var(--gold-lo); background: linear-gradient(180deg, var(--plum), var(--night)); color: var(--text); font: 16px var(--body); box-shadow: 0 10px 30px rgba(0,0,0,.45); }

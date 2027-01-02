@@ -99,7 +99,7 @@
   }
 
   /* ---------- in desktop mode ---------- */
-  const D = window.hawkzy && window.hawkzy.desk;
+  const D = window.hawkzy && !window.hawkzy.second && window.hawkzy.desk;      // the first book dresses Windows
   const KEY = 'twb-dress', want = () => { try { return localStorage.getItem(KEY) !== '0'; } catch { return true; } };
   let on = false, last = '', size = null, t = 0;
   const sendFrame = async () => { if (!size || !on || !want()) return; try { const c = await draw(size); await D.frame(c.toDataURL('image/png').split(',')[1]); } catch (e) { console.warn('Start frame', e); } };

@@ -121,7 +121,7 @@ fn trusted(invoke: &Invoke<Wry>) -> bool {
     // the area/point picker may only report its result; the overlay may call nothing; sel_* only from the picker;
     // the remote viewer only its own rv_* commands (and nobody else may use those)
     let bar = wv.label().starts_with(bars::PREFIX);
-    if wv.label() != "main" && !picker && !viewer && !finder && !bar { return false; }
+    if !shell::is_book(wv.label()) && !picker && !viewer && !finder && !bar { return false; }
     if bar != cmd.starts_with("bar_") { return false; }                    // the taskbars on the other displays: their own commands only
     if finder != cmd.starts_with("find_") { return false; }                // the search window: its own commands only
     if picker != (cmd == "sel_done" || cmd == "sel_cancel") { return false; }
@@ -140,7 +140,7 @@ fn trusted(invoke: &Invoke<Wry>) -> bool {
 /// twbimg://steam/<appid> → that game's cover from Steam's own library cache (nothing else)
 fn local_image(label: &str, path: &str) -> tauri::http::Response<Vec<u8>> {
     let not_found = || tauri::http::Response::builder().status(404).body(Vec::new()).unwrap();
-    if label != "main" { return not_found(); }
+    if !shell::is_book(label) { return not_found(); }
     // screenshots (Software › Screenshots): the picture and its small copy
     let snip = path.strip_prefix("/snip/").map(|n| (false, n)).or_else(|| path.strip_prefix("/snipt/").map(|n| (true, n)));
     let (file, mime) = if let Some((thumb, n)) = snip {
@@ -206,7 +206,7 @@ pub fn run() {
         shell::win_minimize,
         shell::ui_fit,
         shell::win_maximize,
-        shell::win_close, shell::win_tray, desk::win_start, wincache::cache_load, wincache::cache_save, desk::desk_set, desk::desk_wins, desk::desk_win, desk::desk_panel, desk::desk_front, desk::desk_top, find::desk_find, bars::desk_bars, desk::desk_raise, bars::bar_hello, bars::bar_icons, bars::bar_win, bars::bar_pin, bars::bar_again, bars::bar_menu, bars::bar_panel, bars::bar_go, find::find_list, find::find_icons, find::find_files, find::find_open, find::find_hide, tray::desk_tray, tray::desk_tray_do, tray::desk_pins, tray::desk_pin, tray::desk_menu, tray::desk_again, dress::desk_dress, looks::desk_drawn, dress::desk_frame, rain::rn_state, rain::rn_set, rain::rn_put, rain::rn_del, rain::rn_move, rain::rn_hide, rain::rn_fonts, rain::rn_pick, rain::rn_install, rain::rn_manage, rain::rn_packs, rain::rn_pack_on, rain::rn_pack_del, rain::rn_pack_file, rain::rn_shop, rain::rn_shop_info, rain::rn_shop_get, rain::rn_open,
+        shell::win_close, shell::win_tray, desk::win_start, wincache::cache_load, wincache::cache_save, desk::desk_set, desk::desk_displays, desk::desk_move, desk::desk_second, desk::desk_ghost, desk::desk_wins, desk::desk_win, desk::desk_panel, desk::desk_front, desk::desk_top, find::desk_find, bars::desk_bars, desk::desk_raise, bars::bar_hello, bars::bar_icons, bars::bar_win, bars::bar_pin, bars::bar_again, bars::bar_menu, bars::bar_panel, bars::bar_go, find::find_list, find::find_icons, find::find_files, find::find_open, find::find_hide, tray::desk_tray, tray::desk_tray_do, tray::desk_pins, tray::desk_pin, tray::desk_menu, tray::desk_again, dress::desk_dress, looks::desk_drawn, dress::desk_frame, rain::rn_state, rain::rn_set, rain::rn_put, rain::rn_del, rain::rn_move, rain::rn_hide, rain::rn_fonts, rain::rn_pick, rain::rn_install, rain::rn_manage, rain::rn_packs, rain::rn_pack_on, rain::rn_pack_del, rain::rn_pack_file, rain::rn_shop, rain::rn_shop_info, rain::rn_shop_get, rain::rn_open,
         achieve::ach_list, achieve::ach_game,
         repair::rep_parts, repair::rep_part, repair::rep_windows, repair::rep_caches, repair::rep_cache_clear, repair::rep_crashes, repair::rep_games, repair::rep_game, repair::rep_do,
         mods::mods_games, mods::mods_find_game, mods::mods_browse, mods::mods_cats, mods::mods_info, mods::mods_install, mods::mods_fetch, mods::mods_fetch_stop, mods::mods_take, mods::mods_from_file, mods::mods_open, mods::mods_installed, mods::mods_toggle, mods::mods_remove, mods::mods_folder,
@@ -402,7 +402,7 @@ pub fn run() {
         tools::clk_set,
         tools::clk_start,
         music::mu_state, music::mu_list, music::mu_add, music::mu_new, music::mu_copy, music::mu_edit, music::mu_del, music::mu_again, music::mu_save, music::mu_show, music::mu_here, music::mu_make, music::mu_video,
-        video::vd_state, video::vd_add, video::vd_unfolder, video::vd_do, video::vd_seen, video::vd_keep, video::vd_here, video::vd_kodi, video::vd_web, video::vd_web_again, video::vd_info, video::vd_subs, video::vd_open, video::vd_shut,
+        video::vd_state, video::vd_add, video::vd_unfolder, video::vd_pick, video::vd_folder, video::vd_rescan, video::vd_clear, video::vd_do, video::vd_seen, video::vd_keep, video::vd_here, video::vd_kodi, video::vd_web, video::vd_web_again, video::vd_info, video::vd_subs, video::vd_open, video::vd_shut,
         sites::site_view, sites::site_move, sites::site_hide, sites::site_close, sites::site_forget, sites::site_browser, sites::site_state,
         music::mu_web, music::mu_web_move, music::mu_web_hide, music::mu_web_forget, music::mu_web_url, music::mu_web_press, music::mu_lyrics, music::mu_ear,
         spotify::sp_state, spotify::sp_client, spotify::sp_login, spotify::sp_login_stop, spotify::sp_logout, spotify::sp_page, spotify::sp_lists, spotify::sp_list, spotify::sp_search, spotify::sp_play, spotify::sp_do, spotify::sp_mode, spotify::sp_like, spotify::sp_put, spotify::sp_open,

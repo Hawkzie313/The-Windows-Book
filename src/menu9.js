@@ -236,7 +236,7 @@
     badge(); renderAll();
     api().onNew((item) => {
       if (item.kind === 'msg') data.msgs.unshift(item); else data.updates.unshift(item);
-      const m = item.kind === 'msg' && showMsg(item) ? item : null;
+      const m = item.kind === 'msg' && showMsg(item) && !window.hawkzy.second ? item : null;
       const ok = !!m, visible = L && L.isConnected && L.querySelector('.nt-feed') && pref.tab === 'msgs';
       if (ok && !visible) popup(m);
       if (ok && window.HawkzyFx && window.HawkzyFx.chime) window.HawkzyFx.chime();

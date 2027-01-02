@@ -182,11 +182,12 @@
   // how often free games and sales are looked up while the book runs: ⚙ › Background & startup › Work in the background
   const work = () => { let w = {}; try { w = JSON.parse(localStorage.getItem('twb-bgwork') || '{}') || {}; } catch {} return { free: 60, sales: 360, ...w }; };
   let tFree = 0, tSales = 0;
-  const plan = () => { clearInterval(tFree); clearInterval(tSales); const w = work();
+  const second = !!(window.hawkzy && window.hawkzy.second);      // the first book looks and tells
+  const plan = () => { clearInterval(tFree); clearInterval(tSales); if (second) return; const w = work();
     if (+w.free > 0) tFree = setInterval(() => check(false), Math.max(10, +w.free) * 60e3);
     if (+w.sales > 0) tSales = setInterval(loadSales, Math.max(60, +w.sales) * 60e3); };
-  setTimeout(() => { badge(); if (+work().sales > 0) loadSales(); loadApps(); if (+work().free > 0 && Date.now() - checked > Math.max(10, +work().free) * 60e3) check(false); }, 4000);
+  setTimeout(() => { badge(); if (second) return loadApps(); if (+work().sales > 0) loadSales(); loadApps(); if (+work().free > 0 && Date.now() - checked > Math.max(10, +work().free) * 60e3) check(false); }, 4000);
   plan(); window.addEventListener('twb-bgwork', plan);
   setInterval(loadApps, 10 * 60e3);
-  setInterval(salesTick, 60e3);
+  if (!second) setInterval(salesTick, 60e3);
 })();

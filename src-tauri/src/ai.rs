@@ -8,12 +8,13 @@
 use crate::util;
 use once_cell::sync::Lazy;
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::webview::{DownloadEvent, NewWindowFeatures, NewWindowResponse};
-use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_opener::OpenerExt;
 
 const PREFIX: &str = "twb-ai-";
@@ -30,7 +31,7 @@ fn usage_read() -> serde_json::Map<String, Value> {
         .and_then(|v| v.as_object().cloned()).unwrap_or_default()
 }
 /// one more message sent on this AI: kept as a time, for the last 8 days (at most 3000 per AI)
-fn usage_add(app: &AppHandle, id: &str) {
+fn usage_add(id: &str) {
     let _g = USAGE_LOCK.lock().unwrap();
     let now = util::now_ms();
     let mut all = usage_read();
@@ -39,7 +40,7 @@ fn usage_add(app: &AppHandle, id: &str) {
     if list.len() > 3000 { let cut = list.len() - 3000; list.drain(..cut); }
     all.insert(id.to_string(), json!(list));
     if let Ok(b) = serde_json::to_vec(&Value::Object(all)) { let _ = util::write_atomic(&util::data_file(USAGE_FILE), &b); }
-    let _ = app.emit_to("main", "ai:usage", json!({ "id": id, "at": now }));
+    util::emit("ai:usage", json!({ "id": id, "at": now }));
 }
 /// the messages you sent on each AI (times, last 8 days)
 #[tauri::command]
@@ -64,10 +65,10 @@ fn limits_read() -> serde_json::Map<String, Value> {
     std::fs::read(util::data_file(LIMITS_FILE)).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).and_then(|v| v.as_object().cloned()).unwrap_or_default()
 }
 fn limits_write(all: serde_json::Map<String, Value>) { if let Ok(b) = serde_json::to_vec(&Value::Object(all)) { let _ = util::write_atomic(&util::data_file(LIMITS_FILE), &b); } }
-fn limits_set(app: &AppHandle, id: &str, l: Vec<Value>) {
+fn limits_set(id: &str, l: Vec<Value>) {
     if l.is_empty() { return; }
     { let _g = USAGE_LOCK.lock().unwrap(); let mut all = limits_read(); all.insert(id.into(), json!({ "t": util::now_ms(), "l": l })); limits_write(all); }
-    let _ = app.emit_to("main", "ai:usage", json!({ "id": id }));
+    util::emit("ai:usage", json!({ "id": id }));
 }
 fn limits_drop(id: &str) { let _g = USAGE_LOCK.lock().unwrap(); let mut all = limits_read(); if all.remove(id).is_some() { limits_write(all); } }
 /// is this an answer about your limits? (host and path only)
@@ -113,9 +114,9 @@ fn limits_from(id: &str, v: &Value) -> Vec<Value> {
     out
 }
 /// the site asks for your limits itself (or ai_limits.js does): read that answer as it comes in
-fn limits_watch(v: &tauri::Webview, app: &AppHandle, id: &str) {
+fn limits_watch(v: &tauri::Webview, id: &str) {
     if !matches!(id, "claude" | "chatgpt" | "grok" | "perplexity") { return; }
-    let (app, id) = (app.clone(), id.to_string());
+    let id = id.to_string();
     let _ = v.with_webview(move |pv| unsafe {
         use webview2_com::{take_pwstr, Microsoft::Web::WebView2::Win32::*, WebResourceResponseReceivedEventHandler, WebResourceResponseViewGetContentCompletedHandler};
         use wcore::Interface;
@@ -130,12 +131,12 @@ fn limits_watch(v: &tauri::Webview, app: &AppHandle, id: &str) {
             let r = a.Response()?;
             let mut code = 0; r.StatusCode(&mut code)?;
             if code != 200 { return Ok(()); }
-            let (app, id) = (app.clone(), id.clone());
+            let id = id.clone();
             r.GetContent(&WebResourceResponseViewGetContentCompletedHandler::create(Box::new(move |_, st| {
                 let Some(st) = st else { return Ok(()) };
                 let (mut all, mut b) = (Vec::new(), [0u8; 8192]);
                 while all.len() < 400_000 { let mut n = 0u32; if st.Read(b.as_mut_ptr() as *mut _, b.len() as u32, Some(&mut n)).is_err() || n == 0 { break; } all.extend_from_slice(&b[..n as usize]); }
-                if let Ok(v) = serde_json::from_slice::<Value>(&all) { limits_set(&app, &id, limits_from(&id, &v)); }
+                if let Ok(v) = serde_json::from_slice::<Value>(&all) { limits_set(&id, limits_from(&id, &v)); }
                 Ok(())
             })))
         })), &mut tok);
@@ -232,7 +233,7 @@ pub fn ai_local_set(app: AppHandle, name: String, url: String, exe: String, id: 
         let _ = std::fs::remove_file(local_file(id));
         if let Some(v) = app.get_webview(&format!("{VIEW}{id}")) { let _ = v.close(); }
         if let Some(w) = app.get_webview_window(&format!("{PREFIX}{id}")) { let _ = w.destroy(); }
-        emit_main(&app);
+        emit_main();
         return Ok(json!({}));
     }
     let url = if url.is_empty() || url.contains("://") { url } else { format!("http://{url}") };
@@ -246,8 +247,8 @@ pub fn ai_local_set(app: AppHandle, name: String, url: String, exe: String, id: 
     util::write_atomic(&local_file(id), v.to_string().as_bytes()).map_err(|e| e.to_string())?;
     // an open view still shows the old address
     if let Some(x) = app.get_webview(&format!("{VIEW}{id}")) { let _ = x.close(); }
-    *SHOWN.lock().unwrap() = None;
-    emit_main(&app);
+    SHOWN.lock().unwrap().clear();
+    emit_main();
     Ok(v)
 }
 /// local AIs on this PC right now: pages that answer on their usual address, and programs in their usual folder
@@ -306,7 +307,7 @@ pub async fn ai_local_logo(app: AppHandle, clear: bool, id: Option<String>) -> R
         v["logo"] = json!(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(&b)));
     }
     util::write_atomic(&local_file(id), v.to_string().as_bytes()).map_err(|e| e.to_string())?;
-    emit_main(&app);
+    emit_main();
     Ok(v)
 }
 /// start the local AI's program
@@ -332,8 +333,8 @@ pub fn save_dir() -> PathBuf {
     d
 }
 
-fn emit_main(app: &AppHandle) {
-    let _ = app.emit_to("main", "ai:changed", json!({}));
+fn emit_main() {
+    util::emit("ai:changed", json!({}));
 }
 
 /// only web pages over https (or a blank page a site opens itself) — no file://, no app links
@@ -342,7 +343,7 @@ fn nav_ok(u: &url::Url) -> bool {
 }
 
 /// a file from the sites goes to Downloads\The Windows Book AI, never over an existing file
-fn on_download(app: &AppHandle, e: DownloadEvent<'_>) -> bool {
+fn on_download(_app: &AppHandle, e: DownloadEvent<'_>) -> bool {
     match e {
         DownloadEvent::Requested { destination, .. } => {
             let name = destination.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
@@ -355,7 +356,7 @@ fn on_download(app: &AppHandle, e: DownloadEvent<'_>) -> bool {
             if success {
                 if let Some(p) = path { *LAST.lock().unwrap() = Some(p.display().to_string()); }
             }
-            emit_main(app);
+            emit_main();
             true
         }
         _ => true,
@@ -378,7 +379,7 @@ fn is_close(u: &url::Url) -> bool { u.host_str() == Some("close.twb.invalid") }
 fn popup(app: &AppHandle, url: url::Url, features: NewWindowFeatures) -> NewWindowResponse<tauri::Wry> {
     if !nav_ok(&url) || is_close(&url) { return NewWindowResponse::Deny; }
     let label = format!("{PREFIX}pop-{}", POPUPS.fetch_add(1, Ordering::Relaxed));
-    let (a1, a2, a3, a4) = (app.clone(), app.clone(), app.clone(), app.clone());
+    let (a1, a2, a3) = (app.clone(), app.clone(), app.clone());
     let l2 = label.clone();
     let mut b = WebviewWindowBuilder::new(app, label, WebviewUrl::External("about:blank".parse().unwrap()))
         .window_features(features)
@@ -392,13 +393,13 @@ fn popup(app: &AppHandle, url: url::Url, features: NewWindowFeatures) -> NewWind
                 tauri::async_runtime::spawn(async move {
                     tokio::time::sleep(Duration::from_millis(150)).await;
                     if let Some(w) = a.get_webview_window(&l) { let _ = w.destroy(); }
-                    emit_main(&a);
+                    emit_main();
                 });
                 return false;
             }
             nav_ok(u)
         })
-        .on_page_load(move |_, p| if matches!(p.event(), tauri::webview::PageLoadEvent::Finished) { emit_main(&a4); })
+        .on_page_load(move |_, p| if matches!(p.event(), tauri::webview::PageLoadEvent::Finished) { emit_main(); })
         .on_new_window(move |u, f| popup(&a1, u, f))
         .on_download(move |_, e| on_download(&a2, e))
         .on_document_title_changed(|w, t| { let _ = w.set_title(&format!("{} — The Windows Book", t.chars().take(80).collect::<String>())); });
@@ -421,7 +422,7 @@ fn open_window(app: &AppHandle, s: &Svc, url: &str) -> Result<(), String> {
         let _ = w.set_focus();
         return Ok(());
     }
-    let (a1, a2, a3, a4) = (app.clone(), app.clone(), app.clone(), app.clone());
+    let (a1, a2) = (app.clone(), app.clone());
     let mut b = WebviewWindowBuilder::new(app, &label, WebviewUrl::External(u))
         .title(format!("{} — The Windows Book", s.name))
         .inner_size(1240.0, 860.0)
@@ -433,12 +434,12 @@ fn open_window(app: &AppHandle, s: &Svc, url: &str) -> Result<(), String> {
         .on_navigation({ let local = s.local; move |u| nav_ok(u) || (local && local_ok(u)) })
         .on_new_window(move |u, f| popup(&a1, u, f))
         .on_download(move |_, e| on_download(&a2, e))
-        .on_page_load(move |_, p| if matches!(p.event(), tauri::webview::PageLoadEvent::Finished) { emit_main(&a4); });
+        .on_page_load(move |_, p| if matches!(p.event(), tauri::webview::PageLoadEvent::Finished) { emit_main(); });
     if THEMED.load(Ordering::Relaxed) { b = b.initialization_script(THEME_JS); }
     if let Some(icon) = app.default_window_icon() { b = b.icon(icon.clone()).map_err(|e| e.to_string())?; }
     let w = b.build().map_err(|e| e.to_string())?;
-    w.on_window_event(move |e| if let tauri::WindowEvent::Destroyed = e { emit_main(&a3); });
-    emit_main(app);
+    w.on_window_event(move |e| if let tauri::WindowEvent::Destroyed = e { emit_main(); });
+    emit_main();
     Ok(())
 }
 
@@ -598,7 +599,7 @@ pub async fn ai_signout(app: AppHandle, id: String) -> Result<Value, String> {
     }
     tokio::time::sleep(Duration::from_millis(300)).await;
     let signed = read_signed(&app);
-    emit_main(&app);
+    emit_main();
     Ok(json!({ "removed": n, "signed": signed }))
 }
 
@@ -617,7 +618,7 @@ pub async fn ai_forget(app: AppHandle) -> Value {
         }
         false
     }).await.unwrap_or(false);
-    emit_main(&app);
+    emit_main();
     json!({ "done": done })
 }
 fn wipe() -> bool {
@@ -634,7 +635,8 @@ fn wipe() -> bool {
 /// Careful: they live in the "main" window, so only ever use them as Webview — never as a WebviewWindow
 /// (closing that would close the book itself).
 const VIEW: &str = "twb-aiv-";
-static SHOWN: Lazy<Mutex<Option<String>>> = Lazy::new(|| Mutex::new(None));
+/// which one each book shows (by the name of its window)
+static SHOWN: Lazy<Mutex<HashMap<String, String>>> = Lazy::new(|| Mutex::new(HashMap::new()));
 
 fn signin_url(id: &str) -> &'static str {
     match id {
@@ -661,7 +663,7 @@ pub(crate) fn rect(x: f64, y: f64, w: f64, h: f64) -> Result<(tauri::PhysicalPos
 
 /// show one AI in the book at this spot (physical pixels of the book's window); `go`: "home" / "signin" / "back" / "reload"
 #[tauri::command]
-pub async fn ai_view(app: AppHandle, id: String, x: f64, y: f64, w: f64, h: f64, go: Option<String>, themed: Option<bool>) -> Result<Value, String> {
+pub async fn ai_view(window: tauri::Window, app: AppHandle, id: String, x: f64, y: f64, w: f64, h: f64, go: Option<String>, themed: Option<bool>) -> Result<Value, String> {
     let s = service(&id).ok_or("Unknown service")?;
     if s.home.is_empty() { return Err(if s.local { "Your local AI is a program — press Start".into() } else { "Unknown service".into() }); }
     let home: url::Url = s.home.parse().map_err(|_| "Bad address".to_string())?;
@@ -670,7 +672,7 @@ pub async fn ai_view(app: AppHandle, id: String, x: f64, y: f64, w: f64, h: f64,
     let label = format!("{VIEW}{}", s.id);
     HIDE_GEN.fetch_add(1, Ordering::Relaxed);       // showing again: cancel a pending close
     // only one AI page at a time: each one is a whole browser page (~200 MB), so the others are closed, not hidden
-    for v in views(&app) { if v.label() != label { let _ = v.close(); } }
+    for v in views(&app) { if v.label() != label && crate::shell::mine(&window, &v) { let _ = v.close(); } }
     // "ask:<question>": open the AI with the question typed in (from Hardware's "Ask an AI")
     let ask: Option<url::Url> = go.as_deref().and_then(|g| g.strip_prefix("ask:")).and_then(|q| {
         let q: String = q.trim().chars().take(4000).collect();
@@ -684,6 +686,7 @@ pub async fn ai_view(app: AppHandle, id: String, x: f64, y: f64, w: f64, h: f64,
     }
     let view = match app.get_webview(&label).filter(|_| again.is_none()) {
         Some(v) => {
+            crate::shell::bring(&window, &v);
             let _ = v.set_position(pos);
             let _ = v.set_size(size);
             let _ = v.show();
@@ -697,9 +700,8 @@ pub async fn ai_view(app: AppHandle, id: String, x: f64, y: f64, w: f64, h: f64,
             v
         }
         None => {
-            let main = app.get_window("main").ok_or("No book window")?;
             let start = if go.as_deref() == Some("signin") { signin.clone() } else { ask.clone().or(again).unwrap_or_else(|| home.clone()) };
-            let (a1, a2, a3, a4) = (app.clone(), app.clone(), app.clone(), app.clone());
+            let (a1, a2) = (app.clone(), app.clone());
             let local = s.local;
             let sid = s.id.clone();
             let b = tauri::webview::WebviewBuilder::new(&label, WebviewUrl::External(start))
@@ -708,44 +710,46 @@ pub async fn ai_view(app: AppHandle, id: String, x: f64, y: f64, w: f64, h: f64,
                 .on_navigation(move |u| nav_ok(u) || (local && local_ok(u)))
                 .on_new_window(move |u, f| popup(&a1, u, f))
                 .on_download(move |_, e| on_download(&a2, e))
-                .on_page_load(move |_, p| if matches!(p.event(), tauri::webview::PageLoadEvent::Finished) { emit_main(&a3); })
-                .on_document_title_changed(move |_, t| if t.starts_with(USAGE_MARK) { usage_add(&a4, &sid); }
-                    else if let Some(n) = t.strip_prefix(LIMITS_MARK).filter(|_| sid == "gemini") { limits_set(&a4, &sid, n.split(',').take(2).filter_map(|x| x.parse::<u8>().ok()).filter(|p| *p <= 100).zip(["5 hours", "This week"]).map(|(p, n)| json!({ "n": n, "p": p })).collect()); })
+                .on_page_load(move |_, p| if matches!(p.event(), tauri::webview::PageLoadEvent::Finished) { emit_main(); })
+                .on_document_title_changed(move |_, t| if t.starts_with(USAGE_MARK) { usage_add(&sid); }
+                    else if let Some(n) = t.strip_prefix(LIMITS_MARK).filter(|_| sid == "gemini") { limits_set(&sid, n.split(',').take(2).filter_map(|x| x.parse::<u8>().ok()).filter(|p| *p <= 100).zip(["5 hours", "This week"]).map(|(p, n)| json!({ "n": n, "p": p })).collect()); })
                 .initialization_script(USAGE_JS);
             let b = if local { b } else { b.initialization_script(LIMITS_JS) };
             let b = if want { b.initialization_script(THEME_JS) } else { b };
-            let v = main.add_child(b, pos, size).map_err(|e| e.to_string())?;
+            let v = window.add_child(b, pos, size).map_err(|e| e.to_string())?;
             let _ = v.set_auto_resize(false);
             if want { prefer_dark(&v); }
-            limits_watch(&v, &app, &s.id);
+            limits_watch(&v, &s.id);
             v
         }
     };
     if go.is_some() { let _ = view.set_focus(); }
-    *SHOWN.lock().unwrap() = Some(s.id.clone());
+    SHOWN.lock().unwrap().insert(window.label().into(), s.id.clone());
     Ok(json!({ "shown": s.id }))
 }
 /// move the AI that is showing (the page was resized or scrolled)
 #[tauri::command]
-pub async fn ai_view_move(app: AppHandle, x: f64, y: f64, w: f64, h: f64) -> Result<(), String> {
+pub async fn ai_view_move(window: tauri::Window, app: AppHandle, x: f64, y: f64, w: f64, h: f64) -> Result<(), String> {
     let (pos, size) = rect(x, y, w, h)?;
-    let id = SHOWN.lock().unwrap().clone().ok_or("Nothing showing")?;
+    let id = SHOWN.lock().unwrap().get(window.label()).cloned().ok_or("Nothing showing")?;
     let v = app.get_webview(&format!("{VIEW}{id}")).ok_or("Nothing showing")?;
+    if !crate::shell::mine(&window, &v) { return Ok(()); }
     let _ = v.set_position(pos);
     let _ = v.set_size(size);
     Ok(())
 }
 /// hide it (another chapter, a menu over the page, the book closed)
 #[tauri::command]
-pub async fn ai_view_hide(app: AppHandle, leave: Option<bool>) {
-    for v in views(&app) { let _ = v.hide(); }
-    *SHOWN.lock().unwrap() = None;
+pub async fn ai_view_hide(window: tauri::Window, app: AppHandle, leave: Option<bool>) {
+    let book = window.label().to_string();
+    for v in views(&app) { if crate::shell::mine(&window, &v) { let _ = v.hide(); } }
+    SHOWN.lock().unwrap().remove(&book);
     if leave != Some(true) { return; }     // only a menu over the page, or the book minimised: keep it
     // you left the chapter: if you don't come back within 20 s, close it so its memory is freed
     let gen = HIDE_GEN.fetch_add(1, Ordering::Relaxed) + 1;
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(Duration::from_secs(20)).await;
-        if HIDE_GEN.load(Ordering::Relaxed) == gen && SHOWN.lock().map(|s| s.is_none()).unwrap_or(false) { close_views(&app); }
+        if HIDE_GEN.load(Ordering::Relaxed) == gen && SHOWN.lock().map(|s| !s.contains_key(&book)).unwrap_or(false) { for v in views(&app) { if v.window().label() == book { let _ = v.close(); } } }
     });
 }
 /// counts show/hide, so a close planned at hide time is skipped when the AI was shown again
@@ -754,7 +758,7 @@ static HIDE_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::ne
 pub fn free_views(app: &AppHandle) { close_views(app); }
 fn close_views(app: &AppHandle) {
     for v in views(app) { let _ = v.close(); }
-    *SHOWN.lock().unwrap() = None;
+    SHOWN.lock().unwrap().clear();
 }
 
 /// at start: finish a "sign out of all" that could not delete everything last time
@@ -765,6 +769,7 @@ pub fn setup() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn win(h: &AppHandle) -> tauri::Window { h.get_window("main").unwrap() }
     #[test]
     fn own_limits() {
         let soon = (chrono::Utc::now() + chrono::Duration::hours(3)).to_rfc3339();
@@ -863,18 +868,18 @@ mod tests {
         let h = app.handle().clone();
         WebviewWindowBuilder::new(&h, "main", WebviewUrl::External("about:blank".parse().unwrap())).inner_size(1200.0, 800.0).build().unwrap();
         std::thread::spawn(move || {
-            let r = tauri::async_runtime::block_on(ai_view(h.clone(), "chatgpt".into(), 600.0, 60.0, 560.0, 700.0, None, None));
+            let r = tauri::async_runtime::block_on(ai_view(win(&h), h.clone(), "chatgpt".into(), 600.0, 60.0, 560.0, 700.0, None, None));
             println!("VIEW chatgpt {r:?}");
             std::thread::sleep(Duration::from_secs(8));
             let v = h.get_webview("twb-aiv-chatgpt").unwrap();
             println!("URL {:?} POS {:?} SIZE {:?}", v.url().map(|u| u.to_string()), v.position(), v.size());
-            tauri::async_runtime::block_on(ai_view_move(h.clone(), 500.0, 80.0, 600.0, 650.0)).unwrap();
+            tauri::async_runtime::block_on(ai_view_move(win(&h), h.clone(), 500.0, 80.0, 600.0, 650.0)).unwrap();
             std::thread::sleep(Duration::from_millis(500));
             println!("MOVED POS {:?} SIZE {:?}", v.position(), v.size());
-            println!("SIGNIN {:?}", tauri::async_runtime::block_on(ai_view(h.clone(), "gemini".into(), 500.0, 80.0, 600.0, 650.0, Some("signin".into()), None)));
+            println!("SIGNIN {:?}", tauri::async_runtime::block_on(ai_view(win(&h), h.clone(), "gemini".into(), 500.0, 80.0, 600.0, 650.0, Some("signin".into()), None)));
             std::thread::sleep(Duration::from_secs(6));
             println!("GEMINI URL {:?}", h.get_webview("twb-aiv-gemini").and_then(|v| v.url().ok()).map(|u| u.to_string()));
-            tauri::async_runtime::block_on(ai_view_hide(h.clone(), None));
+            tauri::async_runtime::block_on(ai_view_hide(win(&h), h.clone(), None));
             for v in views(&h) { let _ = v.close(); }
             std::thread::sleep(Duration::from_secs(1));
             println!("MAIN ALIVE {} VIEWS LEFT {}", h.get_webview_window("main").is_some(), views(&h).len());
@@ -894,7 +899,7 @@ mod tests {
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_secs(2));
             println!("BEFORE: webview window {} window {}", h.get_webview_window("main").is_some(), h.get_window("main").is_some());
-            let r = tauri::async_runtime::block_on(ai_view(h.clone(), "chatgpt".into(), 500.0, 60.0, 450.0, 600.0, None, None));
+            let r = tauri::async_runtime::block_on(ai_view(win(&h), h.clone(), "chatgpt".into(), 500.0, 60.0, 450.0, 600.0, None, None));
             println!("VIEW {}", r.is_ok());
             std::thread::sleep(Duration::from_secs(2));
             println!("AFTER: webview window {} (old code used this) window {}", h.get_webview_window("main").is_some(), h.get_window("main").is_some());

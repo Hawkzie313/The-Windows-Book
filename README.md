@@ -27,6 +27,7 @@ One button at the foot of the side menu switches between them. Switch back whene
 - **All of Windows wears your theme:** Start menu, colours, icons, mouse pointers, sounds and a frame around the window you use. Every part has its own switch.
 - **Widgets on your desktop** with Rainmeter, made and placed from the book.
 - **Close the book** and it becomes a small one in the middle of the screen. Click it and you're back on the same page.
+- **Any screen, and two books at once.** Drag the small book to another monitor and open it there, or right-click it for a second book, so you can have a different chapter open on each screen.
 
 ### 📖 App mode: a window like any other
 
@@ -120,7 +121,7 @@ Get-FileHash "The Windows Book_x.x.x_x64-setup.exe" -Algorithm SHA256
 
 ## Status
 
-The latest version is **0.9.10**. Everything that changed is in the [CHANGELOG](CHANGELOG.md). The book is young and grows quickly, and updates install with one click after their signature is checked. Ideas and bug reports are very welcome in [Issues](https://github.com/Hawkzie313/The-Windows-Book/issues).
+The latest version is **0.9.11**. Everything that changed is in the [CHANGELOG](CHANGELOG.md). The book is young and grows quickly, and updates install with one click after their signature is checked. Ideas and bug reports are very welcome in [Issues](https://github.com/Hawkzie313/The-Windows-Book/issues).
 
 ## Credits
 

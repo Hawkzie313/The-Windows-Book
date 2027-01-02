@@ -240,10 +240,10 @@
   }
   const a = api();
   a.onState(soon);
-  a.onNew((p) => { soon(); toast(p.name, 'New remote chat', `${p.by} made this chat`, p.g); });
+  a.onNew((p) => { soon(); if (!window.hawkzy.second) toast(p.name, 'New remote chat', `${p.by} made this chat`, p.g); });
   a.onMsg((p) => {
     soon(); if (p.g === sel) fetchList();
-    if (p.mine || p.old) return;
+    if (p.mine || p.old || window.hawkzy.second) return;
     if (!(talking() && p.g === sel && document.hasFocus())) toast(p.name, p.group || 'Remote chat', (p.file ? '📎 ' : '') + p.text, p.g);
     if (window.HawkzyFx && window.HawkzyFx.chime) window.HawkzyFx.chime();
   });

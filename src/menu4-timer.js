@@ -72,7 +72,7 @@
     tmRender();
   }
   if (alarm()) alarm().onRing(() => cdDone(true));
-  setInterval(() => { if (cd.running && Date.now() >= cd.end + (alarm() ? 1500 : 0)) cdDone(false); }, 1000);   // backup only
+  if (!(window.hawkzy && window.hawkzy.second)) setInterval(() => { if (cd.running && Date.now() >= cd.end + (alarm() ? 1500 : 0)) cdDone(false); }, 1000);   // backup only
 
   /* ---------- the left page ---------- */
   // two different clock faces: a chronograph with a sweeping hand for the stopwatch, a ring of lit segments for the countdown

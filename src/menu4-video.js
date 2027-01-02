@@ -337,7 +337,7 @@
   let wired = false;
   function wire(a) {
     if (wired) return; wired = true;
-    a.onDropped((c) => { const b = L && L.querySelector('.vc-body'); if (b) b.classList.remove('drag'); show(c); });
+    a.onDropped((c) => { if (window.hawkzy.second && !(L && L.isConnected)) return; const b = L && L.querySelector('.vc-body'); if (b) b.classList.remove('drag'); show(c); });
     a.onProgress((p) => {
       const prog = R && R.querySelector('.vc-prog'); if (!prog || prog.hidden) return;
       prog.querySelector('i').style.width = Math.max(2, p.pct) + '%';

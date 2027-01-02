@@ -132,8 +132,42 @@ fn is_app_url(u: &url::Url) -> bool {
     own && matches!(u.path(), "/" | "/index.html")
 }
 
+/// the second book (desktop mode, on another display)
+pub const SECOND: &str = "book2";
+pub fn is_book(label: &str) -> bool { label == "main" || label == SECOND }
+/// a page that lives inside the book (an AI, a site, a map) moves to the book that asks for it
+pub fn bring(book: &tauri::Window, v: &tauri::Webview) {
+    if mine(book, v) { return; }
+    let _ = v.hide();
+    if v.reparent(book).is_ok() { util::emit("view:moved", json!({ "view": v.label(), "to": book.label() })); }
+}
+pub fn mine(book: &tauri::Window, v: &tauri::Webview) -> bool { v.window().label() == book.label() }
+/// the second book goes; the pages that live in it move to the first one, so nothing you kept open is lost
+pub fn end_second(app: &AppHandle) {
+    let Some(w) = app.get_window(SECOND) else { return };
+    if let Some(main) = main_window(app) { for (l, v) in app.webviews() { if l != SECOND && v.window().label() == SECOND { bring(&main, &v); } } }
+    let _ = w.destroy();
+}
+pub fn second(app: &AppHandle) -> tauri::Result<tauri::Window> {
+    if let Some(w) = app.get_window(SECOND) { return Ok(w); }
+    let w = book(app, SECOND, "window.__twbSecond = true;".into())?;
+    let app2 = app.clone();
+    w.on_window_event(move |e| match e {
+        WindowEvent::CloseRequested { api, .. } => { api.prevent_close(); let a = app2.clone(); std::thread::spawn(move || crate::desk::close_second(&a)); }
+        WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) => dropped(&app2, paths),
+        _ => {}
+    });
+    app.get_window(SECOND).ok_or(tauri::Error::WindowNotFound)
+}
+fn dropped(app: &AppHandle, paths: &[std::path::PathBuf]) { if !crate::chat::dropped(paths) && !crate::music::dropped(app, paths) && !crate::video::dropped(app, paths) && !crate::torrent::arrived(paths.iter().map(|p| p.display().to_string())) { crate::videocut::dropped(app, paths) } }
 fn create_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
-    let w = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+    // the kept copy of the page's saved data, so the page can put back anything its storage lost
+    let w = book(app, "main", crate::backup::keep_script())?;
+    events(app, &w);
+    Ok(w)
+}
+fn book(app: &AppHandle, label: &str, script: String) -> tauri::Result<WebviewWindow> {
+    let w = WebviewWindowBuilder::new(app, label, WebviewUrl::App("index.html".into()))
         .title("The Windows Book")
         .inner_size(1360.0, 860.0)
         .min_inner_size(440.0, 480.0) // small enough to stand beside a game; tall or small windows get their pages on top of each other
@@ -144,8 +178,7 @@ fn create_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .always_on_top(false) // the book itself never sits on top of games
         .visible(false)
         .center()
-        // the kept copy of the page's saved data, so the page can put back anything its storage lost
-        .initialization_script(crate::backup::keep_script())
+        .initialization_script(script)
         .on_navigation(|u| {
             let ok = is_app_url(u);
             if !ok {
@@ -167,7 +200,9 @@ fn create_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         })
         .build()?;
     crate::webtune::setup(&w);
-
+    Ok(w)
+}
+fn events(app: &AppHandle, w: &WebviewWindow) {
     let app2 = app.clone();
     w.on_window_event(move |e| match e {
         // closing hides the book to the tray (it keeps counting hours); Quit in the tray really closes it
@@ -186,18 +221,17 @@ fn create_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
             if let Some(w) = main_window(&app2) { crate::webtune::away(&app2, w.is_minimized().unwrap_or(false) || !w.is_visible().unwrap_or(true)); }
         }
         // a clip dropped onto the book opens in the video editor (the path never goes through the page)
-        WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) => { if !crate::chat::dropped(paths) && !crate::music::dropped(&app2, paths) && !crate::video::dropped(&app2, paths) && !crate::torrent::arrived(paths.iter().map(|p| p.display().to_string())) { crate::videocut::dropped(&app2, paths) } }
+        WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) => dropped(&app2, paths),
         _ => {}
     });
-    Ok(w)
 }
 
 /* ---------- Size (Settings › Look, 10–200 %) ----------
    Zooms the whole page like Ctrl + / − in a browser; the page's own layout fits any window on its own. */
 #[tauri::command]
-pub fn ui_fit(app: AppHandle, size: u32) {
+pub fn ui_fit(window: tauri::Window, size: u32) {
     let f = size.clamp(10, 200) as f64 / 100.0;
-    if let Some(wv) = app.get_webview("main") { let _ = wv.set_zoom(f); }
+    if let Some(wv) = window.get_webview(window.label()) { let _ = wv.set_zoom(f); }
 }
 
 #[cfg(test)]
@@ -214,7 +248,7 @@ mod ui_tests {
             std::thread::sleep(std::time::Duration::from_secs(2));
             let wv = h.get_webview("main").unwrap();
             for size in [10u32, 25, 100, 200] {
-                super::ui_fit(h.clone(), size);
+                super::ui_fit(h.get_window("main").unwrap(), size);
                 std::thread::sleep(std::time::Duration::from_millis(900));
                 let _ = wv.eval("location.replace('about:blank#'+innerWidth+'x'+innerHeight+'@'+devicePixelRatio)");
                 std::thread::sleep(std::time::Duration::from_millis(700));

@@ -133,7 +133,8 @@
     if (!news.length) return;
     keep(); news.forEach((n) => told([n], true)); if (window.TwbFree) window.TwbFree.badge(); tell('item');
   }
-  setInterval(ring, 20000); setTimeout(ring, 6000);
+  const second = !!(window.hawkzy && window.hawkzy.second);      // the first book rings and looks
+  if (!second) { setInterval(ring, 20000); setTimeout(ring, 6000); }
 
   const onList = (g) => (g.k && get(g.k)) || (g.appid && get('s' + g.appid)) || items.find((x) => plain(x.name) === plain(g.name)) || null;
   const local = (ms) => { const d = new Date(ms - new Date(ms).getTimezoneOffset() * 6e4); return d.toISOString().slice(0, 16); };
@@ -338,5 +339,5 @@
   let timer = 0;
   const plan = () => { clearInterval(timer); if (every() > 0) timer = setInterval(() => check(false), Math.max(30, every()) * 60e3); };
   plan(); window.addEventListener('twb-bgwork', plan);
-  setTimeout(() => { if (every() > 0 && age() > Math.max(30, every()) * 60e3) check(false); }, 15000);
+  setTimeout(() => { if (!second && every() > 0 && age() > Math.max(30, every()) * 60e3) check(false); }, 15000);
 })();

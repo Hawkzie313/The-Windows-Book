@@ -419,6 +419,9 @@ closeBtn.addEventListener('click', () => {
   setTimeout(() => { if (current < 0) TwbMini.shrink(page); }, page >= 0 && !isCalm() ? COVER_MS + 40 : 0);
 });
 window.HawkzyGo = go;
+// the other book wrote in the calendar or a list: the page here shows it, as long as you are not busy in this one
+{ let t = 0; const WHERE = { 'hawkzy-events': 'Main', 'hawkzy-todos': 'Main', 'hawkzy-todos-done': 'Main', 'hawkzy-todos-notes': 'Main' };
+  document.addEventListener('twb-shared', (e) => { const m = WHERE[e.detail]; if (!m) return; clearTimeout(t); t = setTimeout(() => { if (!document.hasFocus() && !moving && PAGES[current] && PAGES[current].name === m) mountMenu(current); }, 400); }); }
 // the Trophies chapter is gone (0.8.0): so is what it kept
 try { localStorage.removeItem('twb-book'); } catch {}
 // the book put away in desktop mode (desk.js): closed, and its page emptied so nothing of it keeps working
@@ -571,7 +574,7 @@ function localStorageSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
 /* ---------- "TEST VERSION" label in the title bar ---------- */
 (async () => {
   try {
-    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.9.10' };
+    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.9.11' };
     if (/test|beta|alpha/i.test(i.version)) {
       const b = document.createElement('span'); b.className = 'tb-test'; b.textContent = 'Test version ' + i.version; b.title = 'This is a test build — please report anything strange';
       document.querySelector('.tb-left').appendChild(b);

@@ -11,8 +11,8 @@
 (function () {
   const $ = (id) => document.getElementById(id), root = document.documentElement;
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const keep = (v) => { try { if (v) localStorage.setItem('twb-desk', '1'); else localStorage.removeItem('twb-desk'); } catch {} };
-  const hk = window.hawkzy, D = hk && hk.desk;
+  const hk = window.hawkzy, second = !!(hk && hk.second), D = hk && !second && hk.desk;      // the second book has no taskbar of its own: that is the strip of bars.rs
+  const keep = (v) => { if (second) return; try { if (v) localStorage.setItem('twb-desk', '1'); else localStorage.removeItem('twb-desk'); } catch {} };
   const btn = $('btnDesk'), start = $('btnStart'), bar = document.querySelector('.titlebar');
   let on = false, away = false, busy = false, tick = 0, wins = [], pins = [], tray = [], more = false;
   const icons = new Map();                            // program → its picture ('' = none)
@@ -34,11 +34,14 @@
   // the book's name: to the book itself, wherever it is. Twice: what you chose for it (⚙ › Look)
   // a click while the book is still on its way in or out waits for that
   const still = async () => { for (let i = 0; i < 60 && busy; i++) await new Promise((r) => setTimeout(r, 50)); };
+  // after the book went to another display: Start opens there, and the other taskbars know it
+  const moved = (at) => { if (D && at) try { localStorage.setItem('twb-desk-at', at); } catch {} home(); others(); };
+  const again2 = () => { let at = null; try { at = localStorage.getItem('twb-second'); } catch {} if (D && at) setTimeout(() => { if (on) D.second(true, at).catch(() => {}); }, 1400); };      // the second book was open: again
   async function toBook(twice) { if (D && D.raise) D.raise().catch(() => {}); await still(); if (away) await takeOut(); await still(); if (twice && window.TwbNameGo) window.TwbNameGo(); }
   name.addEventListener('dblclick', () => { if (on) toBook(true); });
   name.addEventListener('pointerenter', () => { if (on && window.TwbNameSays) name.title = 'Click: go to the book\nDouble-click: ' + window.TwbNameSays(); });
   name.addEventListener('keydown', (e) => { if (on && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toBook(); } });
-  if (D && D.onAsk) D.onAsk((w) => { if (!on) return; if (w === 'search') { if (window.TwbFind) window.TwbFind.open(dk.querySelector('[data-dk="search"]')); } else toBook(w === 'twice'); });
+  if (hk && hk.desk && hk.desk.onAsk) hk.desk.onAsk((w) => { if (!on) return; if (w === 'search') { if (window.TwbFind) window.TwbFind.open(dk.querySelector('[data-dk="search"]')); } else toBook(w === 'twice'); });
 
   /* ---------- what stands in the title bar in desktop mode ---------- */
   const dk = document.createElement('div');
@@ -178,20 +181,21 @@
   window.addEventListener('resize', others);
   function state(v) {
     if (on === v) return; on = v; keep(v); clearTimeout(tick);
-    if (v) { clock(); if (D) { D.wins().then(setWins).catch(() => {}); setPins(); D.tray().then(setTray).catch(() => {}); } } else { if (away) { busy = false; takeOut(true); } setWins([]); setTray([]); more = false; }
+    if (v) { clock(); again2(); if (D) { D.wins().then(setWins).catch(() => {}); setPins(); D.tray().then(setTray).catch(() => {}); } } else { if (away) { busy = false; takeOut(true); } setWins([]); setTray([]); more = false; }
     sync();
   }
   async function flip(v) {
     btn.disabled = true;
-    try { if (D) state(await D.set(v, ...spot(start))); else state(v); }                  // without the app core: only the look (preview)
+    try { if (D) state(await D.set(v, ...spot(start), v ? localStorage.getItem('twb-desk-at') : null)); else state(v); }                  // without the app core: only the look (preview)
     catch (e) { const m = String((e && e.message) || e); if (window.TwbSoft && window.TwbSoft.toast) window.TwbSoft.toast(m, '⚠'); else btn.title = m; }
     btn.disabled = false;
   }
   btn.addEventListener('click', () => flip(!on));
-  if (D) { D.onState(state); D.onWins((l) => { if (on) setWins(l); }); D.onTray((l) => { if (on) setTray(l); }); D.onLang(setLang);
+  if (D) { D.onState(state); D.onWins((l) => { if (on) setWins(l); }); D.onTray((l) => { if (on) setTray(l); }); D.onLang(setLang); D.onSecond((at) => { try { if (at) localStorage.setItem('twb-second', at); else localStorage.removeItem('twb-second'); } catch {} });
     setInterval(() => { if (on && !document.hidden) setPins(); }, 30000); }        // pinned something else?
+  if (second) { root.classList.add('second'); on = true; }
   sync();
   // it was the desktop when the PC went off: it is the desktop again
   if (D && localStorage.getItem('twb-desk')) setTimeout(() => flip(true), 900);
-  window.TwbDesk = { on: () => on, away: () => away, open: () => takeOut(), put: putAway, draw: drawWins, test: { setWins, setTray, setLang, pins: (l) => { pins = l; drawWins(); } } };
+  window.TwbDesk = { on: () => on, away: () => away, open: () => takeOut(), put: putAway, flip, moved, draw: drawWins, test: { setWins, setTray, setLang, pins: (l) => { pins = l; drawWins(); } } };
 })();

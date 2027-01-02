@@ -26,7 +26,7 @@ use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TrySendError};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::ipc::{Channel, InvokeResponseBody};
-use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 
 const DISCO_PORT: u16 = 47820;
 const PORT: u16 = 47821;
@@ -115,7 +115,7 @@ fn new_code() -> String {
     format!("{:06}", u32::from_le_bytes([b[0], b[1], b[2], b[3]]) % 1_000_000)
 }
 fn emit_main(ev: &str, v: Value) {
-    if let Some(app) = util::APP.get() { let _ = app.emit_to("main", ev, v); }
+    util::emit(ev, v);
 }
 
 /* =================== wire =================== */

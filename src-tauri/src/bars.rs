@@ -27,13 +27,13 @@ static BUSY: Mutex<()> = Mutex::new(());
 
 fn bars() -> Vec<Bar> { BARS.lock().map(|b| b.clone()).unwrap_or_default() }
 fn side(e: &str) -> u32 { match e { "left" => ABE_LEFT, "right" => ABE_RIGHT, "bottom" => ABE_BOTTOM, _ => ABE_TOP } }
-fn scale(m: isize) -> f64 {
+pub(crate) fn scale(m: isize) -> f64 {
     let (mut x, mut y) = (96, 96);
     unsafe { let _ = GetDpiForMonitor(HMONITOR(m as *mut _), MDT_EFFECTIVE_DPI, &mut x, &mut y); }
     x as f64 / 96.0
 }
 unsafe extern "system" fn each(m: HMONITOR, _d: HDC, _r: *mut RECT, l: LPARAM) -> BOOL { unsafe { &mut *(l.0 as *mut Vec<isize>) }.push(m.0 as isize); BOOL(1) }
-fn displays() -> Vec<isize> { let mut v: Vec<isize> = vec![]; unsafe { let _ = EnumDisplayMonitors(None, None, Some(each), LPARAM(&mut v as *mut _ as isize)); } v }
+pub(crate) fn displays() -> Vec<isize> { let mut v: Vec<isize> = vec![]; unsafe { let _ = EnumDisplayMonitors(None, None, Some(each), LPARAM(&mut v as *mut _ as isize)); } v }
 
 /// (the display's area, the strip's side, how thick) of every other taskbar
 pub fn strips() -> Vec<(RECT, u32, i32)> { bars().into_iter().map(|b| (b.area, b.edge, b.t)).collect() }
@@ -191,7 +191,10 @@ pub async fn bar_go(window: WebviewWindow, what: String, x: f64, y: f64, w: f64,
     match what.as_str() {
         "start" => desk::start_at(p),
         "search" => { find::ask_at(RECT { left: p.x, top: p.y, right: p.x + w.clamp(1.0, 400.0) as i32, bottom: p.y + h.clamp(1.0, 400.0) as i32 }); util::emit("desk:ask", "search"); }
-        "book" | "twice" => { desk::raise(); util::emit("desk:ask", what); }
+        "book" | "twice" => match desk::second_on(b.mon) {                 // the second book stands on this display: to that one
+            Some(h) => { desk::lift(h); if let Some(a) = util::APP.get() { let _ = a.emit_to(crate::shell::SECOND, "desk:ask", what); } }
+            None => { desk::raise(); util::emit("desk:ask", what); }
+        },
         _ => return Err("Unknown".into()),
     }
     Ok(())

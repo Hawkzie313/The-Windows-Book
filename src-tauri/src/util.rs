@@ -193,11 +193,13 @@ pub fn write_atomic(path: &std::path::Path, data: &[u8]) -> std::io::Result<()> 
     std::fs::rename(&tmp, path)
 }
 
-/* ---------- events to the book's page (only ever to the main window) ---------- */
+/* ---------- events to the book's page (only ever to the book's own windows) ---------- */
+/// these are for the first book alone: the taskbar and the tray, keys that open something, and alarms (they would ring twice)
+const ONE: &[&str] = &["desk:", "tray:", "alarm:", "kb:", "nav:", "win-", "find:", "tor:arrived", "tor:done", "update:found"];
 pub static APP: once_cell::sync::OnceCell<tauri::AppHandle> = once_cell::sync::OnceCell::new();
 pub fn emit<S: serde::Serialize + Clone>(event: &str, payload: S) {
-    use tauri::Emitter;
-    if let Some(a) = APP.get() { let _ = a.emit_to("main", event, payload); }
+    use tauri::{Emitter, Manager};
+    if let Some(a) = APP.get() { if !ONE.iter().any(|p| event.starts_with(p)) && a.get_window(crate::shell::SECOND).is_some() { let _ = a.emit_to(crate::shell::SECOND, event, payload.clone()); } let _ = a.emit_to("main", event, payload); }
 }
 
 /// Start a Windows program the way Explorer does (ShellExecuteEx). Unlike a plain process start, this shows

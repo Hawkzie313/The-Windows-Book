@@ -497,12 +497,13 @@ var n=0,t=setInterval(function(){{if(go()||++n>20)clearInterval(t)}},500)}})();"
 fn view(app: &AppHandle) -> Option<tauri::Webview> { app.get_webview(VIEW) }
 
 #[tauri::command]
-pub async fn rt_view(app: AppHandle, x: f64, y: f64, w: f64, h: f64, go: Option<String>) -> Result<Value, String> {
+pub async fn rt_view(window: tauri::Window, app: AppHandle, x: f64, y: f64, w: f64, h: f64, go: Option<String>) -> Result<Value, String> {
     let (pos, size) = crate::ai::rect(x, y, w, h)?;
     if NET.lock().unwrap().gw.is_none() { read_net().await?; }
     let start = router_url();
     let v = match view(&app) {
         Some(v) => {
+            crate::shell::bring(&window, &v);
             let _ = v.set_position(pos);
             let _ = v.set_size(size);
             let _ = v.show();
@@ -516,7 +517,6 @@ pub async fn rt_view(app: AppHandle, x: f64, y: f64, w: f64, h: f64, go: Option<
             v
         }
         None => {
-            let main = app.get_window("main").ok_or("No book window")?;
             let b = tauri::webview::WebviewBuilder::new(VIEW, WebviewUrl::External(start.parse().map_err(|_| "Bad address")?))
                 .background_color(tauri::window::Color(20, 14, 28, 255))
                 .data_directory(util::data_dir().join("router-web"))
@@ -536,7 +536,7 @@ pub async fn rt_view(app: AppHandle, x: f64, y: f64, w: f64, h: f64, go: Option<
                         if let Some(js) = fill_js() { let _ = wv.eval(&js); }
                     }
                 });
-            let v = main.add_child(b, pos, size).map_err(|e| e.to_string())?;
+            let v = window.add_child(b, pos, size).map_err(|e| e.to_string())?;
             let _ = v.set_auto_resize(false);
             v
         }
@@ -545,16 +545,17 @@ pub async fn rt_view(app: AppHandle, x: f64, y: f64, w: f64, h: f64, go: Option<
     Ok(json!({ "url": start }))
 }
 #[tauri::command]
-pub async fn rt_view_move(app: AppHandle, x: f64, y: f64, w: f64, h: f64) -> Result<(), String> {
+pub async fn rt_view_move(window: tauri::Window, app: AppHandle, x: f64, y: f64, w: f64, h: f64) -> Result<(), String> {
     let (pos, size) = crate::ai::rect(x, y, w, h)?;
     let v = view(&app).ok_or("Nothing showing")?;
+    if !crate::shell::mine(&window, &v) { return Ok(()); }
     let _ = v.set_position(pos);
     let _ = v.set_size(size);
     Ok(())
 }
 #[tauri::command]
-pub async fn rt_view_hide(app: AppHandle) {
-    if let Some(v) = view(&app) { let _ = v.hide(); }
+pub async fn rt_view_hide(window: tauri::Window, app: AppHandle) {
+    if let Some(v) = view(&app).filter(|v| crate::shell::mine(&window, v)) { let _ = v.hide(); }
 }
 
 /// the Wi-Fi band this PC is connected on ("2.4", "5", "6"), "wired", or "" when unknown

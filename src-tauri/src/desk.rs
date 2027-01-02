@@ -9,7 +9,7 @@ use std::time::Duration;
 use windows::core::{w, BOOL};
 use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS};
-use windows::Win32::Graphics::Gdi::{ClientToScreen, GetMonitorInfoW, MonitorFromPoint, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
+use windows::Win32::Graphics::Gdi::{ClientToScreen, GetMonitorInfoW, MonitorFromPoint, MonitorFromWindow, HMONITOR, MONITORINFO, MONITORINFOEXW, MONITOR_DEFAULTTONEAREST};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::Shell::{DefSubclassProc, SHAppBarMessage, SetWindowSubclass, ABE_BOTTOM, ABE_LEFT, ABE_RIGHT, ABE_TOP, ABM_GETSTATE, ABM_NEW, ABM_QUERYPOS, ABM_REMOVE, ABM_SETPOS, ABM_SETSTATE, APPBARDATA};
@@ -136,8 +136,8 @@ fn remember(list: &[Option<HWND>]) {
 }
 /// x, y: where the panel's upper left corner goes (beside the logo), in pixels inside the book
 #[tauri::command]
-pub async fn win_start(x: f64, y: f64) {
-    match at(x, y) { Some(p) => start_at(p), None => win_key(None) }
+pub async fn win_start(window: tauri::Window, x: f64, y: f64) {
+    match at_of(window.hwnd().ok().map(|h| hwnd(h.0 as isize)), x, y) { Some(p) => start_at(p), None => win_key(None) }
 }
 /// the same at a point of the screen (the taskbars on the other displays)
 pub fn start_at(p: POINT) {
@@ -147,9 +147,10 @@ pub fn start_at(p: POINT) {
         OPENING.store(false, Ordering::SeqCst);
     });
 }
-pub fn at(x: f64, y: f64) -> Option<POINT> {
+pub fn at(x: f64, y: f64) -> Option<POINT> { at_of(main_hwnd(), x, y) }
+fn at_of(h: Option<HWND>, x: f64, y: f64) -> Option<POINT> {
     let mut p = POINT { x: x.clamp(-1e5, 1e5) as i32, y: y.clamp(-1e5, 1e5) as i32 };
-    unsafe { ClientToScreen(main_hwnd()?, &mut p) }.as_bool().then_some(p)
+    unsafe { ClientToScreen(h?, &mut p) }.as_bool().then_some(p)
 }
 fn open_start(p: POINT) {
     let (st, se) = start_windows();
@@ -397,9 +398,9 @@ unsafe extern "system" fn low(h: HWND, m: u32, wp: WPARAM, lp: LPARAM, _: usize,
     if ON.load(Ordering::Relaxed) {
         if m == WM_WINDOWPOSCHANGING && lp.0 != 0 && !unsafe { IsIconic(h) }.as_bool() {
             let p = unsafe { &mut *(lp.0 as *mut WINDOWPOS) };
-            if let Ok(a) = AREA.try_lock() { (p.x, p.y, p.cx, p.cy) = (a.left, a.top, a.right - a.left, a.bottom - a.top); }
+            if let Some(a) = area_of(h).try_lock().ok().filter(|a| a.right > a.left) { (p.x, p.y, p.cx, p.cy) = (a.left, a.top, a.right - a.left, a.bottom - a.top); }
             // open, it lies in front of Rainmeter's elements: a click must not send it under them again
-            if !RAISE.load(Ordering::Relaxed) && !LIFT.load(Ordering::Relaxed) { if FRONT.load(Ordering::Relaxed) && !SINK.load(Ordering::Relaxed) { p.flags |= SWP_NOZORDER; } else { p.hwndInsertAfter = HWND_BOTTOM; p.flags &= !SWP_NOZORDER; } }
+            if !RAISE.load(Ordering::Relaxed) && !LIFT.load(Ordering::Relaxed) { if front_of(h).load(Ordering::Relaxed) && !SINK.load(Ordering::Relaxed) { p.flags |= SWP_NOZORDER; } else { p.hwndInsertAfter = HWND_BOTTOM; p.flags &= !SWP_NOZORDER; } }
         }
         // the PC goes off in desktop mode: Windows gets its own looks back first
         if m == WM_ENDSESSION && wp.0 != 0 { ON.store(false, Ordering::SeqCst); crate::looks::undress(); if !bars().is_empty() { bar_back(); } return LRESULT(0); }
@@ -415,17 +416,17 @@ pub(crate) fn in_front() -> Vec<isize> { let mut v: Vec<isize> = vec![]; unsafe 
 
 /// x, y: beside the logo, so the Windows key opens Start there as well
 #[tauri::command]
-pub async fn desk_set(app: tauri::AppHandle, on: bool, x: f64, y: f64) -> Result<bool, String> {
+pub async fn desk_set(app: tauri::AppHandle, on: bool, x: f64, y: f64, at: Option<String>) -> Result<bool, String> {
     let (tx, rx) = std::sync::mpsc::channel();
     let a = app.clone();
-    app.run_on_main_thread(move || { let _ = tx.send(if on { enter(&a) } else { leave(&a); Ok(()) }); }).map_err(|e| e.to_string())?;
+    app.run_on_main_thread(move || { let _ = tx.send(if on { enter(&a, at.as_deref().and_then(by_name)) } else { leave(&a); Ok(()) }); }).map_err(|e| e.to_string())?;
     tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(Duration::from_secs(8)).unwrap_or(Err("The window did not answer".into()))).await.map_err(|e| e.to_string())??;
     if on {
-        std::thread::spawn(move || { nap(900); if self::on() { if let ((Some(st), se), Some(p)) = (start_windows(), at(x, y)) { if cloaked(st) { remember(&[Some(st), se]); place(st, se, p.x, p.y); } } } });
+        std::thread::spawn(move || { nap(900); if self::on() { if let ((Some(st), se), Some(p)) = (start_windows(), self::at(x, y)) { if cloaked(st) { remember(&[Some(st), se]); place(st, se, p.x, p.y); } } } });
     }
     Ok(self::on())
 }
-fn enter(app: &tauri::AppHandle) -> Result<(), String> {
+fn enter(app: &tauri::AppHandle, to: Option<isize>) -> Result<(), String> {
     if on() { return Ok(()); }
     let w = crate::shell::main_window(app).ok_or("No window")?;
     if !leave_bar() && !start_guard() { return Err("The book could not start the guard that brings the taskbar back, so it left the taskbar alone".into()); }
@@ -433,7 +434,7 @@ fn enter(app: &tauri::AppHandle) -> Result<(), String> {
     let max = w.is_maximized().unwrap_or(false);
     if max { let _ = w.unmaximize(); }
     if let Ok(mut s) = WAS.lock() { *s = Some((rect_of(h), max)); }
-    if let Ok(mut a) = AREA.lock() { *a = screens(unsafe { MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST) }).0; }
+    if let Ok(mut a) = AREA.lock() { *a = screens(to.map(|m| HMONITOR(m as *mut _)).unwrap_or_else(|| unsafe { MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST) })).0; }
     WIN.store(h.0 as isize, Ordering::SeqCst);
     ON.store(true, Ordering::SeqCst);
     unsafe {
@@ -466,6 +467,7 @@ fn clear_screen() {
 pub fn leave(app: &tauri::AppHandle) {
     if !ON.swap(false, Ordering::SeqCst) { return; }
     FRONT.store(false, Ordering::SeqCst);
+    { let a = app.clone(); std::thread::spawn(move || shut_second(&a)); }
     crate::find::end();
     { let _g = MOVING.lock(); undock(); }
     std::thread::spawn(crate::bars::end);
@@ -499,7 +501,7 @@ fn sink(book: HWND) {
 /// every element in its place: under the open book (not the ones you set to “always on top”), or above it
 fn stack(book: HWND) {
     let _g = STACK.lock();
-    if !FRONT.load(Ordering::SeqCst) { return skins_above(book); }
+    if !front_of(book).load(Ordering::SeqCst) { return skins_above(book); }
     skins_down();
     // Rainmeter keeps its windows where they are, so the book itself moves: to just above the highest of them, still under every program
     let top = |h: HWND| unsafe { GetWindowLongW(h, GWL_EXSTYLE) } as u32 & WS_EX_TOPMOST.0 != 0;
@@ -511,15 +513,16 @@ fn stack(book: HWND) {
 }
 /// the page says whether the book is open in front of the elements
 #[tauri::command]
-pub async fn desk_front(on: bool) {
-    let was = FRONT.swap(on, Ordering::SeqCst);
-    if self::on() { if was != on { let _ = tauri::async_runtime::spawn_blocking(|| stack(hwnd(WIN.load(Ordering::SeqCst)))).await; } settle(); }
+pub async fn desk_front(window: tauri::Window, on: bool) {
+    let Ok(h) = window.hwnd().map(|h| h.0 as isize) else { return };
+    let was = front_of(hwnd(h)).swap(on, Ordering::SeqCst);
+    if self::on() { if was != on { let _ = tauri::async_runtime::spawn_blocking(move || stack(hwnd(h))).await; } settle(); }
 }
 /// an element has just been put on the desktop: it takes its place at once, not at the next look
 pub fn settle() {
     static BUSY: AtomicBool = AtomicBool::new(false);
     if !on() || BUSY.swap(true, Ordering::SeqCst) { return; }
-    std::thread::spawn(|| { for _ in 0..40 { if !on() { break; } stack(hwnd(WIN.load(Ordering::SeqCst))); nap(30); } BUSY.store(false, Ordering::SeqCst); });
+    std::thread::spawn(|| { for _ in 0..40 { if !on() { break; } books().for_each(stack); nap(30); } BUSY.store(false, Ordering::SeqCst); });
 }
 static UP: Mutex<Vec<isize>> = Mutex::new(vec![]);                        // the ones lifted together with the book (Windows + D)
 /// (element, does it lie under the book?) from the front to the back
@@ -544,8 +547,8 @@ fn skins_above(book: HWND) {
     } else if l.iter().any(|(_, under)| *under) { sink(book); }
 }
 /// something in the book was opened from the search: the book comes in front of the programs, as with Windows + D, until you go back to one
-pub fn raise() {
-    let h = hwnd(WIN.load(Ordering::SeqCst));
+pub fn raise() { lift(hwnd(WIN.load(Ordering::SeqCst))); }
+pub(crate) fn lift(h: HWND) {
     if !on() || h.is_invalid() { return; }
     RAISE.store(true, Ordering::SeqCst);
     unsafe { let _ = SetWindowPos(h, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOACTIVATE); let _ = SetForegroundWindow(h); }
@@ -568,16 +571,17 @@ fn watch() {
                 let up = RAISE.load(Ordering::SeqCst);
                 if matches!(c.as_str(), "Progman" | "WorkerW") {
                     RAISE.store(true, Ordering::SeqCst);
-                    let _ = SetWindowPos(h, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOACTIVATE);
+                    for b in books() { let _ = SetWindowPos(b, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOACTIVATE); }
                     let _ = SetForegroundWindow(h);
-                } else if up && f != h && !f.is_invalid() && c != "Windows.UI.Core.CoreWindow" {
-                    let _ = SetWindowPos(h, Some(HWND_NOTOPMOST), 0, 0, 0, 0, SWP_NOACTIVATE);
+                } else if up && books().all(|b| b != f) && !f.is_invalid() && c != "Windows.UI.Core.CoreWindow" {
+                    for b in books() { let _ = SetWindowPos(b, Some(HWND_NOTOPMOST), 0, 0, 0, 0, SWP_NOACTIVATE); }
                     RAISE.store(false, Ordering::SeqCst);
                     skins_down();
-                    sink(h);
+                    books().for_each(sink);
                 }
             }
-            stack(h);
+            books().for_each(stack);
+            if n % 12 == 6 { look_second(); }
             if n % 12 == 0 {                                                // another screen size or scale
                 let (m, work) = screens(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST));
                 let new = AREA.lock().map(|mut a| { let c = *a != m && m.right > m.left; if c { *a = m; } c }).unwrap_or(false);
@@ -599,6 +603,177 @@ fn watch() {
         n = n.wrapping_add(1);
         nap(250);
     }
+}
+
+/* ---------- the book on another display, and a second book ---------- */
+static WIN2: AtomicIsize = AtomicIsize::new(0);
+static AREA2: Mutex<RECT> = Mutex::new(RECT { left: 0, top: 0, right: 0, bottom: 0 });
+static FRONT2: AtomicBool = AtomicBool::new(false);
+fn is_second(h: HWND) -> bool { let w = WIN2.load(Ordering::SeqCst); w != 0 && w == h.0 as isize }
+fn area_of(h: HWND) -> &'static Mutex<RECT> { if is_second(h) { &AREA2 } else { &AREA } }
+fn front_of(h: HWND) -> &'static AtomicBool { if is_second(h) { &FRONT2 } else { &FRONT } }
+/// the open books' windows, the first one first
+fn books() -> impl Iterator<Item = HWND> { [WIN.load(Ordering::SeqCst), WIN2.load(Ordering::SeqCst)].into_iter().filter(|h| *h != 0).map(hwnd).filter(|h| unsafe { IsWindow(Some(*h)) }.as_bool()) }
+fn mon_of(h: HWND) -> isize { unsafe { MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST) }.0 as isize }
+/// Windows' own name of a display (\\\\.\\DISPLAY2): it stays the same when the PC starts again
+fn name_of(m: isize) -> String {
+    let mut i = MONITORINFOEXW::default();
+    i.monitorInfo.cbSize = std::mem::size_of::<MONITORINFOEXW>() as u32;
+    unsafe { let _ = GetMonitorInfoW(HMONITOR(m as *mut _), &mut i.monitorInfo); }
+    String::from_utf16_lossy(&i.szDevice).trim_end_matches('\0').to_string()
+}
+fn by_name(n: &str) -> Option<isize> { crate::bars::displays().into_iter().find(|m| name_of(*m) == n) }
+/// the second book, when it is the one on this display
+pub(crate) fn second_on(m: isize) -> Option<HWND> { let h = WIN2.load(Ordering::SeqCst); (h != 0 && mon_of(hwnd(h)) == m).then(|| hwnd(h)) }
+fn cursor() -> POINT { let mut p = POINT::default(); unsafe { let _ = GetCursorPos(&mut p); } p }
+fn this(w: &tauri::Window) -> Option<HWND> { w.hwnd().ok().map(|h| hwnd(h.0 as isize)) }
+/// every display, where it lies, and which book is on it
+#[tauri::command]
+pub fn desk_displays(window: tauri::Window) -> Value {
+    let (me, second) = (this(&window), hwnd(WIN2.load(Ordering::SeqCst)));
+    let here = me.map(mon_of).unwrap_or(0);
+    let other = books().find(|b| Some(*b) != me).map(mon_of);
+    json!({ "second": !second.is_invalid(), "list": crate::bars::displays().into_iter().map(|m| { let r = screens(HMONITOR(m as *mut _)).0; json!({ "id": name_of(m), "x": r.left, "y": r.top, "w": r.right - r.left, "h": r.bottom - r.top, "here": m == here, "other": Some(m) == other }) }).collect::<Vec<_>>() })
+}
+static SHIFT: Mutex<()> = Mutex::new(());
+/// the book goes to another display: the one named, or the one under the mouse. Where the other book is, they change places.
+/// Answers whether it moved, and where the mouse is on the book's display (0 to 1)
+#[tauri::command]
+pub async fn desk_move(window: tauri::Window, to: Option<String>) -> Result<Value, String> {
+    let h = this(&window).ok_or("No window")?.0 as isize;
+    tauri::async_runtime::spawn_blocking(move || {
+        let _g = SHIFT.lock();
+        if !on() { return Err("Only in desktop mode".to_string()); }
+        let (h, p) = (hwnd(h), cursor());
+        let mon = match &to { Some(n) => by_name(n).ok_or("That display is not there now")?, None => unsafe { MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST) }.0 as isize };
+        let from = mon_of(h);
+        if mon != from {
+            let first = hwnd(WIN.load(Ordering::SeqCst));
+            let other = books().find(|b| *b != h).filter(|b| mon_of(*b) == mon);
+            if h == first { shift_first(mon); } else if other.is_some() { shift_first(from); }
+            if h != first { seat_second(mon); } else if other.is_some() { seat_second(from); }
+            // the book was put there to be seen: programs on that display don't hide it
+            if programs().into_iter().any(|w| !unsafe { IsIconic(hwnd(w)) }.as_bool() && mon_of(hwnd(w)) == mon) { lift(h); }
+            tell_second();
+        }
+        let a = area_of(h).lock().map(|a| *a).unwrap_or_default();
+        let part = |v: i32, lo: i32, hi: i32| ((v - lo) as f64 / (hi - lo).max(1) as f64).clamp(0.0, 1.0);
+        Ok(json!({ "moved": mon != from, "at": name_of(mon), "x": part(p.x, a.left, a.right), "y": part(p.y, a.top, a.bottom) }))
+    }).await.map_err(|e| e.to_string())?
+}
+/// the first book with its taskbar; the display it leaves gets a taskbar like the others
+fn shift_first(mon: isize) {
+    let h = hwnd(WIN.load(Ordering::SeqCst));
+    { let _g = MOVING.lock(); undock(); if let Ok(mut a) = AREA.lock() { *a = screens(HMONITOR(mon as *mut _)).0; } }
+    for _ in 0..2 { unsafe { let _ = SetWindowPos(h, None, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOZORDER | SWP_FRAMECHANGED); } }      // the second time in the new display's scale
+    crate::bars::sync();
+    seat();
+}
+/// the second book fills its display beside the taskbar there
+fn seat_second(mon: isize) {
+    let h = hwnd(WIN2.load(Ordering::SeqCst));
+    if h.is_invalid() { return; }
+    let r = free(screens(HMONITOR(mon as *mut _)).0);
+    if let Ok(mut a) = AREA2.lock() { *a = r; }
+    for _ in 0..2 { unsafe { let _ = SetWindowPos(h, None, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOACTIVATE | SWP_NOZORDER | SWP_FRAMECHANGED); } }
+}
+/// its display went, or changed: it goes, or takes the new size
+fn look_second() {
+    let h = hwnd(WIN2.load(Ordering::SeqCst));
+    if h.is_invalid() {
+        // its display went away for a while (asleep, switched off): it comes back with it
+        if LOST.load(Ordering::SeqCst) && crate::bars::displays().len() > 1 && LOST.swap(false, Ordering::SeqCst) { if let Some(a) = util::APP.get() { let a = a.clone(); tauri::async_runtime::spawn(async move { let _ = desk_second(a, true, None).await; }); } }
+        return;
+    }
+    if AREA2.lock().map(|a| a.right <= a.left).unwrap_or(true) { return; }       // it has no place yet
+    let (m, own) = (mon_of(h), mon_of(hwnd(WIN.load(Ordering::SeqCst))));
+    if m == own { if let Ok(_g) = SHIFT.try_lock() { if mon_of(h) == mon_of(hwnd(WIN.load(Ordering::SeqCst))) { if let Some(a) = util::APP.get() { shut_second(a); LOST.store(true, Ordering::SeqCst); } } } return; }
+    if unsafe { IsIconic(h) }.as_bool() { unsafe { let _ = ShowWindow(h, SW_SHOWNOACTIVATE); } }
+    let want = free(screens(HMONITOR(m as *mut _)).0);
+    if AREA2.lock().map(|a| *a != want).unwrap_or(false) { seat_second(m); }
+}
+/// the first book's page keeps whether there is a second one, and where
+fn tell_second() { let h = hwnd(WIN2.load(Ordering::SeqCst)); util::emit("desk:second", if h.is_invalid() { Value::Null } else { json!(name_of(mon_of(h))) }); }
+static LOST: AtomicBool = AtomicBool::new(false);
+fn shut_second(app: &tauri::AppHandle) -> bool {
+    LOST.store(false, Ordering::SeqCst);
+    if WIN2.swap(0, Ordering::SeqCst) == 0 { return false; }
+    FRONT2.store(false, Ordering::SeqCst);
+    if let Ok(mut a) = AREA2.lock() { *a = RECT::default(); }
+    crate::shell::end_second(app);
+    true
+}
+pub fn close_second(app: &tauri::AppHandle) { if shut_second(app) { tell_second(); } }
+/// a second book on another display (at = its name), or away with it
+#[tauri::command]
+pub async fn desk_second(app: tauri::AppHandle, on: bool, at: Option<String>) -> Result<(), String> {
+    if !on { let _ = tauri::async_runtime::spawn_blocking(move || close_second(&app)).await; return Ok(()); }
+    if !self::on() { return Err("Only in desktop mode".into()); }
+    let own = display();
+    let mon = at.as_deref().and_then(by_name).filter(|m| *m != own).or_else(|| crate::bars::displays().into_iter().find(|m| *m != own)).ok_or("There is only one display now")?;
+    if WIN2.load(Ordering::SeqCst) == 0 {
+        let w = crate::shell::second(&app).map_err(|e| e.to_string())?;
+        let h = this(&w).ok_or("No window")?.0 as isize;
+        WIN2.store(h, Ordering::SeqCst);
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        app.run_on_main_thread(move || {
+            let h = hwnd(h);
+            unsafe {
+                let _ = SetWindowSubclass(h, Some(low), 0x7C, 0);
+                let ex = GetWindowLongW(h, GWL_EXSTYLE);
+                SetWindowLongW(h, GWL_EXSTYLE, (ex | WS_EX_TOOLWINDOW.0 as i32) & !(WS_EX_APPWINDOW.0 as i32));       // not a program of its own in Alt + Tab
+                let _ = SetPropW(h, w!("NonRudeHWND"), Some(windows::Win32::Foundation::HANDLE(1 as *mut _)));
+            }
+            let _ = tx.send(());
+        }).map_err(|e| e.to_string())?;
+        let _ = rx.await;
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let _g = SHIFT.lock();
+        seat_second(mon);
+        let h = hwnd(WIN2.load(Ordering::SeqCst));
+        unsafe { let _ = ShowWindow(h, SW_SHOWNOACTIVATE); }
+        sink(h);
+        tell_second();
+    }).await.map_err(|e| e.to_string())
+}
+/// the small shut book while you carry it over another display: a window of its own that follows the mouse and lets every click through
+static GHOST: AtomicU64 = AtomicU64::new(0);
+#[tauri::command]
+pub async fn desk_ghost(app: tauri::AppHandle, window: tauri::Window, on: bool, look: Option<Value>) -> Result<(), String> {
+    use tauri::Manager;
+    const LABEL: &str = "twb-ghost";
+    let n = GHOST.fetch_add(1, Ordering::SeqCst) + 1;
+    if let Some(w) = app.get_webview_window(LABEL) { let _ = w.destroy(); }
+    if !on || !self::on() { return Ok(()); }
+    let home = this(&window).map(mon_of).ok_or("No window")?;
+    for _ in 0..20 { if app.get_webview_window(LABEL).is_none() { break; } tokio::time::sleep(Duration::from_millis(15)).await; }
+    let g = tauri::WebviewWindowBuilder::new(&app, LABEL, tauri::WebviewUrl::App("ghost.html".into()))
+        .title("The Windows Book").decorations(false).resizable(false).shadow(false).transparent(true).always_on_top(true).skip_taskbar(true).visible(false).focused(false).inner_size(220.0, 300.0)
+        .initialization_script(format!("window.__twbLook = {};", look.unwrap_or(Value::Null)))
+        .on_navigation(|u| crate::tools::own_page(u, "/ghost.html")).on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
+        .build().map_err(|e| e.to_string())?;
+    crate::webtune::setup(&g);
+    let _ = g.set_ignore_cursor_events(true);
+    let h = g.hwnd().map_err(|e| e.to_string())?.0 as isize;
+    unsafe { let ex = GetWindowLongW(hwnd(h), GWL_EXSTYLE); SetWindowLongW(hwnd(h), GWL_EXSTYLE, ex | (WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0) as i32); }
+    std::thread::spawn(move || {
+        let mut shown = false;
+        for _ in 0..7500 {                                                // at most a minute
+            if GHOST.load(Ordering::SeqCst) != n || !self::on() { break; }
+            let p = cursor();
+            let m = unsafe { MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST) }.0 as isize;
+            let k = crate::bars::scale(m);
+            let (w, t) = ((220.0 * k) as i32, (300.0 * k) as i32);
+            unsafe {
+                if m != home { let _ = SetWindowPos(hwnd(h), Some(HWND_TOPMOST), p.x - w / 2, p.y - t * 2 / 5 - t / 50, w, t, SWP_NOACTIVATE); if !shown { let _ = ShowWindow(hwnd(h), SW_SHOWNOACTIVATE); shown = true; } }
+                else if shown { let _ = ShowWindow(hwnd(h), SW_HIDE); shown = false; }
+            }
+            nap(8);
+        }
+        if GHOST.load(Ordering::SeqCst) == n { let _ = g.destroy(); }
+    });
+    Ok(())
 }
 
 /* ---------- the open programs (the taskbar is gone, so the book lists them) ---------- */

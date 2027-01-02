@@ -212,7 +212,7 @@
   // the tray icon lists the profiles too (right-click → Profiles ▸)
   let traySent = '';
   function pushTray() {
-    const a = window.hawkzy && window.hawkzy.app; if (!a || !a.trayProfiles) return;
+    const a = window.hawkzy && !window.hawkzy.second && window.hawkzy.app; if (!a || !a.trayProfiles) return;
     const list = S.profiles.map((p) => ({ id: p.id, name: p.name }));
     const sig = JSON.stringify([list, S.active]); if (sig === traySent) return;
     traySent = sig; a.trayProfiles(list, S.active);
@@ -409,7 +409,8 @@
         <p class="tool-note">On the left it stands beside the book's name. In the middle it is the first one of your programs, and the name stays where it is. With the taskbar on the left or right side of the screen, "on the left" means at the top.</p></div>
       <div class="aps-sec"><h4>Taskbars on your other displays</h4>
         <div class="aps-others" role="group" aria-label="Taskbars on the other displays in desktop mode">${OTHERS.map(([k, n, d]) => `<button class="aps-other ${(L.bars || 'all') === k ? 'on' : ''}" data-others="${k}" aria-pressed="${(L.bars || 'all') === k}"><b>${n}</b><small>${d}</small></button>`).join('')}</div>
-        <div class="tg-row"><span><b>Their side of the screen</b><small>Only matters when you have more than one display.</small></span><select class="aps-barsat" ${L.bars === 'none' ? 'disabled' : ''}><option value="same">The same as the book’s own</option>${BARS.map(([k, n]) => `<option value="${k}" ${L.barsAt === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
+        <div class="tg-row"><span><b>Their side of the screen</b><small>Only matters when you have more than one display.</small></span><select class="aps-barsat" ${L.bars === 'none' ? 'disabled' : ''}><option value="same">The same as the book’s own</option>${BARS.map(([k, n]) => `<option value="${k}" ${L.barsAt === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+        <p class="tool-note">The book itself can go to another display too: shut it, then drag the small book there. Right-click the small book for a second one on another display.</p></div>
       <div class="aps-sec"><h4>The book’s name on the taskbar</h4>
         <div class="tg-row"><span><b>Double-click the name to open</b><small>One click always brings you to the book itself. The tray icon has a shortcut of its own, under Profiles.</small></span><select class="aps-name">${trayOptions(trayTarget(active().opts.name))}</select></div></div>
       <div class="aps-part"><h3>Sounds</h3><small>The book’s own sounds, messages and alarms</small></div>
@@ -920,6 +921,7 @@
     // remember the chapter in use (for "Open at: Where I left off")
     const menuEl = document.querySelector('.menu');
     if (menuEl) new MutationObserver(() => { const li = menuEl.querySelector('li.active'); const i = [...menuEl.querySelectorAll('li')].indexOf(li); const m = (window.HawkzyMenus || [])[i]; if (m) writeLS('twb-last-chapter', m.name); }).observe(menuEl, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    if (window.hawkzy && window.hawkzy.second) { const c = readLS('twb-last-chapter'); if (c) setTimeout(() => { if (!document.querySelector('.menu li.active')) goTarget('page:' + c); }, 700); return; }      // the second book: its own page again
     const again = readLS('twb-reopen'); if (again) writeLS('twb-reopen', null);   // after an update: always back to the page you left
     const startAt = again ? 'last' : active().opts.open ?? 'last';   // unless you chose otherwise the book opens where you were
     if (!readLS('twb-app-open') && startAt) setTimeout(() => { if (document.querySelector('.menu li.active')) return; const t = startAt === 'last' ? (readLS('twb-last-chapter') ? 'page:' + readLS('twb-last-chapter') : '') : startAt; goTarget(t); }, 700);
@@ -937,6 +939,17 @@
     }, 600);
   }
 
+  // the other book (desktop mode, two displays) changed the look or a choice: this one follows. Another profile: it opens again with that one's pages
+  window.addEventListener('storage', (e) => {
+    if (e.key !== KEY || !e.newValue || e.storageArea !== localStorage || window.__twbRestoring) return;
+    let n; try { n = JSON.parse(e.newValue); } catch { return; }
+    if (!n || !Array.isArray(n.profiles)) return;
+    if (n.active !== S.active) { if (window.hawkzy && window.hawkzy.second) { window.__twbRestoring = true; setTimeout(() => location.reload(), 600); } return; }
+    const was = JSON.stringify(active().look);
+    Object.keys(S).forEach((k) => delete S[k]); Object.assign(S, n);
+    if (JSON.stringify(active().look) !== was) { applyLook(active().look); applyBg(active().look); }
+    pushTray(); paintBar(); if (root && root.isConnected) paint();
+  });
   if (mq && mq.addEventListener) mq.addEventListener('change', () => { if (active().look.mode === 'auto') applyLook(active().look); });
   applyLook(active().look);
   document.addEventListener('DOMContentLoaded', () => applyBg(active().look));

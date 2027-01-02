@@ -27,7 +27,7 @@ const MAX: usize = 20_000;
 pub struct Item {
     id: String, path: String, kind: String, title: String, year: u32, show: String, season: u32, ep: u32,
     dur: f64, w: u32, h: u32, v: String, pix: String, a: String, hdr: bool, size: u64, added: u64, read: u64,
-    plot: String, rate: f32, genres: Vec<String>, poster: String, fan: String, thumb: String, web: String,
+    plot: String, rate: f32, genres: Vec<String>, poster: String, fan: String, thumb: String, web: String, set: String,
 }
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -35,9 +35,13 @@ struct Show { title: String, year: u32, plot: String, rate: f32, genres: Vec<Str
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 struct Seen { pos: f64, dur: f64, at: u64, done: bool }
+/// what you chose for one folder: group its films into sets, and the folders in it that stay out of the library
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Opt { sets: bool, skip: Vec<String> }
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
-struct Lib { folders: Vec<String>, items: HashMap<String, Item>, shows: HashMap<String, Show>, seen: HashMap<String, Seen>, hide: HashSet<String>, mine: HashSet<String> }
+struct Lib { folders: Vec<String>, opts: HashMap<String, Opt>, items: HashMap<String, Item>, shows: HashMap<String, Show>, seen: HashMap<String, Seen>, hide: HashSet<String>, mine: HashSet<String> }
 
 fn file() -> PathBuf { util::data_file("video.json") }
 static LIB: Lazy<Mutex<Lib>> = Lazy::new(|| Mutex::new(std::fs::read(file()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()));
@@ -48,6 +52,8 @@ fn save() {
     if let Ok(b) = lib(|l| serde_json::to_vec(&*l)) { let _ = util::write_atomic(&file(), &b); }
 }
 fn item(id: &str) -> Option<Item> { lib(|l| l.items.get(id).cloned()) }
+/// is p this folder, or something in it?
+fn inside(p: &str, dir: &str) -> bool { let (p, d) = (p.trim_end_matches('\\').to_lowercase(), dir.trim_end_matches('\\').to_lowercase()); p == d || p.starts_with(&format!("{d}\\")) }
 fn id_of(p: &Path) -> String { hash(&p.to_string_lossy().to_lowercase()) }
 fn key_of(show: &str) -> String { hash(&format!("show|{}", show.to_lowercase())) }
 fn art_dir() -> PathBuf { let d = util::data_dir().join("video-art"); let _ = std::fs::create_dir_all(&d); d }
@@ -95,7 +101,7 @@ fn parse(p: &Path) -> Name {
 
 /* ---------- Kodi's own files beside it ---------- */
 #[derive(Default)]
-struct Nfo { title: String, year: u32, plot: String, rate: f32, genres: Vec<String>, season: u32, ep: u32 }
+struct Nfo { title: String, year: u32, plot: String, rate: f32, genres: Vec<String>, season: u32, ep: u32, set: String }
 fn nfo(p: &Path, root: &str) -> Option<Nfo> {
     if std::fs::metadata(p).ok()?.len() > 2_000_000 { return None; }
     let t = text_of(&std::fs::read(p).ok()?);
@@ -106,7 +112,9 @@ fn nfo(p: &Path, root: &str) -> Option<Nfo> {
     let one = |n: &str| r.children().find(|c| c.has_tag_name(n)).and_then(|c| c.text()).map(|t| t.trim().to_string()).unwrap_or_default();
     let rate = r.descendants().find(|c| c.has_tag_name("rating") && c.parent().is_some_and(|q| q.has_tag_name("ratings"))).and_then(|c| c.children().find(|v| v.has_tag_name("value"))).and_then(|v| v.text()).map(String::from).unwrap_or_else(|| one("rating"));
     let year = [one("year"), one("premiered"), one("aired")].iter().find_map(|y| y.get(..4).and_then(|y| y.parse().ok())).unwrap_or(0);
-    Some(Nfo { title: one("title"), year, plot: if one("plot").is_empty() { one("outline") } else { one("plot") }, rate: rate.replace(',', ".").parse().unwrap_or(0.0),
+    // <set><name>…</name></set>, or the older <set>…</set>
+    let set = r.children().find(|c| c.has_tag_name("set")).and_then(|c| c.children().find(|n| n.has_tag_name("name")).and_then(|n| n.text()).or_else(|| c.text())).map(|t| t.trim().to_string()).unwrap_or_default();
+    Some(Nfo { set, title: one("title"), year, plot: if one("plot").is_empty() { one("outline") } else { one("plot") }, rate: rate.replace(',', ".").parse().unwrap_or(0.0),
         genres: r.children().filter(|c| c.has_tag_name("genre")).filter_map(|c| c.text()).flat_map(|t| t.split('/').map(|x| x.trim().to_string()).collect::<Vec<_>>()).filter(|g| !g.is_empty()).take(5).collect(), season: one("season").parse().unwrap_or(0), ep: one("episode").parse().unwrap_or(0) })
 }
 fn pic(dir: &Path, names: &[String]) -> String {
@@ -116,7 +124,13 @@ fn pic(dir: &Path, names: &[String]) -> String {
 fn names(stem: &str, l: &[&str], alone: bool) -> Vec<String> { l.iter().map(|x| format!("{stem}-{x}")).chain(l.iter().filter(|_| alone).map(|x| x.to_string())).collect() }
 
 /* ---------- looking through the folders ---------- */
-fn walk(dir: &Path, out: &mut Vec<PathBuf>, deep: usize) {
+/// "The Something Collection" as the folder's name says these films belong together
+fn set_folder(p: &Path) -> String {
+    static R: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?i)\b(collection|trilogy|quadrilogy|duology|anthology|saga|box ?set|samling|samlingen|trilogi|trilogien)\b").unwrap());
+    p.ancestors().skip(1).take(2).filter_map(|d| d.file_name()).map(|n| n.to_string_lossy().to_string()).find(|n| R.is_match(n) && n.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).count() > 1).map(|n| clean(&n)).unwrap_or_default()
+}
+fn walk(dir: &Path, skip: &[String], out: &mut Vec<PathBuf>, deep: usize) {
+    if skip.iter().any(|s| inside(&dir.to_string_lossy(), s)) { return; }
     static SKIP: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?i)(^|[\s._\-])(sample|trailer)([\s._\-]|$)|^(extras?|featurettes|behind the scenes|deleted scenes|trailers|\$recycle\.bin|system volume information)$").unwrap());
     let Ok(rd) = std::fs::read_dir(dir) else { return };
     let mut v: Vec<(bool, PathBuf)> = rd.flatten().filter_map(|e| { let t = e.file_type().ok()?; (!t.is_symlink()).then(|| (t.is_dir(), e.path())) }).collect();
@@ -124,7 +138,7 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>, deep: usize) {
     for (d, p) in v {
         if out.len() >= MAX { return; }
         if SKIP.is_match(&p.file_stem().unwrap_or_default().to_string_lossy()) { continue; }
-        if d { if deep < 10 { walk(&p, out, deep + 1); } } else if EXTS.contains(&ext(&p).as_str()) { out.push(p); }
+        if d { if deep < 10 { walk(&p, skip, out, deep + 1); } } else if EXTS.contains(&ext(&p).as_str()) { out.push(p); }
     }
 }
 /// length, size, codecs: what ffmpeg says about the file
@@ -171,11 +185,14 @@ fn describe(ff: Option<&Path>, i: &mut Item) -> Option<(String, Show)> {
     i.poster = pic(&dir, &names(&stem, &["poster", "cover", "folder", "movie"], alone));
     i.fan = pic(&dir, &names(&stem, &["fanart", "backdrop"], alone));
     i.kind = if x.is_some() || i.year > 0 || i.dur >= 45.0 * 60.0 { "film" } else { "clip" }.into();
-    if let Some(x) = x { if !x.title.is_empty() { i.title = x.title; } if x.year > 0 { i.year = x.year; } (i.plot, i.rate, i.genres) = (x.plot, x.rate, x.genres); }
+    if let Some(x) = x { if !x.title.is_empty() { i.title = x.title; } if x.year > 0 { i.year = x.year; } (i.plot, i.rate, i.genres, i.set) = (x.plot, x.rate, x.genres, x.set); }
+    if i.kind == "film" && i.set.is_empty() { i.set = set_folder(&p); }
     None
 }
 static BUSY: AtomicBool = AtomicBool::new(false);
 static AGAIN: AtomicBool = AtomicBool::new(false);
+/// counts up when the library is emptied: a look that was going on then adds nothing more
+static EPOCH: AtomicU64 = AtomicU64::new(0);
 /// looks for new, changed and lost files, and reads the new ones three at a time
 fn scan(app: &AppHandle) {
     if BUSY.swap(true, Ordering::SeqCst) { AGAIN.store(true, Ordering::SeqCst); return; }
@@ -184,14 +201,15 @@ fn scan(app: &AppHandle) {
         let ff = videocut::ffmpeg_path(&app).filter(|f| videocut::ffmpeg_ok(f));
         loop {
             AGAIN.store(false, Ordering::SeqCst);
-            let (folders, old, hide, mine) = lib(|l| (l.folders.clone(), l.items.values().map(|i| (i.id.clone(), (i.path.clone(), i.read))).collect::<HashMap<_, _>>(), l.hide.clone(), l.mine.clone()));
+            let (epoch, folders, opts, old, hide, mine) = lib(|l| (EPOCH.load(Ordering::SeqCst), l.folders.clone(), l.opts.clone(), l.items.values().map(|i| (i.id.clone(), (i.path.clone(), i.read))).collect::<HashMap<_, _>>(), l.hide.clone(), l.mine.clone()));
             let mut files = vec![];
             let mut away: Vec<String> = vec![];                               // a drive that isn't plugged in now: its films stay on the list
-            for f in &folders { let d = Path::new(f); if d.is_dir() { walk(d, &mut files, 0); } else { away.push(format!("{}\\", f.trim_end_matches('\\').to_lowercase())); } }
+            let skip: Vec<String> = opts.values().flat_map(|o| o.skip.clone()).collect();
+            for f in &folders { let d = Path::new(f); if d.is_dir() { walk(d, &opts.get(f).map(|o| o.skip.clone()).unwrap_or_default(), &mut files, 0); } else { away.push(format!("{}\\", f.trim_end_matches('\\').to_lowercase())); } }
             files.extend(old.iter().filter(|(id, _)| mine.contains(*id)).map(|(_, x)| PathBuf::from(&x.0)).filter(|p| p.is_file()));
             let mut have = HashSet::new();
             files.retain(|p| { let id = id_of(p); !hide.contains(&id) && have.insert(id) });
-            lib(|l| l.items.retain(|id, i| have.contains(id) || away.iter().any(|a| i.path.to_lowercase().starts_with(a.as_str()))));
+            lib(|l| if EPOCH.load(Ordering::SeqCst) == epoch { l.items.retain(|id, i| have.contains(id) || away.iter().any(|a| i.path.to_lowercase().starts_with(a.as_str())) && !skip.iter().any(|s| inside(&i.path, s))) });
             let todo: Vec<PathBuf> = files.into_iter().filter(|p| old.get(&id_of(p)).is_none_or(|x| x.1 != mtime(p))).collect();
             let (all, next, done) = (todo.len(), AtomicUsize::new(0), AtomicUsize::new(0));
             if all > 0 { util::emit("vd:scan", json!({ "done": 0, "all": all })); }
@@ -199,8 +217,16 @@ fn scan(app: &AppHandle) {
                 let id = id_of(p);
                 let was = item(&id);
                 let mut i = Item { id: id.clone(), path: p.to_string_lossy().into(), added: was.as_ref().map(|w| w.added).unwrap_or_else(util::now_ms), read: mtime(p), ..Default::default() };
+                if EPOCH.load(Ordering::SeqCst) != epoch { break; }
                 let show = describe(ff.as_deref(), &mut i);
-                lib(|l| { if let Some((k, s)) = show { let e = l.shows.entry(k).or_insert_with(|| s.clone()); if e.web.is_empty() || !s.plot.is_empty() { let web = e.web.clone(); let poster = e.poster.clone(); *e = s; if e.poster.is_empty() { e.poster = poster; } e.web = web; } } l.items.insert(id, i); });
+                // what was found online stays when the files themselves say nothing
+                if let Some(w) = was.filter(|w| w.title == i.title || i.title.is_empty() || w.kind == "ep" && w.show == i.show && w.ep == i.ep) {
+                    if i.title.is_empty() { i.title = w.title; }
+                    if i.plot.is_empty() { i.plot = w.plot; }
+                    if i.poster.is_empty() && Path::new(&w.poster).is_file() { i.poster = w.poster; }
+                    i.web = w.web;
+                }
+                lib(|l| { if EPOCH.load(Ordering::SeqCst) != epoch { return; } if let Some((k, s)) = show { let e = l.shows.entry(k).or_insert_with(|| s.clone()); if e.web.is_empty() || !s.plot.is_empty() { let web = e.web.clone(); let poster = e.poster.clone(); *e = s; if e.poster.is_empty() { e.poster = poster; } e.web = web; } } l.items.insert(id, i); });
                 let n = done.fetch_add(1, Ordering::SeqCst) + 1;
                 if n % 8 == 0 || n == all { util::emit("vd:scan", json!({ "done": n, "all": all })); }
             }); });
@@ -218,10 +244,11 @@ fn view() -> Value {
     lib(|l| {
         let mut v: Vec<&Item> = l.items.values().collect();
         v.sort_by_cached_key(|i| (natural(&i.title), i.season, i.ep));
-        json!({ "folders": l.folders.iter().map(|f| json!({ "path": f, "ok": Path::new(f).is_dir() })).collect::<Vec<_>>(), "busy": BUSY.load(Ordering::SeqCst), "kodi": kodi_exe().is_some(), "sources": !kodi_folders().is_empty(),
+        let sets: Vec<&String> = l.folders.iter().filter(|f| l.opts.get(*f).is_some_and(|o| o.sets)).collect();
+        json!({ "folders": l.folders.iter().map(|f| { let o = l.opts.get(f).cloned().unwrap_or_default(); json!({ "path": f, "ok": Path::new(f).is_dir(), "sets": o.sets, "skip": o.skip }) }).collect::<Vec<_>>(), "busy": BUSY.load(Ordering::SeqCst), "kodi": kodi_exe().is_some(), "sources": !kodi_folders().is_empty(),
             "shows": l.shows.iter().map(|(k, s)| (k.clone(), json!({ "title": s.title, "year": s.year, "plot": s.plot, "rate": s.rate, "genres": s.genres, "poster": !s.poster.is_empty(), "fan": !s.fan.is_empty(), "web": s.web }))).collect::<BTreeMap<_, _>>(),
             "items": v.iter().map(|i| { let s = l.seen.get(&i.id); json!({ "id": i.id, "kind": i.kind, "title": i.title, "year": i.year, "show": i.show, "season": i.season, "ep": i.ep, "dur": i.dur, "h": i.h, "w": i.w, "v": i.v, "pix": i.pix, "a": i.a, "hdr": i.hdr, "size": i.size, "added": i.added, "ext": ext(Path::new(&i.path)),
-                "plot": i.plot, "rate": i.rate, "genres": i.genres, "poster": !i.poster.is_empty(), "fan": !i.fan.is_empty(), "web": i.web, "pos": s.map_or(0.0, |s| s.pos), "at": s.map_or(0, |s| s.at), "done": s.is_some_and(|s| s.done) }) }).collect::<Vec<_>>() })
+                "plot": i.plot, "rate": i.rate, "genres": i.genres, "poster": !i.poster.is_empty(), "fan": !i.fan.is_empty(), "web": i.web, "set": i.set, "grp": i.kind == "film" && sets.iter().any(|f| inside(&i.path, f)), "pos": s.map_or(0.0, |s| s.pos), "at": s.map_or(0, |s| s.at), "done": s.is_some_and(|s| s.done) }) }).collect::<Vec<_>>() })
     })
 }
 /// fresh = look through the folders again
@@ -231,7 +258,7 @@ pub async fn vd_state(app: AppHandle, fresh: bool) -> Value {
     if (FIRST.swap(false, Ordering::SeqCst) || fresh) && lib(|l| !l.folders.is_empty() || !l.mine.is_empty()) { scan(&app); }
     tauri::async_runtime::spawn_blocking(view).await.unwrap_or(Value::Null)
 }
-/// what: folder | files | kodi (the folders Kodi has for its videos)
+/// what: files | kodi (the folders Kodi has for its videos). Folders are chosen with vd_pick, so you can say first how they come in
 #[tauri::command]
 pub async fn vd_add(app: AppHandle, what: String) -> Result<usize, String> {
     let got: Vec<PathBuf> = if what == "kodi" { kodi_folders() }
@@ -240,11 +267,54 @@ pub async fn vd_add(app: AppHandle, what: String) -> Result<usize, String> {
             let _g = util::single("dialog")?;
             let d = app.dialog().file();
             let d = match dirs::video_dir() { Some(v) => d.set_directory(v), None => d };
-            let dir = what == "folder";
-            tauri::async_runtime::spawn_blocking(move || if dir { d.set_title("Choose folders with films and series").blocking_pick_folders() } else { d.set_title("Choose videos").add_filter("Videos", EXTS).blocking_pick_files() })
+            tauri::async_runtime::spawn_blocking(move || d.set_title("Choose videos").add_filter("Videos", EXTS).blocking_pick_files())
                 .await.map_err(|e| e.to_string())?.unwrap_or_default().into_iter().filter_map(|f| f.into_path().ok()).collect()
         };
     Ok(take(&app, &got))
+}
+/// folders you chose in Windows' own window just now, and have not said yes to yet
+static PICKED: Lazy<Mutex<HashSet<String>>> = Lazy::new(Default::default);
+fn named(p: &Path) -> String { let s = p.to_string_lossy().trim_end_matches('\\').to_string(); if s.ends_with(':') { s + "\\" } else { s } }
+/// choose folders: new ones for the library, or (within = one of them) folders in it that stay out
+#[tauri::command]
+pub async fn vd_pick(app: AppHandle, within: Option<String>) -> Result<Vec<String>, String> {
+    if let Some(w) = &within { if !lib(|l| l.folders.contains(w)) && !PICKED.lock().unwrap_or_else(|e| e.into_inner()).contains(w) { return Err("Choose the folder first".into()); } }
+    let got: Vec<PathBuf> = if let Some(t) = std::env::var_os("TWB_VIDEO_TEST").filter(|_| cfg!(debug_assertions)) { vec![match &within { Some(w) => PathBuf::from(w).join("Series"), None => PathBuf::from(t) }] } else {
+        let _g = util::single("dialog")?;
+        let d = app.dialog().file().set_title(if within.is_some() { "Choose the folders to leave out" } else { "Choose folders with films and series" });
+        let d = match within.as_ref().map(PathBuf::from).or_else(dirs::video_dir) { Some(v) => d.set_directory(v), None => d };
+        tauri::async_runtime::spawn_blocking(move || d.blocking_pick_folders()).await.map_err(|e| e.to_string())?.unwrap_or_default().into_iter().filter_map(|f| f.into_path().ok()).collect()
+    };
+    let l: Vec<String> = got.iter().filter(|p| p.is_dir()).map(|p| named(p)).collect();
+    if let Some(w) = within { if l.iter().any(|p| !inside(p, &w) || inside(&w, p)) { return Err(format!("Choose folders inside {w}")); } return Ok(l); }
+    let fresh: Vec<String> = l.into_iter().filter(|p| !lib(|l| l.folders.iter().any(|f| inside(p, f)))).collect();
+    PICKED.lock().unwrap_or_else(|e| e.into_inner()).extend(fresh.iter().cloned());
+    Ok(fresh)
+}
+/// a chosen folder comes into the library like this, or one that is there gets other choices
+#[tauri::command]
+pub async fn vd_folder(app: AppHandle, path: String, opt: Opt) -> Result<Value, String> {
+    let new = PICKED.lock().unwrap_or_else(|e| e.into_inner()).remove(&path);
+    if !new && !lib(|l| l.folders.contains(&path)) { return Err("That folder is not in the library".into()); }
+    let mut skip: Vec<String> = opt.skip.into_iter().filter(|s| inside(s, &path) && !inside(&path, s)).take(200).collect();
+    skip.sort_by_key(|s| s.to_lowercase()); skip.dedup();
+    lib(|l| {
+        if !l.folders.contains(&path) { l.folders.retain(|f| !inside(f, &path)); l.opts.retain(|f, _| !inside(f, &path)); l.folders.push(path.clone()); }
+        l.opts.insert(path, Opt { sets: opt.sets, skip });
+    });
+    save(); scan(&app);
+    Ok(view())
+}
+/// all = read every file again (names, Kodi's own files, pictures, length); otherwise only look for new and lost ones
+#[tauri::command]
+pub async fn vd_rescan(app: AppHandle, all: bool) { if all { lib(|l| for i in l.items.values_mut() { i.read = 0; }); } scan(&app); }
+/// the library is empty again: folders, films, covers the book made or fetched, and what you have seen. The films themselves stay
+#[tauri::command]
+pub async fn vd_clear() -> Value {
+    lib(|l| { EPOCH.fetch_add(1, Ordering::SeqCst); *l = Lib::default(); });
+    ASKING.store(false, Ordering::SeqCst);
+    let _ = tauri::async_runtime::spawn_blocking(|| { save(); for e in std::fs::read_dir(art_dir()).into_iter().flatten().flatten() { if e.file_type().is_ok_and(|t| t.is_file()) { let _ = std::fs::remove_file(e.path()); } } }).await;
+    view()
 }
 fn take(app: &AppHandle, got: &[PathBuf]) -> usize {
     let mut n = 0;
@@ -258,7 +328,7 @@ fn take(app: &AppHandle, got: &[PathBuf]) -> usize {
 }
 /// a folder leaves the library; the files stay where they are
 #[tauri::command]
-pub async fn vd_unfolder(app: AppHandle, path: String) -> Value { lib(|l| l.folders.retain(|f| *f != path)); save(); scan(&app); view() }
+pub async fn vd_unfolder(app: AppHandle, path: String) -> Value { lib(|l| { l.folders.retain(|f| *f != path); l.opts.remove(&path); }); save(); scan(&app); view() }
 /// what: seen | unseen | hide (not in the library any more) | show (in its folder)
 #[tauri::command]
 pub async fn vd_do(ids: Vec<String>, what: String) -> Result<(), String> {
@@ -517,8 +587,9 @@ pub async fn vd_subs(app: AppHandle, id: String, which: String) -> Result<Value,
 
 /* ---------- the stream out of ffmpeg ---------- */
 type Live = (u32, std::process::Child, Arc<Mutex<std::process::ChildStdout>>);
-static LIVE: Mutex<Option<Live>> = Mutex::new(None);
-fn shut() { if let Some((_, mut c, _)) = LIVE.lock().ok().and_then(|mut l| l.take()) { let _ = c.kill(); let _ = c.wait(); } }
+/// one for each open book (the window's name)
+static LIVE: Lazy<Mutex<HashMap<String, Live>>> = Lazy::new(Default::default);
+pub fn shut(book: &str) { let x = LIVE.lock().ok().and_then(|mut l| l.remove(book)); if let Some((_, mut c, _)) = x { let _ = c.kill(); let _ = c.wait(); } }
 /// how the picture is made when it can't be passed on as it is
 fn encoder(ff: &Path) -> &'static [&'static str] {
     static E: once_cell::sync::OnceCell<&'static [&'static str]> = once_cell::sync::OnceCell::new();
@@ -531,11 +602,12 @@ fn encoder(ff: &Path) -> &'static [&'static str] {
 }
 /// starts at `at` seconds with this sound track. can = the picture formats the player takes as they are. Answers the stream's number
 #[tauri::command]
-pub async fn vd_open(id: String, at: f64, audio: usize, can: Vec<String>) -> Result<Value, String> {
+pub async fn vd_open(window: tauri::Window, id: String, at: f64, audio: usize, can: Vec<String>) -> Result<Value, String> {
     let i = item(&id).ok_or("It is not in the library any more")?;
     tauri::async_runtime::spawn_blocking(move || {
         static N: AtomicU64 = AtomicU64::new(1);
-        shut();
+        let book = window.label().to_string();
+        shut(&book);
         let ff = tool().ok_or("The book’s ffmpeg is missing, so it can’t play this kind of file")?;
         let eight = matches!(i.pix.as_str(), "yuv420p" | "yuvj420p" | "");
         let kind = match i.v.as_str() { "h264" if eight => "h264", "hevc" if eight => "hevc", "hevc" if i.pix.starts_with("yuv420p10") => "hevc10", "av1" => "av1", "vp9" if eight => "vp9", _ => "" };
@@ -555,15 +627,15 @@ pub async fn vd_open(id: String, at: f64, audio: usize, can: Vec<String>) -> Res
         let mut c = hidden(&ff).args(&a).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null()).spawn().map_err(|e| e.to_string())?;
         let out = c.stdout.take().ok_or("No stream")?;
         let n = N.fetch_add(1, Ordering::SeqCst) as u32;
-        if let Ok(mut l) = LIVE.lock() { *l = Some((n, c, Arc::new(Mutex::new(out)))); }
+        if let Ok(mut l) = LIVE.lock() { l.insert(book, (n, c, Arc::new(Mutex::new(out)))); }
         Ok(json!({ "n": n, "copy": copy, "at": at }))
     }).await.map_err(|e| e.to_string())?
 }
 #[tauri::command]
-pub fn vd_shut() { shut(); }
+pub fn vd_shut(window: tauri::Window) { shut(window.label()); }
 /// the next piece; nothing more = the end
 fn piece(n: u32) -> Option<Vec<u8>> {
-    let out = LIVE.lock().ok()?.as_ref().filter(|l| l.0 == n).map(|l| l.2.clone())?;
+    let out = LIVE.lock().ok()?.values().find(|l| l.0 == n).map(|l| l.2.clone())?;
     let mut o = out.lock().ok()?;
     let mut b = vec![0u8; 1 << 20];
     let mut k = 0;
@@ -575,7 +647,7 @@ fn piece(n: u32) -> Option<Vec<u8>> {
 pub fn serve(label: &str, path: &str, range: Option<&str>) -> tauri::http::Response<Vec<u8>> {
     use tauri::http::Response;
     let none = || Response::builder().status(404).header("Access-Control-Allow-Origin", "*").body(vec![]).unwrap();
-    if label != "main" { return none(); }
+    if !crate::shell::is_book(label) { return none(); }
     let mut it = path.trim_start_matches('/').split('/');
     let (Some(k), Some(id)) = (it.next(), it.next()) else { return none() };
     let img = |b: Option<Vec<u8>>| match b { Some(b) => Response::builder().header("Content-Type", "image/jpeg").header("Cache-Control", "max-age=600").body(b).unwrap(), None => none() };
@@ -598,7 +670,7 @@ pub fn serve(label: &str, path: &str, range: Option<&str>) -> tauri::http::Respo
         _ => none(),
     }
 }
-pub fn shutdown() { shut(); }
+pub fn shutdown() { for b in LIVE.lock().map(|l| l.keys().cloned().collect::<Vec<_>>()).unwrap_or_default() { shut(&b); } }
 
 #[cfg(test)]
 mod tests {
@@ -618,6 +690,13 @@ mod tests {
         assert_eq!(f(r"D:\TV\Night Ferry (2019)\Season 2\Night Ferry (2019) - s02e01 - Home.mkv"), Name { title: "Home".into(), year: 2019, show: "Night Ferry".into(), season: 2, ep: 1 });
         assert_eq!(f(r"C:\Users\x\Videos\holiday in the sun.mp4"), film("holiday in the sun", 0));
         assert!(same("Blue Harbour", "blue harbour!") && !same("Up", "Uptown") && !same("", ""));
+    }
+    #[test]
+    fn folders_and_sets() {
+        assert!(inside(r"D:\Films\A", r"d:\films") && inside(r"D:\Films", r"D:\Films\") && !inside(r"D:\Films2", r"D:\Films") && inside(r"D:\x", r"D:\"));
+        assert_eq!(set_folder(Path::new(r"D:\Films\Blue Harbour Trilogy\Blue Harbour 2 (1999).mkv")), "Blue Harbour Trilogy");
+        assert_eq!(set_folder(Path::new(r"D:\Films\Blue Harbour Collection\Blue Harbour (1998)\x.mkv")), "Blue Harbour Collection");
+        assert_eq!(set_folder(Path::new(r"D:\Collection\Blue Harbour (1998).mkv")), "");
     }
     #[test]
     fn what_is_in_a_file() {

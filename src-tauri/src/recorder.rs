@@ -8,7 +8,7 @@ use once_cell::sync::Lazy;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use tauri::{AppHandle, Emitter};
+use tauri::AppHandle;
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use tauri_plugin_notification::NotificationExt;
@@ -54,7 +54,7 @@ fn view() -> Value {
         "sources": r.run.as_ref().map(|x| json!({ "sounds": x.0.sounds, "cam": x.0.cam })),
     })
 }
-fn emit(app: &AppHandle) { let _ = app.emit_to("main", "rec:state", view()); }
+fn emit() { util::emit("rec:state", view()); }
 
 pub fn toggle(app: &AppHandle) -> Result<Value, String> {
     let running = REC.lock().map(|r| r.run.is_some()).unwrap_or(false);
@@ -111,21 +111,20 @@ fn start(app: &AppHandle) -> Result<Value, String> {
     for n in &notes { body.push_str(&format!("\n{n}")); }
     let _ = app.notification().builder().title("Recording").body(body).show();
     // ffmpeg stopped by itself (screen gone, disk full…)
-    let a = app.clone();
     std::thread::spawn(move || loop {
         std::thread::sleep(std::time::Duration::from_secs(1));
         let mut r = match REC.lock() { Ok(r) => r, Err(_) => return };
         let Some(run) = r.run.as_mut() else { return };
         if run.1 != file { return; }
-        if let Ok(Some(_)) = run.0.child.try_wait() { r.run = None; drop(r); let _ = a.emit_to("main", "rec:state", view()); return; }
+        if let Ok(Some(_)) = run.0.child.try_wait() { r.run = None; drop(r); util::emit("rec:state", view()); return; }
     });
-    emit(app);
+    emit();
     Ok(view())
 }
 fn stop(app: &AppHandle) -> Result<Value, String> {
     let run = REC.lock().map_err(|_| "Busy")?.run.take();
     let Some((rec, file, since, _awake)) = run else { return Ok(view()) };
-    emit(app);
+    emit();
     let a = app.clone();
     std::thread::spawn(move || {
         let ok = capture::finish(rec) && file.is_file();
@@ -134,8 +133,8 @@ fn stop(app: &AppHandle) -> Result<Value, String> {
             if let Ok(mut r) = REC.lock() { r.last = Some(file.clone()); }
             let _ = a.notification().builder().title("Recording saved").body(format!("{} ({}:{:02}) — it's in Video edit's list.", file.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(), secs / 60, secs % 60)).show();
         }
-        let _ = a.emit_to("main", "rec:saved", json!({ "ok": ok, "name": file.file_name().map(|n| n.to_string_lossy().to_string()) }));
-        let _ = a.emit_to("main", "rec:state", view());
+        util::emit("rec:saved", json!({ "ok": ok, "name": file.file_name().map(|n| n.to_string_lossy().to_string()) }));
+        util::emit("rec:state", view());
     });
     Ok(view())
 }

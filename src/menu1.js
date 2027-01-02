@@ -69,9 +69,10 @@
       if (now >= st - e.remind * 60000 && now < st + 3 * 3600e3) remind(e);
     });
   }
-  setTimeout(checkReminders, 4000);
+  const second = !!(window.hawkzy && window.hawkzy.second);      // the second book: the first one rings
+  if (!second) setTimeout(checkReminders, 4000);
   // once a minute, a second after the minute turns (reminders are set in whole minutes)
-  (function everyMinute() { setTimeout(() => { checkReminders(); everyMinute(); }, 61000 - (Date.now() % 60000)); })();
+  if (!second) (function everyMinute() { setTimeout(() => { checkReminders(); everyMinute(); }, 61000 - (Date.now() % 60000)); })();
   let todoDone = load('hawkzy-todos-done', []);     // finished things to do, kept for the History list
   let tdHist = false;
 

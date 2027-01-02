@@ -2,6 +2,21 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 0.9.11 — Two books, and your library your way
+
+*2027-01-02*
+
+- Desktop mode: drag the shut book to any of your screens and open it there. Your settings stay as they are, and the book comes back on that screen next time
+- Desktop mode: right-click the shut book for a second book on another screen. Both are open at the same time, each on its own page, with one calendar, one set of lists and one look
+- Drop a book on the screen where the other one is and they change places. The right-click menu can move the book too, or put it back in the middle
+- Music: bigger playlist tiles with sharper covers, at most eight in a row
+- Video, Local: when you add a folder you can leave folders inside it out of the library, and change that later
+- Video, Local: film sets can stand as one on the shelf, in the order they were made. “Not a set” takes one apart again
+- Video, Local: sort films, series and videos by name, date added, year, rating, last watched, not seen, length or file size, both ways
+- Video, Local: choose whether the next episode, the next film of a set or the next video plays by itself, also in the player
+- Big screen: drag the line between what you picked and the shelves to give one of them more room. Double-click puts it back
+- Folders and covers: rescan the library, or clear it entirely. Your files always stay where they are
+
 ## 0.9.10 — Media, SoMe and every display
 
 *2027-01-02*

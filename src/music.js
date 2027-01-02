@@ -41,7 +41,7 @@
   const hueOf = (s) => { let h = 0; for (const c of String(s || '')) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
   const blank = (name) => `<span class="mu-no" style="--h:${hueOf(name)}">${ic('note')}</span>`;
   const pic = (s, big) => { const u = s && (s.pic || s.thumb ? (big ? s.pic || s.thumb : s.thumb || s.pic) : s.cover && live ? A.url(big ? 'art' : 'cover', s.id) : ''); return u ? `<img src="${esc(u)}" alt="" loading="lazy" draggable="false">` : blank(s ? s.album || s.title : ''); };
-  const tilePic = (x) => (x.id === 'liked' ? `<span class="mu-no liked">${ic('heart')}</span>` : x.pic ? `<img src="${esc(x.pic)}" alt="" loading="lazy" draggable="false">` : x.covers && x.covers.length && live ? (x.covers.length > 3 ? `<span class="mu-four">${x.covers.map((c) => `<img src="${A.url('cover', c)}" alt="" loading="lazy" draggable="false">`).join('')}</span>` : `<img src="${A.url('cover', x.covers[0])}" alt="" loading="lazy" draggable="false">`) : blank(x.name));
+  const tilePic = (x) => (x.id === 'liked' ? `<span class="mu-no liked">${ic('heart')}</span>` : x.pic ? `<img src="${esc(x.pic)}" alt="" loading="lazy" draggable="false">` : x.covers && x.covers.length && live ? (x.covers.length > 3 ? `<span class="mu-four">${x.covers.map((c) => `<img src="${A.url('cover', c)}" alt="" loading="lazy" draggable="false">`).join('')}</span>` : `<img src="${A.url('art', x.covers[0])}" alt="" loading="lazy" draggable="false">`) : blank(x.name));
 
   /* ---------- the pages ---------- */
   function left() {
