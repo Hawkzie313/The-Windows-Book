@@ -2,6 +2,19 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 1.0.1 — Taskbar, columns and every game
+
+*2027-01-02*
+
+- Desktop mode: maximised programs sit right on the book’s taskbar again, without an empty strip above it, and on your other screens they no longer end up behind it. The book checks what Windows really keeps free and puts it right by itself
+- Desktop mode: when you open the book in front of your programs, it stays there while you click on a program on another screen. It steps back when you choose a program on its own screen
+- PC Monitor, Processes: the columns get the room their numbers need in every theme and font, so nothing overlaps. Drag the line between two columns to any width, or double-click it to fit the text
+- Gaming: total played, number of games and most played show on every tab of This PC, for the games on that tab
+- Gaming, Game stats: all your games, not only your Favorites. A new menu next to the sorting picks Steam, Epic Games, Battle.net and the rest, or all of them together
+- Video, Local: the play button on a cover shows only while the mouse is over it
+- Hardware, This PC: the + − Fit buttons on the drawing are bigger, and pressing + twice quickly no longer jumps back to the start
+- Chapter titles and the menu: every chapter is written with capitals and small letters now, in every theme, with letters that are easy to read
+
 ## 1.0.0 — One file with everything
 
 *2027-01-02*

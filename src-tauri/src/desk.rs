@@ -277,6 +277,38 @@ pub(crate) fn split(edge: u32, t: i32, a: RECT) -> (RECT, RECT) {
 pub(crate) fn clear_of(edge: u32, r: &RECT, free: &RECT) -> bool {
     match edge { ABE_LEFT => r.left >= free.left, ABE_RIGHT => r.right <= free.right, ABE_BOTTOM => r.bottom <= free.bottom, _ => r.top >= free.top }
 }
+/// how much more than the strip Windows keeps free on that side: 0 is right, under 0 the strip is not counted
+pub(crate) fn gap(edge: u32, work: &RECT, room: &RECT) -> i32 {
+    match edge { ABE_LEFT => work.left - room.left, ABE_RIGHT => room.right - work.right, ABE_BOTTOM => room.bottom - work.bottom, _ => work.top - room.top }
+}
+/// (display, its area, side, thickness, how much more) where another program keeps a strip on the same side: that stays so
+type Extra = (isize, RECT, u32, i32, i32);
+static EXTRA: Mutex<Vec<Extra>> = Mutex::new(vec![]);
+/// the programs get another look after a strip was put right
+static AGAIN: AtomicBool = AtomicBool::new(false);
+pub(crate) fn seated(mon: isize, e: u32, t: i32, a: RECT) -> bool {
+    let g = gap(e, &screens(HMONITOR(mon as *mut _)).1, &split(e, t, a).1);
+    g == 0 || g > 0 && EXTRA.lock().map(|x| x.contains(&(mon, a, e, t, g))).unwrap_or(false)
+}
+/// puts a strip there and looks whether Windows really keeps that much free, no less and no more.
+///  - less: now and then Windows writes the strip down without counting again, and asking the same once more changes nothing:
+///    a strip of another size for a moment makes it count
+///  - more: the strip was put beside Windows' own taskbar, just before that one went away: it is taken out and put there again
+pub(crate) fn hold(h: HWND, mon: isize, e: u32, t: i32, a: RECT) {
+    if t <= 0 || a.right <= a.left { return; }
+    let room = split(e, t, a).1;
+    let now = || gap(e, &screens(HMONITOR(mon as *mut _)).1, &room);
+    let mut g = now();
+    for n in 0..6 {
+        if !on() { return; }
+        if n > 0 || g > 0 { if g > 0 { undock_at(h); nap(120); } else { dock_at(h, e, t + 1, a); nap(90); } }
+        dock_at(h, e, t, a);
+        for _ in 0..6 { nap(40); g = now(); if g == 0 { break; } }
+        if g == 0 { break; }
+    }
+    if let Ok(mut x) = EXTRA.lock() { x.retain(|x| x.0 != mon); if g > 0 { x.push((mon, a, e, t, g)); } }
+    AGAIN.store(true, Ordering::SeqCst);
+}
 /// the part of this screen beside the strip (the other displays have one of their own, or none)
 pub fn free(mon: RECT) -> RECT {
     let a = AREA.lock().map(|a| *a).unwrap_or_default();
@@ -285,9 +317,9 @@ pub fn free(mon: RECT) -> RECT {
 }
 fn strip(what: u32, d: &mut APPBARDATA) -> usize { unsafe { SHAppBarMessage(what, d) } }
 /// Windows gives the book's title bar its own strip, so maximised programs end at it
-fn dock(more: i32) {
-    let (h, t, a) = (hwnd(WIN.load(Ordering::SeqCst)), TOP.load(Ordering::SeqCst) + more, AREA.lock().map(|a| *a).unwrap_or_default());
-    if t <= more || a.right <= a.left { return; }
+fn dock() {
+    let (h, t, a) = (hwnd(WIN.load(Ordering::SeqCst)), TOP.load(Ordering::SeqCst), AREA.lock().map(|a| *a).unwrap_or_default());
+    if t <= 0 || a.right <= a.left { return; }
     dock_at(h, EDGE.load(Ordering::SeqCst), t, a);
 }
 pub(crate) fn dock_at(h: HWND, e: u32, t: i32, a: RECT) {
@@ -297,20 +329,10 @@ pub(crate) fn dock_at(h: HWND, e: u32, t: i32, a: RECT) {
     d.rc = split(e, t, d.rc).0;                                             // another strip stands there too: as thick as it was
     strip(ABM_SETPOS, &mut d);
 }
-/// puts the strip there and looks whether Windows really keeps the space free. Now and then it writes the strip down without
-/// counting again, and asking the same once more changes nothing: a strip of another size for a moment makes it count
 fn seat() {
     let _g = MOVING.lock();
-    for n in 0..6 {
-        if !on() { return; }
-        if n > 0 { dock(1); nap(90); }
-        dock(0);
-        for _ in 0..6 {
-            nap(40);
-            let (m, work) = screens(unsafe { MonitorFromWindow(hwnd(WIN.load(Ordering::SeqCst)), MONITOR_DEFAULTTONEAREST) });
-            if !on() || clear_of(EDGE.load(Ordering::SeqCst), &work, &free(m)) { return; }
-        }
-    }
+    if !on() { return; }
+    hold(hwnd(WIN.load(Ordering::SeqCst)), display(), EDGE.load(Ordering::SeqCst), TOP.load(Ordering::SeqCst), AREA.lock().map(|a| *a).unwrap_or_default());
 }
 fn undock() { undock_at(hwnd(WIN.load(Ordering::SeqCst))); }
 pub(crate) fn undock_at(h: HWND) {
@@ -339,6 +361,7 @@ pub async fn desk_top(px: f64, edge: String) {
 /// a program that lies over the strip anyway goes beside it: windows put there by hand, and the ones that fill the screen without
 /// asking Windows how much there is. Real full screen (a game, a film, F11) has no window frame and stays, as with the taskbar
 fn below(tried: &mut std::collections::HashMap<isize, u8>, list: &[isize]) {
+    if AGAIN.swap(false, Ordering::SeqCst) { tried.clear(); }
     let a = AREA.lock().map(|a| *a).unwrap_or_default();
     below_one(tried, list, a, EDGE.load(Ordering::SeqCst), TOP.load(Ordering::SeqCst));
     for (a, e, t) in crate::bars::strips() { below_one(tried, list, a, e, t); }
@@ -355,17 +378,21 @@ fn below_one(tried: &mut std::collections::HashMap<isize, u8>, list: &[isize], a
             let mut e = RECT::default();
             if DwmGetWindowAttribute(h, DWMWA_EXTENDED_FRAME_BOUNDS, &mut e as *mut _ as *mut _, 16).is_err() { continue; }
             let id = h.0 as isize;
-            if clear_of(edge, &e, &room) { tried.remove(&id); continue; }
+            let max = IsZoomed(h).as_bool();
+            // maximised when Windows kept more free than now, and never told: it ends short of the taskbar
+            let short = max && gap(edge, &e, &work) > 2;
+            if clear_of(edge, &e, &room) && !short { if !max || gap(edge, &e, &work) == 0 { tried.remove(&id); } continue; }
             let st = GetWindowLongW(h, GWL_STYLE) as u32;
-            let (max, all) = (IsZoomed(h).as_bool(), e.left <= a.left && e.top <= a.top && e.right >= a.right && e.bottom >= a.bottom);
+            let all = e.left <= a.left && e.top <= a.top && e.right >= a.right && e.bottom >= a.bottom;
             if st & WS_THICKFRAME.0 == 0 && st & WS_CAPTION.0 != WS_CAPTION.0 || all && !max || e.bottom <= a.top || e.right <= a.left || e.left >= a.right || e.top >= a.bottom { continue; }
             if only.as_ref().is_some_and(|o| { let mut b = [0u16; 160]; let n = GetWindowTextW(h, &mut b).max(0) as usize; !String::from_utf16_lossy(&b[..n]).contains(o.as_str()) }) { continue; }
             let n = tried.entry(id).or_insert(0);
             if *n >= 3 { continue; }                                      // it wants to be there
             *n += 1;
             let fl = SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS;
-            if max { let _ = SetWindowPos(h, None, work.left, work.top, work.right - work.left, work.bottom - work.top, fl); continue; }
             let r = rect_of(h);
+            // (the rim of a maximised window hangs over the edges of the room)
+            if max { let _ = SetWindowPos(h, None, work.left + r.left - e.left, work.top + r.top - e.top, work.right - work.left + (r.right - r.left) - (e.right - e.left), work.bottom - work.top + (r.bottom - r.top) - (e.bottom - e.top), fl); continue; }
             let (x, y, w, tall) = beside(edge, &e, &work, &room);
             // (the window's own size has an invisible rim around what you see)
             let _ = SetWindowPos(h, None, r.left + x, r.top + y, r.right - r.left - w, r.bottom - r.top - tall, fl);
@@ -387,7 +414,8 @@ fn beside(edge: u32, e: &RECT, work: &RECT, room: &RECT) -> (i32, i32, i32, i32)
 
 /* ---------- desktop mode ---------- */
 static ON: AtomicBool = AtomicBool::new(false);
-static RAISE: AtomicBool = AtomicBool::new(false);
+static RAISE: [AtomicBool; 2] = [AtomicBool::new(false), AtomicBool::new(false)];     // in front of the programs: the first book, the second
+fn raise_of(h: HWND) -> &'static AtomicBool { &RAISE[is_second(h) as usize] }
 static WIN: AtomicIsize = AtomicIsize::new(0);
 static HOOKED: AtomicBool = AtomicBool::new(false);
 static AREA: Mutex<RECT> = Mutex::new(RECT { left: 0, top: 0, right: 0, bottom: 0 });
@@ -400,7 +428,7 @@ unsafe extern "system" fn low(h: HWND, m: u32, wp: WPARAM, lp: LPARAM, _: usize,
             let p = unsafe { &mut *(lp.0 as *mut WINDOWPOS) };
             if let Some(a) = area_of(h).try_lock().ok().filter(|a| a.right > a.left) { (p.x, p.y, p.cx, p.cy) = (a.left, a.top, a.right - a.left, a.bottom - a.top); }
             // open, it lies in front of Rainmeter's elements: a click must not send it under them again
-            if !RAISE.load(Ordering::Relaxed) && !LIFT.load(Ordering::Relaxed) { if front_of(h).load(Ordering::Relaxed) && !SINK.load(Ordering::Relaxed) { p.flags |= SWP_NOZORDER; } else { p.hwndInsertAfter = HWND_BOTTOM; p.flags &= !SWP_NOZORDER; } }
+            if !raise_of(h).load(Ordering::Relaxed) && !LIFT.load(Ordering::Relaxed) { if front_of(h).load(Ordering::Relaxed) && !SINK.load(Ordering::Relaxed) { p.flags |= SWP_NOZORDER; } else { p.hwndInsertAfter = HWND_BOTTOM; p.flags &= !SWP_NOZORDER; } }
         }
         // the PC goes off in desktop mode: Windows gets its own looks back first
         if m == WM_ENDSESSION && wp.0 != 0 { ON.store(false, Ordering::SeqCst); crate::looks::undress(); if !bars().is_empty() { bar_back(); } return LRESULT(0); }
@@ -444,7 +472,7 @@ fn enter(app: &tauri::AppHandle, to: Option<isize>) -> Result<(), String> {
         let _ = SetWindowPos(h, Some(HWND_BOTTOM), 0, 0, 0, 0, SWP_NOACTIVATE | SWP_FRAMECHANGED);
     }
     bar_off();
-    dock(0);
+    dock();
     crate::tray::start();
     if !leave_bar() { clear_screen(); }
     std::thread::spawn(watch);
@@ -479,7 +507,7 @@ pub fn leave(app: &tauri::AppHandle) {
         let (r, max) = WAS.lock().ok().and_then(|mut w| w.take()).unwrap_or((RECT { left: 80, top: 60, right: 1440, bottom: 920 }, false));
         unsafe {
             let _ = RemovePropW(h, w!("NonRudeHWND"));
-            if RAISE.swap(false, Ordering::SeqCst) { skins_down(); let _ = SetWindowPos(h, Some(HWND_NOTOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); }
+            if RAISE[0].swap(false, Ordering::SeqCst) { skins_down(); let _ = SetWindowPos(h, Some(HWND_NOTOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); }
             let _ = SetWindowPos(h, Some(HWND_TOP), r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_FRAMECHANGED);
         }
         if max { if let Some(w) = crate::shell::main_window(app) { let _ = w.maximize(); } }
@@ -538,7 +566,7 @@ fn skins_down() {
 }
 fn skins_above(book: HWND) {
     let l = skins(book);
-    if RAISE.load(Ordering::SeqCst) {
+    if raise_of(book).load(Ordering::SeqCst) {
         for (h, _) in l.iter().rev().filter(|(_, under)| *under) {
             let top = unsafe { GetWindowLongW(*h, GWL_EXSTYLE) } as u32 & WS_EX_TOPMOST.0 != 0;
             if !top { if let Ok(mut u) = UP.lock() { if !u.contains(&(h.0 as isize)) { u.push(h.0 as isize); } } }
@@ -546,15 +574,17 @@ fn skins_above(book: HWND) {
         }
     } else if l.iter().any(|(_, under)| *under) { sink(book); }
 }
-/// something in the book was opened from the search: the book comes in front of the programs, as with Windows + D, until you go back to one
+/// something in the book was opened from the search: the book comes in front of the programs, as with Windows + D, until you go back to one on that display
 pub fn raise() { lift(hwnd(WIN.load(Ordering::SeqCst))); }
 pub(crate) fn lift(h: HWND) {
     if !on() || h.is_invalid() { return; }
-    RAISE.store(true, Ordering::SeqCst);
+    raise_of(h).store(true, Ordering::SeqCst);
     unsafe { let _ = SetWindowPos(h, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOACTIVATE); let _ = SetForegroundWindow(h); }
 }
 #[tauri::command]
 pub fn desk_raise() { raise(); }
+/// Windows' own windows that are in front for a moment only: panels, Alt + Tab, all windows, its taskbars
+const PASSING: [&str; 9] = ["Windows.UI.Core.CoreWindow", "XamlExplorerHostIslandWindow", "MultitaskingViewFrame", "TaskSwitcherWnd", "ForegroundStaging", "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "NotifyIconOverflowWindow", "TopLevelWindowForOverflowXamlIsland"];
 /// a few times a second, in desktop mode only: is the taskbar still away, the book still on the screen, and which programs are open?
 fn watch() {
     let (mut last, mut n, mut tried, mut lang) = (String::new(), 0u32, std::collections::HashMap::new(), None);
@@ -565,28 +595,29 @@ fn watch() {
             if IsWindowVisible(h).as_bool() {
                 if IsIconic(h).as_bool() { let _ = ShowWindow(h, SW_SHOWNOACTIVATE); }
                 // Windows + D puts Windows' own desktop in front of everything. The book is the desktop, so it goes on top
-                // until a program comes to the front again
+                // until a program on its display comes to the front again; what you do on another display leaves it where it is
                 let f = GetForegroundWindow();
                 let c = class_of(f);
-                let up = RAISE.load(Ordering::SeqCst);
                 if matches!(c.as_str(), "Progman" | "WorkerW") {
-                    RAISE.store(true, Ordering::SeqCst);
-                    for b in books() { let _ = SetWindowPos(b, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOACTIVATE); }
+                    for b in books() { raise_of(b).store(true, Ordering::SeqCst); let _ = SetWindowPos(b, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOACTIVATE); }
                     let _ = SetForegroundWindow(h);
-                } else if up && books().all(|b| b != f) && !f.is_invalid() && c != "Windows.UI.Core.CoreWindow" {
-                    for b in books() { let _ = SetWindowPos(b, Some(HWND_NOTOPMOST), 0, 0, 0, 0, SWP_NOACTIVATE); }
-                    RAISE.store(false, Ordering::SeqCst);
-                    skins_down();
-                    books().for_each(sink);
+                } else if books().all(|b| b != f) && !f.is_invalid() && !IsIconic(f).as_bool() && !PASSING.contains(&c.as_str()) {
+                    let m = mon_of(f);
+                    for b in books().filter(|b| raise_of(*b).load(Ordering::SeqCst) && mon_of(*b) == m) {
+                        let _ = SetWindowPos(b, Some(HWND_NOTOPMOST), 0, 0, 0, 0, SWP_NOACTIVATE);
+                        raise_of(b).store(false, Ordering::SeqCst);
+                        skins_down();
+                        sink(b);
+                    }
                 }
             }
             books().for_each(stack);
             if n % 12 == 6 { look_second(); }
             if n % 12 == 0 {                                                // another screen size or scale
-                let (m, work) = screens(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST));
+                let (m, _) = screens(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST));
                 let new = AREA.lock().map(|mut a| { let c = *a != m && m.right > m.left; if c { *a = m; } c }).unwrap_or(false);
                 if new { let _ = SetWindowPos(h, None, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOZORDER); }
-                if on() && (new || !clear_of(EDGE.load(Ordering::SeqCst), &work, &free(m))) { seat(); }   // also when Explorer started again
+                if on() && (new || !seated(display(), EDGE.load(Ordering::SeqCst), TOP.load(Ordering::SeqCst), m)) { seat(); }   // also when Explorer started again
             }
         }
         let list = programs();                                              // looked up once, for both
@@ -699,6 +730,7 @@ fn shut_second(app: &tauri::AppHandle) -> bool {
     LOST.store(false, Ordering::SeqCst);
     if WIN2.swap(0, Ordering::SeqCst) == 0 { return false; }
     FRONT2.store(false, Ordering::SeqCst);
+    RAISE[1].store(false, Ordering::SeqCst);
     if let Ok(mut a) = AREA2.lock() { *a = RECT::default(); }
     crate::shell::end_second(app);
     true
@@ -854,6 +886,47 @@ pub fn shutdown() { if ON.swap(false, Ordering::SeqCst) { undock(); for (h, ..) 
 mod tests {
     use super::*;
     fn r(left: i32, top: i32, right: i32, bottom: i32) -> RECT { RECT { left, top, right, bottom } }
+    /// on the real screen, two thin strips of our own at the left edge: one goes away like Windows' taskbar does, the other has to follow
+    #[test]
+    #[ignore]
+    fn strip_moves_up_live() {
+        use windows::core::w;
+        unsafe {
+            let win = || CreateWindowExW(WS_EX_TOOLWINDOW, w!("STATIC"), w!(""), WS_POPUP, 0, 0, 10, 10, None, None, None, None).unwrap();
+            let (bar, ours) = (win(), win());
+            let m = MonitorFromWindow(ours, MONITOR_DEFAULTTONEAREST);
+            let (a, before) = screens(m);
+            if before.left != a.left { println!("something is at the left edge: skipped"); return; }
+            let room = split(ABE_LEFT, 12, a).1;
+            dock_at(bar, ABE_LEFT, 14, a); nap(300);
+            dock_at(ours, ABE_LEFT, 12, a); nap(300);
+            undock_at(bar); nap(400);
+            let bad = gap(ABE_LEFT, &screens(m).1, &room);
+            ON.store(true, Ordering::SeqCst);
+            let t = std::time::Instant::now();
+            hold(ours, m.0 as isize, ABE_LEFT, 12, a);
+            let (good, took) = (gap(ABE_LEFT, &screens(m).1, &room), t.elapsed());
+            let ok = seated(m.0 as isize, ABE_LEFT, 12, a);
+            // a strip that stays there is accepted, and not fought with
+            dock_at(bar, ABE_LEFT, 14, a); nap(300);
+            hold(ours, m.0 as isize, ABE_LEFT, 12, a);
+            let (other, fine) = (gap(ABE_LEFT, &screens(m).1, &room), seated(m.0 as isize, ABE_LEFT, 12, a));
+            ON.store(false, Ordering::SeqCst);
+            undock_at(ours); undock_at(bar); let _ = (DestroyWindow(ours), DestroyWindow(bar)); nap(300);
+            println!("too much {bad} -> {good} in {took:?}; beside another strip {other}, accepted {fine}; after {:?} {:?}", screens(m).1.left, before.left);
+            assert!(good == 0 && ok && fine && screens(m).1 == before);
+        }
+    }
+    #[test]
+    fn how_much_windows_keeps_free() {
+        let a = r(0, 0, 3440, 1440);
+        for e in [ABE_LEFT, ABE_TOP, ABE_RIGHT, ABE_BOTTOM] {
+            let room = split(e, 47, a).1;
+            assert_eq!(gap(e, &room, &room), 0);
+            assert_eq!(gap(e, &split(e, 95, a).1, &room), 48);        // Windows' own taskbar was still counted
+            assert_eq!(gap(e, &a, &room), -47);                       // not counted at all
+        }
+    }
     #[test]
     fn the_strip_on_every_side() {
         let a = r(0, 0, 1000, 800);

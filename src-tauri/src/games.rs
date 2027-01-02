@@ -737,7 +737,7 @@ pub async fn games_list() -> Value {
         let tracked_h = f(g, "tracked") / 3600.0;
         let local = if steam && steam_cover_file(s(g, "appid")).is_some() { format!("http://twbimg.localhost/steam/{}", s(g, "appid")) } else { String::new() };
         json!({
-            "id": g["id"], "name": g["name"], "kind": g["kind"], "appid": g["appid"], "exe": g["exe"], "procName": g["procName"],
+            "id": g["id"], "from": g["plat"], "fromId": g["platId"], "name": g["name"], "kind": g["kind"], "appid": g["appid"], "exe": g["exe"], "procName": g["procName"],
             "cover": if !s(g, "cover").is_empty() { s(g, "cover").to_string() } else if steam { local } else { crate::covers::cached(s(g, "name")) },
             "coverWeb": if steam { format!("https://cdn.cloudflare.steamstatic.com/steam/apps/{}/library_600x900.jpg", s(g, "appid")) } else { String::new() },
             "icon": s(g, "icon"), "running": g["running"].as_bool() == Some(true), "manualHours": f(g, "manualHours"),
@@ -761,7 +761,25 @@ fn book_start(g: &Value) -> i64 {
     let first = g["sessions"].as_array().into_iter().flatten().map(|x| f(x, "start")).filter(|x| *x > 0.0).fold(f64::MAX, f64::min);
     (if first < f64::MAX { first } else if f(g, "added") > 0.0 { f(g, "added") } else { now() }) as i64
 }
+/// a launcher's game that is not one of your Favorites goes by "@launcher:its id"; found again here, nothing from the page is used
+fn launcher_game(key: &str) -> Option<Value> {
+    let (plat, id) = key.strip_prefix('@')?.split_once(':')?;
+    if plat == "steam" {
+        let name = steam_all().into_iter().find(|(a, _)| a == id)?.1;
+        return Some(json!({ "kind": "steam", "appid": id, "name": name }));
+    }
+    let g = find_plat(plat, id)?;
+    let path = |p: &Option<PathBuf>| p.as_ref().map(|p| p.display().to_string()).unwrap_or_default();
+    Some(json!({ "kind": "exe", "name": g.name, "exe": path(&g.exe), "folder": path(&g.dir) }))
+}
 async fn refresh_stats(id: &str) -> Value {
+    if id.starts_with('@') {
+        let key = id.to_string();
+        let Some(g) = tauri::async_runtime::spawn_blocking(move || launcher_game(&key)).await.ok().flatten() else { return Value::Null };
+        let v = crate::gamestats::full_for(g, now() as i64).await;
+        keep_stats(id, &v);
+        return v;
+    }
     let Some(g) = DB.lock().ok().and_then(|db| db.games.iter().find(|g| s(g, "id") == id).cloned()) else { return Value::Null };
     let v = crate::gamestats::full_for(g.clone(), book_start(&g)).await;
     // hours played before the book counted them: from the game's logs, or Steam's total for a Steam game added as a program
@@ -779,13 +797,19 @@ async fn refresh_stats(id: &str) -> Value {
         }
         save(&mut db);
     }
-    if let Ok(mut c) = GSTATS.lock() {
-        c.insert(id.to_string(), v.clone());
-        let ids: HashSet<String> = DB.lock().map(|db| db.games.iter().map(|g| s(g, "id").to_string()).collect()).unwrap_or_default();
-        c.retain(|k, _| ids.contains(k));
-        let _ = util::write_atomic(&util::data_file("game-stats.json"), Value::Object(c.clone()).to_string().as_bytes());
-    }
+    keep_stats(id, &v);
     v
+}
+/// kept for your Favorites, and for the 200 launcher games that were looked at last
+fn keep_stats(id: &str, v: &Value) {
+    let ids: HashSet<String> = DB.lock().map(|db| db.games.iter().map(|g| s(g, "id").to_string()).collect()).unwrap_or_default();
+    let Ok(mut c) = GSTATS.lock() else { return };
+    c.insert(id.to_string(), v.clone());
+    let mut old: Vec<(f64, String)> = c.iter().filter(|(k, _)| k.starts_with('@')).map(|(k, v)| (f(v, "at"), k.clone())).collect();
+    old.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let gone: HashSet<String> = old.into_iter().skip(200).map(|x| x.1).collect();
+    c.retain(|k, _| (k.starts_with('@') && !gone.contains(k)) || ids.contains(k));
+    let _ = util::write_atomic(&util::data_file("game-stats.json"), Value::Object(c.clone()).to_string().as_bytes());
 }
 
 /// the stats the game itself keeps (Steam, Star Citizen logs + RSI, WoW characters …).

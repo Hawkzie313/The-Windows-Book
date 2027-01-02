@@ -86,15 +86,16 @@ MENUS.forEach((m, i) => {
    its own colour (the chapter's hue, blended with the theme), one of the theme family's typefaces and a finish.
    A typeface you chose yourself in ⚙ Look is kept; then only the colour and finish change. */
 const TITLE_FONTS = {
-  classic: ['Cinzel Decorative', 'Marcellus', 'Cormorant Unicase', 'Playfair', 'Cinzel', 'DM Serif Display', 'Almendra', 'IM Fell SC', 'Cormorant'],
-  tech: ['Orbitron', 'Audiowide', 'Oxanium Bold', 'Michroma', 'Rajdhani', 'Exo 2', 'Syncopate', 'Saira', 'Jura', 'Share Tech Mono'],
-  soft: ['Pacifico', 'Comfortaa', 'Dancing Script', 'Playfair', 'Quicksand', 'Great Vibes', 'Josefin Sans', 'Sacramento', 'Nunito'],
-  old: ['Almendra', 'MedievalSharp', 'Uncial', 'Pirata One', 'IM Fell SC', 'Grenze', 'Rye', 'Cinzel Decorative', 'Metal Mania']
+  // only typefaces with real small letters: one that draws capitals for them would make some chapters shout between the others
+  classic: ['Marcellus', 'Playfair', 'Cormorant', 'DM Serif Display', 'Almendra', 'IM Fell', 'Italiana'],
+  tech: ['Orbitron', 'Audiowide', 'Oxanium Bold', 'Michroma', 'Rajdhani', 'Exo 2', 'Saira', 'Jura', 'Share Tech Mono'],
+  soft: ['Pacifico', 'Comfortaa', 'Dancing Script', 'Playfair', 'Quicksand', 'Josefin Sans', 'Nunito'],
+  old: ['Almendra', 'MedievalSharp', 'IM Fell', 'Pirata One', 'Grenze']
 };
 const TITLE_FAMILY = { cyberpunk: 'tech', synthwave: 'tech', scifi: 'tech', space: 'tech', terminal: 'tech', tactical: 'tech', gunmetal: 'tech', modern: 'tech',
   rose: 'soft', blossom: 'soft', sakura: 'soft', mermaid: 'soft', nordic: 'soft', western: 'old', fantasy: 'old', medieval: 'old', pirate: 'old', dracula: 'old', devil: 'old' };
 // these font files state a wrong height for their letters: matched by size they came out three times as big
-const ODD_FONT = { Rye: 1, MedievalSharp: 1 };
+const ODD_FONT = { MedievalSharp: 1 };
 function titleLook(n) {
   const b = document.getElementById('book'), i = typeof n === 'number' ? n : current; if (!b || i < 0 || !MENUS[i]) return;
   const fam = TITLE_FONTS[TITLE_FAMILY[document.documentElement.dataset.twbTheme] || 'classic'];
@@ -574,7 +575,7 @@ function localStorageSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
 /* ---------- "TEST VERSION" label in the title bar ---------- */
 (async () => {
   try {
-    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '1.0.0' };
+    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '1.0.1' };
     if (/test|beta|alpha/i.test(i.version)) {
       const b = document.createElement('span'); b.className = 'tb-test'; b.textContent = 'Test version ' + i.version; b.title = 'This is a test build — please report anything strange';
       document.querySelector('.tb-left').appendChild(b);

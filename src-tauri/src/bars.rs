@@ -93,12 +93,7 @@ fn seat(win: &WebviewWindow, b: &Bar) {
     put();
     put();                                                                // the second time in the new display's scale
     unsafe { let _ = ShowWindow(desk::hwnd(b.win), SW_SHOWNOACTIVATE); }
-    for n in 0..6 {
-        if !desk::on() { return; }
-        if n > 0 { desk::dock_at(desk::hwnd(b.win), b.edge, b.t + 1, b.area); desk::nap(90); }
-        desk::dock_at(desk::hwnd(b.win), b.edge, b.t, b.area);
-        for _ in 0..6 { desk::nap(40); if desk::clear_of(b.edge, &desk::screens(HMONITOR(b.mon as *mut _)).1, &desk::split(b.edge, b.t, b.area).1) { return; } }
-    }
+    desk::hold(desk::hwnd(b.win), b.mon, b.edge, b.t, b.area);
 }
 fn drop_bar(app: &AppHandle, b: &Bar) {
     if let Ok(mut l) = BARS.lock() { l.retain(|x| x.label != b.label); }
@@ -128,9 +123,11 @@ pub fn look(n: u32) {
         let (own, all) = (desk::display(), displays());
         let want = WANT.lock().ok().and_then(|w| w.as_ref().map(|w| w.how != "none")).unwrap_or(false);
         let same = l.iter().filter(|b| all.contains(&b.mon) && b.mon != own && desk::screens(HMONITOR(b.mon as *mut _)).0 == b.area).count() == l.len();
-        let free = l.iter().all(|b| desk::clear_of(b.edge, &desk::screens(HMONITOR(b.mon as *mut _)).1, &desk::split(b.edge, b.t, b.area).1));
         if want && (!same || l.len() != all.iter().filter(|m| **m != own).count()) && !ON.swap(true, Ordering::SeqCst) { std::thread::spawn(|| { sync(); ON.store(false, Ordering::SeqCst); }); return; }
-        if !free { for b in &l { desk::dock_at(desk::hwnd(b.win), b.edge, b.t, b.area); } }          // Explorer started again
+        // Explorer started again, or Windows keeps too much or too little free
+        if l.iter().any(|b| !desk::seated(b.mon, b.edge, b.t, b.area)) && !ON.swap(true, Ordering::SeqCst) {
+            std::thread::spawn(|| { { let _g = BUSY.lock(); for b in bars() { if !desk::seated(b.mon, b.edge, b.t, b.area) { desk::hold(desk::hwnd(b.win), b.mon, b.edge, b.t, b.area); } } } ON.store(false, Ordering::SeqCst); });
+        }
     }
     if l.is_empty() || n % 2 == 1 { return; }
     let mut full: Vec<isize> = vec![];

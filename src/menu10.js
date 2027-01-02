@@ -15,6 +15,16 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '1.0.1', date: '2027-01-02', title: 'Taskbar, columns and every game', items: [
+      'Desktop mode: maximised programs sit right on the book’s taskbar again, without an empty strip above it, and on your other screens they no longer end up behind it. The book checks what Windows really keeps free and puts it right by itself',
+      'Desktop mode: when you open the book in front of your programs, it stays there while you click on a program on another screen. It steps back when you choose a program on its own screen',
+      'PC Monitor, Processes: the columns get the room their numbers need in every theme and font, so nothing overlaps. Drag the line between two columns to any width, or double-click it to fit the text',
+      'Gaming: total played, number of games and most played show on every tab of This PC, for the games on that tab',
+      'Gaming, Game stats: all your games, not only your Favorites. A new menu next to the sorting picks Steam, Epic Games, Battle.net and the rest, or all of them together',
+      'Video, Local: the play button on a cover shows only while the mouse is over it',
+      'Hardware, This PC: the + − Fit buttons on the drawing are bigger, and pressing + twice quickly no longer jumps back to the start',
+      'Chapter titles and the menu: every chapter is written with capitals and small letters now, in every theme, with letters that are easy to read'
+    ] },
     { v: '1.0.0', date: '2027-01-02', title: 'One file with everything', items: [
       'Video, Local: a click on a cover shows the story, seasons and episodes, and nothing starts by itself. To play, press the round button in the upper right corner of a cover, or Play on the right page',
       'Video, Local: while something plays you can look through the library. The film goes on in a small player in the corner, and a click makes it big again',

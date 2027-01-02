@@ -244,7 +244,7 @@
   function create(host) {
     host.classList.add('pc2d-host');
     host.innerHTML = `<div class="pc2d-wrap"></div><div class="pc2d-zoom"><button class="chip pc-zin" title="Zoom in">+</button><button class="chip pc-zout" title="Zoom out">−</button><button class="chip pc-zfit" title="See all of it (double-click)">Fit</button></div><div class="hw-tip" hidden></div>`;
-    const wrap = host.querySelector('.pc2d-wrap'), tip = host.querySelector('.hw-tip');
+    const into = host.querySelector('.pc-zin'), out = host.querySelector('.pc-zout'), all = host.querySelector('.pc-zfit'), wrap = host.querySelector('.pc2d-wrap'), tip = host.querySelector('.hw-tip');
     let parts = {}, base = null, z = 1, cx = 0, cy = 0, svg = null, lit = null, drag = null;
     const apply = () => {
       if (!svg || !base) return;
@@ -252,6 +252,7 @@
       cx = Math.max(x + W / 2, Math.min(x + w - W / 2, cx)); cy = Math.max(y + Hh / 2, Math.min(y + h - Hh / 2, cy));
       svg.setAttribute('viewBox', `${f1(cx - W / 2)} ${f1(cy - Hh / 2)} ${f1(W)} ${f1(Hh)}`);
       host.classList.toggle('zoomed', z > 1.01);
+      out.disabled = all.disabled = z <= 1.01; into.disabled = z >= 5.99;
     };
     const fit = () => { if (!base) return; z = 1; cx = base[0] + base[2] / 2; cy = base[1] + base[3] / 2; apply(); };
     // a point on screen → a point in the drawing
@@ -265,11 +266,12 @@
       if (lit === id) return; lit = id;
       wrap.querySelectorAll('.pc-part').forEach((g) => g.classList.toggle('on', g.dataset.part === id));
     };
-    host.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX, e.clientY); }, { passive: false });
-    host.addEventListener('dblclick', fit);
+    const off = new AbortController();                   // the next drawing in the same place starts clean
+    host.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX, e.clientY); }, { passive: false, signal: off.signal });
+    wrap.addEventListener('dblclick', fit);              // the drawing only: pressing + twice is not a double-click on it
     host.addEventListener('click', (e) => {
       if (e.target.closest('.pc-zin')) zoomAt(1.4); else if (e.target.closest('.pc-zout')) zoomAt(1 / 1.4); else if (e.target.closest('.pc-zfit')) fit();
-    });
+    }, { signal: off.signal });
     wrap.addEventListener('pointerdown', (e) => { if (z <= 1.01 || e.button !== 0) return; drag = { x: e.clientX, y: e.clientY, cx, cy }; wrap.setPointerCapture(e.pointerId); host.classList.add('dragging'); tip.hidden = true; });
     wrap.addEventListener('pointerup', () => { drag = null; host.classList.remove('dragging'); });
     wrap.addEventListener('pointermove', (e) => {
@@ -303,7 +305,7 @@
       },
       highlight(id) { light(id); },
       reset: fit,
-      dispose() { host.innerHTML = ''; host.classList.remove('pc2d-host', 'zoomed', 'dragging'); }
+      dispose() { off.abort(); host.innerHTML = ''; host.classList.remove('pc2d-host', 'zoomed', 'dragging'); }
     };
   }
 

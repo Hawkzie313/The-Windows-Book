@@ -107,7 +107,7 @@
   function genreBtn() {
     return `<span class="gm-gw"><button class="chip gm-gbtn ${gPick.length ? 'on' : ''}" title="Show only games of the genres you tick">Genre${gPick.length ? `: ${esc(gPick.length === 1 ? gPick[0] : gPick.length + ' picked')}` : ''} ▾</button>${gOpen ? '<div class="fx-drop gm-gdrop"></div>' : ''}</span>`;
   }
-  function genreList() { return plat === 'fav' ? data.games : platGames(plat); }
+  function genreList() { return panel === 'gstats' ? ofPlat(everyGame()) : plat === 'fav' ? data.games : platGames(plat); }
   function renderGenreMenu() {
     const d = L && L.querySelector('.gm-gdrop'); if (!d) return;
     const list = genreList(), count = {};
@@ -197,7 +197,8 @@
           <option value="recent">Recently played</option><option value="rate">Your rating</option><option value="fav">Favorites first</option>
         </select>
         <label class="gm-size" title="Size of the game covers"><svg viewBox="0 0 24 24"><path d="M4 7h5v7H4z"/></svg><input type="range" class="gm-scale" min="80" max="220" step="4" aria-label="Size of the game covers"><svg viewBox="0 0 24 24"><path d="M3 4h9v15H3z M15 4h6v15h-6"/></svg></label>
-        <select class="gm-sort">
+        <select class="gm-gplat" hidden title="Which games: all of them, or the ones of one launcher" aria-label="Which launcher’s games"></select>
+        <select class="gm-sort" title="Sort the games">
           <option value="mine">My order</option><option value="hours">Most played</option>
           <option value="recent">Recently played</option><option value="rate">Your rating</option><option value="az">A–Z</option>
         </select>
@@ -304,6 +305,46 @@
     ((platData && platData.games) || []).forEach((g) => { const k = String(g.name).toLowerCase(), o = out.get(k); if (!o || (g.hours || 0) > o.hours) out.set(k, { name: g.name, appid: g.plat === 'steam' ? g.id : (o && o.appid), hours: Math.max(g.hours || 0, o ? o.hours : 0) }); });
     return [...out.values()];
   };
+  /* ---------- how much you played: your Favorites, one launcher, or everything (each game once) ---------- */
+  const hoursOf = (g) => { const f = g.kind ? null : tracked(g); return Math.max(g.hours || 0, f ? f.hours || 0 : 0); };
+  function sums(list) {
+    if (platBusy && !platData && (panel === 'gstats' || plat !== 'fav')) return morph(L.querySelector('.gm-sum'), '<div class="stat"><label>Total played</label><b>…</b></div><div class="stat"><label>Games</label><b>…</b></div><div class="stat"><label>Most played</label><b>Reading your games…</b></div>');
+    const total = list.reduce((a, g) => a + hoursOf(g), 0), live = list.filter((g) => g.running || (!g.kind && (tracked(g) || {}).running)), top = list.reduce((a, g) => (hoursOf(g) > (a ? hoursOf(a) : 0) ? g : a), null), now = live.length > 0;
+    morph(L.querySelector('.gm-sum'), `
+      <div class="stat"><label>Total played</label><b class="gold">${hrs(total)}</b></div>
+      <div class="stat"><label>Games</label><b>${list.length}</b></div>
+      <div class="stat"><label>${now ? 'Playing now' : 'Most played'}</label><b class="${now ? 'live' : ''}">${esc(now ? live.map((g) => g.name).join(', ') : top ? top.name : '—')}</b></div>`);
+  }
+  // every game once: your Favorites, then the launchers' games that are not among them
+  let gsPlat = load('hawkzy-gm-gsplat', 'all'), gsSel = load('hawkzy-gm-gssel', null);
+  function everyGame() {
+    const pl = ((platData && platData.games) || []).filter((g) => !kit(g)), home = new Map();
+    for (const g of pl) { const f = tracked(g); if (f && !home.has(f.id)) home.set(f.id, g.plat); }
+    const fav = (data.games || []).map((g) => ({ ...g, _k: String(g.id), _fav: true, _p: g.kind === 'steam' ? 'steam' : g.from || home.get(g.id) || 'own' }));
+    return [...fav, ...pl.filter((g) => !tracked(g)).sort((a, b) => a.name.localeCompare(b.name)).map((g) => ({ ...g, _k: `@${g.plat}:${g.id}`, _p: g.plat }))];
+  }
+  const ofPlat = (l) => (gsPlat === 'all' ? l : gsPlat === 'fav' ? l.filter((g) => g._fav) : l.filter((g) => g._p === gsPlat));
+  function renderStatsLeft() {
+    if (!platData) loadPlats();
+    const all = everyGame(), n = (k) => all.filter((g) => g._p === k).length, pick = L.querySelector('.gm-gplat');
+    const opts = [['all', 'All games', all.length], ['fav', 'Favorites', data.games.length], ...PLATS.slice(1).map(([k, t]) => [k, t, n(k)]), ['own', 'Added by yourself', n('own')]].filter(([k, , c]) => c || k === 'all' || k === 'fav' || k === gsPlat);
+    const html = opts.map(([k, t, c]) => `<option value="${k}">${esc(t)} (${c})</option>`).join(''); if (pick.dataset.h !== html) { pick.dataset.h = html; pick.innerHTML = html; } pick.value = gsPlat; pick.hidden = false;
+    const mine = ofPlat(all), list = sorted(byGenre(mine)), grid = L.querySelector('.gm-grid'); sums(mine);
+    L.querySelector('.gm-note').innerHTML = genreBtn() + (platBusy && !platData ? ' <span class="muted-s">Reading games…</span>' : api().demo ? ' <span>Demo games</span>' : '');
+    if (gOpen) renderGenreMenu();
+    L.querySelector('.gm-sort').value = sortBy; if (mine.length && (gOpen || gPick.length)) lookGenres(mine);
+    if (gsSel !== '__prof' && !all.some((g) => g._k === gsSel)) gsSel = null;
+    const on = gsSel || (list[0] && list[0]._k);
+    morph(grid, list.map((g) => `
+      <button class="gm-box ${g._k === on ? 'on' : ''} ${g.running ? 'live' : ''}" data-id="${esc(g._k)}" draggable="${!!g._fav && sortBy === 'mine' && gsPlat === 'fav'}" title="${esc(g.name)}">
+        <div class="gm-cover">${coverHTML(g)}<span class="gm-quick" data-quick="${esc(g._k)}" title="Play ${esc(g.name)}">▶</span>${GC() ? GC().mark(g) : ''}</div>
+        ${g.running ? '<span class="gm-live">Playing</span>' : ''}
+        <div class="gm-cap"><b>${esc(g.name)}</b><span>${g.hours || g._fav || g.plat === 'steam' ? hrs(g.hours) : esc(PLAT_NAME[g._p] || '')}</span></div>
+      </button>`).join('') + (list.length ? '' : `<p class="muted-s gm-fgempty">${platBusy && !platData ? 'Reading your games…' : 'No games here'}</p>`) +
+      `<button class="gm-box gm-add ${gsSel === '__prof' ? 'on' : ''}" data-id="__prof" title="Your stats by player name: Battlefield, Overwatch, Dota, RuneScape, chess …"><div class="gm-cover"><span class="plus">♛</span><small>Player profiles</small></div></button>` +
+      `<button class="gm-box gm-add" data-id="__add" title="Add a game"><div class="gm-cover"><span class="plus">+</span><small>Add game</small></div></button>`);
+    wireImgs(grid);
+  }
   function renderLeft() {
     if (!L || !L.querySelector('.gm-grid')) return;
     fixPanel();
@@ -313,7 +354,7 @@
     L.querySelector('.gm-sort').hidden = panel === 'free' || panel === 'sales' || panel === 'sug' || panel === 'wish' || panel === 'hof' || panel === 'ach' || isGT();
     if (panel !== 'sug' && SG()) SG().leave();
     L.querySelector('.gm-plats').hidden = remote() || ['gstats', 'free', 'sales', 'pair', 'gupd', 'gnotes', 'wish', 'hof', 'ach'].includes(panel);
-    L.querySelector('.gm-psort').hidden = true;
+    L.querySelector('.gm-psort').hidden = true; L.querySelector('.gm-gplat').hidden = true;
     L.querySelector('.gm-sum').hidden = false;
     if (isGT()) return GT().left(panel, L, morph);
     if (panel === 'ach') return AC().left(L, morph);
@@ -322,29 +363,22 @@
     if (panel === 'free') return renderFreeLeft();
     if (panel === 'sales') return renderSalesLeft();
     if (remote()) return renderLeftRemote();
-    const total = data.games.reduce((a, g) => a + g.hours, 0);
-    const playing = data.games.filter((g) => g.running);
-    const top = [...data.games].sort((a, b) => b.hours - a.hours)[0];
-    morph(L.querySelector('.gm-sum'), `
-      <div class="stat"><label>Total played</label><b class="gold">${hrs(total)}</b></div>
-      <div class="stat"><label>Games</label><b>${data.games.length}</b></div>
-      <div class="stat"><label>${playing.length ? 'Playing now' : 'Most played'}</label><b class="${playing.length ? 'live' : ''}">${esc(playing.length ? playing.map((g) => g.name).join(', ') : top ? top.name : '—')}</b></div>`);
-    L.querySelector('.gm-sum').hidden = plat !== 'fav';              // those numbers are about your Favorites
+    if (panel === 'gstats') return renderStatsLeft();
+    sums(plat === 'fav' ? data.games : plat === 'sug' ? everyGame() : platGames(plat).filter((g) => !kit(g)));      // of the tab you are on
     renderPlatTabs();
     if (panel === 'sug' && SG()) { if (!platData) loadPlats(); const r = SG().left(L, morph); backBtn(L.querySelector('.gm-note'), 'gm-back-l'); return r; }
-    if (plat !== 'fav' && panel !== 'gstats') return renderPlatLeft();
+    if (plat !== 'fav') return renderPlatLeft();
     L.querySelector('.gm-note').innerHTML = genreBtn() + (api().demo ? ' <span>Demo games — your own show in the app</span>' : '');
     if (gOpen) renderGenreMenu();
     L.querySelector('.gm-sort').value = sortBy;
     const grid = L.querySelector('.gm-grid');
     if (data.games.length) lookGenres(data.games);
     morph(grid, sorted(byGenre(data.games)).map((g) => `
-      <button class="gm-box ${g.id === sel && (panel === 'detail' || panel === 'gstats') ? 'on' : ''} ${g.running ? 'live' : ''}" data-id="${g.id}" draggable="${sortBy === 'mine'}" title="${esc(g.name)}">
+      <button class="gm-box ${g.id === sel && panel === 'detail' ? 'on' : ''} ${g.running ? 'live' : ''}" data-id="${g.id}" draggable="${sortBy === 'mine'}" title="${esc(g.name)}">
         <div class="gm-cover">${coverHTML(g)}<span class="gm-quick" data-quick="${g.id}" title="Play ${esc(g.name)}">▶</span>${GC() ? GC().mark(g) : ''}</div>
         ${g.running ? '<span class="gm-live">Playing</span>' : ''}
         <div class="gm-cap"><b>${esc(g.name)}</b><span>${hrs(g.hours)}</span></div>
       </button>`).join('') +
-      (panel === 'gstats' ? `<button class="gm-box gm-add ${sel === '__prof' ? 'on' : ''}" data-id="__prof" title="Your stats by player name: Battlefield, Overwatch, Dota, RuneScape, chess …"><div class="gm-cover"><span class="plus">♛</span><small>Player profiles</small></div></button>` : '') +
       `<button class="gm-box gm-add ${panel === 'add' ? 'on' : ''}" data-id="__add" title="Add a game"><div class="gm-cover"><span class="plus">+</span><small>Add game</small></div></button>`);
     wireImgs(grid);
   }
@@ -517,7 +551,7 @@
     morph(grid, list.map((g) => `
       <button class="gm-box gm-pg ${g.id === platSel[plat] && panel === 'plat' ? 'on' : ''}" data-pg="${esc(g.id)}" title="${esc(g.name)}">
         <div class="gm-cover">${coverHTML(g)}${g.fav ? '<i class="gm-pgfav" title="In Favorites">★</i>' : ''}<span class="gm-quick" data-pquick="${esc(g.id)}" title="${kit(g) ? 'Open its folder' : `Play ${esc(g.name)}`}">${kit(g) ? '📁' : '▶'}</span>${GC() ? GC().mark(g) : ''}</div>
-        <div class="gm-cap"><b>${esc(g.name)}</b><span>${kit(g) ? 'Not installed yet' : g.plat === 'steam' ? hrs(g.hours) : PLAT_NAME[g.plat]}</span></div>
+        <div class="gm-cap"><b>${esc(g.name)}</b><span>${kit(g) ? 'Not installed yet' : g.plat === 'steam' || hoursOf(g) ? hrs(hoursOf(g)) : PLAT_NAME[g.plat]}</span></div>
       </button>`).join(''));
     wireImgs(grid);
   }
@@ -850,7 +884,7 @@
     const page = el.closest('.gx-page');
     const info = (x) => { const w = page && page.querySelector('.gx-when'); if (w) w.textContent = x; };
     const draw = (x) => {
-      if (!el.isConnected || sel !== g.id) return;
+      if (!el.isConnected || gsSel !== g._k) return;
       const secs = (x && x.sections) || [];
       const html = secs.length ? secs.map((sct) => `
         <div class="sub-h">${esc(sct.title)}</div>
@@ -861,40 +895,41 @@
       morph(el, html);
       if (x && x.at) info(`Checked ${when(x.at)}${x.source ? ' · from ' + x.source : ''}${x.online ? ' and its servers' : ''} · checked again each time you close the game`);
     };
-    const c = extraCache[g.id];
+    const c = extraCache[g._k];
     const stale = !c || fresh || (g.statsAt && c.v && c.v.at && g.statsAt > c.v.at);
     if (c) draw(c.v);
     if (!stale) return;
     if (!c) morph(el, '<div class="note">Looking for this game’s stats on this PC and its servers… (the first time can take a little while)</div>');
     info(fresh ? 'Checking again…' : 'Checking…');
     let v = null;
-    try { v = api().extra ? await api().extra(g.id, !!fresh) : demoExtra(g); } catch { v = null; }
-    extraCache[g.id] = { v, at: Date.now() };
+    try { v = api().extra ? await api().extra(g._k, !!fresh) : demoExtra(g); } catch { v = null; }
+    extraCache[g._k] = { v, at: Date.now() };
     draw(v);
   }
   function renderGameStats(box) {
-    if (sel === '__prof' && window.TwbProf) { if (!box.querySelector('.pf-page')) window.TwbProf.page(box); return; }
-    if (!data.games.length) { box.innerHTML = '<section class="pane grow"><div class="pane-body"><div class="note">Add a game on the This PC tab first — its stats show up here by themselves.</div></div></section>'; return; }
-    const g = data.games.find((x) => x.id === sel) || data.games[0];
-    sel = g.id;
+    if (gsSel === '__prof' && window.TwbProf) { if (!box.querySelector('.pf-page')) window.TwbProf.page(box); return; }
+    const all = sorted(byGenre(ofPlat(everyGame())));
+    if (!all.length) { box.innerHTML = '<section class="pane grow"><div class="pane-body"><div class="note">No games here yet. The games of your launchers and the ones you add on the This PC tab show their stats here by themselves.</div></div></section>'; return; }
+    const g = all.find((x) => x._k === gsSel) || everyGame().find((x) => x._k === gsSel) || all[0];
+    gsSel = g._k;
     const html = `
-      <section class="pane grow gx-page" data-id="${esc(g.id)}">
+      <section class="pane grow gx-page" data-id="${esc(g._k)}">
         <div class="pane-body">
           <div class="gx-head">
             <div class="gx-cover">${coverHTML(g)}</div>
             <div class="gx-info">
-              <div class="sub-h">Game stats</div>
+              <div class="sub-h">Game stats${PLAT_NAME[g._p] ? ` · ${esc(PLAT_NAME[g._p])}` : ''}</div>
               <h3 class="gx-name">${esc(g.name)}</h3>
-              <div class="gx-hours"><b>${hrs(g.hours)}</b> played${g.preBookHours > 0 ? ` · ${hrs(g.preBookHours)} of it before the book` : ''}</div>
+              <div class="gx-hours">${g._fav || g.hours ? `<b>${hrs(g.hours)}</b> played` : 'Add it to Favorites on This PC and the book counts your hours'}${g.preBookHours > 0 ? ` · ${hrs(g.preBookHours)} of it before the book` : ''}</div>
               <div class="muted-s gx-when"></div>
             </div>
             <button class="chip gx-again" title="Read the game’s files and servers again now">Check again</button>
           </div>
-          <div class="gs-prof" data-keep="p${esc(g.id)}"></div>
-          <div class="gs-game" data-keep="${esc(g.id)}"></div>
+          <div class="gs-prof" data-keep="p${esc(g._k)}"></div>
+          <div class="gs-game" data-keep="${esc(g._k)}"></div>
         </div>
       </section>`;
-    if (box.querySelector(`.gx-page[data-id="${CSS.escape(g.id)}"]`)) morph(box, html); else box.innerHTML = html;
+    if (box.querySelector(`.gx-page[data-id="${CSS.escape(g._k)}"]`)) morph(box, html); else box.innerHTML = html;
     wireImgs(box);
     const el = box.querySelector('.gs-game');
     const pf = box.querySelector('.gs-prof'); if (window.TwbProf && pf && !pf.firstChild) window.TwbProf.under(pf, g.name);
@@ -1259,6 +1294,7 @@
       lib = b.dataset.lib; save('hawkzy-gm-lib', lib); panel = 'detail';
       if (lib === 'local') { sel = load('hawkzy-gm-sel', null); refresh(); } else { remoteData = null; loadRemote(true); }
     });
+    L.querySelector('.gm-gplat').onchange = (e) => { gsPlat = e.target.value; save('hawkzy-gm-gsplat', gsPlat); if (gsSel !== '__prof') gsSel = null; renderLeft(); renderRight(); };
     L.querySelector('.gm-psort').onchange = (e) => { pSort[plat] = e.target.value; save('hawkzy-gm-psort', pSort); renderLeft(); };
     L.querySelector('.gm-note').addEventListener('click', async (e) => {
       if (plat === 'fav' || panel === 'free' || panel === 'sales' || panel === 'wish' || panel === 'hof' || isGT()) return;
@@ -1287,7 +1323,7 @@
     // the right page: the game it is about
     R.querySelector('.gm-right').addEventListener('contextmenu', (e) => {
       if (remote() || !WL() || e.target.closest('input, textarea, a')) return;
-      const g = panel === 'plat' ? platGames(plat).find((x) => x.id === platSel[plat]) : panel === 'detail' || panel === 'gstats' ? data.games.find((x) => String(x.id) === String(sel)) : null;
+      const g = panel === 'plat' ? platGames(plat).find((x) => x.id === platSel[plat]) : panel === 'detail' || panel === 'gstats' ? data.games.find((x) => String(x.id) === String(panel === 'gstats' ? gsSel : sel)) : null;
       const o = panel === 'sug' && SG() && SG().picked();
       if (o) return wishMenu(e, { name: o.name, appid: String(o.id) });
       if (g) (panel === 'plat' ? platMenu : favMenu)(e, g);
@@ -1339,7 +1375,7 @@
       if (panel === 'hof') { const h = e.target.closest('[data-hof]'); if (h) { GC().pick(h.dataset.hof); renderLeft(); renderRight(); } return; }
       // ▶ on a box: play at once
       const q = e.target.closest('[data-quick]');
-      if (q) { e.stopPropagation(); const g = data.games.find((x) => x.id === q.dataset.quick); if (g) { api().launch(g.id); toastPlay(g.name); } return; }
+      if (q) { e.stopPropagation(); const g = (panel === 'gstats' ? everyGame() : data.games).find((x) => String(x._k || x.id) === q.dataset.quick); if (g) playAny(g); return; }
       const pq = e.target.closest('[data-pquick]');
       if (pq) { e.stopPropagation(); const g = platGames(plat).find((x) => x.id === pq.dataset.pquick); if (g) { platSel[plat] = g.id; panel = 'plat'; platPlay(g); renderLeft(); } return; }
       if (isGT()) { const to = GT().click(e, panel, playOn); if (to === 'gnotes') openGT('gnotes'); return; }
@@ -1353,9 +1389,10 @@
       if (e.target.closest('.gm-wake')) { rapi() && rapi().wake(lib); e.target.textContent = 'Signal sent'; setTimeout(() => loadRemote(true), 30000); return; }
       const b = e.target.closest('.gm-box'); if (!b) return;
       if (remote()) { sel = b.dataset.id; renderLeft(); renderRight(); return; }
-      if (b.dataset.id === '__prof') sel = '__prof';
+      if (b.dataset.id === '__prof') gsSel = '__prof';
       else if (b.classList.contains('gm-add')) { panel = 'add'; steamList = null; }
-      else { if (panel !== 'gstats') panel = 'detail'; sel = b.dataset.id; save('hawkzy-gm-sel', sel); }
+      else if (panel === 'gstats') { gsSel = b.dataset.id; save('hawkzy-gm-gssel', gsSel); }
+      else { panel = 'detail'; sel = b.dataset.id; save('hawkzy-gm-sel', sel); }
       renderLeft(); renderRight();
     });
     // drag boxes to change "My order"

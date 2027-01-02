@@ -100,10 +100,6 @@
     const list = ranked();
     if (!sel || !list.some((g) => g.id === sel)) { sel = list[0] ? list[0].id : null; }
     picked = list.find((g) => g.id === sel) || null;
-    morph(L.querySelector('.gm-sum'), `
-      <div class="stat"><label>Suggested for you</label><b class="gold">${list.length}</b></div>
-      <div class="stat"><label>Your top genre</label><b>${esc(st.genres[0] || (taste && taste.tags[0]) || '—')}</b></div>
-      <div class="stat"><label>Based on</label><b>${taste ? taste.games.length + ' of your games' : 'reading…'}</b></div>`);
     L.querySelector('.gm-note').innerHTML = `<span class="sg-modes">${MODES.map(([k, n]) => `<button class="chip ${st.mode === k ? 'on' : ''}" data-sgmode="${k}">${n}</button>`).join('')}</span>`;
     const grid = L.querySelector('.gm-grid');
     grid.classList.add('sg-on');
