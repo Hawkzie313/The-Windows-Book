@@ -42,7 +42,7 @@ One button at the foot of the side menu switches between them. Switch back whene
 
 ## Why you'll want it
 
-**It replaces a folder full of small programs.** Hardware monitor, tweaker, cleaner, torrent client, music player, screen recorder, file explorer, remote play, unit converter, PDF reader: 18 chapters, one download, one look.
+**It replaces a folder full of small programs.** Hardware monitor, tweaker, cleaner, torrent client, music and film player, screen recorder, file explorer, remote play, unit converter, PDF reader: 18 chapters, one download, one look.
 
 **It does things, not just shows them.** Settings and tweaks really change your PC, and only when you press the button. Advanced has a restore-point button first and switches you can turn back.
 
@@ -81,15 +81,15 @@ One button at the foot of the side menu switches between them. Switch back whene
 | V | **Keybinds** | Every shortcut key on your PC: what's taken, what it does, what's free, plus your games' keybinds |
 | VI | **Handy Tools** | Unit, currency, data and download-time converters, calculator, timers, OCR screen translator and autoclicker |
 | VII | **My files** | The book's own file explorer: tabs, your folders and drives, search, previews, copy/move/delete with the Recycle Bin, properties, and mounting ISO files |
-| VIII | **Software** | The book's own programs: screen recorder, video cutter, a code editor, photo editor, screenshots with history and a keybind, a PDF reader that fills in forms, Word (.docx) and Excel (.xlsx), and **Rainmeter**: widgets for your desktop, made and placed from the book |
+| VIII | **Software** | The book's own programs: screen recorder, video cutter, a code editor, photo editor, screenshots with history and a keybind, a PDF reader that fills in forms, Word (.docx) and Excel (.xlsx), a **torrent** downloader without ads (magnet links, a queue, seeds and peers, speed limits), and **Rainmeter**: widgets for your desktop, made and placed from the book |
 | IX | **Hardware** | My Computers (this PC and up to nine more, with their parts and what each is for), the drivers every part needs with update alerts, your whole rig with up to three setups, the best upgrade for your use and budget (inside the PC first), and a dream-build planner that checks every part fits, from an online parts database that updates itself |
 | X | **AI** | ChatGPT, Copilot, Claude, Gemini and Grok inside the book for chat, pictures, music and video — plus a sixth: your own local AI (Open WebUI, LM Studio, Jan, ComfyUI…) |
 | XI | **Handy Links** | Links to the official sites of useful software, and your own links with notes |
 | XII | **Settings** | The Windows settings you actually use, changed right from the book |
 | XIII | **Advanced** | Debloat, optimise and clean Windows, with a restore-point button first, and most switches can be turned back |
-| XIV | **Torrent** | A torrent downloader without ads: magnet links and .torrent files, choose the files, a queue, seeds and peers, start and stop for each one, limits for speed and for how many run at once, sorting, UPnP port mapping |
-| XV | **Remote** | Control another PC on your network or play your games from the couch, with pairing codes and encryption |
-| XVI | **Music** | Your own playlists (M3U, PLS, XSPF, WPL, AIMP, folders) and your Spotify side by side: lyrics that follow along, six visuals, a music video for the song with one button, a 10-band equaliser, crossfade and a sleep timer |
+| XIV | **Remote** | Control another PC on your network or play your games from the couch, with pairing codes and encryption |
+| XV | **Media** | **Music**: your own playlists (M3U, PLS, XSPF, WPL, AIMP, folders) and your Spotify side by side, with lyrics, visuals, music videos and an equaliser. **Video**: your films and series as a library in the spirit of Kodi, with looks and colours to choose from and a player with subtitles and sound tracks, plus Netflix, Prime Video, HBO Max, Hulu, Disney+, Discovery+, Twitch and YouTube |
+| XVI | **SoMe** | Facebook, Instagram, X, TikTok, YouTube, Snapchat and Discord, each on its own page in the book and in the colours of your theme |
 | XVII | **Notifications** | Messages, updates for your installed apps (each with a switch to **update by itself**) and their patch notes, and **Remote chat**: write and send files between your own paired PCs |
 | XVIII | **About** | Version, one-click updates, security check and changelog |
 
@@ -108,24 +108,26 @@ Get-FileHash "The Windows Book_x.x.x_x64-setup.exe" -Algorithm SHA256
 ## Privacy and security
 
 - Everything is saved only on your PC, with no accounts and no telemetry.
-- The book only goes online for exchange rates, weather, Steam, GOG, winget and GitHub patch notes, website logos, the monthly PC parts database, free games (GamerPower), driver checks (Windows Update and NVIDIA), update checks, the lyrics and videos you ask for in **Music** (LRCLIB, YouTube) and your Spotify, and the torrents you add yourself.
+- The book only goes online for exchange rates, weather, Steam, GOG, winget and GitHub patch notes, website logos, the monthly PC parts database, free games (GamerPower), driver checks (Windows Update and NVIDIA), update checks, the lyrics and videos you ask for in **Media** (LRCLIB, YouTube) and your Spotify, covers and stories for your films when you press the button (TVmaze and Wikipedia get only the names), the streaming and social sites you open, and the torrents you add yourself.
 - No network ports are opened unless you turn it on yourself. With **Remote** on, only PCs you've paired with a one-time code can connect, the connection is encrypted, and wrong codes are limited to five tries.
 - Every page inside the book may only use its own commands, and the book loads no scripts from the internet.
 - **Remote chat** uses the same encrypted connection, straight from PC to PC; the conversation is kept only on the PCs that are in it. **Torrent** only connects outwards, unless you switch on *UPnP port mapping*.
 - With torrents, the others who share the same file can see your IP address. That is how torrents work in every program. Only download what you have the right to.
+- In **Media** and **SoMe** you sign in on each site's own page, with your own account. The book never sees your passwords, each site keeps its sign-in apart from the others, and **Sign out** deletes everything that site kept on your PC.
 - In the **AI** chapter you sign in on the AI's own site. The book reads your account's limits there (only the numbers: how much is used or left, and when it starts again) and keeps them on your PC. It never looks at your chats.
 - The **Advanced** chapter changes real Windows settings, so create a restore point first (there's a button for it).
 - The optional **Autoclicker** and **OCR translator** only run when you start them. Using automation in online games can break their rules, so you choose where you use it.
 
 ## Status
 
-The latest version is **0.9.9**. Everything that changed is in the [CHANGELOG](CHANGELOG.md). The book is young and grows quickly, and updates install with one click after their signature is checked. Ideas and bug reports are very welcome in [Issues](https://github.com/Hawkzie313/The-Windows-Book/issues).
+The latest version is **0.9.10**. Everything that changed is in the [CHANGELOG](CHANGELOG.md). The book is young and grows quickly, and updates install with one click after their signature is checked. Ideas and bug reports are very welcome in [Issues](https://github.com/Hawkzie313/The-Windows-Book/issues).
 
 ## Credits
 
 - PC parts data: [BuildCores OpenDB](https://github.com/buildcores/buildcores-open-db), licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 - Torrents: [librqbit](https://github.com/ikatson/rqbit) by Igor Katson (Apache 2.0).
 - Song tags and covers: [lofty](https://github.com/Serial-ATA/lofty-rs) (MIT or Apache 2.0). Lyrics: [LRCLIB](https://lrclib.net). Spotify is a trademark of Spotify AB; the book is not made or endorsed by Spotify.
+- Covers and stories for films and series: [TVmaze](https://www.tvmaze.com/) and [Wikipedia](https://www.wikipedia.org/) (CC BY-SA). Kodi, Netflix, Discord and the other names and logos belong to their owners, who have not made or endorsed the book.
 - 3D pictures: [three.js](https://threejs.org/) (MIT).
 - PDF reader: [pdf.js](https://mozilla.github.io/pdf.js/) by Mozilla (Apache 2.0).
 

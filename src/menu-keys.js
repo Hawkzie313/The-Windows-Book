@@ -13,13 +13,15 @@
   /* ---------- what a keybind can do ---------- */
   const TOOLS = [['calc', 'Calculator'], ['units', 'Unit converter'], ['cur', 'Currency'], ['data', 'Data sizes'], ['dl', 'Download time'],
     ['ocr', 'OCR translator'], ['clk', 'Autoclicker'], ['snip', 'Screenshots']];
-  const SOFT = [['rec', 'Recorder'], ['cut', 'Video editing'], ['code', 'Coding'], ['photo', 'Photo edit'], ['pdf', 'PDF reader'], ['word', 'Writy'], ['excel', 'Mathy'], ['ddu', 'DDU']];
+  const SOFT = [['rec', 'Recorder'], ['cut', 'Video edit'], ['code', 'Coding'], ['photo', 'Photo edit'], ['pdf', 'Reader'], ['word', 'Writy'], ['excel', 'Mathy'], ['tor', 'Torrent'], ['ddu', 'DDU'], ['rain', 'Rainmeter']];
   const DO = [['book:toggle', 'Show / hide the book'], ['book:show', 'Show the book'], ['app:profiles', 'Open Profiles'],
     ['ocr:start', 'OCR translator: start'], ['ocr:stop', 'OCR translator: stop'], ['ocr:area', 'OCR translator: pick an area'],
     ['rec:toggle', 'Recorder: start / stop'], ['clk:toggle', 'Autoclicker: start / stop'], ['snip:area', 'Screenshots: take a screenshot']];
   const chapters = () => (window.HawkzyMenus || []).map((m) => m.name);
   const fileName = (p) => String(p).replace(/^shell:AppsFolder\\/, '').split('\\').pop().replace(/\.(lnk|exe|url)$/i, '');
+  const MOVED = { 'page:Torrent': 'tool:tor', 'page:Music': 'page:Media' };      // chapters that moved in 0.9.10
   function actionName(a) {
+    a = MOVED[a] || a;
     const d = DO.find(([k]) => k === a); if (d) return d[1];
     if (a.startsWith('open:')) { const p = a.slice(5); const x = (S.apps || []).find((y) => y.path === p); return 'Open ' + (x ? x.name : fileName(p)); }
     if (a.startsWith('game:')) { const g = (S.bookGames || []).find((y) => y.id === a.slice(5)); return 'Start ' + (g ? g.name : 'a game'); }
@@ -29,6 +31,7 @@
     return a;
   }
   function actionOptions(sel) {
+    sel = MOVED[sel] || sel;
     const o = (v, n) => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(n)}</option>`;
     return `<option value="" ${sel ? '' : 'selected'} disabled>What should it do?</option>`
       + `<optgroup label="The book">${DO.slice(0, 3).map(([k, n]) => o(k, n)).join('')}</optgroup>`
@@ -459,7 +462,7 @@
       own.innerHTML = `<ul class="kb-ownlist">${st.own.map((o) => `<li><span class="kb-keys">${keysHtml(o.keys)}</span><span>${esc(o.what)}</span><i class="kb-tag">anywhere</i></li>`).join('')}
         <li><span class="kb-keys">${keysHtml('Left')} ${keysHtml('Right')}</span><span>Turn the pages</span><i class="kb-tag local">in the book</i></li>
         <li><span class="kb-keys">${keysHtml('Esc')}</span><span>Close the book</span><i class="kb-tag local">in the book</i></li>
-        <li><span class="kb-keys">${keysHtml('Space')} ${keysHtml('I')} ${keysHtml('O')} ${keysHtml('P')}</span><span>Video editing: play, set start, set end, preview</span><i class="kb-tag local">in the cutter</i></li></ul>
+        <li><span class="kb-keys">${keysHtml('Space')} ${keysHtml('I')} ${keysHtml('O')} ${keysHtml('P')}</span><span>Video edit: play, set start, set end, preview</span><i class="kb-tag local">in the cutter</i></li></ul>
         <small class="kb-own-note">The OCR keys can be switched off in Handy Tools → OCR, the autoclicker key is chosen there too.</small>`;
     }
     const m = L.querySelector('.kb-msg');

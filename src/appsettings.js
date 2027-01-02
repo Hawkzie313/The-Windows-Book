@@ -88,7 +88,9 @@
   if (!hasFont('Choco cooky') && !hasFont('ChocoCooky')) FONTS.choco.title = 'Choco Cooky isn’t installed on this PC, so this uses Segoe Print';
   const sizeOf = (v) => Math.min(200, Math.max(10, Math.round(+v / 5) * 5 || 100));   // Size: 10–200 %
   const STARTS = [['left', 'On the left', '<circle cx="7" cy="7" r="2.200"/><path class="dim" d="M13 5.500h3v3h-3zM17.500 5.500h3v3h-3z"/>'], ['mid', 'In the middle', '<circle cx="11.500" cy="7" r="2.200"/><path class="dim" d="M15 5.500h3v3h-3zM19.500 5.500h3v3h-3z"/>']];
-  const DEF_LOOK = { theme: 'royal', mode: 'dark', font: 'theme', size: 100, text: 100, motion: true, frames: true, icols: true, sound: true, vol: 0.5, nsound: true, nvol: 0.6, asound: true, avol: 0.8, akind: 'bells', bar: 'top', startAt: 'left' };
+  const DEF_LOOK = { theme: 'royal', mode: 'dark', font: 'theme', size: 100, text: 100, motion: true, frames: true, icols: true, sound: true, vol: 0.5, nsound: true, nvol: 0.6, asound: true, avol: 0.8, akind: 'bells', bar: 'top', startAt: 'left', bars: 'all', barsAt: 'same' };
+  const OTHERS = [['all', 'The same', 'Every open program and your pinned ones, as on the book’s own'], ['own', 'Its own programs', 'Your pinned programs and only what is open on that display'], ['split', 'Each its own', 'Also the book’s own taskbar shows only what is open on its display'],
+    ['slim', 'No programs', 'Only the Windows button, the book’s name, search, sound and the clock'], ['none', 'No taskbar', 'Those displays are left free']];
   const BARS = [['top', 'Top', '<path d="M4 5h24v4H4z"/>'], ['left', 'Left', '<path d="M4 5h4v18H4z"/>'], ['right', 'Right', '<path d="M24 5h4v18h-4z"/>'], ['bottom', 'Bottom', '<path d="M4 19h24v4H4z"/>']];
 
   /* ---------- Text Scale: every font size in the style sheets is multiplied by --ts ----------
@@ -161,6 +163,7 @@
     r.dataset.twbMode = resolvedMode(look);
     r.dataset.twbTheme = look.theme;
     r.dataset.twbBar = BARS.some((b) => b[0] === look.bar) ? look.bar : 'top';     // the taskbar's side in desktop mode
+    r.dataset.twbBars = OTHERS.some((b) => b[0] === look.bars) ? look.bars : 'all'; r.dataset.twbBarsAt = BARS.some((b) => b[0] === look.barsAt) ? look.barsAt : 'same';      // the taskbars on the other displays (desk.js, bars.rs)
     r.dataset.twbStart = look.startAt === 'mid' ? 'mid' : 'left';                  // the Windows button there: at the book's name, or first in the middle (desk.js)
     r.classList.toggle('calm', !look.motion);
     r.classList.toggle('twb-noframes', !frameOp(look));          // the theme's fancy frames, or the plain thin outlines
@@ -368,6 +371,7 @@
 
   function lookHtml(L) {
     return `
+      <div class="aps-part"><h3>Colours and letters</h3><small>The theme, light or dark, and the font</small></div>
       <div class="aps-sec"><h4>Theme</h4>
         <div class="aps-themes">${Object.entries(THEMES).map(([k, t]) => `
           <button class="aps-theme ${L.theme === k ? 'on' : ''}" data-theme="${k}" title="${esc(t.note)}">
@@ -375,17 +379,12 @@
             <b>${esc(t.name)}</b><small>${esc(t.note)}</small></button>`).join('')}</div></div>
       <div class="aps-sec"><h4>Light or dark</h4>
         <div class="aps-chips">${[['dark', '☾ Dark'], ['light', '☀ Light'], ['auto', '◐ Like Windows']].map(([k, n]) => `<button class="chip ${L.mode === k ? 'on' : ''}" data-mode="${k}">${n}</button>`).join('')}</div></div>
-      <div class="aps-sec"><h4>Taskbar in desktop mode</h4>
-        <div class="aps-bars" role="group" aria-label="Side of the screen">${BARS.map(([k, n, p]) => `<button class="aps-bar ${(L.bar || 'top') === k ? 'on' : ''}" data-bar="${k}" aria-pressed="${(L.bar || 'top') === k}"><svg viewBox="0 0 32 28" aria-hidden="true"><rect x="3" y="4" width="26" height="20" rx="2.500"/>${p}</svg><b>${n}</b></button>`).join('')}</div>
-        <p class="tool-note">The side of the screen where the book's taskbar stands. Start and search open beside it, and programs use the rest of the screen.</p></div>
-      <div class="aps-sec"><h4>Windows button in desktop mode</h4>
-        <div class="aps-bars aps-starts" role="group" aria-label="Where the Windows button stands">${STARTS.map(([k, n, p]) => `<button class="aps-bar ${(L.startAt || 'left') === k ? 'on' : ''}" data-startat="${k}" aria-pressed="${(L.startAt || 'left') === k}"><svg viewBox="0 0 32 28" aria-hidden="true"><rect x="3" y="4" width="26" height="20" rx="2.500"/><path class="line" d="M3 10h26"/>${p}</svg><b>${n}</b></button>`).join('')}</div>
-        <p class="tool-note">On the left it stands beside the book's name. In the middle it is the first one of your programs, and the name stays where it is. With the taskbar on the left or right side of the screen, "on the left" means at the top.</p></div>
       <div class="aps-sec"><h4>Font</h4>
         <div class="aps-themes aps-fonts">${Object.entries(FONTS).map(([k, f]) => `
           <button class="aps-theme aps-font ${L.font === k ? 'on' : ''}" data-font="${k}" title="${esc(f.title || f.note)}">
             <span class="aps-fsw" style="font-family:${esc(k === 'theme' ? 'var(--display)' : (f.display || f.serif))}">WB</span>
             <b style="font-family:${esc(f.serif)}">${esc(f.name)}</b><small style="font-family:${esc(f.body)}">${esc(f.note)}</small></button>`).join('')}</div></div>
+      <div class="aps-part"><h3>Size and effects</h3><small>How large and how lively the book is</small></div>
       <div class="aps-sec aps-two">
         <div><h4>UI Scale</h4><div class="aps-vol"><input type="range" class="aps-sizer" min="10" max="200" step="5" value="${sizeOf(L.size)}" title="The whole book: pages, buttons and text. Ctrl + 0 puts it back to 100 %"><output>${sizeOf(L.size)} %</output><button class="chip aps-size100" ${sizeOf(L.size) === 100 ? 'disabled' : ''}>100 %</button></div></div>
         <div><h4>Text Scale</h4><div class="aps-vol"><input type="range" class="aps-texter" min="10" max="200" step="5" value="${sizeOf(L.text)}" title="Only the text, everything else stays the same size"><output>${sizeOf(L.text)} %</output><button class="chip aps-text100" ${sizeOf(L.text) === 100 ? 'disabled' : ''}>100 %</button></div></div>
@@ -401,6 +400,19 @@
           ${FR_AT.map(([k, n]) => `<div role="row"><span role="rowheader">${n}</span>${[['app', 'as an app'], ['desk', 'in desktop mode']].map(([m, mn]) => `<span role="cell">${sw('aps-frat', !frHide(L, m).includes(k), !frameOp(L)).replace('<input', `<input data-frm="${m}" data-frk="${k}" aria-label="${n}, ${mn}"`)}</span>`).join('')}</div>`).join('')}
         </div>
         <p class="tool-note">A place that is off gets a plain thin outline. In desktop mode the edge of the screen then has no frame at all.</p></div>
+      <div class="aps-part"><h3>Desktop mode</h3><small>The book’s taskbars when it is your desktop</small></div>
+      <div class="aps-sec"><h4>Taskbar in desktop mode</h4>
+        <div class="aps-bars" role="group" aria-label="Side of the screen">${BARS.map(([k, n, p]) => `<button class="aps-bar ${(L.bar || 'top') === k ? 'on' : ''}" data-bar="${k}" aria-pressed="${(L.bar || 'top') === k}"><svg viewBox="0 0 32 28" aria-hidden="true"><rect x="3" y="4" width="26" height="20" rx="2.500"/>${p}</svg><b>${n}</b></button>`).join('')}</div>
+        <p class="tool-note">The side of the screen where the book's taskbar stands. Start and search open beside it, and programs use the rest of the screen.</p></div>
+      <div class="aps-sec"><h4>Windows button in desktop mode</h4>
+        <div class="aps-bars aps-starts" role="group" aria-label="Where the Windows button stands">${STARTS.map(([k, n, p]) => `<button class="aps-bar ${(L.startAt || 'left') === k ? 'on' : ''}" data-startat="${k}" aria-pressed="${(L.startAt || 'left') === k}"><svg viewBox="0 0 32 28" aria-hidden="true"><rect x="3" y="4" width="26" height="20" rx="2.500"/><path class="line" d="M3 10h26"/>${p}</svg><b>${n}</b></button>`).join('')}</div>
+        <p class="tool-note">On the left it stands beside the book's name. In the middle it is the first one of your programs, and the name stays where it is. With the taskbar on the left or right side of the screen, "on the left" means at the top.</p></div>
+      <div class="aps-sec"><h4>Taskbars on your other displays</h4>
+        <div class="aps-others" role="group" aria-label="Taskbars on the other displays in desktop mode">${OTHERS.map(([k, n, d]) => `<button class="aps-other ${(L.bars || 'all') === k ? 'on' : ''}" data-others="${k}" aria-pressed="${(L.bars || 'all') === k}"><b>${n}</b><small>${d}</small></button>`).join('')}</div>
+        <div class="tg-row"><span><b>Their side of the screen</b><small>Only matters when you have more than one display.</small></span><select class="aps-barsat" ${L.bars === 'none' ? 'disabled' : ''}><option value="same">The same as the book’s own</option>${BARS.map(([k, n]) => `<option value="${k}" ${L.barsAt === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
+      <div class="aps-sec"><h4>The book’s name on the taskbar</h4>
+        <div class="tg-row"><span><b>Double-click the name to open</b><small>One click always brings you to the book itself. The tray icon has a shortcut of its own, under Profiles.</small></span><select class="aps-name">${trayOptions(trayTarget(active().opts.name))}</select></div></div>
+      <div class="aps-part"><h3>Sounds</h3><small>The book’s own sounds, messages and alarms</small></div>
       <div class="aps-sec aps-two">
         <div><h4>Sounds</h4><label class="tg-row aps-tg"><span>Soft page and click sounds</span>${sw('aps-sound', L.sound !== false)}</label></div>
         <div><h4>Volume</h4><div class="aps-vol"><input type="range" class="aps-volr" min="0" max="100" step="5" value="${Math.round((L.vol ?? .5) * 100)}" ${L.sound === false ? 'disabled' : ''}><output>${Math.round((L.vol ?? .5) * 100)} %</output><button class="chip aps-test" ${L.sound === false ? 'disabled' : ''}>Test</button></div></div>
@@ -419,7 +431,7 @@
 
   function startHtml() {
     const st = app || { keepInTray: true, startWithWindows: false, startHidden: true, canAutostart: false }, p = active(), L = p.look, work = bgWork();
-    const menus = window.HawkzyMenus || [], o = p.opts.open ?? 'last';
+    const menus = window.HawkzyMenus || [], o = MOVED[p.opts.open] || (p.opts.open ?? 'last');
     const pic = readLS('twb-bgpic');
     const opt = (v, n, cur) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${esc(n)}</option>`;
     return `
@@ -584,7 +596,7 @@
   /* ---------- tray icon double-click: open a chosen page or tool ---------- */
   const TRAY_TOOLS = [['calc', 'Calculator'], ['units', 'Unit converter'], ['cur', 'Currency'], ['data', 'Data sizes'], ['dl', 'Download time'],
     ['ocr', 'OCR translator'], ['clk', 'Autoclicker'], ['snip', 'Screenshots']];
-  const TRAY_SOFT = [['rec', 'Recorder'], ['cut', 'Video editing'], ['code', 'Coding'], ['photo', 'Photo edit'], ['pdf', 'PDF reader'], ['word', 'Writy'], ['excel', 'Mathy']];
+  const TRAY_SOFT = [['rec', 'Recorder'], ['cut', 'Video edit'], ['code', 'Coding'], ['photo', 'Photo edit'], ['pdf', 'Reader'], ['word', 'Writy'], ['excel', 'Mathy'], ['tor', 'Torrent'], ['ddu', 'DDU'], ['rain', 'Rainmeter']];
   function trayOptions(sel) {
     const menus = window.HawkzyMenus || [];
     const o = (v, n) => `<option value="${v}" ${sel === v ? 'selected' : ''}>${esc(n)}</option>`;
@@ -596,12 +608,17 @@
   }
   // chapters were saved by number before 0.5.9 (when there were 12); now by name, so a new chapter moves nothing
   const OLD_ORDER = ['Main', 'Settings', 'PC Monitor', 'Handy Tools', 'Gaming Tools', 'Gaming', 'Software', 'Advanced', 'Remote', 'AI', 'Notifications', 'About'];
-  const trayTarget = (t) => (/^page:\d+$/.test(t || '') ? 'page:' + (OLD_ORDER[+t.slice(5)] || '') : t || '');
+  // 0.9.10: Torrent became a tab of Software, and Music is a part of Media
+  const MOVED = { 'page:Torrent': 'tool:tor', 'page:Music': 'page:Media' };
+  const trayTarget = (t) => { const x = /^page:\d+$/.test(t || '') ? 'page:' + (OLD_ORDER[+t.slice(5)] || '') : t || ''; return MOVED[x] || x; };
   let trayTries = 0;
   function trayGo() { goTarget(trayTarget(active().opts.tray)); }
+  // the book's name on the taskbar in desktop mode has a target of its own
+  window.TwbNameGo = () => goTarget(trayTarget(active().opts.name));
+  window.TwbNameSays = () => { const t = trayTarget(active().opts.name); return !t ? 'just the book' : 'open ' + (t.startsWith('page:') ? t.slice(5) : t === 'app:profiles' ? 'Profiles' : ([...TRAY_TOOLS, ...TRAY_SOFT].find((x) => 'tool:' + x[0] === t) || ['', 'your choice'])[1]); };
   /** open a place in the book: '' · page:<chapter name> · tool:<handy tool> · app:profiles (tray icon and keybinds) */
   function goTarget(t) {
-    if (!t) return;
+    t = MOVED[t] || t; if (!t) return;
     const go = window.HawkzyGo, menus = window.HawkzyMenus || [];
     const page = (i) => {
       if (!go || i < 0 || i >= menus.length) return;
@@ -686,6 +703,7 @@
     if (t.closest('.st-wincache')) { const c = hz().cache; if (!c || c.busy()) return; const p = c.all(); msg('Looking at Windows. You can keep using the book'); if (tab === 'start') paint(); p.then(() => { msg('Everything is up to date'); if (root && tab === 'start') paint(); }); return; }
     const md = t.closest('[data-mode]'); if (md) return setLook('mode', md.dataset.mode);
     const br = t.closest('[data-bar]'); if (br) return setLook('bar', br.dataset.bar);
+    const ot = t.closest('[data-others]'); if (ot) return setLook('bars', ot.dataset.others);
     const sa = t.closest('[data-startat]'); if (sa) return setLook('startAt', sa.dataset.startat);
     const fo = t.closest('[data-font]'); if (fo) return setLook('font', fo.dataset.font);
     if (t.closest('.aps-size100')) return setLook('size', 100);
@@ -752,6 +770,8 @@
     if (t.classList.contains('pf-k-page')) { p.keep.set = p.keep.adv = t.checked; if (t.checked) captureKeys(p); save(); return paint(); }
     if (t.classList.contains('pf-o-apply')) { p.opts.applyOnSwitch = t.checked; save(); return paint(); }
     if (t.classList.contains('pf-o-win')) { p.opts.windows = t.checked; save(); return paint(); }
+    if (t.classList.contains('aps-barsat')) return setLook('barsAt', t.value);
+    if (t.classList.contains('aps-name')) { p.opts.name = t.value; save(); return msg(t.value ? `Double-clicking the book’s name now opens ${t.selectedOptions[0].textContent}` : 'Double-clicking the book’s name just goes to the book'); }
     if (t.classList.contains('pf-tray')) { p.opts.tray = t.value; save(); return msg(t.value ? `Double-clicking the tray icon now opens ${t.selectedOptions[0].textContent}` : 'Double-clicking the tray icon just opens the book'); }
     if (t.classList.contains('st-pages')) { if (window.__twbPages) window.__twbPages(t.value); return msg('Saved'); }
     if (t.classList.contains('st-open')) { p.opts.open = t.value; save(); return msg(t.value === '' ? 'The book starts on its closed cover' : t.value === 'last' ? 'The book opens where you left off' : `The book opens at ${t.value.slice(5)}`); }

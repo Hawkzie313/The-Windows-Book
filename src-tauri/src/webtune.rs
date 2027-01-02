@@ -81,7 +81,8 @@ pub fn away(app: &AppHandle, on: bool) {
         tokio::time::sleep(std::time::Duration::from_secs(300)).await;
         if TRIP.load(Ordering::SeqCst) == trip && AWAY.load(Ordering::SeqCst) {
             crate::ai::free_views(&app);
-            if let Ok(mut l) = WAS_SHOWN.lock() { l.retain(|x| !x.starts_with("twb-aiv-")); }
+            crate::sites::rest(&app);
+            if let Ok(mut l) = WAS_SHOWN.lock() { l.retain(|x| !x.starts_with("twb-aiv-") && !x.starts_with("twb-site-")); }
         }
     });
 }

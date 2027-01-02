@@ -1,0 +1,11 @@
+/* The book's taskbar on another display in desktop mode (bar.html). The looks are the title bar's own, from style.css and themes.css. */
+html.bar-win, html.bar-win body { height: 100%; margin: 0; background: var(--night); overflow: hidden; }
+.bar-win .app { position: absolute; inset: 0; width: auto; height: auto; margin: 0; padding: 0; border: 0 !important; border-radius: 0; box-shadow: none !important; background: none; display: flex; }
+.bar-win .app[hidden] { display: none; } .bar-win .app::before, .bar-win .app::after { display: none !important; }
+.bar-win .titlebar { flex: 1 1 auto; box-sizing: border-box; } .bar-win:is([data-twb-bar="top"], [data-twb-bar="bottom"]) .titlebar { width: 100%; height: 100%; }
+.bar-win:is([data-twb-bar="left"], [data-twb-bar="right"]) .titlebar { width: 100%; height: 100%; }
+.bar-win .titlebar, .bar-win .tb-left { -webkit-app-region: no-drag; cursor: default; }
+.tb-start { all: unset; cursor: pointer; display: grid; place-items: center; border-radius: 9px; } .tb-start:hover .tb-logo { filter: drop-shadow(0 0 8px var(--lg-3)); }
+button.tb-title { border: 0; padding: 4px 0; cursor: pointer; }
+:is(.tb-start, button.tb-title):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.bar-win.bar-mid:is([data-twb-bar="top"], [data-twb-bar="bottom"]) .dk-mid .tb-start { width: 42px; height: 38px; }

@@ -15,6 +15,19 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.9.10', date: '2027-01-02', title: 'Media, SoMe and every display', items: [
+      'Media: the Music chapter is now Media, with Music and Video. Music keeps its Local and Streaming, and Video has the same two',
+      'Video, Local: your films and series as a library in the spirit of Kodi. It knows films, seasons and episodes by their file names, and uses the covers and stories Kodi keeps beside them',
+      'Shelves, poster wall or list, in five sets of colours, and a big screen over the whole book that follows the arrow keys',
+      'A new film player: MP4, MKV, AVI, WMV, WebM and more, subtitles from the film or a file, sound tracks, speed, small pictures over the time bar, the next episode by itself, and it goes on where you stopped',
+      'Covers and stories online when you ask for them: only the names go to TVmaze and Wikipedia',
+      'Video, Streaming: Netflix, Prime Video, HBO Max, Hulu, Disney+, Discovery+, Twitch and YouTube, each on its own page with your own account, also over both pages and in full screen',
+      'New chapter SoMe: Facebook, Instagram, X, TikTok, YouTube, Snapchat and Discord, in the colours of your theme. Keep one open and the number of new messages shows in the side menu',
+      'Desktop mode on every display: the book’s taskbar stands on your other displays too. Choose the same one everywhere, each display its own programs, no programs, or none, and its side of the screen',
+      'Desktop mode: a click on the book’s name on the taskbar brings you to the book itself. Choose what a double-click opens; the tray icon keeps its own',
+      'Book settings, Look: theme, light or dark and font stand together at the top, the rest beneath',
+      'Software: Torrent is a tab here now, and Video editing and PDF reader are called Video edit and Reader'
+    ] },
     { v: '0.9.9', date: '2027-01-02', title: 'Music, a new chapter', items: [
       'New chapter XVI, Music: your own songs and your Spotify in one player, with a box of playlists for each on the left page',
       'Local: open a playlist (M3U, M3U8, PLS, XSPF, WPL, AIMP), add a folder or drop songs on the book. MP3, FLAC, M4A, OGG, OPUS, WAV, WMA, APE and more play, with covers and names from the files',

@@ -29,7 +29,16 @@
   start.addEventListener('click', () => openStart(start));
   // in desktop mode the small logo in the title bar does the same: it is there when the book is put away too
   const small = document.querySelector('.tb-left');
-  small.addEventListener('click', () => { if (on && !mid()) openStart(small); });
+  const name = small.querySelector('.tb-title');
+  small.addEventListener('click', (e) => { if (!on) return; if (e.target === name) toBook(); else if (!mid()) openStart(small); });
+  // the book's name: to the book itself, wherever it is. Twice: what you chose for it (⚙ › Look)
+  // a click while the book is still on its way in or out waits for that
+  const still = async () => { for (let i = 0; i < 60 && busy; i++) await new Promise((r) => setTimeout(r, 50)); };
+  async function toBook(twice) { if (D && D.raise) D.raise().catch(() => {}); await still(); if (away) await takeOut(); await still(); if (twice && window.TwbNameGo) window.TwbNameGo(); }
+  name.addEventListener('dblclick', () => { if (on) toBook(true); });
+  name.addEventListener('pointerenter', () => { if (on && window.TwbNameSays) name.title = 'Click: go to the book\nDouble-click: ' + window.TwbNameSays(); });
+  name.addEventListener('keydown', (e) => { if (on && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toBook(); } });
+  if (D && D.onAsk) D.onAsk((w) => { if (!on) return; if (w === 'search') { if (window.TwbFind) window.TwbFind.open(dk.querySelector('[data-dk="search"]')); } else toBook(w === 'twice'); });
 
   /* ---------- what stands in the title bar in desktop mode ---------- */
   const dk = document.createElement('div');
@@ -53,7 +62,8 @@
   function seat() {
     const m = mid(), was = !midB.hidden; midB.hidden = !m; root.classList.toggle('desk-mid', m);
     if (m && logo.parentNode !== midB) midB.append(logo); else if (!m && logo.parentNode !== small) small.prepend(logo);
-    small.title = on && !m ? 'Start: open the Windows Start menu' : '';
+    logo.setAttribute('aria-hidden', 'true'); small.title = on && !m ? 'Start: open the Windows Start menu' : '';
+    if (on) { name.title = 'Click: go to the book\nDouble-click: ' + (window.TwbNameSays ? window.TwbNameSays() : 'go to the book'); name.tabIndex = 0; name.setAttribute('role', 'button'); } else { name.removeAttribute('title'); name.removeAttribute('role'); name.removeAttribute('tabindex'); }
     return m !== was;
   }
   new MutationObserver(() => { if (seat() || mid()) home(); }).observe(root, { attributes: true, attributeFilter: ['data-twb-start', 'data-twb-bar'] });
@@ -79,8 +89,9 @@
     want.forEach((x) => icons.set(x, ''));
     try { const r = await hk.desk.icons(want); Object.entries(r || {}).forEach(([k, v]) => icons.set(k, v || '')); drawWins(); } catch {}
   }
-  async function setWins(l) { wins = l || []; drawWins(); await faces(wins); }
+  async function setWins(l) { lastWins = l || []; wins = root.dataset.twbBars === 'split' ? lastWins.filter((w) => w.here !== false) : lastWins; drawWins(); await faces(wins); }
   async function setPins() { try { pins = await D.pins() || []; } catch { pins = []; } drawWins(); await faces(pins); }
+  let lastWins = [];
   const again = (id, exe) => (exe && !frame.test(exe) ? D.again(id) : Promise.resolve());
   const oops = (e) => { const m = String((e && e.message) || e); if (window.TwbSoft && window.TwbSoft.toast) window.TwbSoft.toast(m, '⚠'); };
   async function menu(b) {
@@ -149,7 +160,22 @@
     root.classList.toggle('desk', on); btn.classList.toggle('on', on); dk.hidden = !on; if (seat() && on) home();
     btn.title = on ? 'Desktop mode\nClick to switch to app mode' : 'App mode\nClick to switch to desktop mode';
     document.dispatchEvent(new CustomEvent('twb-desk', { detail: { on, away } }));
+    others();
   }
+  /* ---------- the taskbars on the other displays (bars.rs, bar.js): how they are and the book's look ---------- */
+  let othersT = 0;
+  function others() {
+    clearTimeout(othersT); if (!on || !D || !D.bars) return;
+    othersT = setTimeout(() => {
+      if (!on) return; const e = edge(), at = root.dataset.twbBarsAt || 'same', to = at === 'same' ? e : at, tall = (x) => x === 'left' || x === 'right', r = bar.getBoundingClientRect(), s = $('book-logo');
+      const css = tall(to) === tall(e) ? (tall(e) ? r.width : r.height) + 1 : tall(to) ? 59 : 47;
+      D.bars(root.dataset.twbBars || 'all', to, css, devicePixelRatio || 1, { style: root.getAttribute('style') || '', theme: root.dataset.twbTheme, mode: root.dataset.twbMode, start: root.dataset.twbStart || 'left',
+        defs: window.TwbDress && window.TwbDress.kit ? window.TwbDress.kit.gather().defs : '', box: s.getAttribute('viewBox'), logo: s.innerHTML, folder: (window.TwbWear && window.TwbWear.icon('folder')) || '' }).catch((e) => console.warn('Taskbars', e));
+    }, 500);
+  }
+  new MutationObserver(others).observe(root, { attributes: true, attributeFilter: ['data-twb-theme', 'data-twb-mode', 'style', 'data-twb-bar', 'data-twb-bars', 'data-twb-bars-at', 'data-twb-start'] });
+  new MutationObserver(() => setWins(lastWins)).observe(root, { attributes: true, attributeFilter: ['data-twb-bars'] });
+  window.addEventListener('resize', others);
   function state(v) {
     if (on === v) return; on = v; keep(v); clearTimeout(tick);
     if (v) { clock(); if (D) { D.wins().then(setWins).catch(() => {}); setPins(); D.tray().then(setTray).catch(() => {}); } } else { if (away) { busy = false; takeOut(true); } setWins([]); setTray([]); more = false; }

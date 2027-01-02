@@ -135,7 +135,7 @@
     const ul = R.querySelector('.rc-list');
     R.querySelector('.rc-clear').disabled = !list.length;
     ul.innerHTML = list.length ? list.map((r) => `<li><span class="txt">${esc(r.name)}<small>${new Date(r.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · ${r.mb} MB</small></span>
-      <button class="chip rc-cut" data-n="${esc(r.name)}" title="Open it in Video editing">✂ Edit</button><button class="chip rc-show" data-n="${esc(r.name)}" title="Show in folder">Folder</button><button class="ico sm rc-x" data-n="${esc(r.name)}" title="Remove from the list">×</button></li>`).join('')
+      <button class="chip rc-cut" data-n="${esc(r.name)}" title="Open it in Video edit">✂ Edit</button><button class="chip rc-show" data-n="${esc(r.name)}" title="Show in folder">Folder</button><button class="ico sm rc-x" data-n="${esc(r.name)}" title="Remove from the list">×</button></li>`).join('')
       : '<li class="empty">Your recordings show up here</li>';
   }
   let shownNames = [];

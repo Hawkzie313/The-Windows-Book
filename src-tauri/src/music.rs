@@ -1,4 +1,4 @@
-//! Music (chapter XVI), the Local side: your own playlists and songs, like Winamp and AIMP.
+//! Music (Media chapter), the Local side: your own playlists and songs, like Winamp and AIMP.
 //!  - playlists: M3U / M3U8, PLS, XSPF, WPL, ASX and AIMP's own (.aimppl4 / .aimppl), whole folders or single files;
 //!    a playlist here is only a list: taking a song off it, or deleting it, never touches the song on the disk
 //!  - titles, covers and lengths come from the songs' own tags (lofty); WMA and other odd ones through the bundled ffmpeg
@@ -28,7 +28,7 @@ const LISTS: &[&str] = &["m3u", "m3u8", "pls", "xspf", "wpl", "asx", "wax", "aim
 const VIDEO: &[&str] = &["mp4", "webm", "mkv", "mov", "m4v"];
 const MAX_TRACKS: usize = 50_000;
 
-fn ext(p: &Path) -> String { p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default() }
+pub(crate) fn ext(p: &Path) -> String { p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default() }
 fn is_song(p: &Path) -> bool { let e = ext(p); PLAIN.contains(&e.as_str()) || ODD.contains(&e.as_str()) }
 fn is_list(p: &Path) -> bool { LISTS.contains(&ext(p).as_str()) }
 
@@ -77,16 +77,16 @@ fn save() {
     });
     if let Ok(b) = b { let _ = util::write_atomic(&file(), &b); }
 }
-fn hash(s: &str) -> String {
+pub(crate) fn hash(s: &str) -> String {
     use sha2::{Digest, Sha256};
     Sha256::digest(s.as_bytes()).iter().take(8).map(|b| format!("{b:02x}")).collect()
 }
 fn id_of(p: &Path) -> String { hash(&p.to_string_lossy().to_lowercase()) }
 fn new_id() -> String { static N: AtomicU64 = AtomicU64::new(0); hash(&format!("{}-{}", util::now_ms(), N.fetch_add(1, Ordering::Relaxed))) }
-fn mtime(p: &Path) -> u64 { std::fs::metadata(p).ok().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs().max(1)).unwrap_or(0) }
+pub(crate) fn mtime(p: &Path) -> u64 { std::fs::metadata(p).ok().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs().max(1)).unwrap_or(0) }
 
 /* ---------- playlist files ---------- */
-fn text_of(b: &[u8]) -> String {
+pub(crate) fn text_of(b: &[u8]) -> String {
     let wide = |b: &[u8], le: bool| String::from_utf16_lossy(&b.chunks_exact(2).map(|c| if le { u16::from_le_bytes([c[0], c[1]]) } else { u16::from_be_bytes([c[0], c[1]]) }).collect::<Vec<_>>());
     if let Some(r) = b.strip_prefix(&[0xFF, 0xFE]) { return wide(r, true); }
     if let Some(r) = b.strip_prefix(&[0xFE, 0xFF]) { return wide(r, false); }
@@ -163,7 +163,7 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>, deep: usize) {
     }
 }
 /// "2 b" before "10 a"
-fn natural(s: &str) -> String {
+pub(crate) fn natural(s: &str) -> String {
     let (mut o, mut n) = (String::new(), String::new());
     for c in s.to_lowercase().chars().chain(['\0']) { if c.is_ascii_digit() { n.push(c); } else { if !n.is_empty() { o += &format!("{n:0>12}"); n.clear(); } if c != '\0' { o.push(c); } } }
     o
@@ -210,7 +210,7 @@ fn read_tags(t: &mut Track, ff: Option<&Path>) {
     t.artist = artist;
     if title.is_empty() { from_name(t, &p); } else { t.title = title; }
 }
-fn hidden(ff: &Path) -> std::process::Command {
+pub(crate) fn hidden(ff: &Path) -> std::process::Command {
     use std::os::windows::process::CommandExt;
     let mut c = std::process::Command::new(ff);
     c.creation_flags(0x0800_0000).stdin(std::process::Stdio::null());

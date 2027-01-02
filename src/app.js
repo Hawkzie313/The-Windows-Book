@@ -12,15 +12,15 @@ const MENUS = [
   { name: 'Keybinds',   intro: 'Every shortcut key on your PC — what is taken, what it does, what is free — and your own.', ...window.MenuKeys },
   { name: 'Handy Tools', intro: 'Converters and everyday computing helpers.', ...window.MenuFour },
   { name: 'My files',   intro: 'Your folders and drives, in tabs — copy, move, search and preview.', ...window.MenuFiles },
-  { name: 'Software',   intro: 'The book’s own programs: recorder, video editor, coding, photo edit, PDF, Writy, Mathy and Rainmeter.', ...window.MenuSoftware },
+  { name: 'Software',   intro: 'The book’s own programs: recorder, video editor, coding, photo edit, reader, Writy, Mathy, Torrent and Rainmeter.', ...window.MenuSoftware },
   { name: 'Hardware',   intro: 'Your computers and their parts, the best upgrade for your money, and your dream build.', ...window.MenuHW },
   { name: 'AI',         intro: 'ChatGPT, Copilot, Claude, Gemini and Grok — chat, pictures, music and video.', ...window.MenuAI },
   { name: 'Handy Links', intro: 'Links to the official sites of software — and your own links.', ...window.MenuSeven },
   { name: 'Settings',   intro: 'General PC and Windows settings.', ...window.SettingsPage },
   { name: 'Advanced',   intro: 'Debloat, optimise and clean Windows.', ...window.MenuEight },
-  { name: 'Torrent',    intro: 'Download torrents and magnet links, right in the book.', ...window.MenuTorrent },
   { name: 'Remote',     intro: 'Control another PC, or play your games from the couch.', ...window.MenuRemote },
-  { name: 'Music',      intro: 'Your own songs and playlists, and your Spotify, in one player with lyrics, visuals and music videos.', ...window.MenuMusic },
+  { name: 'Media',      intro: 'Your own music and films with a player for each, and Spotify, Netflix, YouTube and the other streaming sites.', ...window.MenuMedia },
+  { name: 'SoMe',       intro: 'Facebook, Instagram, X, TikTok, YouTube, Snapchat and Discord, each on its own page in the book.', ...window.MenuSoMe },
   { name: 'Notifications', intro: 'Messages and patch notes.', ...window.MenuNine },
   { name: 'About',      intro: 'The app, the maker and updates.', ...window.MenuTen }
 ];
@@ -65,7 +65,7 @@ let current = -1;   // which menu is open (-1 = book closed)
 
 // each chapter's own colour: a hue, blended with the theme's colour in themes.css
 const HUE = { 'Main': 250, 'PC Monitor': 160, 'Gaming': 25, 'Gaming Tools': 300, 'Keybinds': 75, 'Handy Tools': 200, 'My files': 95, 'Software': 340,
-    'Hardware': 130, 'AI': 275, 'Handy Links': 220, 'Settings': 50, 'Advanced': 0, 'Torrent': 145, 'Remote': 180, 'Music': 322, 'Notifications': 110, 'About': 315 };
+    'Hardware': 130, 'AI': 275, 'Handy Links': 220, 'Settings': 50, 'Advanced': 0, 'Remote': 180, 'Media': 322, 'SoMe': 232, 'Notifications': 110, 'About': 315 };
 
 /* ---------- build menu ---------- */
 MENUS.forEach((m, i) => {
@@ -571,7 +571,7 @@ function localStorageSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
 /* ---------- "TEST VERSION" label in the title bar ---------- */
 (async () => {
   try {
-    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.9.9' };
+    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.9.10' };
     if (/test|beta|alpha/i.test(i.version)) {
       const b = document.createElement('span'); b.className = 'tb-test'; b.textContent = 'Test version ' + i.version; b.title = 'This is a test build — please report anything strange';
       document.querySelector('.tb-left').appendChild(b);

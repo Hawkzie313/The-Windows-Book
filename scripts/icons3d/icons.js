@@ -131,6 +131,20 @@ const I = {
     piv(0, 0, 0, () => { Z(4.9, .5, .12, black, 0, 0, 0); for (const r of [4.3, 3.7, 3.1, 2.5]) O(r, .05, gun, 0, 0, .26); Z(1.9, .5, .1, P('#ec5698', { roughness: .2, clearcoat: 1 }), 0, 0, .12); O(1.9, .12, gold, 0, 0, .36); B(.9, .22, .1, .05, white, 0, 1.15, .4); S(.3, chrome, 0, 0, .4, 1, 1, .5); }).rotation.z = -io(t) * TAU;
     at(() => NOTE(MT('#ffc64a', { roughness: .16 }), 1.55, -.55, 0, 0), .5, -.3 + Math.abs(Math.sin(TAU * 1.5 * t)) * 1.1 * (1 - t), 2).rotation.z = sw(2) * .28;
   }, { a: .12, b: -.34 }],
+  // media: a clapperboard that claps, with a note of music dancing beside it
+  media: [() => {
+    B(8.8, 5.4, 1, .25, black, -.3, -1.5, 0); pic(8, 4.5, (g, w, h) => { wash(g, w, h, '#4b1f8f', '#a0307f', '#f08a4a'); g.beginPath(); g.moveTo(40, h * .25); g.lineTo(40, h * .78); g.lineTo(66, h * .515); g.closePath(); g.fillStyle = '#fff'; g.fill(); }, -.3, -1.55, .56);
+    const bars = (g, w, h, k) => { g.fillStyle = '#f6f4ee'; g.fillRect(0, 0, w, h); g.fillStyle = '#14141a'; for (let i = -1; i < 6; i++) { g.beginPath(); const x = i * 22; g.moveTo(x, k ? 0 : h); g.lineTo(x + 11, k ? 0 : h); g.lineTo(x + 19, k ? h : 0); g.lineTo(x + 8, k ? h : 0); g.closePath(); g.fill(); } };
+    B(8.8, 1.1, 1.05, .12, black, -.3, 1.75, 0); pic(8.6, .95, (g, w, h) => bars(g, w, h, 0), -.3, 1.75, .56);
+    piv(-4.5, 2.35, 0, () => { B(8.8, 1.1, 1.05, .12, black, -.3, 2.95, 0); pic(8.6, .95, (g, w, h) => bars(g, w, h, 1), -.3, 2.95, .56); }).rotation.z = .34 * (1 - pu(.05, .3)) * (1 - pu(.35, .55)) + .02;
+    at(() => NOTE(MT('#ffc64a', { roughness: .16 }), 1.15, 0, 0, 0), 3.9, -2.2 + Math.abs(Math.sin(TAU * 1.5 * t)) * 1.0 * (1 - t), 1.7).rotation.z = sw(2) * .28;
+  }, { a: .12, b: -.3 }],
+  // some: two speech bubbles, a heart in one and three dots in the other
+  some: [() => {
+    const bub = (w, h, m, s) => { B(w, h, 1.1, .5, m, 0, 0, 0); const q = X('M10 8H34L14 36z', .5, .1, m, s * w * .22, -h / 2 - .55, -.25, .2); q.scale.x *= s; };
+    at(() => { bub(7.2, 5, P('#3a8bff', { roughness: .18, clearcoat: 1 }), -1); X(HEART, .3, .14, P('#ff4f78', { roughness: .15, clearcoat: 1, emissive: '#c01848', emissiveIntensity: .25 }), 0, .05, .7, .31).scale.multiplyScalar(1 + .28 * pu(.05, .3) + .2 * pu(.3, .55)); }, -1.4, 1.7, 0).rotation.z = sw(1.5) * .1;
+    at(() => { bub(5.8, 3.9, P('#ffb52e', { roughness: .2, clearcoat: 1 }), 1); for (let i = 0; i < 3; i++) S(.46, white, (i - 1) * 1.45, wave(i, 3, .5) * .7, .68); }, 2, -2.1, 1.7).rotation.z = -sw(1.5) * .1;
+  }, { a: .1, b: -.3 }],
   // a horseshoe magnet pulling a glowing arrow down into a tray
   torrent: [() => {
     const m = P('#e8263a', { roughness: .16, clearcoat: 1 }); U([[-3, 4.1, 0], [-3, 1.6, 0], [-2.1, -.55, 0], [0, -1.4, 0], [2.1, -.55, 0], [3, 1.6, 0], [3, 4.1, 0]].map(([x, y, z]) => [x, 3.1 - y, z]), 1.08, m);

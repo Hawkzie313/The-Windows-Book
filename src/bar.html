@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en" class="desk bar-win">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src ipc: http://ipc.localhost; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Taskbar</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="themes.css">
+<link rel="stylesheet" href="bar.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="defs"></defs></svg>
+<div class="app" id="app" hidden>
+  <header class="titlebar">
+    <div class="tb-left"><button class="tb-start" title="Start: open the Windows Start menu" aria-label="Start: open the Windows Start menu"></button><button class="tb-title" title="Click: go to the book">The Windows Book</button></div>
+    <div class="dk-bar" id="bar">
+      <button class="dk-b" data-dk="search" title="Search: the book first, then your programs, settings and files"><svg viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6"/><path d="M15 15l5 5"/></svg></button>
+      <button class="dk-b" data-dk="tasks" title="All open windows and desktops"><svg viewBox="0 0 24 24"><rect x="3.500" y="6" width="12" height="12" rx="2"/><path d="M18.500 8v8M21 10v4"/></svg></button>
+      <div class="dk-mid"><div class="dk-wins" role="toolbar" aria-label="Pinned and open programs"></div></div>
+      <button class="dk-b" data-dk="quick" title="Network, sound, Bluetooth and battery&#10;Turn the wheel here: louder and softer"><svg viewBox="0 0 24 24"><path d="M3.500 9.500a12 12 0 0 1 17 0M6.500 12.800a7.800 7.800 0 0 1 11 0M9.500 16a3.600 3.600 0 0 1 5 0"/><circle cx="12" cy="18.800" r=".8" fill="currentColor"/></svg><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></svg></button>
+      <button class="dk-b dk-time" data-dk="news" title="Messages and the calendar"><b></b><small></small></button>
+      <button class="dk-b dk-show" data-dk="show" title="Show the desktop, and everything back"></button>
+    </div>
+  </header>
+</div>
+<script src="bar.js"></script>
+</body>
+</html>

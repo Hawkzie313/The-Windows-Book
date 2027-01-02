@@ -2,6 +2,22 @@
 
 Every version from the newest to the first. The same list is in the book under About.
 
+## 0.9.10 — Media, SoMe and every display
+
+*2027-01-02*
+
+- Media: the Music chapter is now Media, with Music and Video. Music keeps its Local and Streaming, and Video has the same two
+- Video, Local: your films and series as a library in the spirit of Kodi. It knows films, seasons and episodes by their file names, and uses the covers and stories Kodi keeps beside them
+- Shelves, poster wall or list, in five sets of colours, and a big screen over the whole book that follows the arrow keys
+- A new film player: MP4, MKV, AVI, WMV, WebM and more, subtitles from the film or a file, sound tracks, speed, small pictures over the time bar, the next episode by itself, and it goes on where you stopped
+- Covers and stories online when you ask for them: only the names go to TVmaze and Wikipedia
+- Video, Streaming: Netflix, Prime Video, HBO Max, Hulu, Disney+, Discovery+, Twitch and YouTube, each on its own page with your own account, also over both pages and in full screen
+- New chapter SoMe: Facebook, Instagram, X, TikTok, YouTube, Snapchat and Discord, in the colours of your theme. Keep one open and the number of new messages shows in the side menu
+- Desktop mode on every display: the book’s taskbar stands on your other displays too. Choose the same one everywhere, each display its own programs, no programs, or none, and its side of the screen
+- Desktop mode: a click on the book’s name on the taskbar brings you to the book itself. Choose what a double-click opens; the tray icon keeps its own
+- Book settings, Look: theme, light or dark and font stand together at the top, the rest beneath
+- Software: Torrent is a tab here now, and Video editing and PDF reader are called Video edit and Reader
+
 ## 0.9.9 — Music, a new chapter
 
 *2027-01-02*

@@ -1,4 +1,4 @@
-//! Torrent (chapter between Rainmeter and Remote): the book's own torrent downloader.
+//! Torrent (Software › Torrent): the book's own torrent downloader.
 //!
 //! The BitTorrent part is librqbit (Apache-2.0), built into the book: no other program, no ads.
 //! The engine only runs while something downloads or shares (or the page needs it) and stops itself a minute later;
@@ -637,7 +637,7 @@ fn links_set(root: &winreg::RegKey, exe: &str, on: bool) -> std::io::Result<()> 
         // Windows' own list of programs you can choose for a kind of link (Settings › Default apps)
         let c = root.create_subkey(caps)?.0;
         c.set_value("ApplicationName", &"The Windows Book")?;
-        c.set_value("ApplicationDescription", &"Downloads torrents in the Torrent chapter")?;
+        c.set_value("ApplicationDescription", &"Downloads torrents in the book (Software, Torrent)")?;
         c.create_subkey("URLAssociations")?.0.set_value("magnet", &PROG)?;
         c.create_subkey("FileAssociations")?.0.set_value(".torrent", &PROG)?;
         root.create_subkey(r"Software\RegisteredApplications")?.0.set_value("The Windows Book", &caps)?;

@@ -175,6 +175,12 @@ pub async fn get_json(url: &str, max: usize) -> Result<serde_json::Value, String
     if b.len() > max { return Err("Answer too big".into()); }
     serde_json::from_slice(&b).map_err(|_| "Bad answer".to_string())
 }
+/// a file from the web (a picture), None when it can't be had or is too big
+pub async fn get_bytes(url: &str, max: usize) -> Option<Vec<u8>> {
+    let r = HTTP.get(url).send().await.ok().filter(|r| r.status().is_success() && r.content_length().is_none_or(|n| n as usize <= max))?;
+    let b = r.bytes().await.ok()?;
+    (b.len() <= max).then(|| b.to_vec())
+}
 /// text cut to n characters
 pub fn cut(v: &serde_json::Value, n: usize) -> String {
     let s = match v { serde_json::Value::String(s) => s.clone(), serde_json::Value::Null => String::new(), o => o.to_string() };

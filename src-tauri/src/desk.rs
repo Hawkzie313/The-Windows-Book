@@ -15,13 +15,13 @@ use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::Shell::{DefSubclassProc, SHAppBarMessage, SetWindowSubclass, ABE_BOTTOM, ABE_LEFT, ABE_RIGHT, ABE_TOP, ABM_GETSTATE, ABM_NEW, ABM_QUERYPOS, ABM_REMOVE, ABM_SETPOS, ABM_SETSTATE, APPBARDATA};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-fn hwnd(v: isize) -> HWND { HWND(v as *mut _) }
-fn nap(ms: u64) { std::thread::sleep(Duration::from_millis(ms)); }
+pub(crate) fn hwnd(v: isize) -> HWND { HWND(v as *mut _) }
+pub(crate) fn nap(ms: u64) { std::thread::sleep(Duration::from_millis(ms)); }
 fn pid_of(h: HWND) -> u32 { let mut p = 0; unsafe { GetWindowThreadProcessId(h, Some(&mut p)); } p }
-fn rect_of(h: HWND) -> RECT { let mut r = RECT::default(); unsafe { let _ = GetWindowRect(h, &mut r); } r }
+pub(crate) fn rect_of(h: HWND) -> RECT { let mut r = RECT::default(); unsafe { let _ = GetWindowRect(h, &mut r); } r }
 fn class_of(h: HWND) -> String { let mut b = [0u16; 80]; let n = unsafe { GetClassNameW(h, &mut b) }.max(0) as usize; String::from_utf16_lossy(&b[..n]) }
 fn cloaked(h: HWND) -> bool { let mut c = 0u32; unsafe { DwmGetWindowAttribute(h, DWMWA_CLOAKED, &mut c as *mut _ as *mut _, 4).is_ok() && c != 0 } }
-fn screens(m: windows::Win32::Graphics::Gdi::HMONITOR) -> (RECT, RECT) {
+pub(crate) fn screens(m: windows::Win32::Graphics::Gdi::HMONITOR) -> (RECT, RECT) {
     let mut i = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
     unsafe { let _ = GetMonitorInfoW(m, &mut i); }
     (i.rcMonitor, i.rcWork)
@@ -137,9 +137,13 @@ fn remember(list: &[Option<HWND>]) {
 /// x, y: where the panel's upper left corner goes (beside the logo), in pixels inside the book
 #[tauri::command]
 pub async fn win_start(x: f64, y: f64) {
+    match at(x, y) { Some(p) => start_at(p), None => win_key(None) }
+}
+/// the same at a point of the screen (the taskbars on the other displays)
+pub fn start_at(p: POINT) {
     if util::now_ms().saturating_sub(SHUT_AT.load(Ordering::SeqCst)) < 400 || OPENING.swap(true, Ordering::SeqCst) { return; }   // this click just closed it
     std::thread::spawn(move || {
-        open_start(x, y);
+        open_start(p);
         OPENING.store(false, Ordering::SeqCst);
     });
 }
@@ -147,9 +151,9 @@ pub fn at(x: f64, y: f64) -> Option<POINT> {
     let mut p = POINT { x: x.clamp(-1e5, 1e5) as i32, y: y.clamp(-1e5, 1e5) as i32 };
     unsafe { ClientToScreen(main_hwnd()?, &mut p) }.as_bool().then_some(p)
 }
-fn open_start(x: f64, y: f64) {
+fn open_start(p: POINT) {
     let (st, se) = start_windows();
-    let (Some(st), Some(p)) = (st, at(x, y)) else { return win_key(None) };
+    let Some(st) = st else { return win_key(None) };
     if !cloaked(st) { return win_key(None); }                             // it is open: close it
     remember(&[Some(st), se]);
     place(st, se, p.x, p.y);
@@ -260,7 +264,7 @@ static TOP: AtomicI32 = AtomicI32::new(0);                                // how
 static EDGE: AtomicU32 = AtomicU32::new(ABE_TOP);
 static MOVING: Mutex<()> = Mutex::new(());                                // one change at a time
 /// the strip itself, and what is left of the screen beside it
-fn split(edge: u32, t: i32, a: RECT) -> (RECT, RECT) {
+pub(crate) fn split(edge: u32, t: i32, a: RECT) -> (RECT, RECT) {
     match edge {
         ABE_LEFT => (RECT { right: a.left + t, ..a }, RECT { left: a.left + t, ..a }),
         ABE_RIGHT => (RECT { left: a.right - t, ..a }, RECT { right: a.right - t, ..a }),
@@ -269,20 +273,23 @@ fn split(edge: u32, t: i32, a: RECT) -> (RECT, RECT) {
     }
 }
 /// does r stay off the strip?
-fn clear_of(edge: u32, r: &RECT, free: &RECT) -> bool {
+pub(crate) fn clear_of(edge: u32, r: &RECT, free: &RECT) -> bool {
     match edge { ABE_LEFT => r.left >= free.left, ABE_RIGHT => r.right <= free.right, ABE_BOTTOM => r.bottom <= free.bottom, _ => r.top >= free.top }
 }
-/// the part of this screen beside the strip (all of it on the other screens)
+/// the part of this screen beside the strip (the other displays have one of their own, or none)
 pub fn free(mon: RECT) -> RECT {
     let a = AREA.lock().map(|a| *a).unwrap_or_default();
-    if on() && a == mon { split(EDGE.load(Ordering::SeqCst), TOP.load(Ordering::SeqCst), mon).1 } else { mon }
+    if on() && a == mon { return split(EDGE.load(Ordering::SeqCst), TOP.load(Ordering::SeqCst), mon).1; }
+    crate::bars::strips().into_iter().find(|b| b.0 == mon).map(|b| split(b.1, b.2, mon).1).unwrap_or(mon)
 }
 fn strip(what: u32, d: &mut APPBARDATA) -> usize { unsafe { SHAppBarMessage(what, d) } }
 /// Windows gives the book's title bar its own strip, so maximised programs end at it
 fn dock(more: i32) {
     let (h, t, a) = (hwnd(WIN.load(Ordering::SeqCst)), TOP.load(Ordering::SeqCst) + more, AREA.lock().map(|a| *a).unwrap_or_default());
     if t <= more || a.right <= a.left { return; }
-    let e = EDGE.load(Ordering::SeqCst);
+    dock_at(h, EDGE.load(Ordering::SeqCst), t, a);
+}
+pub(crate) fn dock_at(h: HWND, e: u32, t: i32, a: RECT) {
     let mut d = APPBARDATA { cbSize: std::mem::size_of::<APPBARDATA>() as u32, hWnd: h, uCallbackMessage: WM_APP + 0x7B, uEdge: e, rc: split(e, t, a).0, ..Default::default() };
     strip(ABM_NEW, &mut d);                                                // says no when it is known already; that is fine
     strip(ABM_QUERYPOS, &mut d);
@@ -304,8 +311,9 @@ fn seat() {
         }
     }
 }
-fn undock() {
-    let mut d = APPBARDATA { cbSize: std::mem::size_of::<APPBARDATA>() as u32, hWnd: hwnd(WIN.load(Ordering::SeqCst)), ..Default::default() };
+fn undock() { undock_at(hwnd(WIN.load(Ordering::SeqCst))); }
+pub(crate) fn undock_at(h: HWND) {
+    let mut d = APPBARDATA { cbSize: std::mem::size_of::<APPBARDATA>() as u32, hWnd: h, ..Default::default() };
     strip(ABM_REMOVE, &mut d);
 }
 /// after a crash: Windows looks at its strips again, and the one of a window that is gone goes too
@@ -330,9 +338,13 @@ pub async fn desk_top(px: f64, edge: String) {
 /// a program that lies over the strip anyway goes beside it: windows put there by hand, and the ones that fill the screen without
 /// asking Windows how much there is. Real full screen (a game, a film, F11) has no window frame and stays, as with the taskbar
 fn below(tried: &mut std::collections::HashMap<isize, u8>, list: &[isize]) {
-    let (t, a, book) = (TOP.load(Ordering::SeqCst), AREA.lock().map(|a| *a).unwrap_or_default(), hwnd(WIN.load(Ordering::SeqCst)));
+    let a = AREA.lock().map(|a| *a).unwrap_or_default();
+    below_one(tried, list, a, EDGE.load(Ordering::SeqCst), TOP.load(Ordering::SeqCst));
+    for (a, e, t) in crate::bars::strips() { below_one(tried, list, a, e, t); }
+}
+fn below_one(tried: &mut std::collections::HashMap<isize, u8>, list: &[isize], a: RECT, edge: u32, t: i32) {
     if t <= 0 || unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) } < 0 { return; }
-    let (mon, edge) = (unsafe { MonitorFromWindow(book, MONITOR_DEFAULTTONEAREST) }, EDGE.load(Ordering::SeqCst));
+    let mon = unsafe { MonitorFromPoint(POINT { x: (a.left + a.right) / 2, y: (a.top + a.bottom) / 2 }, MONITOR_DEFAULTTONEAREST) };
     let (work, room) = (screens(mon).1, split(edge, t, a).1);
     if !clear_of(edge, &work, &room) { return; }                                        // the strip is not there (yet)
     let only = if cfg!(debug_assertions) { std::env::var("TWB_BELOW_ONLY").ok() } else { None };   // a test build leaves other programs alone
@@ -396,6 +408,10 @@ unsafe extern "system" fn low(h: HWND, m: u32, wp: WPARAM, lp: LPARAM, _: usize,
     unsafe { DefSubclassProc(h, m, wp, lp) }
 }
 pub fn on() -> bool { ON.load(Ordering::SeqCst) }
+/// the display the book is the desktop of
+pub(crate) fn display() -> isize { unsafe { MonitorFromWindow(hwnd(WIN.load(Ordering::SeqCst)), MONITOR_DEFAULTTONEAREST) }.0 as isize }
+/// every window, the front one first
+pub(crate) fn in_front() -> Vec<isize> { let mut v: Vec<isize> = vec![]; unsafe { let _ = EnumWindows(Some(each), LPARAM(&mut v as *mut _ as isize)); } v }
 
 /// x, y: beside the logo, so the Windows key opens Start there as well
 #[tauri::command]
@@ -452,6 +468,7 @@ pub fn leave(app: &tauri::AppHandle) {
     FRONT.store(false, Ordering::SeqCst);
     crate::find::end();
     { let _g = MOVING.lock(); undock(); }
+    std::thread::spawn(crate::bars::end);
     crate::tray::stop();
     bar_back();
     std::thread::spawn(crate::looks::undress);
@@ -533,6 +550,8 @@ pub fn raise() {
     RAISE.store(true, Ordering::SeqCst);
     unsafe { let _ = SetWindowPos(h, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOACTIVATE); let _ = SetForegroundWindow(h); }
 }
+#[tauri::command]
+pub fn desk_raise() { raise(); }
 /// a few times a second, in desktop mode only: is the taskbar still away, the book still on the screen, and which programs are open?
 fn watch() {
     let (mut last, mut n, mut tried, mut lang) = (String::new(), 0u32, std::collections::HashMap::new(), None);
@@ -571,11 +590,12 @@ fn watch() {
         if n % 2 == 0 {
             let l = describe(list);
             let t = l.to_string();
-            if t != last { last = t; util::emit("desk:wins", l); }
+            if t != last { last = t; crate::bars::wins(&l); util::emit("desk:wins", l); }
             let f = unsafe { GetForegroundWindow() };
             let now = Some(crate::tray::language(f));
             if now != lang && !f.is_invalid() { util::emit("desk:lang", now.clone().flatten()); lang = now; }
         }
+        crate::bars::look(n);
         n = n.wrapping_add(1);
         nap(250);
     }
@@ -587,7 +607,7 @@ unsafe extern "system" fn each(h: HWND, lp: LPARAM) -> BOOL {
     v.push(h.0 as isize);
     BOOL(1)
 }
-fn is_program(h: HWND) -> bool {
+pub(crate) fn is_program(h: HWND) -> bool {
     unsafe {
         if !IsWindowVisible(h).as_bool() || cloaked(h) || pid_of(h) == std::process::id() { return false; }
         let ex = GetWindowLongW(h, GWL_EXSTYLE) as u32;
@@ -618,10 +638,12 @@ fn open_windows() -> Value { describe(programs()) }
 fn describe(v: Vec<isize>) -> Value {
     let front = unsafe { GetForegroundWindow() }.0 as isize;
     let calls = crate::tray::calls(front);
+    let own = display();
     json!(v.into_iter().take(40).map(|h| {
+        let mon = unsafe { MonitorFromWindow(hwnd(h), MONITOR_DEFAULTTONEAREST) }.0 as isize;
         let mut b = [0u16; 160];
         let n = unsafe { GetWindowTextW(hwnd(h), &mut b) }.max(0) as usize;
-        json!({ "id": h.to_string(), "title": String::from_utf16_lossy(&b[..n]), "exe": path_of(h), "min": unsafe { IsIconic(hwnd(h)) }.as_bool(), "front": h == front, "call": calls.contains(&h) })
+        json!({ "id": h.to_string(), "title": String::from_utf16_lossy(&b[..n]), "exe": path_of(h), "min": unsafe { IsIconic(hwnd(h)) }.as_bool(), "front": h == front, "call": calls.contains(&h), "mon": mon.to_string(), "here": mon == own })
     }).collect::<Vec<_>>())
 }
 #[tauri::command]
@@ -651,7 +673,7 @@ pub fn exe_of(id: &str) -> Result<String, String> {
 #[tauri::command]
 pub fn desk_panel(what: String) { match what.as_str() { "quick" => win_key(Some(b'A' as u16)), "news" => win_key(Some(b'N' as u16)), "tasks" => win_key(Some(9)), "lang" => win_key(Some(32)), "show" => win_key(Some(b'D' as u16)), "up" => press(VK_VOLUME_UP), "down" => press(VK_VOLUME_DOWN), _ => {} } }
 
-pub fn shutdown() { if ON.swap(false, Ordering::SeqCst) { undock(); crate::tray::stop(); } start_back(); bar_back(); crate::looks::undress(); }
+pub fn shutdown() { if ON.swap(false, Ordering::SeqCst) { undock(); for (h, ..) in crate::bars::handles() { undock_at(h); } crate::tray::stop(); } start_back(); bar_back(); crate::looks::undress(); }
 
 #[cfg(test)]
 mod tests {

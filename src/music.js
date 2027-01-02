@@ -1,5 +1,5 @@
 /* =========================================================
-   Music (chapter XVI)
+   Music (Media chapter, see media.js)
    Left page:  two boxes: Local (your playlists on this PC) and Streaming (your Spotify)
    Right page: what plays, and under it the playlist, the lyrics, the visuals, the music video and the sound
    The playing is done by musicplay.js, the files by music.rs, Spotify by spotify.rs.
@@ -45,12 +45,11 @@
 
   /* ---------- the pages ---------- */
   function left() {
-    return `<div class="planner mu"><div class="pl-head"><span class="chap-num">Chapter XVI</span><h2 class="chap-title small">Music</h2></div>
-      <div class="mu-two"><section class="pane grow mu-local"></section><section class="pane grow mu-stream"></section></div></div>`;
+    return `<div class="mu mu-l"><div class="mu-two"><section class="pane grow mu-local"></section><section class="pane grow mu-stream"></section></div></div>`;
   }
   const TABS = [['list', 'Playlist'], ['words', 'Lyrics'], ['vis', 'Visuals'], ['video', 'Video'], ['sound', 'Sound']];
   function right() {
-    return `<div class="planner mu mu-r"><section class="mu-now"></section><p class="mu-msg" hidden role="status"></p>
+    return `<div class="mu mu-r"><section class="mu-now"></section><p class="mu-msg" hidden role="status"></p>
       <div class="tool-tabs mu-tabs" role="tablist">${TABS.map(([k, t]) => `<button class="tool-tab" role="tab" data-tab="${k}">${t}</button>`).join('')}</div><div class="mu-view"></div></div>`;
   }
   const tile = (x, side) => `<div class="mu-tile ${open.side === side && open.id === x.id ? 'on' : ''} ${P.list && P.list.id === x.id && P.playing ? 'plays' : ''}" data-open="${esc(x.id)}" data-side="${side}" tabindex="0" role="button" title="${esc(x.name)}\n${many(x.n, 'song')}${x.dur ? ' · ' + long(x.dur) : ''}${x.owner && !x.mine ? '\nBy ' + esc(x.owner) : ''}">
@@ -326,7 +325,7 @@
   let signing = false;
   function paintSetup() {
     R.querySelector('.mu-view').innerHTML = `<div class="mu-setup pane-body"><h3>Connect Spotify to the book</h3><p>Spotify lets a program show your playlists only with an app registration of your own. It is free and you do it once. You need Spotify Premium.</p>
-      <ol><li class="${sp.client ? 'done' : ''}"><b>Make the registration</b><p>Sign in on Spotify’s developer page and press Create app. Any name and description will do. Tick <b>Web API</b> and <b>Web Playback SDK</b>.</p><button class="chip" data-do="dev">Open Spotify’s page</button></li>
+      <ol><li class="${sp.client ? 'done' : ''}"><b>Make the registration</b><p>Sign in on Spotify’s developer page and press Create app. Any name and description will do. The name must not begin with “Spot”, and Website can stay empty.</p><button class="chip" data-do="dev">Open Spotify’s page</button></li>
       <li class="${sp.client ? 'done' : ''}"><b>Put this in the Redirect URI box</b><p class="mu-copy"><code>${esc(sp.redirect || '')}</code><button class="chip" data-do="copy">Copy</button></p><p>Press Add, then Save.</p></li>
       <li class="${sp.client ? 'done' : ''}"><b>Paste the Client ID here</b><p>It stands on the app’s page. The book never needs the Client secret.</p><form class="mu-cid"><input type="text" maxlength="64" spellcheck="false" autocomplete="off" placeholder="${sp.client ? 'Saved. Paste another one to change it' : '32 letters and digits'}" aria-label="Client ID"><button class="chip">Save</button></form></li>
       <li><b>Sign in</b><p>Spotify’s own sign-in page opens in your browser. The book never sees your password.</p><button class="gold-btn sm" data-do="${signing ? 'nosign' : 'sign'}" ${sp.client ? '' : 'disabled'}>${signing ? 'Waiting for your browser… Stop' : 'Sign in with Spotify'}</button></li></ol></div>`;
@@ -418,13 +417,13 @@
   if (live) {
     A.onScan((s) => { scan = s.done < s.all ? s : null; if (!L || !L.isConnected) return; const i = L.querySelector('.mu-scan'); if (i && scan) { i.firstChild.style.width = s.done / s.all * 100 + '%'; i.lastChild.textContent = `Reading the songs’ names and covers · ${s.done.toLocaleString('en-GB')} of ${s.all.toLocaleString('en-GB')}`; } else paintLocal(); });
     A.onChanged(async () => { scan = null; if (!L || !L.isConnected) return; await redo(); if (open.side === 'local' && open.id && !found) { const v = await A.list(open.id).catch(() => null); if (v) { songs = v; total = v.length; if (P.list && P.list.id === open.id) { M.relist(open.id, songs); const n = songs.find((x) => P.song && x.id === P.song.id); if (n) { Object.assign(P.song, n); R.querySelector('.mu-now').dataset.key = ''; paintNow(); } } if (tab === 'list' && !setup) { const b = R.querySelector('.mu-rows'), y = b ? b.scrollTop : 0; paintList(); const c = R.querySelector('.mu-rows'); if (c) c.scrollTop = y; } } } });
-    A.onDropped(async (r) => { if (r && r.error) { if (L && L.isConnected) fail(r.error); return; } const i = (window.HawkzyMenus || []).findIndex((m) => m.name === 'Music'); if (!L || !L.isConnected) { open = { side: 'local', id: r.id }; save('twb-mu-open', open); return window.HawkzyGo && window.HawkzyGo(i); } await redo(); openOne('local', r.id, () => say(`${many(r.n, 'song')} added`)); });
+    A.onDropped(async (r) => { if (r && r.error) { if (L && L.isConnected) fail(r.error); return; } const i = (window.HawkzyMenus || []).findIndex((m) => m.name === 'Media'); if (!L || !L.isConnected) { if (window.TwbMedia) window.TwbMedia.pick('music', 'local'); open = { side: 'local', id: r.id }; save('twb-mu-open', open); return window.HawkzyGo && window.HawkzyGo(i); } await redo(); openOne('local', r.id, () => say(`${many(r.n, 'song')} added`)); });
   }
   let timer = 0;
-  async function mount(l, r) {
-    L = l; R = r; tab = tab === 'video' ? 'list' : tab; V = null; setup = false; found = null; wireLeft(); wireRight(); document.addEventListener('keydown', keys, window.TwbPage.life()); paintLocal(); paintStream(); show();
+  async function mount(l, r, signal) {
+    L = l; R = r; tab = tab === 'video' ? 'list' : tab; V = null; setup = false; found = null; wireLeft(); wireRight(); document.addEventListener('keydown', keys, { signal }); paintLocal(); paintStream(); show();
     clearInterval(timer); timer = setInterval(() => { if (!l.isConnected) { clearInterval(timer); A.here(null).catch(() => {}); } sites(); }, 200);
-    window.TwbPage.life().signal.addEventListener('abort', () => { shut(); wideOff(); if (V) { const v = V; V = null; A.webHide('video', true).catch(() => {}); shownW.video = null; if (v.was && P.song === v.song && !P.playing && live) M.toggle(); } setTimeout(() => { sites(); run(); if (!canvasNow()) M.look(false); }, 0); });
+    signal.addEventListener('abort', () => { shut(); wideOff(); if (V) { const v = V; V = null; A.webHide('video', true).catch(() => {}); shownW.video = null; if (v.was && P.song === v.song && !P.playing && live) M.toggle(); } setTimeout(() => { sites(); run(); if (!canvasNow()) M.look(false); }, 0); });
     try { const [a, b] = await Promise.all([A.state(), Z.state()]); if (L !== l) return; lists = a.lists; sp = b; } catch (e) { return fail(e); }
     if (mode === 'api' && !sp.signed) mode = ''; if (open.side === 'local' && !lists.some((x) => x.id === open.id)) open.id = lists[0] ? lists[0].id : ''; if (open.side === 'stream' && !mode) open = { side: 'local', id: lists[0] ? lists[0].id : '' };
     paintLocal(); paintStream(); if (mode === 'api') { if (!spLists || spLists.err) await getSp(); if (L !== l) return; }

@@ -132,7 +132,7 @@ fn stop(app: &AppHandle) -> Result<Value, String> {
         let secs = (util::now_ms().saturating_sub(since)) / 1000;
         if ok {
             if let Ok(mut r) = REC.lock() { r.last = Some(file.clone()); }
-            let _ = a.notification().builder().title("Recording saved").body(format!("{} ({}:{:02}) — it's in Video editing's list.", file.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(), secs / 60, secs % 60)).show();
+            let _ = a.notification().builder().title("Recording saved").body(format!("{} ({}:{:02}) — it's in Video edit's list.", file.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(), secs / 60, secs % 60)).show();
         }
         let _ = a.emit_to("main", "rec:saved", json!({ "ok": ok, "name": file.file_name().map(|n| n.to_string_lossy().to_string()) }));
         let _ = a.emit_to("main", "rec:state", view());

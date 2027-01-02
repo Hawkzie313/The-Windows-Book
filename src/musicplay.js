@@ -195,7 +195,7 @@
   if (ms) Object.entries({ play: toggle, pause, nexttrack: () => step(1), previoustrack: () => step(-1), seekto: (d) => seek(d.seekTime) }).forEach(([k, f]) => { try { ms.setActionHandler(k, (d) => { if (P.side === 'local') f(d); }); } catch {} });
   document.addEventListener('twb-mu', (e) => {
     if (e.detail === 'time') return;
-    const li = [...document.querySelectorAll('#menu li')].find((l) => l.dataset.chapter === 'Music'); if (li) { li.classList.toggle('mu-on', P.playing); li.title = P.song && P.playing ? `Music · ${P.song.title}${P.song.artist ? ' · ' + P.song.artist : ''}` : 'Music'; }
+    const li = [...document.querySelectorAll('#menu li')].find((l) => l.dataset.chapter === 'Media'); if (li) { li.classList.toggle('mu-on', P.playing); li.title = P.song && P.playing ? `Music · ${P.song.title}${P.song.artist ? ' · ' + P.song.artist : ''}` : 'Music'; }
     clearInterval(tick); if (P.playing && P.side === 'spot') tick = setInterval(() => { P.pos = Math.min(P.dur, seen.pos + (performance.now() - seen.at) / 1000); tell('time'); }, 250);
     if (!ms || P.side !== 'local' || !P.song) return;
     ms.playbackState = P.playing ? 'playing' : 'paused';

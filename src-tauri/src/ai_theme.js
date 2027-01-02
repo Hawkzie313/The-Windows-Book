@@ -6,14 +6,18 @@
 (() => {
   if (window.top !== window || window.__twbTheme) return;
   window.__twbTheme = true;
-  const RAMP = [[13, 7, 20], [22, 11, 33], [33, 17, 50], [45, 22, 70], [59, 26, 92], [74, 33, 114]];
-  const MUTED = [165, 147, 184], WHITE = [244, 236, 218];
-  const GOLD_LO = [138, 100, 32], GOLD = [212, 166, 64], GOLD_HI = [245, 220, 133];
+  // the sites of Media and SoMe get the colours of the theme you use (sites.rs writes them in front of this)
+  const LOOK = window.__twbLook || {};
+  try { delete window.__twbLook; } catch {}
+  const RAMP = LOOK.ramp || [[13, 7, 20], [22, 11, 33], [33, 17, 50], [45, 22, 70], [59, 26, 92], [74, 33, 114]];
+  const MUTED = LOOK.muted || [165, 147, 184], WHITE = LOOK.white || [244, 236, 218];
+  const [GOLD_LO, GOLD, GOLD_HI] = LOOK.gold || [[138, 100, 32], [212, 166, 64], [245, 220, 133]];
   const mix = (a, b, t) => a.map((x, i) => Math.round(x + (b[i] - x) * Math.max(0, Math.min(1, t))));
   const ramp = (t) => { const k = t * (RAMP.length - 1), i = Math.min(RAMP.length - 2, Math.floor(k)); return mix(RAMP[i], RAMP[i + 1], k - i); };
   function recolour([r, g, b]) {
     const mx = Math.max(r, g, b), mn = Math.min(r, g, b), sat = mx - mn, L = (r + g + b) / 3;
     if (sat < 24) {                                    // grays, black, white
+      if (LOOK.light) return L > 236 ? WHITE : null;   // a light theme: the site's own light look on the book's paper
       if (L <= 85) return ramp(L / 85);
       if (L <= 180) return mix(RAMP[RAMP.length - 1], MUTED, (L - 85) / 95);
       return mix(MUTED, WHITE, (L - 180) / 75);
@@ -72,11 +76,12 @@
 
   const style = document.createElement('style');
   style.id = 'twb-book-colours';
-  const BASE = `html{background-color:#100818!important;scrollbar-color:#4a2172 transparent}
-::selection{background:rgba(212,166,64,.38)!important;color:#fff6e2!important}
-input,textarea,[contenteditable="true"]{caret-color:#d4a640}
-:focus-visible{outline-color:#d4a640!important}
-a:not([role]):not([class*="button"]){color:#e7c46a}`;
+  const css = (c) => `rgb(${c.join(',')})`;
+  const BASE = LOOK.light ? `html{background-color:${css(WHITE)}!important}\n::selection{background:rgba(${GOLD.join(',')},.3)!important}\n:focus-visible{outline-color:${css(GOLD_LO)}!important}` : `html{background-color:${css(LOOK.ramp ? RAMP[0] : [16, 8, 24])}!important;scrollbar-color:${css(RAMP[5])} transparent}
+::selection{background:rgba(${GOLD.join(',')},.38)!important;color:#fff6e2!important}
+input,textarea,[contenteditable="true"]{caret-color:${css(GOLD)}}
+:focus-visible{outline-color:${css(GOLD)}!important}
+a:not([role]):not([class*="button"]){color:${css(LOOK.gold ? GOLD_HI : [231, 196, 106])}}`;
   let busy = false, timer = 0;
   function apply() {
     if (!document.body || busy) return;

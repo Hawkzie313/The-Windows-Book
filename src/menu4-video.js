@@ -1,5 +1,5 @@
 /* =========================================================
-   Software › Video editing
+   Software › Video edit
    Open (or drop) clips, mark parts and join them with transitions; give it a look
    (the same sliders and looks as Photo edit), speed, turn / flip, text, fades and
    volume; save as MP4, MKV, MOV, WebM or GIF. The look is previewed live; the work
@@ -49,7 +49,7 @@
 
   const left = () => `
     <section class="pane cv-main only-cut">
-      <div class="pane-head"><h3>Video editing</h3><button class="chip vc-open">Open clip…</button></div>
+      <div class="pane-head"><h3>Video edit</h3><button class="chip vc-open">Open clip…</button></div>
       <div class="pane-body vc-body">
         <div class="vc-stage">
           <div class="ve-frame"><video class="vc-video" preload="auto" playsinline hidden></video><i class="ve-vig"></i><b class="ve-text"></b></div>
@@ -420,7 +420,7 @@
     paint();
   }
 
-  // keyboard: only while the Video editing tab is showing and you're not typing in a box
+  // keyboard: only while the Video edit tab is showing and you're not typing in a box
   document.addEventListener('keydown', (e) => {
     if (!L || !L.isConnected || !L.querySelector('.conv[data-tool="cut"]')) return;
     if (/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) return;

@@ -1,5 +1,5 @@
 /* =========================================================
-   Torrent — the book's own torrent downloader (between Rainmeter and Remote)
+   Torrent — the book's own torrent downloader (Software › Torrent)
    Left page:  add a link or a .torrent file, and your list
    Right page: a new torrent's files before it starts, the one you picked, or the settings
    The work is done by the app core (src-tauri/src/torrent.rs, on librqbit). No ads, no other program.
@@ -59,8 +59,7 @@
 
   /* ---------- the pages ---------- */
   function left() {
-    return `<div class="planner tor">
-      <div class="pl-head"><span class="chap-num">Chapter XV</span><h2 class="chap-title small">Torrent</h2></div>
+    return `<div class="only-tor tor tor-l">
       <div class="tor-add"><input class="tor-src" type="text" spellcheck="false" autocomplete="off" placeholder="Paste a magnet link or the address of a .torrent" aria-label="Magnet link or address">
         <button class="gold-btn sm tor-go">Add</button><button class="chip tor-file" title="Choose a .torrent file on this PC — or drop one on the book">.torrent file…</button></div>
       <p class="tor-msg" hidden></p>
@@ -70,7 +69,7 @@
         <div class="pane-body tor-list"></div></section>
     </div>`;
   }
-  function right() { return '<div class="planner tor"><div class="tor-right"></div></div>'; }
+  function right() { return '<div class="only-tor tor tor-r"><div class="tor-right"></div></div>'; }
 
   // what each one is doing, as a sign with a word
   const LABEL = { down: 'Downloading', seed: 'Seeding', done: 'Stopped', stop: 'Stopped', pause: 'Paused', check: 'Checking', error: 'Error', queue: 'Waiting' };
@@ -307,7 +306,7 @@
   function arm(k) { armed = k; clearTimeout(armT); armT = setTimeout(() => { armed = ''; paintRight(); }, 4000); paintRight(); }
 
   function mount(l, r) {
-    L = l; R = r; sig = rsig = ''; armed = '';
+    L = l = l.querySelector('.tor-l'); R = r = r.querySelector('.tor-r'); if (!L || !R) return; sig = rsig = ''; armed = ''; onTab();
     const ip = L.querySelector('.tor-src');
     L.querySelector('.tor-go').onclick = () => (ip.value.trim() ? lookAt(ip.value) : ip.focus());
     ip.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') lookAt(ip.value); };
@@ -378,7 +377,7 @@
     clearInterval(tick);
     tick = setInterval(() => {
       if (!l.isConnected) { clearInterval(tick); return; }
-      if (document.hidden) return;
+      if (document.hidden || !here()) return;
       const w = look && look.busy && R.querySelector('.tor-waitt'); if (w) { const s = Math.round((Date.now() - look.at) / 1000); w.textContent = s < 8 ? 'Usually a few seconds' : `${s} s · nobody has answered yet`; }
       refresh();
       if (!look && tab === 'one' && sub === 'peers' && find(sel) && (!who || who.h !== sel || Date.now() - who.at > 1800)) getPeers();
@@ -388,18 +387,18 @@
   }
   // Ctrl+V anywhere on this page
   document.addEventListener('paste', (e) => {
-    if (!L || !L.isConnected || e.target.closest && e.target.closest('input, textarea, [contenteditable]')) return;
+    if (!here() || e.target.closest && e.target.closest('input, textarea, [contenteditable]')) return;
     const t = (e.clipboardData && e.clipboardData.getData('text') || '').trim();
     if (/^magnet:\?|^https?:\/\/\S+$|^[0-9a-f]{40}$/i.test(t)) { e.preventDefault(); lookAt(t); }
   });
 
   /* ---------- from outside: a link clicked in the browser, a dropped file, a finished download ---------- */
-  const index = () => (window.HawkzyMenus || []).findIndex((m) => m.name === 'Torrent');
-  const here = () => L && L.isConnected;
+  const index = () => (window.HawkzyMenus || []).findIndex((m) => m.name === 'Software');
+  const here = () => !!(L && L.isConnected && L.offsetParent);          // this tab is on screen
   async function take() {
     const l = await api().arrived().catch(() => []); if (!l.length) return;
     queue.push(...l);
-    if (here()) { if (!look) next(); } else if (window.HawkzyGo && index() >= 0) window.HawkzyGo(index());
+    if (here()) { if (!look) next(); } else if (window.HawkzyGo && index() >= 0) { window.MenuSoftware.pick('tor'); if (L && L.isConnected) next(); else window.HawkzyGo(index()); }
   }
   function done(d) {
     const box = document.getElementById('app'); if (!box) return;
@@ -412,9 +411,11 @@
     if (window.HawkzyFx && window.HawkzyFx.chime) window.HawkzyFx.chime();
     if (here()) refresh();
   }
-  // how many are downloading, on the chapter's button
+  // how many are downloading, on the chapter's button and on the tab
+  let running = 0;
+  function onTab() { const t = document.querySelector('.soft-tabs [data-t="tor"]'); if (!t) return; let i = t.querySelector('i'); if (!running) { if (i) i.remove(); return; } if (!i) { i = document.createElement('i'); t.append(i); } i.textContent = running; i.title = `${running} downloading`; }
   function badge(n) {
-    const li = document.querySelector('#menu li[data-chapter="Torrent"]'); if (!li) return;
+    const li = document.querySelector('#menu li[data-chapter="Software"]'); if (!li) return; running = n; onTab();
     let b = li.querySelector('.menu-badge');
     if (!n) { if (b) b.remove(); return; }
     if (!b) { b = document.createElement('span'); b.className = 'menu-badge'; li.appendChild(b); }
@@ -424,5 +425,5 @@
   a.onDone(done); a.onArrived(take); a.onCount(badge);
   if (window.hawkzy) window.addEventListener('load', () => setTimeout(take, 1200));   // the book was started by a link
 
-  window.MenuTorrent = { left, right, mount };
+  (window.SoftTools = window.SoftTools || {}).tor = { left, right, mount, shown: (on) => { if (on && L) refresh(); } };
 })();

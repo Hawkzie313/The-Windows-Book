@@ -89,13 +89,19 @@ fn apps() -> Vec<(String, String)> {
 }
 
 /* ---------- the window ---------- */
+static AT: Mutex<Option<RECT>> = Mutex::new(None);
+/// the next search opens at this button (a taskbar on another display)
+pub fn ask_at(r: RECT) { if let Ok(mut a) = AT.lock() { *a = Some(r); } }
 /// x, y, w, h: the search button in the page, in real pixels. data: { items, vars, theme, mode }. A second press closes it
 #[tauri::command]
 pub async fn desk_find(app: tauri::AppHandle, x: f64, y: f64, w: f64, h: f64, data: Value) -> Result<(), String> {
     if !desk::on() || util::now_ms().saturating_sub(HID.load(Ordering::SeqCst)) < 350 { return Ok(()); }          // this click just closed it
     TURN.fetch_add(1, Ordering::SeqCst);
     if let Ok(mut b) = BOOK.lock() { *b = data; }
-    let p = desk::at(x, y).ok_or("No window")?;
+    // from a taskbar on another display: beside the button there
+    let there = AT.lock().ok().and_then(|mut a| a.take());
+    let p = match there { Some(r) => windows::Win32::Foundation::POINT { x: r.left, y: r.top }, None => desk::at(x, y).ok_or("No window")? };
+    let (w, h) = there.map(|r| ((r.right - r.left) as f64, (r.bottom - r.top) as f64)).unwrap_or((w, h));
     let (mon, k) = unsafe {
         let m = MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST);
         let mut i = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };

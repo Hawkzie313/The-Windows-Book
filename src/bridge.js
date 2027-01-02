@@ -132,7 +132,7 @@
     desk: { set: (on, x, y) => call('desk_set', { on: !!on, x, y }), wins: () => call('desk_wins'), win: (id, what) => call('desk_win', { id, what }), panel: (what) => call('desk_panel', { what }), front: (on) => call('desk_front', { on: !!on }), top: (px, edge) => call('desk_top', { px, edge: edge || 'top' }), find: (x, y, w, h, data) => call('desk_find', { x, y, w, h, data }), onFind: on('find:go'), dress: (colours, set, parts) => call('desk_dress', { colours: colours || null, set: set || 'book-none', parts: parts || [] }), drawn: (set) => call('desk_drawn', { set }), frame: (png) => call('desk_frame', { png }), onFrame: on('desk:frame'),
       tray: () => call('desk_tray'), trayDo: (id, what, r) => call('desk_tray_do', { id, what, ...r }), pins: () => call('desk_pins'), pin: (lnk) => call('desk_pin', { lnk }), again: (id) => call('desk_again', { id }),
       menu: (wins, lnk, exe, dark) => call('desk_menu', { wins, lnk, exe, dark: !!dark }), onTray: on('desk:tray'), onLang: on('desk:lang'),
-      icons: (paths) => call('ws_icons', { paths }), onState: on('desk:state'), onWins: on('desk:wins') },
+      icons: (paths) => call('ws_icons', { paths }), raise: () => call('desk_raise'), bars: (how, edge, css, ratio, look) => call('desk_bars', { how, edge, css, ratio, look }), onAsk: on('desk:ask'), onState: on('desk:state'), onWins: on('desk:wins') },
     sys:      () => call('sys'),
     sysSmart: () => call('sys_smart'),
     procs: {
@@ -171,6 +171,15 @@
       web: (kind, url, p, go) => call('mu_web', { kind, url, x: p.x, y: p.y, w: p.w, h: p.h, go: go || null }), webMove: (kind, p) => call('mu_web_move', { kind, x: p.x, y: p.y, w: p.w, h: p.h }), webHide: (kind, close) => call('mu_web_hide', { kind, close: !!close }),
       webUrl: (kind) => call('mu_web_url', { kind }), webForget: (kind) => call('mu_web_forget', { kind }), webPress: (what) => call('mu_web_press', { what }),
       url: (kind, id) => `http://twbmusic.localhost/${kind}/${id}`, onScan: on('mu:scan'), onChanged: on('mu:changed'), onDropped: on('mu:dropped'), onWeb: on('mu:web'), onEar: on('mu:ear')
+    },
+    films: {
+      state: (fresh) => call('vd_state', { fresh: !!fresh }), add: (what) => call('vd_add', { what }), unfolder: (path) => call('vd_unfolder', { path }), do: (ids, what) => call('vd_do', { ids, what }), seen: (id, pos, dur) => call('vd_seen', { id, pos, dur }), keep: () => call('vd_keep'),
+      here: (on) => call('vd_here', { on: !!on }), kodi: () => call('vd_kodi'), web: (stop) => call('vd_web', { stop: !!stop }), webAgain: () => call('vd_web_again'), info: (id) => call('vd_info', { id }), subs: (id, which) => call('vd_subs', { id, which }),
+      open: (id, at, audio, can) => call('vd_open', { id, at, audio, can }), shut: () => call('vd_shut'), url: (kind, id) => `http://twbmedia.localhost/${kind}/${id}`, onScan: on('vd:scan'), onWeb: on('vd:web'), onDropped: on('vd:dropped')
+    },
+    sites: {
+      view: (id, p, go, look) => call('site_view', { id, x: p.x, y: p.y, w: p.w, h: p.h, go: go || null, look }), move: (id, p) => call('site_move', { id, x: p.x, y: p.y, w: p.w, h: p.h }), hide: (id, left, keep) => call('site_hide', { id, left: !!left, keep: !!keep }), close: (id) => call('site_close', { id }),
+      forget: (id) => call('site_forget', { id }), browser: (id) => call('site_browser', { id }), state: () => call('site_state'), onTitle: on('site:title'), onLoad: on('site:load'), onFull: on('site:full'), onFile: on('site:file'), onClosed: on('site:closed')
     },
     spotify: {
       state: () => call('sp_state'), client: (id) => call('sp_client', { id }), login: () => call('sp_login'), loginStop: () => call('sp_login_stop'), logout: () => call('sp_logout'), page: (on) => call('sp_page', { on: !!on }),

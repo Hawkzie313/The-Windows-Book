@@ -1,5 +1,5 @@
 /* =========================================================
-   Software › PDF reader — read PDF files and fill in PDF forms
+   Software › Reader — read PDF files and fill in PDF forms
    Pages, zoom, rotate, search, the document's own contents list, and forms:
    type in the fields, tick the boxes, then Save (or Save as) keeps what you
    filled in inside the PDF. Print prints the pages as they look now.
