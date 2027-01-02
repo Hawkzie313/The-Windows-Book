@@ -20,6 +20,7 @@ const MENUS = [
   { name: 'Advanced',   intro: 'Debloat, optimise and clean Windows.', ...window.MenuEight },
   { name: 'Torrent',    intro: 'Download torrents and magnet links, right in the book.', ...window.MenuTorrent },
   { name: 'Remote',     intro: 'Control another PC, or play your games from the couch.', ...window.MenuRemote },
+  { name: 'Music',      intro: 'Your own songs and playlists, and your Spotify, in one player with lyrics, visuals and music videos.', ...window.MenuMusic },
   { name: 'Notifications', intro: 'Messages and patch notes.', ...window.MenuNine },
   { name: 'About',      intro: 'The app, the maker and updates.', ...window.MenuTen }
 ];
@@ -64,7 +65,7 @@ let current = -1;   // which menu is open (-1 = book closed)
 
 // each chapter's own colour: a hue, blended with the theme's colour in themes.css
 const HUE = { 'Main': 250, 'PC Monitor': 160, 'Gaming': 25, 'Gaming Tools': 300, 'Keybinds': 75, 'Handy Tools': 200, 'My files': 95, 'Software': 340,
-    'Hardware': 130, 'AI': 275, 'Handy Links': 220, 'Settings': 50, 'Advanced': 0, 'Torrent': 145, 'Remote': 180, 'Notifications': 110, 'About': 315 };
+    'Hardware': 130, 'AI': 275, 'Handy Links': 220, 'Settings': 50, 'Advanced': 0, 'Torrent': 145, 'Remote': 180, 'Music': 322, 'Notifications': 110, 'About': 315 };
 
 /* ---------- build menu ---------- */
 MENUS.forEach((m, i) => {
@@ -121,6 +122,7 @@ new MutationObserver(() => { titleLook(); menuLook(); }).observe(document.docume
 
 function setActive(i) {
   [...menuEl.children].forEach((li, n) => li.classList.toggle('active', n === i));
+  const li = menuEl.children[i]; if (li) { const a = menuEl.getBoundingClientRect(), b = li.getBoundingClientRect(); if (b.top < a.top || b.bottom > a.bottom) menuEl.scrollTop += b.top < a.top ? b.top - a.top - 8 : b.bottom - a.bottom + 8; }          // the chapter you open is always in sight in the menu
   closeBtn.classList.toggle('show', i >= 0);
   document.dispatchEvent(new CustomEvent('twb-book', { detail: i }));
 }
@@ -569,7 +571,7 @@ function localStorageSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
 /* ---------- "TEST VERSION" label in the title bar ---------- */
 (async () => {
   try {
-    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.9.8' };
+    const i = window.hawkzy && window.hawkzy.about ? await window.hawkzy.about.info() : { version: '0.9.9' };
     if (/test|beta|alpha/i.test(i.version)) {
       const b = document.createElement('span'); b.className = 'tb-test'; b.textContent = 'Test version ' + i.version; b.title = 'This is a test build — please report anything strange';
       document.querySelector('.tb-left').appendChild(b);

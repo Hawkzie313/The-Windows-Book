@@ -1,6 +1,6 @@
 [package]
 name = "the-windows-book"
-version = "0.9.8"
+version = "0.9.9"
 description = "The Windows Book - your PC, bound in gold"
 authors = ["Hawkzy"]
 edition = "2021"
@@ -68,6 +68,7 @@ librqbit-upnp = { version = "9.1", default-features = false }
 anyhow = "1"
 # couch gaming: a virtual Xbox controller on the host (needs the free ViGEmBus driver)
 vigem-client = "0.1"
+lofty = { version = "0.26", default-features = false }
 
 [profile.release]
 opt-level = "s"

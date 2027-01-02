@@ -126,6 +126,11 @@ const I = {
     monitor((g, w, h) => { blueScreen(g, w, h); for (const [r, a, i] of [[11, 1, 0], [21, .85, 1], [31, .7, 2]]) { g.beginPath(); g.arc(30, 48, r, -1.45, -.12); g.strokeStyle = `rgba(255,255,255,${t ? .12 + .88 * Math.max(wave(i, 6, .4), sub(.5 + i * .12, .66 + i * .12) * a) : a})`; g.lineWidth = 6; g.lineCap = 'round'; g.stroke(); } g.beginPath(); g.arc(30, 48, 5, 0, 7); g.fillStyle = '#fff'; g.fill(); }, { w: 8.4, h: 5.4, x: -.8, y: 1.3 });
     B(2.7, 5, .5, .4, black, 3.6, -1.6, 1.5); B(2.72, 5.02, .3, .4, steel, 3.6, -1.6, 1.42); pic(2.35, 4.6, (g, w, h) => { wash(g, w, h, '#3ff0c8', '#0f9f8c', '#0a5a78'); rr(g, 34, 6, 32, 8, 4, '#041016'); for (let i = 0; i < 6; i++) { const k = wave(i, 6, .4) * 4; rr(g, 13 + (i % 3) * 27 - k, 118 + Math.floor(i / 3) * 29 - k, 20 + 2 * k, 20 + 2 * k, 5, k > 1 ? '#fff6a8' : 'rgba(255,255,255,.85)'); } }, 3.6, -1.6, 1.76);
   }],
+  // a record with a gold heart, and a note that dances in front of it
+  music: [() => {
+    piv(0, 0, 0, () => { Z(4.9, .5, .12, black, 0, 0, 0); for (const r of [4.3, 3.7, 3.1, 2.5]) O(r, .05, gun, 0, 0, .26); Z(1.9, .5, .1, P('#ec5698', { roughness: .2, clearcoat: 1 }), 0, 0, .12); O(1.9, .12, gold, 0, 0, .36); B(.9, .22, .1, .05, white, 0, 1.15, .4); S(.3, chrome, 0, 0, .4, 1, 1, .5); }).rotation.z = -io(t) * TAU;
+    at(() => NOTE(MT('#ffc64a', { roughness: .16 }), 1.55, -.55, 0, 0), .5, -.3 + Math.abs(Math.sin(TAU * 1.5 * t)) * 1.1 * (1 - t), 2).rotation.z = sw(2) * .28;
+  }, { a: .12, b: -.34 }],
   // a horseshoe magnet pulling a glowing arrow down into a tray
   torrent: [() => {
     const m = P('#e8263a', { roughness: .16, clearcoat: 1 }); U([[-3, 4.1, 0], [-3, 1.6, 0], [-2.1, -.55, 0], [0, -1.4, 0], [2.1, -.55, 0], [3, 1.6, 0], [3, 4.1, 0]].map(([x, y, z]) => [x, 3.1 - y, z]), 1.08, m);

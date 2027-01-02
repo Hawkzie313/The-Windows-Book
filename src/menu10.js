@@ -15,6 +15,17 @@
   const SIGNATURE = 'Hawkzy';
 
   const CHANGELOG = [
+    { v: '0.9.9', date: '2027-01-02', title: 'Music, a new chapter', items: [
+      'New chapter XVI, Music: your own songs and your Spotify in one player, with a box of playlists for each on the left page',
+      'Local: open a playlist (M3U, M3U8, PLS, XSPF, WPL, AIMP), add a folder or drop songs on the book. MP3, FLAC, M4A, OGG, OPUS, WAV, WMA, APE and more play, with covers and names from the files',
+      'Streaming: sign in to Spotify’s own player right on the page (free or Premium), or connect your Spotify Premium once and see your playlists in the book’s own look, with search and likes',
+      'Playlists: find, sort, drag songs to another place, pick several, add them to another playlist, play next, and save as a playlist file. Taking a song off never deletes the file',
+      'Lyrics light up line by line and a click jumps there. They come from the song, a file beside it, or LRCLIB on the internet (you can switch that off)',
+      'Music video: one button swaps the song for its video and back. The book uses a video beside the song, or YouTube, and remembers the one you picked',
+      'Six visuals in your theme’s colours, also over the whole book; an equaliser with ready-made sounds, crossfade, even loudness and a sleep timer',
+      'The music plays on in every other chapter, and your keyboard’s media keys work',
+      'The side menu scrolls to the chapter you open, so it is always in sight'
+    ] },
     { v: '0.9.8', date: '2027-01-01', title: 'The Windows button on the left or in the middle', items: [
       'Desktop mode: choose where the Windows button stands under ⚙ › Look: on the left beside the book’s name, or in the middle as the first one of your programs. The name stays on the left either way',
       'Desktop mode: the Windows key opens Start at the button in the middle too, when you have chosen that',

@@ -134,6 +134,13 @@ pub fn serve(label: &str, path: &str, range: Option<&str>) -> tauri::http::Respo
     if label != "main" { return resp(404); }
     let Some(t) = path.strip_prefix("/clip/") else { return resp(404) };
     let Some((file, size)) = CLIPS.lock().ok().and_then(|c| c.iter().find(|(k, _)| k == t).map(|(_, c)| (c.file.clone(), c.size))) else { return resp(404) };
+    part(&file, size, mime(&file), range)
+}
+/// one part of a file, as a player asks for it (Range)
+pub(crate) fn part(file: &Path, size: u64, mime: &str, range: Option<&str>) -> tauri::http::Response<Vec<u8>> {
+    use tauri::http::Response;
+    let resp = |s: u16| Response::builder().status(s).body(Vec::new()).unwrap();
+    if size == 0 { return resp(404); }
     const CHUNK: u64 = 4 * 1024 * 1024; // one answer is at most 4 MB; the player asks for the next part
     static RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"bytes=(\d*)-(\d*)").unwrap());
     let (mut start, mut end) = (0u64, size.saturating_sub(1));
@@ -150,9 +157,9 @@ pub fn serve(label: &str, path: &str, range: Option<&str>) -> tauri::http::Respo
     }
     end = end.min(start + CHUNK - 1);
     let mut buf = vec![0u8; (end - start + 1) as usize];
-    let ok = std::fs::File::open(&file).and_then(|mut f| { f.seek(SeekFrom::Start(start))?; f.read_exact(&mut buf) });
+    let ok = std::fs::File::open(file).and_then(|mut f| { f.seek(SeekFrom::Start(start))?; f.read_exact(&mut buf) });
     if ok.is_err() { return resp(404); }
-    Response::builder().status(206).header("Content-Type", mime(&file)).header("Accept-Ranges", "bytes")
+    Response::builder().status(206).header("Content-Type", mime).header("Access-Control-Allow-Origin", "*").header("Accept-Ranges", "bytes")
         .header("Content-Range", format!("bytes {start}-{end}/{size}")).header("Cache-Control", "no-store").header("X-Content-Type-Options", "nosniff")
         .body(buf).unwrap()
 }

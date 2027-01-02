@@ -163,6 +163,21 @@
       updates: () => call('games_updates'), update: (plat, id) => call('games_update_game', { plat, id }), notesList: () => call('games_notes_list'), sugTag: (tag) => call('sug_tag', { tag }), sugApp: (appid, name) => call('sug_app', { appid, name }), notes: (plat, id) => call('games_notes', { plat, id }),
       platFolders: () => call('games_plat_folders'), platFolderAdd: (plat) => call('games_plat_folder_add', { plat }), platFolderRemove: (plat, path) => call('games_plat_folder_remove', { plat, path })
     },
+    music: {
+      state: () => call('mu_state'), list: (id) => call('mu_list', { id }), add: (what, to) => call('mu_add', { what, to: to || null }), create: (name, ids) => call('mu_new', { name, ids: ids || null }), copy: (to, ids) => call('mu_copy', { to, ids }),
+      edit: (id, p) => call('mu_edit', { id, name: p.name ?? null, ids: p.ids ?? null, order: p.order ?? null }), del: (id) => call('mu_del', { id }), again: (id) => call('mu_again', { id }), save: (id) => call('mu_save', { id }), show: (id) => call('mu_show', { id }),
+      here: (list) => call('mu_here', { list: list ?? null }), make: (id) => call('mu_make', { id }), video: (id, what) => call('mu_video', { id, what: what || null }), ear: (on, side) => call('mu_ear', { on: !!on, side: side || null }),
+      lyrics: (o) => call('mu_lyrics', { id: o.id || null, artist: o.artist || '', title: o.title || '', album: o.album || '', dur: o.dur || 0, web: !!o.web, fresh: !!o.fresh }),
+      web: (kind, url, p, go) => call('mu_web', { kind, url, x: p.x, y: p.y, w: p.w, h: p.h, go: go || null }), webMove: (kind, p) => call('mu_web_move', { kind, x: p.x, y: p.y, w: p.w, h: p.h }), webHide: (kind, close) => call('mu_web_hide', { kind, close: !!close }),
+      webUrl: (kind) => call('mu_web_url', { kind }), webForget: (kind) => call('mu_web_forget', { kind }), webPress: (what) => call('mu_web_press', { what }),
+      url: (kind, id) => `http://twbmusic.localhost/${kind}/${id}`, onScan: on('mu:scan'), onChanged: on('mu:changed'), onDropped: on('mu:dropped'), onWeb: on('mu:web'), onEar: on('mu:ear')
+    },
+    spotify: {
+      state: () => call('sp_state'), client: (id) => call('sp_client', { id }), login: () => call('sp_login'), loginStop: () => call('sp_login_stop'), logout: () => call('sp_logout'), page: (on) => call('sp_page', { on: !!on }),
+      lists: (fresh) => call('sp_lists', { fresh: !!fresh }), list: (id, at, snap) => call('sp_list', { id, at, snap: snap || null }), search: (q) => call('sp_search', { q }),
+      play: (o) => call('sp_play', { device: o.device, context: o.context || null, uris: o.uris || null, at: o.at || null, ms: o.ms || 0 }), do: (what, v) => call('sp_do', { what, v: v ?? null }), mode: (device, p) => call('sp_mode', { device, shuffle: p.shuffle ?? null, repeat: p.repeat ?? null, queue: p.queue ?? null }),
+      like: (uri, set) => call('sp_like', { uri, set: set ?? null }), put: (list, uri) => call('sp_put', { list, uri }), open: (what) => call('sp_open', { what }), onEv: on('sp:ev')
+    },
     torrent: {
       state: () => call('tor_state'), look: (src) => call('tor_look', { src }), lookStop: () => call('tor_look_stop'), add: (h, files, dir, paused) => call('tor_add', { h, files, dir, paused: !!paused }),
       arrived: () => call('tor_arrived'), run: (h, on, stop) => call('tor_run', { h, on: !!on, stop: !!stop }), remove: (h, files) => call('tor_remove', { h, files: !!files }), files: (h) => call('tor_files', { h }), queue: (h, to) => call('tor_queue', { h, to }), peers: (h) => call('tor_peers', { h }),

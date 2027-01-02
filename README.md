@@ -42,7 +42,7 @@ One button at the foot of the side menu switches between them. Switch back whene
 
 ## Why you'll want it
 
-**It replaces a folder full of small programs.** Hardware monitor, tweaker, cleaner, torrent client, screen recorder, file explorer, remote play, unit converter, PDF reader: 17 chapters, one download, one look.
+**It replaces a folder full of small programs.** Hardware monitor, tweaker, cleaner, torrent client, music player, screen recorder, file explorer, remote play, unit converter, PDF reader: 18 chapters, one download, one look.
 
 **It does things, not just shows them.** Settings and tweaks really change your PC, and only when you press the button. Advanced has a restore-point button first and switches you can turn back.
 
@@ -89,8 +89,9 @@ One button at the foot of the side menu switches between them. Switch back whene
 | XIII | **Advanced** | Debloat, optimise and clean Windows, with a restore-point button first, and most switches can be turned back |
 | XIV | **Torrent** | A torrent downloader without ads: magnet links and .torrent files, choose the files, a queue, seeds and peers, start and stop for each one, limits for speed and for how many run at once, sorting, UPnP port mapping |
 | XV | **Remote** | Control another PC on your network or play your games from the couch, with pairing codes and encryption |
-| XVI | **Notifications** | Messages, updates for your installed apps (each with a switch to **update by itself**) and their patch notes, and **Remote chat**: write and send files between your own paired PCs |
-| XVII | **About** | Version, one-click updates, security check and changelog |
+| XVI | **Music** | Your own playlists (M3U, PLS, XSPF, WPL, AIMP, folders) and your Spotify side by side: lyrics that follow along, six visuals, a music video for the song with one button, a 10-band equaliser, crossfade and a sleep timer |
+| XVII | **Notifications** | Messages, updates for your installed apps (each with a switch to **update by itself**) and their patch notes, and **Remote chat**: write and send files between your own paired PCs |
+| XVIII | **About** | Version, one-click updates, security check and changelog |
 
 ## Install
 
@@ -107,7 +108,7 @@ Get-FileHash "The Windows Book_x.x.x_x64-setup.exe" -Algorithm SHA256
 ## Privacy and security
 
 - Everything is saved only on your PC, with no accounts and no telemetry.
-- The book only goes online for exchange rates, weather, Steam, GOG, winget and GitHub patch notes, website logos, the monthly PC parts database, free games (GamerPower), driver checks (Windows Update and NVIDIA), update checks, and the torrents you add yourself.
+- The book only goes online for exchange rates, weather, Steam, GOG, winget and GitHub patch notes, website logos, the monthly PC parts database, free games (GamerPower), driver checks (Windows Update and NVIDIA), update checks, the lyrics and videos you ask for in **Music** (LRCLIB, YouTube) and your Spotify, and the torrents you add yourself.
 - No network ports are opened unless you turn it on yourself. With **Remote** on, only PCs you've paired with a one-time code can connect, the connection is encrypted, and wrong codes are limited to five tries.
 - Every page inside the book may only use its own commands, and the book loads no scripts from the internet.
 - **Remote chat** uses the same encrypted connection, straight from PC to PC; the conversation is kept only on the PCs that are in it. **Torrent** only connects outwards, unless you switch on *UPnP port mapping*.
@@ -118,12 +119,13 @@ Get-FileHash "The Windows Book_x.x.x_x64-setup.exe" -Algorithm SHA256
 
 ## Status
 
-The latest version is **0.9.8**. Everything that changed is in the [CHANGELOG](CHANGELOG.md). The book is young and grows quickly, and updates install with one click after their signature is checked. Ideas and bug reports are very welcome in [Issues](https://github.com/Hawkzie313/The-Windows-Book/issues).
+The latest version is **0.9.9**. Everything that changed is in the [CHANGELOG](CHANGELOG.md). The book is young and grows quickly, and updates install with one click after their signature is checked. Ideas and bug reports are very welcome in [Issues](https://github.com/Hawkzie313/The-Windows-Book/issues).
 
 ## Credits
 
 - PC parts data: [BuildCores OpenDB](https://github.com/buildcores/buildcores-open-db), licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 - Torrents: [librqbit](https://github.com/ikatson/rqbit) by Igor Katson (Apache 2.0).
+- Song tags and covers: [lofty](https://github.com/Serial-ATA/lofty-rs) (MIT or Apache 2.0). Lyrics: [LRCLIB](https://lrclib.net). Spotify is a trademark of Spotify AB; the book is not made or endorsed by Spotify.
 - 3D pictures: [three.js](https://threejs.org/) (MIT).
 - PDF reader: [pdf.js](https://mozilla.github.io/pdf.js/) by Mozilla (Apache 2.0).
 

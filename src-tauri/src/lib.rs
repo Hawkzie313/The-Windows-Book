@@ -60,6 +60,8 @@ mod recorder;
 mod chat;
 mod remote;
 mod torrent;
+mod music;
+mod spotify;
 mod desk;
 mod tray;
 mod dress;
@@ -394,6 +396,9 @@ pub fn run() {
         tools::clk_get,
         tools::clk_set,
         tools::clk_start,
+        music::mu_state, music::mu_list, music::mu_add, music::mu_new, music::mu_copy, music::mu_edit, music::mu_del, music::mu_again, music::mu_save, music::mu_show, music::mu_here, music::mu_make, music::mu_video,
+        music::mu_web, music::mu_web_move, music::mu_web_hide, music::mu_web_forget, music::mu_web_url, music::mu_web_press, music::mu_lyrics, music::mu_ear,
+        spotify::sp_state, spotify::sp_client, spotify::sp_login, spotify::sp_login_stop, spotify::sp_logout, spotify::sp_page, spotify::sp_lists, spotify::sp_list, spotify::sp_search, spotify::sp_play, spotify::sp_do, spotify::sp_mode, spotify::sp_like, spotify::sp_put, spotify::sp_open,
         torrent::tor_state,
         torrent::tor_look,
         torrent::tor_look_stop,
@@ -468,6 +473,17 @@ pub fn run() {
             let range = req.headers().get("range").and_then(|v| v.to_str().ok()).map(String::from);
             std::thread::spawn(move || responder.respond(videocut::serve(&label, &path, range.as_deref())));
         })
+        // the Music chapter: the songs on your playlists and their covers, and the small page Spotify's player lives in
+        .register_asynchronous_uri_scheme_protocol("twbmusic", |ctx, req, responder| {
+            let label = ctx.webview_label().to_string();
+            let path = req.uri().path().to_string();
+            let range = req.headers().get("range").and_then(|v| v.to_str().ok()).map(String::from);
+            std::thread::spawn(move || responder.respond(music::serve(&label, &path, range.as_deref())));
+        })
+        .register_asynchronous_uri_scheme_protocol("twbspotify", |ctx, req, responder| {
+            let label = ctx.webview_label().to_string();
+            tauri::async_runtime::spawn(async move { responder.respond(spotify::serve(&label, req).await) });
+        })
         .invoke_handler(move |invoke: Invoke<Wry>| {
             if !trusted(&invoke) {
                 util::IPC_BLOCKED.fetch_add(1, Ordering::Relaxed);
@@ -508,7 +524,7 @@ pub fn run() {
                 api.prevent_exit();
             }
         }
-        RunEvent::Exit => { desk::shutdown(); rain::shutdown(); stress::shutdown(); recorder::shutdown(); chat::shutdown(); remote::shutdown(); torrent::shutdown(); tools::shutdown(); games::flush(); }
+        RunEvent::Exit => { desk::shutdown(); rain::shutdown(); stress::shutdown(); recorder::shutdown(); chat::shutdown(); remote::shutdown(); torrent::shutdown(); music::shutdown(); tools::shutdown(); games::flush(); }
         _ => {}
     });
 }

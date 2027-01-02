@@ -312,6 +312,16 @@ pub fn mix_into(mut out: impl std::io::Write, srcs: Vec<Src>, stop: Arc<AtomicBo
 #[cfg(test)]
 mod live {
     use super::*;
+    /// TWB_PIDS=1,2 cargo test --lib hears_a_program -- --ignored --nocapture : how loud each program is
+    #[test]
+    #[ignore]
+    fn hears_a_program() {
+        let mut v: Vec<(String, Src)> = std::env::var("TWB_PIDS").unwrap_or_default().split(',').filter_map(|p| p.parse().ok()).map(|p: u32| (p.to_string(), Src::App(p))).collect();
+        v.push(("pc".into(), Src::Pc));
+        let stop = Arc::new(AtomicBool::new(false));
+        let hs: Vec<_> = v.into_iter().map(|(n, s)| { let st = stop.clone(); std::thread::spawn(move || { let mut top = 0f32; let mut c = 0; run(s, st, |p| { c += p.len(); top = p.iter().fold(top, |a, x| a.max(x.abs())); true }); println!("{n}: {top:.4} ({c})"); }) }).collect();
+        std::thread::sleep(Duration::from_secs(4)); stop.store(true, Ordering::SeqCst); for h in hs { let _ = h.join(); }
+    }
     /// cargo test --lib audiosrc::live -- --ignored --nocapture : plays a tone and measures each source
     #[test]
     #[ignore]
